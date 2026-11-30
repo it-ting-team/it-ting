@@ -19,7 +19,7 @@ export const ENDPOINTS: readonly string[] = [
 ]
 
 export const real = {
-  /** GET /interest-categories — 대분류 12 + 세부 90, 고른 사람 수 포함 (한 번에 모두) */
+  /** GET /interest-categories — 대분류 12 + 세부 199, 고른 사람 수 포함 (한 번에 모두) */
   interestCategories: (signal?: AbortSignal) => http.get<ItemsDto<InterestCategoryDto>>('/interest-categories', undefined, signal),
   /** GET /intro-questions — type 을 안 보내면 두 종류 모두 */
   introQuestions: (type?: IntroQuestionType, signal?: AbortSignal) => http.get<ItemsDto<IntroQuestionDto>>('/intro-questions', type ? { type } : undefined, signal),

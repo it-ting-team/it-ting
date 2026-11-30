@@ -237,7 +237,7 @@ function NameStep(p: { name: string; setName: (v: string) => void; worn: string[
  * 다른 대분류로 바꿔도 고른 내용은 그대로(상위 상태)
  */
 function InterestStep(p: { catalog?: InterestCatalog; loading: boolean; error: unknown; onRetry: () => void; picks: string[]; setPicks: (f: (l: string[]) => string[]) => void; onPrev: () => void; onNext: () => void }) {
-  // 관심사 목록은 GET /interest-categories (대분류 12 · 세부 90 + 고른 사람 수)
+  // 관심사 목록은 GET /interest-categories (대분류 12 · 세부 199 + 고른 사람 수)
   const CATEGORIES = p.catalog?.categories ?? []
   // 처음 보는 분류: 고른 게 있으면 맨 앞 관심사의 분류(재선택으로 돌아왔을 때), 없으면 맨 위
   const [catId, setCatId] = useState(() => subOf(p.picks[0] ?? '')?.category ?? '')
