@@ -29,7 +29,7 @@ import s from './Onboarding.module.css'
  *  1 이름 · 두더지 꾸미기 → 2 관심사(왼쪽 대분류 + 오른쪽 세부 관심사, 최대 10개) → 3 자기소개(질문 목록에서 3개 고르기)
  *  → 3a 땅굴 만드는 중(버튼 없음, 끝나면 자동) → 4 땅굴 미리보기(관심사 재선택 / 관심사 확정)
  * 시안은 본문까지 Do Hyeon 이라 이 화면은 전부 display 서체.
- * 관심사는 2026-11-18 확정본 대분류 12 · 소분류 90 (data/interestTags.ts → data/interests.ts). 가구 배치는 data/roomPlan.ts
+ * 관심사는 대분류 12 · 소분류 199 (v3.9 2026-11-29 KAN-77, data/interestTags.ts → data/interests.ts). 가구 배치는 data/roomPlan.ts
  *
  * API (명세 03 "화면마다 부르는 API", 2026-11-22):
  *  1 "다음" → POST /nicknames/check (겹치면 칸 밑 문구) / 2 GET /interest-categories (칩 숫자 = 고른 사람 수) / 3 GET /intro-questions
@@ -49,7 +49,7 @@ const DEMO = {
   name: '새벽산책',
   worn: DEFAULT_WORN,
   // 2026-11-18 확정본 이름 (예전 시안: 시티팝 · 필름카메라 · 테라리움 · 체스 · 뜨개질 · 클라이밍 · 요가 · 애니메이션 · 고양이 · 강아지)
-  picks: ['JPOP/OST', '필름/컴팩트', '식물/테라리움', '바둑/장기/체스', '자수/뜨개/패브릭', '클라이밍', '헬스/필라테스/요가', '애니메이션', '고양이', '강아지'],
+  picks: ['J-POP', '필름카메라', '반려식물/식집사', '바둑', '자수', '클라이밍', '헬스', '애니메이션', '고양이', '강아지'],
 }
 const DEMO_ANSWERS = ['마리아 타케우치 「Plastic Love」요. 출근길마다 들어요.', '동네 고양이요. 반은 흔들렸어요.', '유명한 맛집 주방을 몰래 구경해 볼래요.']
 
@@ -237,7 +237,7 @@ function NameStep(p: { name: string; setName: (v: string) => void; worn: string[
  * 다른 대분류로 바꿔도 고른 내용은 그대로(상위 상태)
  */
 function InterestStep(p: { catalog?: InterestCatalog; loading: boolean; error: unknown; onRetry: () => void; picks: string[]; setPicks: (f: (l: string[]) => string[]) => void; onPrev: () => void; onNext: () => void }) {
-  // 관심사 목록은 GET /interest-categories (대분류 12 · 세부 90 + 고른 사람 수)
+  // 관심사 목록은 GET /interest-categories (대분류 12 · 세부 199 + 고른 사람 수)
   const CATEGORIES = p.catalog?.categories ?? []
   // 처음 보는 분류: 고른 게 있으면 맨 앞 관심사의 분류(재선택으로 돌아왔을 때), 없으면 맨 위
   const [catId, setCatId] = useState(() => subOf(p.picks[0] ?? '')?.category ?? '')

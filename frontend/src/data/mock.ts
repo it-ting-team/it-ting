@@ -4,18 +4,19 @@ import type {
 import { toIso } from '../lib/time'
 import { INTEREST_CATS, subOf, subsIn } from './interests'
 
-/* ===== 관심사 대분류 12 · 소분류 90 (2026-11-18 확정본, data/interestTags.ts · data/interests.ts) ===== */
+/* ===== 관심사 대분류 12 · 소분류 199 (v3.9 2026-11-29, KAN-77. data/interestTags.ts · data/interests.ts) ===== */
 // 이름·순서·이모지·칩 색은 data/interestTags.ts 에서 읽고, 여기에는 목 인원수만 둠
 /**
  * 같은 관심사를 고른 사람 수 (목 데이터. 적을수록 니치 → 드문 관심사 이펙트·온보딩 "통하는 취향"·벽지 가중치·들판 주민 관심사 뽑기).
  * 전국 규모 숫자 (30~3,400명). 서버가 생기면 실제 인원으로 바꿈. 규칙 (docs/interest-tags-2026-11-18.md "목 인원수"):
  * - 예전 관심사 v2 의 같은 취미가 이어지는 소분류는 그 값 그대로 (주석에 예전 이름)
+ * - v3.9 에서 이름이 바뀐 49개는 코드가 그대로라 값도 그대로 (예: cafe_coffee = 카페). 기타언어(other_language)는 숨겨 빠짐
  * - 나머지(새로 생긴 것·뜻이 넓어진 것)는 **목(임시)**: 흔한 취미는 2,000~3,400명, 니치한 취미는 70~250명 정도로 어림잡은 값
  */
 const TAG_COUNTS: Record<string, number> = {
   // 음식·음료
   restaurant_tour: 3300 /* 목(임시) */, cafe_coffee: 3000 /* 목(임시) */, liquor: 1500 /* 목(임시) */, healthy_food: 1200 /* 목(임시) */,
-  cooking: 2000 /* 목(임시) */, baking_dessert: 1700 /* 베이킹 */, tea: 190 /* 다도 (홍차 680 도 여기로 합쳐졌지만 다도 값을 이음: 드문 관심사 데모) */,
+  cooking: 2000 /* 목(임시) */, baking_dessert: 1700 /* 베이킹 */, tea: 190 /* 차. 예전 다도 값을 이음 (홍차 680 도 여기로 합쳐짐): 드문 관심사 데모 */,
   // 스포츠
   fitness_yoga: 3100 /* 목(임시) */, running: 2500 /* 목(임시) */, climbing: 880 /* 클라이밍 */, soccer: 2200 /* 목(임시) */, baseball: 2800 /* 목(임시) */,
   ball_sports: 1300 /* 목(임시) */, racket_sports: 1600 /* 목(임시) */, billiards_bowling: 1000 /* 목(임시) */, ski_board: 1100 /* 목(임시) */,
@@ -34,7 +35,7 @@ const TAG_COUNTS: Record<string, number> = {
   domestic_travel: 3350 /* 목(임시) */, overseas_travel: 3000 /* 목(임시) */, hiking: 1700 /* 목(임시) */, camping: 2600 /* 캠핑 */,
   cycling_drive: 2400 /* 자전거 */, fishing: 450 /* 목(임시) */,
   // 외국어·자기계발
-  english: 3300 /* 목(임시) */, japanese: 1900 /* 목(임시) */, chinese: 520 /* 목(임시) */, spanish: 230 /* 목(임시) */, other_language: 70 /* 목(임시) */,
+  english: 3300 /* 목(임시) */, japanese: 1900 /* 목(임시) */, chinese: 520 /* 목(임시) */, spanish: 230 /* 목(임시) */,
   finance: 2900 /* 목(임시) */, volunteer: 600 /* 목(임시) */,
   // 책·글
   novel: 2600 /* 목(임시) */, poem_essay: 540 /* 시집 */, webtoon_comics: 1800 /* 만화책 */, web_novel: 1400 /* 목(임시) */,
@@ -51,6 +52,22 @@ const TAG_COUNTS: Record<string, number> = {
   // 반려동물·식물
   dog: 3100 /* 강아지 */, cat: 3300 /* 고양이 */, small_animal: 90 /* 목(임시) */, fish: 380 /* 열대어 */, bird: 160 /* 앵무새 */,
   insect_reptile: 120 /* 도마뱀 */, plant_terrarium: 2300 /* 식물키우기 */,
+  // v3.9 새 관심사 110개 (2026-11-29, KAN-77): 모두 목(임시). 같은 규칙(흔한 취미 2,000~3,400 · 니치 60~250)으로 어림잡음
+  dessert: 2600, coffee: 2900, soju: 2300, wine: 1300, whisky: 900, traditional_liquor: 420, salad: 700, vegan: 260, tea_ceremony: 150,
+  korean_food: 2800, chinese_food: 2000, japanese_food: 2300, western_food: 1900, asian_food: 1200, convenience_snack: 2100,
+  pilates: 2000, yoga: 1800, marathon: 600, volleyball: 900, golf: 1100, tennis: 1300, badminton: 1500, pocket_ball: 400, bowling: 1200,
+  snowboard: 1000, sledding: 110, traditional_martial_arts: 120, figure_skating: 180, skateboard_inline: 300, swimming: 2100,
+  variety_show: 2900, festival: 2000, exhibition_show: 1700, musical: 1500, ott_binge: 3200, magic: 90, documentary: 600, comedy: 800,
+  coin_karaoke: 2400, shopping: 2700, homebody_rest: 3300,
+  fps: 2200, nintendo: 1800, arcade: 700, puzzle_brain: 500, janggi: 140, chess: 230, claw_machine: 900, darts: 300, card_game: 600,
+  ost: 1800, rock: 1400, classical: 1100, dance_art: 240, bass: 500, electric_guitar: 600, keyboard: 400, orchestral: 350, dj: 200, gugak: 80,
+  day_trip: 2600, motorbike: 400, drive: 2200, stargazing: 200, picnic: 1800, walk: 3100, birdwatching: 60 /* 가장 드묾 (tests/interest-fx) */,
+  german: 200, french: 220, russian: 90, vietnamese: 110, coding_dev: 2400, certificate: 2000, meditation: 500,
+  book_club: 900, essay: 1300, philosophy: 500, liberal_arts: 600, blog: 1400, debate: 300,
+  vlog: 1600, toy_camera: 120, drone: 140, photo_outing: 700, archiving: 800, youtube_streaming: 2300,
+  painting: 900, knitting: 700, fabric: 250, pottery: 450, woodworking: 300, glass_craft: 100, nail_art: 800, origami: 230, makeup: 1900,
+  photocard: 1500, plush_doll: 1100, stationery: 1400, lego: 900, album: 800, sneakers: 1000, mineral_fossil: 110, dinosaur: 160, model_railway: 75,
+  guinea_pig: 85, rabbit: 300, reptile: 140, terrarium: 400, gardening_bonsai: 350, other_pets: 65,
 }
 
 export const CATEGORIES: Category[] = INTEREST_CATS.map((c) => ({
@@ -75,7 +92,7 @@ export function categoryOf(interest: string): Category | undefined {
 
 /** Figma 스크린샷에서 확인한 칩 색 (예전 이름 기준이던 것을 새 이름에 이어 둠). 나머지는 대분류 색을 따른다 */
 const TONE_OVERRIDE: Record<string, Tone> = {
-  '캠핑/글램핑': 'sage', '피아노/건반': 'rose', 게임: 'sky', 독서: 'butter', 음악: 'lilac',
+  '캠핑/글램핑': 'sage', '피아노': 'rose', 게임: 'sky', 독서: 'butter', 음악: 'lilac',
   그림: 'clay', 사진: 'mint', 운동: 'sand', 여행: 'sky', 요리: 'butter',
 }
 
@@ -91,16 +108,16 @@ export const USERS: Record<string, User> = {
   me: {
     id: 'me', nickname: '닉네임', affiliation: 'SSAFY 16기 · 지역 · 0반', intro: '',
     // 2026-11-18 확정본으로 옮김 (예전: 캠핑 · 레트로게임 · SF소설 · 시티팝 · 피아노 · 수채화 · 필름카메라 · 고전영화 · 핸드드립 · 자전거). 가구 세트·소품은 그대로
-    interests: ['캠핑/글램핑', '콘솔게임', '소설', 'JPOP/OST', '피아노/건반', '드로잉/회화', '필름/컴팩트', '영화', '카페/커피', '자전거/바이크/드라이브'],
+    interests: ['캠핑/글램핑', '플레이스테이션', '소설', 'J-POP', '피아노', '드로잉', '필름카메라', '영화', '카페', '자전거'],
     visitorsNow: 2,
   },
-  seobeok: { id: 'seobeok', nickname: '서벅이', affiliation: 'SSAFY 16기 · 서울 · 3반', intro: '', interests: ['드로잉/회화', '보드게임'], worn: ['hat_beret', 'glasses_round', 'scarf_stripe', 'prop_palette'] },
+  seobeok: { id: 'seobeok', nickname: '서벅이', affiliation: 'SSAFY 16기 · 서울 · 3반', intro: '', interests: ['드로잉', '보드게임'], worn: ['hat_beret', 'glasses_round', 'scarf_stripe', 'prop_palette'] },
   yerin: {
     id: 'yerin', nickname: '예린', affiliation: 'SSAFY 서울 2반', online: true,
     intro: '안녕하세요. 저는 먹는 것을 좋아하는 개발자입니다. 제 방에 놀러오세요~~',
-    // 다도(190명)는 드문 관심사 이펙트를 보여 주려고 2026-11-17 추가 (docs/interest-effects.md) → 2026-11-18 확정본에서 "차/다도"(190명 이음)
+    // 다도(190명)는 드문 관심사 이펙트를 보여 주려고 2026-11-17 추가 (docs/interest-effects.md) → 2026-11-18 확정본에서 "차"(190명 이음)
     // 나와 겹치는 것 3개(캠핑/글램핑 · 드로잉/회화 · 콘솔게임)도 그대로
-    interests: ['캠핑/글램핑', '베이킹/디저트', '드로잉/회화', '콘솔게임', '고양이', '차/다도'],
+    interests: ['캠핑/글램핑', '베이킹', '드로잉', '플레이스테이션', '고양이', '차'],
     worn: ['hat_chef', 'glasses_round', 'scarf_knit', 'prop_cup'],
     qna: [
       { q: 'Q1. 쉬는 날에는 주로 무엇을 하나요?', a: '낮잠 자고 오후 늦게 일어납니다... 그리고 뒹굴 뒹굴' },
@@ -108,14 +125,14 @@ export const USERS: Record<string, User> = {
       { q: 'Q3. 내 방에 놀러 온 사람들에게 한마디!', a: '방 구경하시고 편하게 연락주세요!!!' },
     ],
   },
-  seoyeon: { id: 'seoyeon', nickname: '서연', affiliation: 'SSAFY 16기 · 서울 · 5반', intro: '', interests: ['시/에세이', '글쓰기/필사/블로그', '필름/컴팩트'], online: true, worn: ['hat_straw', 'glasses_sun', 'camera_neck', 'prop_book'] },
-  mingu: { id: 'mingu', nickname: '민구', affiliation: 'SSAFY 16기 · 서울 · 1반', intro: '', interests: ['소설', '콘솔게임'], worn: ['headphones', 'glasses_sun', 'bowtie', 'prop_gamepad'] },
-  yejin: { id: 'yejin', nickname: '예진', affiliation: 'SSAFY 16기 · 서울 · 4반', intro: '', interests: ['시/에세이', '카페/커피'] },
-  kim: { id: 'kim', nickname: '김OO', affiliation: 'SSAFY 13기 · 서울', intro: '', interests: ['소설', '시/에세이', '캠핑/글램핑'] },
+  seoyeon: { id: 'seoyeon', nickname: '서연', affiliation: 'SSAFY 16기 · 서울 · 5반', intro: '', interests: ['시', '글쓰기/필사', '필름카메라'], online: true, worn: ['hat_straw', 'glasses_sun', 'camera_neck', 'prop_book'] },
+  mingu: { id: 'mingu', nickname: '민구', affiliation: 'SSAFY 16기 · 서울 · 1반', intro: '', interests: ['소설', '플레이스테이션'], worn: ['headphones', 'glasses_sun', 'bowtie', 'prop_gamepad'] },
+  yejin: { id: 'yejin', nickname: '예진', affiliation: 'SSAFY 16기 · 서울 · 4반', intro: '', interests: ['시', '카페'] },
+  kim: { id: 'kim', nickname: '김OO', affiliation: 'SSAFY 13기 · 서울', intro: '', interests: ['소설', '시', '캠핑/글램핑'] },
   lee: { id: 'lee', nickname: '이OO', affiliation: 'SSAFY 16기 · 서울', intro: '', interests: ['소설'] },
-  park: { id: 'park', nickname: '박OO', affiliation: 'SSAFY 16기 · 대전', intro: '', interests: ['소설', '드로잉/회화'] },
-  choi: { id: 'choi', nickname: '최OO', affiliation: 'SSAFY 16기 · 구미', intro: '', interests: ['글쓰기/필사/블로그'] },
-  ha: { id: 'ha', nickname: '하늘', affiliation: 'SSAFY 서울 6반', intro: '', interests: ['캠핑/글램핑', '미러리스/DSLR'] },
+  park: { id: 'park', nickname: '박OO', affiliation: 'SSAFY 16기 · 대전', intro: '', interests: ['소설', '드로잉'] },
+  choi: { id: 'choi', nickname: '최OO', affiliation: 'SSAFY 16기 · 구미', intro: '', interests: ['글쓰기/필사'] },
+  ha: { id: 'ha', nickname: '하늘', affiliation: 'SSAFY 서울 6반', intro: '', interests: ['캠핑/글램핑', 'DSLR'] },
 }
 
 export const userOf = (id: string): User => USERS[id] ?? USERS.seobeok

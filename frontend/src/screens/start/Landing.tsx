@@ -9,7 +9,7 @@ import StartHeader from './StartHeader'
 import s from './Start.module.css'
 
 // 랜딩 방에 놓는 관심사 (2026-11-18 확정본 이름)
-const ROOM_INTERESTS = ['콘솔게임', '소설', 'JPOP/OST', '드로잉/회화', '필름/컴팩트', '캠핑/글램핑']
+const ROOM_INTERESTS = ['플레이스테이션', '소설', 'J-POP', '드로잉', '필름카메라', '캠핑/글램핑']
 
 /**
  * 랜딩 03 가구 라벨 (Figma Furniture Label, 1440×900 기준 px).
@@ -20,11 +20,11 @@ const ROOM_INTERESTS = ['콘솔게임', '소설', 'JPOP/OST', '드로잉/회화'
  * 점 위치는 3D 방의 소품 자리(slots.json)에 맞춤 → 자리·이름이 바뀌면 tests/landing-pins.test.ts 가 알려 줌
  */
 export const LABELS: { tag: string; cat: string; x: number; y: number; bx: number; by: number }[] = [
-  { tag: '콘솔게임', cat: '게임', x: 665, y: 568, bx: -150, by: -40 },
+  { tag: '플레이스테이션', cat: '게임', x: 665, y: 568, bx: -150, by: -40 },
   { tag: '소설', cat: '독서', x: 705, y: 550, bx: 4, by: -80 },
-  { tag: '드로잉/회화', cat: '그림', x: 740, y: 575, bx: 70, by: -40 },
-  { tag: 'JPOP/OST', cat: '음악', x: 488, y: 907, bx: -125, by: -60 },
-  { tag: '필름/컴팩트', cat: '사진', x: 919, y: 898, bx: 40, by: -70 },
+  { tag: '드로잉', cat: '그림', x: 740, y: 575, bx: 70, by: -40 },
+  { tag: 'J-POP', cat: '음악', x: 488, y: 907, bx: -125, by: -60 },
+  { tag: '필름카메라', cat: '사진', x: 919, y: 898, bx: 40, by: -70 },
   { tag: '캠핑/글램핑', cat: '캠핑', x: 514, y: 746, bx: -150, by: -110 },
 ]
 /** 랜딩 방에 놓이는 소품 이름 (관심사 이름 → 모델 이름) */
