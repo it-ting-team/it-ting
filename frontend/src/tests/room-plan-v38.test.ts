@@ -132,7 +132,9 @@ describe('배치 규칙 v3.8', () => {
     // 8종을 한꺼번에 골라도 모두 자기 짝 (순서를 뒤집어도)
     const all = Object.keys(PAIRS).map(sid)
     for (const list of [all, [...all].reverse()]) {
-      for (const p of placeWords(list).placed) expect([p.petSlot!.name, p.slot.name]).toEqual(PAIRS[wordsOfSub(p.sub)!.tag])
+      const r = placeWords(list)
+      expect(r.placed).toHaveLength(8)
+      for (const p of r.placed) expect([p.petSlot!.name, p.slot.name]).toEqual(PAIRS[wordsOfSub(p.sub)!.tag])
     }
   })
 
