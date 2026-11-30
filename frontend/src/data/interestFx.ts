@@ -43,7 +43,7 @@ const RANK = new Map([...COUNT.entries()].sort((a, b) => a[1] - b[1]).map(([id],
 
 /** 같은 관심사를 고른 사람 수 (세부 관심사 id 또는 이름). 모르면 null */
 export const peopleCount = (sub: string): number | null => COUNT.get(subOf(sub)?.id ?? '') ?? null
-/** 소분류 90개 중 몇 번째로 드문지 (1 = 가장 드묾) */
+/** 소분류(SUB_TOTAL, v3.9 199개) 중 몇 번째로 드문지 (1 = 가장 드묾) */
 export const rarityRank = (sub: string): number | null => RANK.get(subOf(sub)?.id ?? '') ?? null
 export const SUB_TOTAL = INTEREST_SUBS.length
 

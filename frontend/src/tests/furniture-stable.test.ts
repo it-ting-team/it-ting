@@ -2,7 +2,9 @@
  * 가구 단어 선택(placeWords 의 choice): 한 관심사의 가구를 바꿔도 다른 관심사의 단어 · 자리는 그대로 (사용자 제보 2026-11-22, KAN-40)
  * 꾸미기 가구 탭은 2026-11-23 다시 뺐다(명세 dev 9ea6698: 가구는 세부 관심사마다 하나, 고르지 않음). 앱 화면은 늘 맨 앞 단어이고,
  * 선택 인자는 실험실(/lab/rooms)이 쓰므로 배치 규칙 시험은 남긴다. 아래 "앱 화면" 시험은 가구 탭이 없고 고른 값이 방에 가지 않는지 본다
- * 관심사 8개: 맛집탐방, 힙합/락, 웹툰/만화, 사주/타로, 애니메이션, 자전거/바이크/드라이브, 캠핑/글램핑, 자수/뜨개/패브릭
+ * 제보 때 관심사 8개(v3.8 이름): 맛집탐방, 힙합/락, 웹툰/만화, 사주/타로, 애니메이션, 자전거/바이크/드라이브, 캠핑/글램핑, 자수/뜨개/패브릭.
+ * v3.9(KAN-77)에서 힙합/락 · 자전거/바이크/드라이브가 한 단어 관심사로 나뉘어, 단어 크기가 다른 v3.9 관심사로 같은 상황을 만든다:
+ * 힙합/락(작은 → 작은 미니 앰프) 자리에 팝송/해외음악(작은 라디오 → 큰 스피커), 자전거(벽 → 작은 헬멧) 자리에 출사/인화(작은 카메라 가방 → 벽 사진 게시판)
  *
  * 원인(수정 전): placeWords 가 고른 단어까지 넣고 관심사를 앞에서부터 차례로 자리에 넣었다. 작은 가구는 "몇 번째 작은 가구인가"로
  * 선반 · 바닥이 정해지고 큰 가구는 "남은 칸 중 가장 작은 칸"을 가져가서, 한 관심사의 단어 크기가 바뀌면(벽 → 작은) 뒤의 관심사가 다른 칸으로 밀렸다.
@@ -19,9 +21,9 @@ import { placeWords } from '../data/roomPlanV38'
 import { planRoom } from '../data/roomPlan'
 import { validFurniture } from '../data/roomLook'
 
-const NAMES = ['맛집탐방', '힙합/락', '웹툰/만화', '사주/타로', '애니메이션', '자전거/바이크/드라이브', '캠핑/글램핑', '자수/뜨개/패브릭']
+const NAMES = ['맛집탐방', '팝송/해외음악', '웹툰/만화', '사주/타로', '애니메이션', '출사/인화', '캠핑/글램핑', '자수']
 const SUBS = toSubIds(NAMES)
-const [, HIPHOP, , , , CYCLE, CAMP, NEEDLE] = SUBS
+const [, POP, , , , PHOTO, CAMP, NEEDLE] = SUBS
 const wordByName = (sub: string, name: string) => wordsOfSub(sub)!.words.find((w) => w.name === name)!.word
 
 /** 지금 방에 놓이는 것: 관심사 → "단어@자리" (방이 그리는 계획과 같은 함수) */
@@ -30,38 +32,39 @@ const placement = (picks: string[], choice: Record<string, string>) =>
 /** 한 관심사를 뺀 나머지 */
 const without = (o: Record<string, string>, sub: string) => Object.fromEntries(Object.entries(o).filter(([k]) => k !== sub))
 
-describe('제보 재현: 관심사 8개, 힙합 미니 앰프 → 자전거 헬멧 → 다시 벽걸이 자전거', () => {
+describe('제보 재현 (v3.9 관심사로): 관심사 8개, 팝송/해외음악 스피커 → 출사/인화 사진 게시판 → 다시 카메라 가방', () => {
   const base = placement(SUBS, {})
-  const amp = { [HIPHOP]: wordByName(HIPHOP, '미니 앰프') }
-  const helmet = { ...amp, [CYCLE]: wordByName(CYCLE, '헬멧') }
+  const speaker = { [POP]: wordByName(POP, '스피커') }
+  const board = { ...speaker, [PHOTO]: wordByName(PHOTO, '사진 게시판') }
 
-  it('기준 배치: 자전거는 벽, 캠핑은 큰 의자, 자수는 선반 04', () => {
-    expect(base[CYCLE]).toMatch(/^자전거@furniture_slot_/)
+  it('기준 배치: 팝송은 작은 라디오, 출사는 작은 카메라 가방, 캠핑은 큰 의자, 자수는 선반', () => {
+    expect(base[POP]).toMatch(/^팝송@prop_slot_/)
+    expect(base[PHOTO]).toMatch(/^출사@prop_slot_/)
     expect(base[CAMP]).toMatch(/^캠핑@furniture_slot_/)
-    expect(base[NEEDLE]).toBe('자수@prop_slot_04')
+    expect(base[NEEDLE]).toMatch(/^자수@prop_slot_/)
   })
 
-  it('① 힙합 미니 앰프: 그 가구만 바뀜 (자리는 그대로)', () => {
-    const now = placement(SUBS, amp)
-    expect(now[HIPHOP]).toBe(`락@${base[HIPHOP].split('@')[1]}`)
-    for (const s of SUBS.filter((x) => x !== HIPHOP)) expect(now[s], s).toBe(base[s])
+  it('① 팝송/해외음악 스피커(작은 → 큰): 그 가구만 바뀌고 나머지는 단어도 자리도 그대로', () => {
+    const now = placement(SUBS, speaker)
+    expect(now[POP]).toMatch(/^해외음악@furniture_slot_/)
+    for (const s of SUBS.filter((x) => x !== POP)) expect(now[s], s).toBe(base[s])
   })
 
-  it('② 자전거 헬멧: 자전거만 바뀌고, 캠핑 의자 · 자수 수틀을 포함한 나머지 관심사는 단어도 자리도 그대로', () => {
-    const now = placement(SUBS, helmet)
-    expect(now[CYCLE]).toMatch(/^바이크@/)
-    expect(now[CYCLE]).not.toBe(base[CYCLE])
-    for (const s of SUBS.filter((x) => x !== CYCLE)) expect(now[s], `${s}`).toBe(placement(SUBS, amp)[s])
+  it('② 출사/인화 사진 게시판(작은 → 벽): 출사/인화만 바뀌고, 캠핑 의자 · 자수를 포함한 나머지 관심사는 단어도 자리도 그대로', () => {
+    const now = placement(SUBS, board)
+    expect(now[PHOTO]).toMatch(/^인화@furniture_slot_/)
+    expect(now[PHOTO]).not.toBe(base[PHOTO])
+    for (const s of SUBS.filter((x) => x !== PHOTO)) expect(now[s], `${s}`).toBe(placement(SUBS, speaker)[s])
     expect(now[CAMP]).toBe(base[CAMP])
-    expect(now[NEEDLE]).toBe('자수@prop_slot_04')
+    expect(now[NEEDLE]).toBe(base[NEEDLE])
   })
 
-  it('③ 다시 벽걸이 자전거: 처음(미니 앰프만 고른 상태)과 똑같이 돌아옴', () => {
-    expect(placement(SUBS, amp)).toEqual(placement(SUBS, { ...helmet, [CYCLE]: wordByName(CYCLE, '벽걸이 자전거') }))
+  it('③ 다시 카메라 가방: 처음(스피커만 고른 상태)과 똑같이 돌아옴', () => {
+    expect(placement(SUBS, speaker)).toEqual(placement(SUBS, { ...board, [PHOTO]: wordByName(PHOTO, '카메라 가방') }))
   })
 
-  it('헬멧은 다른 관심사가 쓰는 칸을 가져가지 않음 (모든 가구가 서로 다른 칸)', () => {
-    const slots = Object.values(placement(SUBS, helmet)).map((v) => v.split('@')[1])
+  it('사진 게시판은 다른 관심사가 쓰는 칸을 가져가지 않음 (모든 가구가 서로 다른 칸)', () => {
+    const slots = Object.values(placement(SUBS, board)).map((v) => v.split('@')[1])
     expect(new Set(slots).size).toBe(slots.length)
   })
 })
@@ -78,7 +81,7 @@ describe('성질: 어떤 관심사 조합 · 선택이라도 한 관심사를 �
     const bad: string[] = []
     for (let n = 0; n < 3000; n++) {
       const size = 3 + Math.floor(rnd() * 8)
-      // 고를 수 있는 관심사를 넉넉히 섞어서 (섞인 종류 18개가 자주 들어가게)
+      // 고를 수 있는 관심사를 넉넉히 섞어서 (v3.9: 고를 수 있는 24개 중 크기가 섞인 8개가 자주 들어가게)
       const picks = shuffle([...pickable, ...shuffle(SUB_WORDS.map((s) => s.subId)).slice(0, 10)]).filter((x, i, a) => a.indexOf(x) === i).slice(0, size)
       const choice: Record<string, string> = {}
       for (const s of picks) { const l = lists.get(s)!; if (l.length > 1 && rnd() < 0.6) choice[s] = l[Math.floor(rnd() * l.length)] }
@@ -103,13 +106,13 @@ describe('성질: 어떤 관심사 조합 · 선택이라도 한 관심사를 �
 describe('저장 · 일반 화면 · 방문자 뷰가 같은 결과', () => {
   /** 방이 실제로 그리는 계획 (3D 장면이 부르는 planRoom 의 칸|모델) */
   const drawn = (picks: string[], furniture: Record<string, string>) => planRoom(picks, furniture).items.map((i) => `${i.slot.name}|${i.row.id}`).sort()
-  const choice = { [HIPHOP]: wordByName(HIPHOP, '미니 앰프'), [CYCLE]: wordByName(CYCLE, '헬멧') }
+  const choice = { [POP]: wordByName(POP, '스피커'), [PHOTO]: wordByName(PHOTO, '사진 게시판') }
 
   it('꾸미는 중(고르는 값) = 저장한 뒤 내 땅굴(roomLookOf) = 방문자 뷰(주인이 준 furniture, roomLookOf)', () => {
     const editing = drawn(NAMES, choice)
     expect(drawn(NAMES, validFurniture(choice, NAMES))).toEqual(editing)
     // 저장 값은 맨 앞 단어를 빼고 저장(기본 = 키 없음): 같은 결과
-    const stored = { [HIPHOP]: choice[HIPHOP], [CYCLE]: choice[CYCLE] }
+    const stored = { [POP]: choice[POP], [PHOTO]: choice[PHOTO] }
     expect(drawn(NAMES, validFurniture(stored, NAMES))).toEqual(editing)
   })
 

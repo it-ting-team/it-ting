@@ -1,13 +1,14 @@
 /**
- * 관심사 태그 확정본 (2026-11-18 사용자 확정: 대분류 12 · 소분류 90) → docs/interest-tags-2026-11-18.md
- * - 사용자가 준 목록(아래 USER_LIST, 받은 글 그대로)과 data/interestTags.ts 가 이름·순서·개수까지 같은지
+ * 관심사 태그 (2026-11-18 확정본 대분류 12 · 소분류 90 → v3.9 2026-11-29 소분류 199, KAN-77) → docs/interest-tags-2026-11-18.md
+ * - 사용자가 준 목록(아래 USER_LIST: 2026-11-27 회의 뒤 목록 = 3D interest_v3_9_server_changes.csv = 명세 00 공통 5 표)과
+ *   data/interestTags.ts 가 이름·순서·개수까지 같은지
  * - id 는 영어 소문자(백엔드 enum 후보) · 겹치지 않음 · 모든 소분류가 대분류에 속함
  * - 대분류마다 빠지면 안 되는 것: 3D 가구 연결 · 이펙트 색·입자·글리프 · 질문 · 땅굴 무드 이름 · 블록 색 · 목 인원수
  * - 예전 관심사 v2(65개) → 새 id 옮기기 · 목 데이터가 모두 새 이름을 씀
  */
 import { isMeetupCategory } from '../data/meetupCategory'
 import { describe, expect, it } from 'vitest'
-import { LEGACY_CATEGORIES, LEGACY_SUBS, MAX_PICK, TAG_TREE } from '../data/interestTags'
+import { LEGACY_CATEGORIES, LEGACY_SUBS, MAX_PICK, RENAMED_V38, TAG_TREE } from '../data/interestTags'
 import { CATEGORY_3D, SUB_PROP } from '../data/interest3d'
 import { INTEREST_CATS, INTEREST_SUBS, categoriesOf, migrateInterests, migrateSubId, subOf } from '../data/interests'
 import { CATEGORIES, MEETUPS, USERS, categoryOf } from '../data/mock'
@@ -21,21 +22,25 @@ import { BIG_INTERESTS, getPosts } from '../data/boardStore'
 import { getMeetupState } from '../data/meetupStore'
 import { GLYPH_NAMES } from '../three/interestFx/icons'
 import legacyRaw from './fixtures/interest_catalog_v2.json' // 3D 핸드오프 v3 docs/interest_catalog.json 사본 (frontend/ 밖을 읽지 않게)
+import { wordsOfSub } from '../data/interestWords'
 
-/** 사용자가 2026-11-18 에 준 목록 그대로 */
+/** 캠핑/글램핑의 두 단어 모델 (v3.9 데이터에서 읽음) */
+const CAMP = wordsOfSub('camping')!.words.map((w) => w.node)
+
+/** v3.9 목록 (2026-11-27 사용자 확정, 3D 핸드오프 v3.9 interest_v3_9_server_changes.csv 순서) */
 const USER_LIST = `
-🍽️ 음식·음료 (7) │ 맛집탐방, 카페/커피, 주류/와인/위스키, 다이어트/건강식, 요리/레시피, 베이킹/디저트, 차/다도
-🏃 스포츠 (11) │ 헬스/필라테스/요가, 러닝/마라톤, 클라이밍, 축구, 야구, 농구/배구/구기, 탁구/테니스/배드민턴, 당구/포켓볼/볼링, 스키/보드, 격투기/무술, 수상레저
-🎬 문화생활 (7) │ 영화, 드라마/예능, 애니메이션, 콘서트/페스티벌, 미술관/전시, 연극/뮤지컬, 사주/타로
-🎮 게임 (8) │ PC게임, 모바일게임, 보드게임, 방탈출/추리, 콘솔게임, VR/아케이드, 큐브/퍼즐/두뇌, 바둑/장기/체스
-🎵 음악·댄스 (11) │ K-POP, 팝송/해외음악, JPOP/OST, 힙합/락, 재즈/클래식, 댄스/무용, 보컬, 기타/베이스/일렉, 피아노/건반, 드럼/관현악기, 작곡/미디/DJ
-🏕️ 아웃도어 (6) │ 국내여행, 해외여행, 등산/트레킹, 캠핑/글램핑, 자전거/바이크/드라이브, 낚시
-📚 외국어·자기계발 (7) │ 영어, 일본어, 중국어, 스페인어, 기타언어, 금융/투자/재테크, 봉사
-📖 책·글 (7) │ 소설, 시/에세이, 웹툰/만화, 웹소설, 시사/경제, 역사/철학/인문, 글쓰기/필사/블로그
-📷 사진·영상 (6) │ 스마트폰촬영, 영상제작/편집, 보정/포토샵, 미러리스/DSLR, 필름/컴팩트, 액션캠/드론
-🎨 미술·수공예 (7) │ 드로잉/회화, 자수/뜨개/패브릭, 캔들/디퓨저/석고, 가죽/도예/목공, 캘리그라피, 플라워아트, 액세서리/기타
-🧸 덕질·수집 (6) │ 굿즈/포토카드, 키링/인형, 다꾸/소품/문구, 피규어, 프라모델/레고, LP/음반
-🐾 반려동물·식물 (7) │ 강아지, 고양이, 설치류/소동물, 물고기, 새, 곤충/파충류/기타, 식물/테라리움
+🍽️ 음식·음료 (22) │ 맛집탐방, 카페, 디저트, 커피, 소주, 맥주, 와인, 위스키, 전통주, 다이어트, 샐러드, 비건, 요리/레시피, 베이킹, 차, 다도, 한식, 중식, 일식, 양식, 아시안, 편의점/간식
+🏃 스포츠 (26) │ 헬스, 필라테스, 요가, 러닝, 마라톤, 클라이밍, 축구, 야구, 농구, 배구, 골프, 탁구, 테니스, 배드민턴, 당구, 포켓볼, 볼링, 스키, 스노보드, 썰매, 격투기, 무술, 수상레저, 피겨스케이팅, 스케이트보드/인라인, 수영
+🎬 문화생활 (18) │ 영화, 드라마, 예능, 애니메이션, 콘서트, 페스티벌, 미술관, 전시, 연극, 뮤지컬, OTT/정주행, 마술, 다큐, 코미디, 코인노래방, 쇼핑, 집콕/휴식, 사주/타로
+🎮 게임 (17) │ FPS, PC게임, 모바일게임, 보드게임, 방탈출/추리, 닌텐도, 플레이스테이션, VR, 오락실, 큐브, 퍼즐/두뇌, 바둑, 장기, 체스, 인형뽑기, 다트, 카드게임
+🎵 음악·댄스 (21) │ K-POP, 팝송/해외음악, J-POP, OST, 힙합, 락, 재즈, 클래식, 댄스, 무용, 보컬, 기타, 베이스, 일렉, 드럼, 피아노, 건반, 관현악기, 작곡/미디, DJ, 국악
+🏕️ 아웃도어 (13) │ 국내여행, 해외여행, 당일치기, 등산/트레킹, 캠핑/글램핑, 자전거, 바이크, 드라이브, 낚시, 천체관측, 피크닉, 산책, 탐조
+📚 외국어·자기계발 (13) │ 영어, 일본어, 중국어, 스페인어, 독일어, 프랑스어, 러시아어, 베트남어, 코딩/개발, 자격증, 명상, 금융/투자/재테크, 봉사
+📖 책·글 (13) │ 독서모임, 소설, 시, 에세이, 웹툰/만화, 웹소설, 시사/경제, 역사, 철학, 인문, 글쓰기/필사, 블로그, 토론
+📷 사진·영상 (12) │ 스마트폰촬영, V-log, 영상제작/편집, 포토샵, DSLR, 필름카메라, 토이카메라, 액션캠, 드론, 출사/인화, 아카이빙, 유튜브/스트리밍
+🎨 미술·수공예 (16) │ 드로잉, 회화, 자수, 뜨개, 패브릭, 캔들/디퓨저/석고, 가죽, 도예, 목공, 캘리그라피, 꽃꽂이, 금속공예, 유리공예, 네일아트, 종이접기, 메이크업
+🧸 덕질·수집 (15) │ 굿즈, 포토카드, 키링, 인형, 다꾸, 문구, 피규어, 프라모델, 레고, LP, 음반, 스니커즈, 광물/화석/표본, 공룡, 철도모형
+🐾 반려동물·식물 (13) │ 강아지, 고양이, 햄스터, 기니피그, 토끼, 물고기, 새, 곤충, 파충류, 테라리움, 반려식물/식집사, 가드닝/분재, 그외동물
 `
 const PARSED = USER_LIST.trim().split('\n').map((line) => {
   const [head, tail] = line.split('│').map((x) => x.trim())
@@ -46,11 +51,12 @@ const PARSED = USER_LIST.trim().split('\n').map((line) => {
 const catIds = INTEREST_CATS.map((c) => c.id)
 
 describe('확정본 목록 그대로 (사용자 문구 · 개수 · 순서)', () => {
-  it('대분류 12 · 소분류 90 · 최대 10개', () => {
+  it('대분류 12 · 소분류 199 · 최대 10개', () => {
     expect(PARSED).toHaveLength(12)
-    expect(PARSED.reduce((n, c) => n + c.n, 0)).toBe(90)
+    expect(PARSED.reduce((n, c) => n + c.n, 0)).toBe(199)
+    expect(PARSED.map((c) => c.n)).toEqual([22, 26, 18, 17, 21, 13, 13, 13, 12, 16, 15, 13])
     expect(INTEREST_CATS).toHaveLength(12)
-    expect(INTEREST_SUBS).toHaveLength(90)
+    expect(INTEREST_SUBS).toHaveLength(199)
     expect(MAX_PICK).toBe(10)
     for (const c of INTEREST_CATS) expect(c.max_pick).toBe(10)
   })
@@ -66,9 +72,9 @@ describe('확정본 목록 그대로 (사용자 문구 · 개수 · 순서)', ()
       expect(subs.length, p.name).toBe(p.n)
     })
   })
-  it('화면용 CATEGORIES(이모지·칩 색·인원수)도 같은 12 · 90', () => {
+  it('화면용 CATEGORIES(이모지·칩 색·인원수)도 같은 12 · 199', () => {
     expect(CATEGORIES.map((c) => c.name)).toEqual(PARSED.map((c) => c.name))
-    expect(CATEGORIES.flatMap((c) => c.tags)).toHaveLength(90)
+    expect(CATEGORIES.flatMap((c) => c.tags)).toHaveLength(199)
   })
 })
 
@@ -78,8 +84,8 @@ describe('id (백엔드 enum 후보)', () => {
   })
   it('대분류 id · 소분류 id · 소분류 이름이 겹치지 않음 (subOf 가 id 와 이름 둘 다로 찾음)', () => {
     expect(new Set(catIds).size).toBe(12)
-    expect(new Set(INTEREST_SUBS.map((s) => s.id)).size).toBe(90)
-    expect(new Set(INTEREST_SUBS.map((s) => s.name_ko)).size).toBe(90)
+    expect(new Set(INTEREST_SUBS.map((s) => s.id)).size).toBe(199)
+    expect(new Set(INTEREST_SUBS.map((s) => s.name_ko)).size).toBe(199)
     for (const s of INTEREST_SUBS) {
       expect(subOf(s.id)).toBe(s)
       expect(subOf(s.name_ko)).toBe(s)
@@ -128,15 +134,17 @@ describe('3D 가구 · 소품 연결 (data/interest3d.ts)', () => {
     for (const s of INTEREST_SUBS) expect(s.prop, s.id).toBeNull()
   })
   it('소분류 하나를 고르면 모델 하나가 놓임 (v3.8). 두 대분류를 같이 골라도 그대로', () => {
-    const p = planRoom(['러닝/마라톤', '캠핑/글램핑'])
+    const p = planRoom(['러닝', '캠핑/글램핑'])
     expect(p.items).toHaveLength(2)
     expect(p.items.map((it) => it.sub).sort()).toEqual(['camping', 'running'])
     expect(p.categories).toEqual(['sports', 'outdoor'])
     expect(p.items.map((it) => it.category).sort()).toEqual(['outdoor', 'sports'])
   })
-  it('"/"로 묶인 소분류는 첫 단어의 모델 (카페/커피 → 카페 = 에스프레소 머신), 고른 단어가 있으면 그 단어', () => {
-    expect(planRoom(['카페/커피']).items[0].row.node).toBe('espresso_machine')
-    expect(planRoom(['카페/커피'], { cafe_coffee: '커피' }).items[0].row.node).toBe('drip_kettle')
+  it('"/"로 묶인 소분류는 첫 단어의 모델 (캠핑/글램핑 → 캠핑 = 텐트), 고른 단어가 있으면 그 단어. v3.9 에서 나뉜 카페 · 커피는 따로', () => {
+    expect(planRoom(['캠핑/글램핑']).items[0].row.node).toBe(CAMP[0])
+    expect(planRoom(['캠핑/글램핑'], { camping: '글램핑' }).items[0].row.node).toBe(CAMP[1])
+    expect(planRoom(['카페']).items[0].row.node).toBe('espresso_machine')
+    expect(planRoom(['커피']).items[0].row.node).toBe('drip_kettle')
   })
   it('반려동물 소분류는 용품 + 짝 동물 두 개가 같은 시각에 놓임', () => {
     const p = planRoom(['강아지'])
@@ -162,10 +170,22 @@ describe('예전 관심사 v2 → 확정본 옮기기 (저장소에 남은 값)'
     for (const next of Object.values(LEGACY_CATEGORIES)) if (next) expect(catIds).toContain(next)
   })
   it('예전 이름 · id 를 섞어도 새 이름으로, 순서 유지 · 합쳐지면 한 번 · 버린 것은 뺌', () => {
-    expect(migrateInterests(['캠핑', '레트로게임', 'tea_ceremony', '홍차', '운석수집', '고양이', 7, '모르는 것'])).toEqual(['캠핑/글램핑', '콘솔게임', '차/다도', '고양이'])
+    // v3.9: 다도 · 차가 나뉘어 따로, 운석수집은 광물/화석/표본으로 (KAN-77 LEGACY_SUBS)
+    expect(migrateInterests(['캠핑', '레트로게임', 'tea_ceremony', '홍차', '운석수집', '고양이', 7, '모르는 것'])).toEqual(['캠핑/글램핑', '플레이스테이션', '다도', '차', '광물/화석/표본', '고양이'])
+    expect(migrateInterests(['fossils', '운석수집', '고양이'])).toEqual(['광물/화석/표본', '고양이']) // 합쳐지면 한 번
+    expect(migrateInterests(['ham_radio', '고양이'])).toEqual(['고양이']) // 버린 것(옮길 곳 없음)은 뺌
     expect(migrateSubId('camping')).toBe('camping')
     expect(migrateSubId('시티팝')).toBe('jpop_ost')
     expect(migrateSubId('ham_radio')).toBeNull()
+  })
+  it('v3.8 이름(v3.9 에서 이름만 바뀐 49개)도 지금 이름으로 옮김 (코드 그대로), 숨긴 기타언어는 버림', () => {
+    expect(RENAMED_V38).toHaveLength(49)
+    for (const [old, code] of RENAMED_V38) {
+      expect(subOf(old), old).toBeUndefined() // 지금 이름과 겹치지 않음
+      expect(migrateSubId(old), old).toBe(code)
+      expect(subOf(code), code).toBeDefined()
+    }
+    expect(migrateInterests(['카페/커피', '콘솔게임', '기타언어', '액세서리/기타', '고양이'])).toEqual(['카페', '플레이스테이션', '금속공예', '고양이'])
   })
   it('새 이름 목록은 그대로', () => {
     const now = USERS.me.interests
@@ -189,13 +209,13 @@ describe('목 데이터가 모두 확정본 이름을 씀', () => {
     expect(BIG_INTERESTS).toEqual(PARSED.map((c) => c.name))
     for (const p of getPosts()) for (const t of p.interests) expect(BIG_INTERESTS, `${p.id}: ${t}`).toContain(t)
   })
-  it('예린 데모: 나와 3개 겹침 · 가장 드문 관심사 차/다도 · 고양이', () => {
+  it('예린 데모: 나와 3개 겹침 · 가장 드문 관심사 차 · 고양이', () => {
     const shared = USERS.yerin.interests.filter((i) => USERS.me.interests.includes(i))
-    expect(shared).toEqual(['캠핑/글램핑', '드로잉/회화', '콘솔게임'])
+    expect(shared).toEqual(['캠핑/글램핑', '드로잉', '플레이스테이션'])
     expect(USERS.yerin.interests).toContain('고양이')
     const counts = USERS.yerin.interests.map((i) => CATEGORIES.flatMap((c) => c.tags).find((t) => t.name === i)!.count)
     expect(Math.min(...counts)).toBe(190)
-    expect(categoryOf('차/다도')?.id).toBe('food')
+    expect(categoryOf('차')?.id).toBe('food')
   })
   it('내 땅굴 · 랜딩 땅굴은 예전과 같은 3D 세트(가구가 그대로)', () => {
     expect(categoriesOf(USERS.me.interests).map((c) => INTEREST_CATS.find((x) => x.id === c)!.kit))

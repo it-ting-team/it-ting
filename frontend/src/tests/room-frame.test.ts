@@ -27,8 +27,9 @@ describe('땅굴 방 구도 ROOM_FRAME', () => {
     const bh = H * ROOM_FRAME.h, bw = bh * 4 / 3
     cam.aspect = bw / bh; cam.setViewOffset(bw, bh, -(focus * W - bw / 2), -ROOM_FRAME.top * H, W, H); cam.updateProjectionMatrix(); cam.updateMatrixWorld()
     const P = (x: number, y: number, z: number) => { const v = new THREE.Vector3(x, y, z).project(cam); return { x: (v.x * .5 + .5) * W, y: Y0 + (1 - (v.y * .5 + .5)) * H } }
-    const pets = SLOTS.filter((s) => /^pet_slot_|^prop_slot_(1[5-9])$/.test(s.name))
-    expect(pets).toHaveLength(10)
+    // v3.9: 동물 짝 8쌍 (pet_slot_01~08 + 용품 prop_slot_15~19 · 25~27)
+    const pets = SLOTS.filter((s) => /^pet_slot_|^prop_slot_(1[5-9]|2[5-7])$/.test(s.name))
+    expect(pets).toHaveLength(16)
     for (const s of pets) {
       const [x, y, z] = s.pos_three, m = s.max_m
       const left = P(x - m.w / 2, y, z + m.d / 2), right = P(x + m.w / 2, y, z + m.d / 2)

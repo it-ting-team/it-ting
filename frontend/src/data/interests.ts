@@ -1,12 +1,12 @@
 /**
- * 관심사 (2026-11-18 확정본: 대분류 12 · 소분류 90 · 최대 10개) → docs/interest-tags-2026-11-18.md
+ * 관심사 (2026-11-18 확정본 대분류 12 · 소분류 90 → v3.9 2026-11-29 소분류 199, KAN-77 · 최대 10개) → docs/interest-tags-2026-11-18.md
  * - 분류(id·이름·순서·이모지)는 data/interestTags.ts 한 곳, 3D 가구·소품·전용 액세서리 연결은 data/interest3d.ts
  * - 예전(관심사 v2, 3D 핸드오프 v3 interest_catalog.json 카테고리 11 · 세부 65)은 더 이상 읽지 않음.
- *   예전 값으로 저장된 것은 migrateInterests 로 새 이름으로 옮김
+ *   예전 값으로 저장된 것은 migrateInterests 로 새 이름으로 옮김 (v2 의 이름 · id, v3.8 에서 이름만 바뀐 49개의 예전 이름)
  * 화면에 보이는 관심사 값은 소분류 이름(name_ko). 방 만들기·잠금 판단은 id 로 바꿔서 씀 (toSubIds).
  */
 import catalogRaw from './furnitureCatalog.json'
-import { LEGACY_SUBS, MAX_PICK, TAG_TREE } from './interestTags'
+import { LEGACY_SUBS, MAX_PICK, RENAMED_V38, TAG_TREE } from './interestTags'
 import { CATEGORY_3D, SUB_PROP } from './interest3d'
 import type { Tone } from './types'
 
@@ -86,7 +86,10 @@ export function categoriesOf(list: string[]): string[] {
 }
 
 /* ---------- 예전 값 옮기기 (관심사 v2 → 2026-11-18 확정본) ---------- */
-const LEGACY = new Map<string, string | null>(LEGACY_SUBS.flatMap(([oldId, oldName, next]) => [[oldId, next], [oldName, next]] as const))
+const LEGACY = new Map<string, string | null>([
+  ...LEGACY_SUBS.flatMap(([oldId, oldName, next]) => [[oldId, next], [oldName, next]] as const),
+  ...RENAMED_V38, // v3.8 이름 (v3.9 에서 이름만 바뀜, 코드 그대로)
+])
 /**
  * 예전 관심사 하나 → 새 소분류 id. 새 목록에 있는 값이면 그 id, 예전 값이면 옮긴 id, 버린 것·모르는 것은 null.
  * (새 id 와 예전 id 가 같은 글자인 것(camping·cat 등)은 새 쪽이 먼저)
