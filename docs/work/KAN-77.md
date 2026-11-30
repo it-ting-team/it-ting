@@ -148,7 +148,7 @@ flowchart TD
 
 | 파일 | 내용 |
 |---|---|
-| `frontend/src/assets/models/room/interest_<대분류>_v3_9_draco_webp.glb` 12개 | 새 파일(10.0MB). v3.8 12개(7.7MB)는 지움 |
+| `frontend/src/assets/models/room/interest_<대분류>_v3_9_draco_webp.glb` 12개 | 새 파일(10.0MB). v3.8 12개(7.7MB)는 지움. 새로 만든 · 되살린 모델 목록은 [부록](#부록-3d-모델-v39) |
 | `frontend/src/data/interest_words_v3_9.json`, `big_model_sizes_v3_9.json` | 3D 전달본 그대로. v3.8 두 파일은 지움 |
 | `frontend/src/data/slots.json` | 3D 전달본 `slots_v3_9.json`(59칸) |
 | `frontend/src/data/interestWords.ts` | v3.9 파일, `SubWords.fallback`, glb 이름 `_v3_9` |
@@ -208,3 +208,113 @@ flowchart TD
 3. `frontend/src/three/roomScene.ts`의 `syncTableFood`와 부르는 곳 4군데
 4. `frontend/src/data/interestTags.ts`(`TAG_TREE` · `LEGACY_SUBS` · `RENAMED_V38`), `api/mock/seedIds.ts`
 5. `tests/room-plan-v38.test.ts`의 "배치 규칙 v3.9"
+
+## 부록: 3D 모델 (v3.9)
+
+모델링은 3D 전달본 v3.9(2026-11-29, `digul_3d_handoff_interest_v3_9_20261129.zip`)로 끝났다. 이 PR은 그 결과물(glb 12개 · 단어 데이터 · 큰 모델 크기 · 자리)을 앱에 넣는다. 앱에 쓰는 모델과 상태는 `frontend/src/data/interest_words_v3_9.json`의 `status`와 같다.
+
+| 구분 | 개수 |
+|---|---|
+| 새로 만든 모델 | 55 (작은 소품 46 · 대체 소품 4 · 큰 · 벽 4 · 기니피그 집 1) |
+| v1에서 되살린 모델 | 19 (작은 소품 13 · 큰 3 · 대체 소품 2 · 벽 1) |
+| v3.8 모델 (옮기거나 고친 것 포함) | 159 |
+| 합 | 233 (단어 226 + 대체 소품 7). 동물 8은 따로 |
+
+3D 쪽에서 확인한 것(전달 문서 `HANDOFF_v3_9.md` 4번):
+
+- 새로 만든 55개는 하나씩 품질 검사를 했다(겹친 면 · 뜬 부품 · 뒤집힌 노멀 · 열린 면 · 넓이 0인 면). 오류는 없다
+- 작은 소품 50개는 모두 선반 칸(0.30 × 0.28 × 0.35m) 안에 들어간다. 삼각형은 708 ~ 7,352개, 가장 많은 것은 `claw_machine` 8,084개
+- 모델 233개를 모두 내보낸 glb에서 다시 불러와 그렸다. 빠진 것이 없다
+- 원탁 음식 1.5배: 두더지가 방석 2곳에서 앉고 커피를 마시는 모든 프레임에서 음식 22종 모두 2cm 이상 떨어진다
+
+앱에서 확인한 것: 단어 · 동물 · 대체 소품 노드가 glb 루트 노드와 빠짐 · 남음 없이 같다(`tests/interest-words.test.ts`, glb를 직접 읽음).
+
+알고 있는 것(3D 전달 문서 6번):
+
+- 벽 모델이 벽에 딱 붙지 않는다: [KAN-79](https://it-ting.atlassian.net/browse/KAN-79)
+- 원점이 바닥 가운데가 아닌 모델이 있다(v3.8 모델 34 · 국기 책 4 · 동물 4). v3.8 그대로라 앱에 놓이는 위치도 v3.8과 같다
+- `baseball_glove` · `basketball` · `gym_ball`은 바닥 아래로 4 ~ 12mm 내려가 있다(v3.8부터)
+
+#### 새로 만든 모델 55개
+
+| 대분류 | 관심사 | 모델 | 노드 | 크기 |
+|---|---|---|---|---|
+| 음식·음료 | 소주 | 소주병과 소주잔 | `soju_set` | 작은 |
+| 음식·음료 | 전통주 | 막걸리 주전자와 사발 | `makgeolli_set` | 작은 |
+| 음식·음료 | 비건 | 채소 바구니 | `veggie_basket` | 작은 |
+| 음식·음료 | 한식 | 뚝배기 | `ttukbaegi` | 작은 |
+| 음식·음료 | 중식 | 딤섬 찜기 | `dimsum_steamer` | 작은 |
+| 음식·음료 | 일식 | 초밥 접시 | `sushi_plate` | 작은 |
+| 음식·음료 | 양식 | 파스타 접시 | `pasta_plate` | 작은 |
+| 음식·음료 | 아시안 | 쌀국수·커리 그릇 | `pho_bowl` | 작은 |
+| 음식·음료 | 편의점/간식 | 삼각김밥과 컵라면 | `cvs_meal_set` | 작은 |
+| 음식·음료 | 편의점/간식 | 과자 더미 | `snack_pile` | 작은 |
+| 스포츠 | 골프 | 골프백 | `golf_bag` | 큰 |
+| 스포츠 | 썰매 | 눈썰매 | `snow_sled` | 작은 |
+| 스포츠 | 피겨스케이팅 | 피겨 스케이트 | `figure_skates` | 작은 |
+| 스포츠 | 스케이트보드/인라인 | 인라인 스케이트 | `inline_skates` | 작은 |
+| 스포츠 | 수영 | 수경과 수모 | `swim_goggles_cap` | 작은 |
+| 문화생활 | 미술관 | 전시 도록과 티켓 | `exhibition_catalog` | 대체 소품 |
+| 문화생활 | OTT/정주행 | 리모컨과 쿠션 | `remote_cushion` | 작은 |
+| 문화생활 | 코미디 | 뿅망치와 웃음 쿠션 | `squeaky_hammer` | 작은 |
+| 문화생활 | 코인노래방 | 탬버린과 노래방 마이크 | `karaoke_tambourine` | 작은 |
+| 문화생활 | 쇼핑 | 쇼핑백 더미 | `shopping_bags` | 작은 |
+| 문화생활 | 집콕/휴식 | 수면 안대와 쿠션 | `sleep_mask_cushion` | 작은 |
+| 게임 | FPS | 게이밍 헤드셋과 마우스 | `gaming_headset` | 작은 |
+| 게임 | 모바일게임 | 게임 중인 폰 | `mobile_game` | 작은 |
+| 게임 | 닌텐도 | 휴대용 게임기 | `handheld_console` | 작은 |
+| 게임 | 인형뽑기 | 미니 인형뽑기 기계 | `claw_machine` | 큰 |
+| 게임 | 다트 | 다트판 | `dartboard_wall` | 벽 |
+| 게임 | 카드게임 | 카드 덱과 칩 | `card_deck_chips` | 작은 |
+| 음악·댄스 | 피아노 | 피아노 오르골 | `piano_music_box` | 대체 소품 |
+| 음악·댄스 | 국악 | 장구 | `janggu` | 작은 |
+| 아웃도어 | 당일치기 | 기차표와 미니 가방 | `day_trip_set` | 작은 |
+| 아웃도어 | 피크닉 | 피크닉 바구니 | `picnic_basket` | 작은 |
+| 아웃도어 | 산책 | 에코백과 텀블러 | `eco_bag_tumbler` | 작은 |
+| 외국어·자기계발 | 독일어 | 독일어 책과 국기 | `flag_book_de` | 작은 |
+| 외국어·자기계발 | 프랑스어 | 프랑스어 책과 국기 | `flag_book_fr` | 작은 |
+| 외국어·자기계발 | 러시아어 | 러시아어 책과 국기 | `flag_book_ru` | 작은 |
+| 외국어·자기계발 | 베트남어 | 베트남어 책과 국기 | `flag_book_vi` | 작은 |
+| 외국어·자기계발 | 코딩/개발 | 러버덕 | `rubber_duck` | 작은 |
+| 외국어·자기계발 | 코딩/개발 | 코드 띄운 모니터 | `code_monitor` | 작은 |
+| 외국어·자기계발 | 자격증 | 문제집과 타이머 | `study_timer_set` | 작은 |
+| 외국어·자기계발 | 명상 | 싱잉볼과 방석 | `singing_bowl` | 작은 |
+| 책·글 | 인문 | 책 받침대 | `bookends` | 대체 소품 |
+| 책·글 | 토론 | 찬성·반대 팻말 | `debate_signs` | 작은 |
+| 사진·영상 | DSLR | 카메라 렌즈 세트 | `camera_lenses` | 대체 소품 |
+| 사진·영상 | 토이카메라 | 토이카메라 | `toy_camera` | 작은 |
+| 사진·영상 | 아카이빙 | 사진 상자와 앨범 | `photo_album_box` | 작은 |
+| 사진·영상 | 유튜브/스트리밍 | 링라이트 | `ring_light` | 큰 |
+| 사진·영상 | 유튜브/스트리밍 | 방송 마이크와 웹캠 | `stream_mic_cam` | 작은 |
+| 미술·수공예 | 금속공예 | 은반지와 작은 망치 | `metal_craft_set` | 작은 |
+| 미술·수공예 | 유리공예 | 유리 화병 | `glass_vase` | 작은 |
+| 미술·수공예 | 네일아트 | 네일 폴리시 세트 | `nail_polish_set` | 작은 |
+| 미술·수공예 | 종이접기 | 종이학과 색종이 | `origami_set` | 작은 |
+| 미술·수공예 | 메이크업 | 화장품 파우치와 거울 | `makeup_pouch` | 작은 |
+| 덕질·수집 | 스니커즈 | 신발 상자와 스니커즈 | `sneaker_box` | 작은 |
+| 반려동물·식물 | 기니피그 | 기니피그와 집 | `guinea_pig_house` | 큰 · 동물 짝 |
+| 반려동물·식물 | 그외동물 | 작은 이동장 | `pet_carrier` | 작은 |
+
+#### v1에서 되살린 모델 19개
+
+| 대분류 | 관심사 | 모델 | 노드 | 크기 |
+|---|---|---|---|---|
+| 스포츠 | 스케이트보드/인라인 | 스케이트보드 | `skateboard` | 작은 |
+| 문화생활 | OTT/정주행 | 팝콘 | `popcorn` | 작은 |
+| 문화생활 | 마술 | 마술 모자 | `magic_hat` | 작은 |
+| 문화생활 | 집콕/휴식 | 빈백 | `bean_bag` | 큰 |
+| 게임 | 오락실 | 아케이드 스틱 | `arcade_stick` | 대체 소품 |
+| 아웃도어 | 천체관측 | 망원경과 삼각대 | `telescope` | 큰 |
+| 아웃도어 | 천체관측 | 별자리판 | `star_chart` | 대체 소품 |
+| 아웃도어 | 탐조 | 쌍안경 | `binoculars` | 작은 |
+| 책·글 | 독서모임 | 독서등 | `reading_lamp` | 큰 |
+| 사진·영상 | 출사/인화 | 카메라 가방 | `camera_case` | 작은 |
+| 사진·영상 | 출사/인화 | 사진 게시판 | `photo_board` | 벽 |
+| 덕질·수집 | 광물/화석/표본 | 광물 결정 | `crystal_cluster` | 작은 |
+| 덕질·수집 | 광물/화석/표본 | 암모나이트 화석 | `ammonite_fossil` | 작은 |
+| 덕질·수집 | 광물/화석/표본 | 곤충 표본 액자 | `specimen_frame` | 작은 |
+| 덕질·수집 | 공룡 | 공룡 피규어 | `dino_figure` | 작은 |
+| 덕질·수집 | 철도모형 | 철도 모형 | `model_train` | 작은 |
+| 반려동물·식물 | 반려식물/식집사 | 작은 화분 | `small_pot` | 작은 |
+| 반려동물·식물 | 가드닝/분재 | 물뿌리개 | `watering_can` | 작은 |
+| 반려동물·식물 | 가드닝/분재 | 분재 | `bonsai_pot` | 작은 |
