@@ -118,8 +118,9 @@ flowchart TD
   - 자전거(18)는 묻혀 있던 위쪽 받침대가 보인다.
   - TV(20)는 윗부분이 방 쪽으로 기울었고 아래 선반도 같이 기울었다.
   - 벽 선반 · 리브와 겹치거나 가려지는 것은 없었다.
-- `git merge-tree --write-tree HEAD origin/dev`: 충돌 없음 (KAN-77 브랜치 위라 #70 커밋 포함)
-- 로컬 코드 리뷰: PR을 열 때 한다(`pr-create`)
+- #70 병합 뒤 `origin/dev`(be3e70e) 위로 옮기고 위 검사를 모두 다시 돌렸다. 결과는 같다(시험 721개, 스모크 106개 OK). `git merge-tree --write-tree HEAD origin/dev`: 충돌 없음
+- 로컬 코드 리뷰: P0 0건, P1 0건. 낙하(`stepDrops`)도 민 위치(`pos`)에 착지하고 `rotation.x`를 건드리지 않는 것, 벽 칸 4개에 `model_scale`이 없어 3D 쪽에서 잰 배율(1)과 같은 것을 확인했다.
+  - 확인 필요: 등장 pop이 크기를 잠깐 1.08배로 키울 때, 모델 원점보다 뒤에 있는 부분이 벽에 몇 mm 묻힐 수 있다. 망원경(HANDOFF_v3_2 2번)과 같은 종류이고 0.3초 안에 돌아온다
 
 ### 계획과 달라진 점
 
@@ -129,8 +130,7 @@ flowchart TD
 
 ### 남은 일
 
-- PR #70이 dev에 병합되면 이 브랜치를 `origin/dev` 위로 옮기고(rebase) PR을 연다(정한 것 4).
-- PR #70(KAN-77)도 v3.9 모델 · 자리로 바뀌었는데 `STYLE_VERSION`을 올리지 않았다. #70과 이 PR 사이에 저사양 PC가 구운 그림은 이 PR의 3에서 버려진다. #70에서도 올리면 이 PR은 4로 올린다.
+- PR #70(KAN-77)은 `STYLE_VERSION`을 올리지 않고 병합됐다(dev는 2). 이 PR의 3이 #70의 v3.9 모델 · 자리 변경도 함께 덮으므로, dev → test는 이 PR까지 들어간 뒤에 올리는 것이 좋다.
 - 벽 모델을 새로 만들거나 고치면 `measure_wall_fit_v3_9.py`를 다시 돌려 json을 바꾼다.
 
 ### 검토 순서
