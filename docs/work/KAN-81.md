@@ -144,7 +144,7 @@ flowchart LR
 | `deploy/prod/.env.example` | 운영 서버 `.env`의 이름 목록(값 없음) |
 | `deploy/prod/frontend.build.env` | 운영 프론트엔드 빌드 값(실제 모드, 목 영역 없음, 실험실 끔) |
 | `deploy/prod/backup.sh` | `mysqldump --single-transaction` → gzip → GCS 버킷. VM 서비스 계정의 토큰으로 올린다. 실패하면 0이 아닌 값으로 끝나고 Discord로 알린다. `BACKUP_DRY_RUN=1`이면 파일만 만든다 |
-| `deploy/prod/restore.sh` | 백업 파일로 DB를 되돌린다. `RESTORE_CONFIRM=<DB 이름>`이 있어야 돌고, 되돌리기 전에 지금 DB를 한 번 떠 둔다 |
+| `deploy/prod/restore.sh` | 백업 파일로 DB를 되돌린다. `RESTORE_CONFIRM=<DB 이름>`이 있어야 돌고, 되돌리기 전에 지금 DB를 한 번 떠 둔다. 백엔드를 켜기 전에 Redis를 비운다(모두 다시 로그인) |
 | `deploy/prod/it-ting-backup.service`, `.timer` | 백업을 매일 04:00(한국 시간)에 돌리는 systemd 단위 |
 | `deploy/prod/backup-lifecycle.json` | 백업 버킷의 수명 규칙(30일 지난 파일 삭제) |
 | `deploy/edge/caddy/Caddyfile.prod` | 운영 주소 블록(`/api/*`, `/images/*`, `/actuator/health`만 백엔드로), `www` → 루트 301 |
@@ -205,6 +205,16 @@ flowchart LR
 | 복구 전 떠 두기 | `before-restore-<시각>.sql.gz`가 같은 폴더에 생김 |
 | 끝은 멀쩡하지만 SQL이 깨진 파일로(DB를 비운 뒤에 실패) | "복구가 도중에 멈췄습니다"와 떠 둔 파일의 경로를 알려 주고 끝난 값 1. 떠 둔 파일로 다시 돌리니 실패 전 내용으로 돌아옴(한글 값 포함) |
 
+Codex 리뷰(PR #74, 커밋 `43d9db3`)의 P1 1건을 고쳤다: DB만 과거로 되돌리고 Redis의 로그인 세션을 남기면, 백업 뒤에 가입한 사람의 쿠키가 복구 뒤 같은 id를 받은 다른 사람의 계정에 붙는다(세션과 재설정 링크는 계정 id만 기억하고, 복구하면 `AUTO_INCREMENT`도 되돌아간다). `restore.sh`가 백엔드를 켜기 전에 Redis를 비우게 했다. 라벨을 붙인 임시 MySQL · Redis 컨테이너로 확인했다.
+
+| 확인 | 결과 |
+|---|---|
+| 지적한 상황 재현: 백업 뒤 넣은 줄(id 2)이 복구로 사라진 뒤 새 줄을 넣음 | 새 줄이 id 2를 다시 받는다(지적이 맞다) |
+| 세션 · 재설정 키 2개를 넣고 복구 | 복구 뒤 Redis 키 0개, 백엔드 켜짐 |
+| Redis를 멈춘 채 복구(DB를 넣은 뒤 비우기에서 실패) | 끝난 값 1, 백엔드는 꺼진 채로 둠, "손으로 켜지 않습니다" 안내. Redis를 켜고 다시 돌리면 끝까지 감 |
+| MySQL을 멈춘 채 복구(DB를 건드리기 전에 실패) | 끝난 값 1, 백엔드를 스스로 다시 켬 |
+| Redis 컨테이너가 없을 때 | 백엔드를 멈추기 전에 거절 |
+
 테스트 서버가 그대로인지. 같은 방식으로 테스트 묶음을 로컬에 띄웠다.
 
 | 확인 | 결과 |
@@ -224,6 +234,7 @@ flowchart LR
 
 ### 계획과 달라진 점
 
+- `restore.sh`는 복구할 때 Redis를 통째로 비운다(Codex P1). 모든 사용자가 다시 로그인하고, 비밀번호 재설정 링크와 가입 중이던 인증도 처음부터 다시 해야 한다. 세션만 골라 지우지 않은 것은 Redis에 계정 id로 묶인 값이 여럿(세션, 재설정 링크, Google 확인, 닉네임 잡아 두기)이라 하나라도 빠뜨리면 같은 문제가 남기 때문이다.
 - `deploy/prod/restore.sh`를 더했다. 계획은 복구 절차를 문서에만 적는 것이었다. DB를 비우고 다시 넣는 명령은 따옴표가 겹쳐 손으로 치다 틀리기 쉽고, 돌려 본 적 없는 복구 절차는 필요한 날에 믿을 수 없어 스크립트로 만들어 로컬에서 돌려 봤다. 지금 DB를 지우는 스크립트라 `RESTORE_CONFIRM`에 DB 이름을 적어야만 돌고, 지우기 전에 지금 DB를 떠 둔다.
 - VM에 전용 서비스 계정 `it-ting-prod-vm`을 붙이는 것으로 문서에 적었다. 계획은 "VM의 서비스 계정 권한으로 올린다"까지였다. 기본 서비스 계정은 프로젝트 전체에 넓은 권한을 가질 수 있어, 백업 버킷에 파일을 새로 만들 수만 있는 계정을 따로 만든다. 서버가 뚫려도 이미 올라간 백업을 읽거나 지울 수 없다. 그래서 복구할 때 백업 파일은 사람의 계정으로 내려받는다.
 - `deploy/server-env.sh`(함수 둘)와 `deploy/prod/backup-lifecycle.json`, `scripts/ci/check-deploy-scripts.sh`를 더했다. "만들 것" 표에는 없던 파일이다. 서버 고르기가 `deploy.sh`와 `set-env.sh` 두 곳에 필요해 한 파일로 뺐고, 그 동작을 CI에서 확인하게 했다.
