@@ -1,0 +1,24 @@
+# 운영 서버의 HTTPS 프록시. 주소는 환경 변수로 받는다(deploy/prod/.env의 PROD_HOST).
+# 인증서는 Let's Encrypt로 자동 발급 · 갱신된다. DNS A 레코드(@와 www)가 먼저 이 서버를 가리켜야 한다.
+# 테스트 서버의 설정은 같은 폴더의 Caddyfile이다.
+
+# 운영 서버: 화면과 API를 주소 하나로 준다.
+{$PROD_HOST} {
+	# API · 올린 사진 · 헬스체크는 백엔드로 바로 넘긴다. 실시간 소식(SSE)이 Next를 거치지 않는다.
+	# Swagger(/swagger-ui*, /v3/api-docs*)는 넘기지 않는다. 운영 프로필에서 꺼져 있고, 주소도 프론트엔드의 404로 간다.
+	@backend path /api/* /images/* /actuator/health
+	handle @backend {
+		reverse_proxy prod-backend:8080
+	}
+
+	# 나머지는 프론트엔드. 응답 압축은 여기서 한다(Next의 압축은 꺼져 있다).
+	handle {
+		encode zstd gzip
+		reverse_proxy prod-frontend:3000
+	}
+}
+
+# www로 들어오면 같은 경로의 운영 주소로 넘긴다. 세션 쿠키는 운영 주소 하나에만 걸린다.
+www.{$PROD_HOST} {
+	redir https://{$PROD_HOST}{uri} permanent
+}
