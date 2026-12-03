@@ -1,6 +1,6 @@
 # 테스트 서버와 목 사이트
 
-배포는 둘이다. 실제 데이터로 도는 테스트 서버(GCP)와 목 데이터로 도는 목 사이트(Vercel).
+개발하면서 쓰는 배포는 둘이다. 실제 데이터로 도는 테스트 서버(GCP)와 목 데이터로 도는 목 사이트(Vercel). 서비스를 여는 운영 서버는 [운영 서버](prod-server.md)에 있다.
 
 | | 테스트 서버 (GCP) | 목 사이트 (Vercel) |
 |---|---|---|
@@ -19,7 +19,7 @@ VM 한 대(GCP Compute Engine `e2-medium`, 서울)에 Docker Compose 묶음 둘�
 
 | 묶음 | 폴더 | 들어 있는 것 |
 |---|---|---|
-| 공용 프록시 | `deploy/edge/` | Caddy. HTTPS 인증서를 자동으로 받고, 서버에서 80 · 443만 밖으로 연다. 나중에 운영 서버도 여기에 붙인다 |
+| 프록시 | `deploy/edge/` | Caddy. HTTPS 인증서를 자동으로 받고, 서버에서 80 · 443만 밖으로 연다. 설정 파일은 `caddy/Caddyfile`(운영 서버는 자기 VM에서 `Caddyfile.prod`로 띄운다) |
 | 테스트 서버 | `deploy/test/` | 프론트엔드(Next.js), 백엔드(Spring Boot, 프로필 `test`), MySQL 8.4, Redis 7.4, Mailpit. 포트를 밖으로 열지 않는다 |
 
 요청이 가는 길:
@@ -40,7 +40,7 @@ VM 한 대(GCP Compute Engine `e2-medium`, 서울)에 Docker Compose 묶음 둘�
 | 파일 | 내용 |
 |---|---|
 | `backend/Dockerfile`, `frontend/Dockerfile` | 이미지 둘. 올라가는 곳은 `ghcr.io/it-ting-team/it-ting-backend`, `…/it-ting-frontend` |
-| `deploy/edge/compose.yaml`, `deploy/edge/caddy/Caddyfile` | 공용 프록시 |
+| `deploy/edge/compose.yaml`, `deploy/edge/caddy/Caddyfile` | 프록시 |
 | `deploy/test/compose.yaml` | 테스트 서버 |
 | `deploy/test/.env.example` | 서버의 `.env`에 넣을 이름 목록(값 없음) |
 | `deploy/test/frontend.build.env` | 테스트 서버용 프론트엔드 빌드 값(비밀값 아님) |
@@ -48,8 +48,11 @@ VM 한 대(GCP Compute Engine `e2-medium`, 서울)에 Docker Compose 묶음 둘�
 | `deploy/deploy.sh` | 서버에서 이미지를 받아 다시 띄우는 스크립트 |
 | `deploy/setup-server.sh` | 새 서버를 처음 준비하는 스크립트(Docker, 배포 사용자, 배포 폴더, `.env`) |
 | `deploy/set-env.sh` | 서버의 `.env`에 값을 넣는 스크립트. 값을 화면에 찍지 않는다 |
+| `deploy/server-env.sh` | 위 스크립트들이 이 서버가 테스트 서버인지 운영 서버인지 정할 때 쓰는 함수 |
 
-서버에는 `deploy/` 폴더가 `/opt/it-ting/`으로 복사된다. 서버에만 있는 파일은 `/opt/it-ting/test/.env` 하나다.
+스크립트 넷은 운영 서버와 함께 쓴다. 어느 서버인지는 `.env`가 있는 폴더(`test/` 또는 `prod/`)로 안다.
+
+서버에는 `deploy/` 폴더가 `/opt/it-ting/`으로 복사된다(`mock/`, `prod/`는 빼고). 서버에만 있는 파일은 `/opt/it-ting/test/.env` 하나다.
 
 ### 지킬 것
 
@@ -182,10 +185,10 @@ ssh-keygen -t ed25519 -C deploy -f "$HOME/.ssh/it-ting-deploy" -N ""
 
 ```bash
 gcloud compute scp --recurse deploy "$HOME/.ssh/it-ting-deploy.pub" it-ting-test:. --project=it-ting-server --zone=asia-northeast3-a --strict-host-key-checking=no --quiet
-gcloud compute ssh it-ting-test --project=it-ting-server --zone=asia-northeast3-a --strict-host-key-checking=no --quiet --command="sudo bash deploy/setup-server.sh it-ting-deploy.pub test.<도메인> mail-test.<도메인>"
+gcloud compute ssh it-ting-test --project=it-ting-server --zone=asia-northeast3-a --strict-host-key-checking=no --quiet --command="sudo bash deploy/setup-server.sh test it-ting-deploy.pub test.<도메인> mail-test.<도메인>"
 ```
 
-`deploy/setup-server.sh`가 하는 일:
+`deploy/setup-server.sh test`가 하는 일:
 
 1. Docker를 깐다(없을 때만).
 2. 배포 전용 사용자 `deploy`를 만들어 `docker` 그룹에 넣고 위 공개 키를 등록한다.
@@ -288,7 +291,7 @@ Vercel 계정과 토큰이 걸린 일이라 사람이 한다. 로그인과 토�
 
 ## 비용
 
-- VM `e2-medium`과 디스크 50GB, 고정 IP로 한 달 약 6만 원 안팎이다(어림한 값. 디스크는 2026-11-25에 50GB로 만들었다). 만들기 전에 GCP 가격 계산기로 다시 확인한다.
+- VM `e2-medium`과 디스크 50GB, 고정 IP로 한 달 약 6만 원 안팎이다(어림한 값. 디스크는 2026-11-25에 50GB로 만들었다). 만들기 전에 GCP 가격 계산기로 다시 확인한다. 운영 서버의 비용은 [운영 서버](prod-server.md#비용)에 있다.
 - 지금 쓴 금액은 GCP 콘솔 → 결제 → 보고서에서 프로젝트 `it-ting-server`로 걸러 본다.
 - 한동안 쓰지 않을 때는 VM을 멈춘다. 멈춘 동안에는 디스크와 고정 IP 값만 나온다.
 
