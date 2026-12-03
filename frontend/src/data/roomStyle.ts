@@ -138,9 +138,11 @@ export const themeOf = (id: string | undefined) => ALL_THEMES.find((t) => t.id =
 /** 이 대분류의 땅굴 색 묶음 */
 export const categoryTheme = (cat: string | null | undefined) => (cat ? CATEGORY_THEMES[cat] : undefined)
 /**
- * 꾸미기 값의 판(版). 테마 색처럼 코드에 있는 값을 바꾸면 올림 → 저사양 PC 의 구운 방 그림 캐시(sharpBake · IndexedDB) 키가 바뀌어 옛 그림이 안 남음
+ * 꾸미기 값의 판(版). 테마 색처럼 코드에 있는 값이나 관심사 가구를 놓는 자리 · 각도를 바꾸면 올림
+ * → 저사양 PC 의 구운 방 그림 캐시(sharpBake · IndexedDB) 키가 바뀌어 옛 그림이 안 남음.
+ * 3: 벽 모델을 돔 벽에 붙임 (KAN-79)
  */
-export const STYLE_VERSION = 2
+export const STYLE_VERSION = 3
 
 /** 칠하기 견본 색 (점토 느낌에 맞춘 24색) */
 export const SWATCHES = [

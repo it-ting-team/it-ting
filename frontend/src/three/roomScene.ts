@@ -27,6 +27,7 @@ import { interestCatOf, subOf } from '../data/interests'
 import { createStyler, type Styler } from './roomStyle'
 import { STYLE_VERSION, type RoomStyle } from '../data/roomStyle'
 import { createRoomFx, type RoomFx } from './interestFx/roomFx'
+import { pushBack, wallFitOf } from './wallFit'
 
 /*
  * 땅굴 방 장면 — 3D 핸드오프 v2 (design/digul_3d_handoff_v2, docs/room_spec.md) + v3 (design/digul_3d_handoff_v3)
@@ -628,10 +629,14 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
       const ry = THREE.MathUtils.degToRad(slot.ry_deg)
       // 선반 소품: 카탈로그 shelf_offset_forward_m 만큼 칸의 앞쪽(슬롯 +Z = 방 쪽)으로 (HANDOFF_v3_2 3번)
       const fwd = slot.kind === 'shelf' ? row.shelf_offset_forward_m ?? 0 : 0
-      const pos: [number, number, number] = [slot.pos_three[0] + Math.sin(ry) * fwd, slot.pos_three[1], slot.pos_three[2] + Math.cos(ry) * fwd]
-      g.position.set(...pos)
-      g.rotation.order = 'YXZ'; g.rotation.y = ry
       const src = it.built ? srcRoot?.getObjectByName(row.node) : null
+      // 벽 칸 모델: 칸 · 모델 쌍마다 잰 만큼 돔 벽 쪽으로 밀고 벽 기울기만큼 눕힘 (KAN-79, wallFit.ts). 블록은 그대로
+      const fit = slot.mount === 'wall_hung' && src ? wallFitOf(slot.name, row.node) : null
+      const at: [number, number, number] = [slot.pos_three[0] + Math.sin(ry) * fwd, slot.pos_three[1], slot.pos_three[2] + Math.cos(ry) * fwd]
+      const pos = fit ? pushBack(at, ry, fit.back) : at
+      g.position.set(...pos)
+      // 등장(pop) · 낙하는 rotation.y 와 크기만 바꾸므로 눕힌 각(rotation.x)은 그대로 남음
+      g.rotation.order = 'YXZ'; g.rotation.y = ry; g.rotation.x = fit?.tilt ?? 0
       const size = fillSlot(g, it, src ?? null)
       // 벽에 걸린 것·선반·원탁 위 소품은 발자리 없음 (원탁 위는 원탁 발자리가 막음)
       const hung = slot.mount === 'wall_hung' || slot.kind === 'shelf' || slot.kind === 'table_top' || slot.kind === 'table_center'

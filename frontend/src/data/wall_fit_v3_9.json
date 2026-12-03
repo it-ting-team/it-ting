@@ -1,0 +1,113 @@
+{
+ "note": "벽 칸 x 벽 모델 맞춤 (KAN-79). 모델을 칸 원점에서 로컬 X 로 tilt_deg(양수 = 윗부분이 방 쪽) 돌리고, 칸 뒤쪽(로컬 -Z)으로 back_m 민다. 만든 스크립트: scripts/measure_wall_fit_v3_9.py. now_* = 지금 벽을 바라보는 면과 벽의 거리(띠별 최소의 최소 · 최대), gap_* = 고친 뒤",
+ "slots": {
+  "furniture_slot_04": {
+   "tilt_deg": 13.5,
+   "models": {
+    "dartboard_wall": {
+     "back_m": 0.083,
+     "now_min_m": -0.01,
+     "now_max_m": 0.089,
+     "gap_min_m": 0.0004,
+     "gap_max_m": 0.012,
+     "points": 25060
+    },
+    "photo_board": {
+     "back_m": 0.102,
+     "now_min_m": 0.033,
+     "now_max_m": 0.114,
+     "gap_min_m": 0.0002,
+     "gap_max_m": 0.037,
+     "points": 7155
+    }
+   }
+  },
+  "furniture_slot_18": {
+   "tilt_deg": 13.7,
+   "models": {
+    "bike_rack_wall": {
+     "back_m": -0.024,
+     "now_min_m": -0.126,
+     "now_max_m": 0.184,
+     "gap_min_m": 0.0005,
+     "gap_max_m": 0.304,
+     "points": 95625
+    },
+    "dartboard_wall": {
+     "back_m": 0.054,
+     "now_min_m": -0.041,
+     "now_max_m": 0.06,
+     "gap_min_m": 0.0007,
+     "gap_max_m": 0.011,
+     "points": 25060
+    },
+    "fan_poster": {
+     "back_m": 0.078,
+     "now_min_m": -0.037,
+     "now_max_m": 0.081,
+     "gap_min_m": 0.0009,
+     "gap_max_m": 0.007,
+     "points": 23732
+    },
+    "photo_board": {
+     "back_m": 0.073,
+     "now_min_m": 0.005,
+     "now_max_m": 0.083,
+     "gap_min_m": 0.0005,
+     "gap_max_m": 0.034,
+     "points": 7155
+    }
+   }
+  },
+  "furniture_slot_20": {
+   "tilt_deg": 13.6,
+   "models": {
+    "dartboard_wall": {
+     "back_m": 0.293,
+     "now_min_m": 0.191,
+     "now_max_m": 0.292,
+     "gap_min_m": 0.0004,
+     "gap_max_m": 0.004,
+     "points": 25060
+    },
+    "fan_poster": {
+     "back_m": 0.318,
+     "now_min_m": 0.203,
+     "now_max_m": 0.317,
+     "gap_min_m": 0.0001,
+     "gap_max_m": 0.003,
+     "points": 23732
+    },
+    "photo_board": {
+     "back_m": 0.307,
+     "now_min_m": 0.242,
+     "now_max_m": 0.316,
+     "gap_min_m": 0.0006,
+     "gap_max_m": 0.033,
+     "points": 7155
+    },
+    "tv": {
+     "back_m": 0.121,
+     "now_min_m": 0.001,
+     "now_max_m": 0.18,
+     "gap_min_m": 0.0009,
+     "gap_max_m": 0.122,
+     "points": 13665
+    }
+   }
+  },
+  "furniture_slot_24": {
+   "tilt_deg": 13.2,
+   "models": {
+    "fan_poster": {
+     "back_m": 0.129,
+     "now_min_m": 0.019,
+     "now_max_m": 0.129,
+     "gap_min_m": 0.0002,
+     "gap_max_m": 0.004,
+     "points": 23732
+    }
+   }
+  }
+ }
+}
