@@ -13,7 +13,7 @@ public record InterestCategoryListResponse(
 	public record InterestCategoryResponse(
 			@Schema(description = "대분류의 id", example = "1") Long id,
 			@Schema(description = "대분류 이름", example = "음식·음료") String name,
-			@Schema(description = "그 대분류의 세부 관심사 목록. id 순") List<InterestResponse> interests) {
+			@Schema(description = "그 대분류의 세부 관심사 목록. 보여 주는 순서(명세 00 공통 5의 표 순서)이고 id 순이 아니다") List<InterestResponse> interests) {
 	}
 
 	public record InterestResponse(
