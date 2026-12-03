@@ -28,6 +28,10 @@ public class Interest extends BaseTimeEntity {
 	@Column(nullable = false, length = 30)
 	private String name;
 
+	/** 대분류 안에서 보여 주는 순서. 1부터이고 명세 00 공통 5의 표 순서와 같다. id 순서와는 다르다. */
+	@Column(name = "display_order", nullable = false)
+	private short displayOrder;
+
 	/** 지운 시각. 비어 있으면 지우지 않은 관심사다. */
 	@Column(name = "deleted_at")
 	private Instant deletedAt;
@@ -45,6 +49,10 @@ public class Interest extends BaseTimeEntity {
 
 	public String getName() {
 		return name;
+	}
+
+	public short getDisplayOrder() {
+		return displayOrder;
 	}
 
 	public Instant getDeletedAt() {
