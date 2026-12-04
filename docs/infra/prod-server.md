@@ -9,7 +9,7 @@
 | 다시 배포되는 때 | `test` → `main` PR을 병합할 때 | `dev` → `test` PR을 병합할 때 |
 | 워크플로 | `.github/workflows/deploy-prod.yml` | `.github/workflows/deploy-test.yml` |
 | 스프링 프로필 | `prod` (Swagger와 헬스체크 상세가 닫혀 있다) | `test` |
-| 메일 | 실제로 보낸다 | Mailpit이 받아 둔다 |
+| 메일 | Gmail SMTP로 실제로 보낸다 | Mailpit이 받아 둔다 |
 | DB 백업 | 매일 04:00에 GCS 버킷으로, 30일 보관 | 없음 |
 | 내 PC의 프론트엔드에서 부르기 | 안 된다(허용 출처가 운영 주소 하나) | 된다 |
 
@@ -33,6 +33,7 @@ VM 한 대(GCP Compute Engine `e2-medium`, 서울, 프로젝트 `it-ting-server`
 - 화면과 API가 같은 주소라 CORS 설정 없이 세션 쿠키가 실린다.
 - Swagger(`/swagger-ui.html`, `/v3/api-docs`)는 열리지 않는다. 운영 프로필에서 꺼져 있고 프록시도 백엔드로 넘기지 않는다. API 문서는 테스트 서버에서 본다.
 - 올린 사진은 백엔드가 서버의 볼륨(`images-data`)에 두고 `https://<PROD_HOST>/images/...`로 준다. 외부 저장소로 옮기기 전까지 VM 디스크의 스냅샷 일정이 지킨다.
+- 인증 코드 메일과 비밀번호 재설정 메일은 Gmail SMTP로 실제로 보낸다. 계정, 한도, 실패했을 때 보는 법은 아래 [메일 서비스](#메일-서비스).
 - 컨테이너 로그는 컨테이너마다 20MB 파일 5개까지만 남는다.
 - 컨테이너마다 메모리 상한이 있다(`deploy/prod/compose.yaml`의 `mem_limit`). 합은 약 3.3GB다.
 
@@ -147,6 +148,86 @@ DB 마이그레이션은 백엔드가 뜰 때 Flyway가 적용한다. 되돌릴 
 
 VM 자체를 잃었을 때: 디스크 스냅샷으로 새 디스크를 만들어 VM을 다시 세우는 것이 가장 빠르다(GCP 콘솔 → Compute Engine → 스냅샷 → 그 스냅샷으로 인스턴스 만들기, 고정 IP `it-ting-prod-ip`와 서비스 계정 `it-ting-prod-vm`, 태그 `it-ting-web`을 붙인다). 스냅샷이 없으면 아래 "처음 한 번"을 다시 하고 위 순서로 DB를 복구한다. 이때 사진은 되살리지 못한다.
 
+### 메일 서비스
+
+인증 코드 메일(가입)과 비밀번호 재설정 메일을 Gmail SMTP로 보낸다. 백엔드는 SMTP만 쓰므로 메일 서비스를 바꿔도 코드는 그대로다.
+
+| | 값 |
+|---|---|
+| 메일 서버 | `smtp.gmail.com`, 포트 `587`. STARTTLS로 암호화하고 계정으로 로그인한다. 암호화가 안 되면 보내지 않고 실패한다(`application-prod.yml`) |
+| 계정 | 서비스 전용 Gmail 계정. 로그인은 그 계정의 앱 비밀번호로 한다 |
+| 보내는 사람 | 받은 편지함에 `디굴디굴 <그 Gmail 주소>`로 보인다. 이름은 `application.yml`의 `itting.mail.from-name`이다 |
+| 한도 | 하루 500통(24시간 기준, 개인 Gmail 계정). 가입 1명에 1통, 비밀번호 재설정 요청 1번에 1통이다. Google로 가입하면 메일을 보내지 않는다 |
+| 기다리는 시간 | 연결 5초, 응답 10초. 넘기면 보내지 못한 것으로 본다(`application.yml`) |
+
+- 한도를 넘으면 Gmail이 그 계정의 발송을 최대 24시간 막는다. 그동안 인증 코드는 `503 VERIFICATION_SEND_FAILED`가 나고(화면에 "잠시 뒤 다시 시도"), 재설정 메일은 가지 않는다. Google 가입과 로그인은 그대로 된다.
+- 보내는 주소는 Gmail 계정의 주소다. `ITTING_MAIL_FROM`에 다른 주소를 적어도 Gmail이 계정 주소로 바꿔 보낸다. `no-reply@diguldigul.site`로 보내려면 아래 "메일 서비스를 바꿀 때"를 따른다.
+- 헬스체크(`/actuator/health`)는 메일 서버를 보지 않는다. 컨테이너 헬스체크가 10초마다 부르는데, 볼 때마다 Gmail에 로그인하게 되고 Gmail이 잠깐 멈추면 배포가 실패하기 때문이다. 그래서 메일 값이 틀려도 배포는 성공한다. 값을 넣거나 바꾼 뒤에는 아래 "보내 보기"로 확인한다.
+
+지킬 것:
+
+- MUST: 개인 계정이 아니라 서비스 전용 Gmail 계정을 새로 만들어 쓴다. 서버에 그 계정으로 메일을 보낼 수 있는 값이 놓이고, 한도를 넘으면 계정의 발송이 막힌다.
+- MUST NOT: 앱 비밀번호를 저장소, 채팅, 문서에 적지 않는다. 서버의 `.env`에만 둔다. 새어 나갔으면 Google 계정의 앱 비밀번호 화면에서 지우고 새로 만든다.
+- MUST: 그 계정에 들어갈 수 있는 사람을 줄인다. Gmail은 보낸 메일을 보낸편지함에 남기므로 가입하려는 사람의 이메일 주소와 재설정 링크가 쌓인다. 계정에는 2단계 인증을 켠다(앱 비밀번호를 만들려면 어차피 켜야 한다).
+
+#### 계정 만들기와 값 넣기
+
+1. 서비스용 Google 계정을 새로 만든다.
+2. 그 계정에서 2단계 인증을 켠다: Google 계정 → 보안 → 2단계 인증.
+3. 앱 비밀번호를 만든다: https://myaccount.google.com/apppasswords 에서 이름(예: `it-ting-prod`)을 적고 만든다. 16자가 한 번만 보인다. 공백은 빼고 쓴다.
+4. 값을 서버의 `.env`에 넣는다. 내 PC의 파일(저장소 밖)에 세 줄을 적어 두고 보낸다. `SPRING_MAIL_HOST`와 `SPRING_MAIL_PORT`는 `setup-server.sh`가 이미 `smtp.gmail.com`, `587`로 채웠다.
+
+   ```bash
+   grep -E '^(SPRING_MAIL_(USERNAME|PASSWORD)|ITTING_MAIL_FROM)=' <운영 값을 적어 둔 파일> | ssh -i ~/.ssh/it-ting-prod-deploy deploy@<도메인> "bash /opt/it-ting/set-env.sh"
+   ```
+
+   | 이름 | 값 |
+   |---|---|
+   | `SPRING_MAIL_USERNAME` | 그 Gmail 주소 전체 |
+   | `SPRING_MAIL_PASSWORD` | 앱 비밀번호 16자(공백 없이). 계정의 로그인 비밀번호가 아니다 |
+   | `ITTING_MAIL_FROM` | `SPRING_MAIL_USERNAME`과 같은 주소 |
+
+5. 이미 배포된 서버라면 반영한다: `ssh -i ~/.ssh/it-ting-prod-deploy deploy@<도메인> "bash /opt/it-ting/deploy.sh"`. 첫 배포 전이면 첫 배포 때 반영된다.
+
+#### 보내 보기
+
+값을 넣거나 바꾼 뒤, 그리고 배포한 뒤에 한 번 한다.
+
+1. 화면에서 가입을 시작해 내 이메일로 인증 코드를 요청한다(`https://<PROD_HOST>/signup`). 명령으로 할 때는 아래처럼 부른다. 가입하지 않은 이메일이어야 한다.
+
+   ```bash
+   curl -s -X POST "https://<PROD_HOST>/api/v1/email-verifications" -H "Content-Type: application/json" -d '{"email":"<내 이메일>"}'
+   ```
+
+2. `201`이 오고 메일이 받은 편지함에 온다. 스팸함에 있으면 "스팸 아님"으로 옮긴다.
+3. `503 VERIFICATION_SEND_FAILED`면 서버에서 백엔드 로그를 본다.
+
+   ```bash
+   docker compose -f /opt/it-ting/prod/compose.yaml logs --tail 500 backend | grep "메일을 보내지"
+   ```
+
+로그 한 줄은 `메일을 보내지 못했습니다: <예외> (원인 <원인>, SMTP 응답 코드 <숫자>)` 모양이다. 받는 사람 주소와 메일 서버가 준 문장은 남기지 않는다.
+
+| 로그 | 뜻 | 할 일 |
+|---|---|---|
+| `MailAuthenticationException`, 응답 코드 `535` | 로그인 실패 | `SPRING_MAIL_USERNAME`이 Gmail 주소 전체인지, `SPRING_MAIL_PASSWORD`가 앱 비밀번호인지 본다. 계정의 비밀번호를 바꾸거나 2단계 인증을 끄면 앱 비밀번호가 사라진다. 새로 만들어 넣는다 |
+| 응답 코드 `550` (또는 `4xx`) | Gmail이 거절함. 하루 한도를 넘었을 때가 대부분이다 | 24시간 안에 풀린다. 자주 넘으면 메일 서비스를 바꾼다 |
+| 원인 `ConnectException`, `UnknownHostException` | 메일 서버에 닿지 못함 | `SPRING_MAIL_HOST` · `SPRING_MAIL_PORT`를 본다. GCP는 밖으로 나가는 25번 포트를 막는다. 587을 쓴다 |
+| 원인 `SocketTimeoutException` | 메일 서버가 제때 답하지 않음 | 잠시 뒤 다시 해 본다. 계속되면 Google Workspace 상태 페이지를 본다 |
+| 원인 `MessagingException`, 응답 코드 `없음` | 메일 서버가 STARTTLS를 받지 않음 | 포트가 587인지 본다. 465(처음부터 SSL)는 지금 설정으로 붙지 않는다 |
+| 원인 `SSLHandshakeException` | 인증서를 믿을 수 없음 | `SPRING_MAIL_HOST`가 맞는 주소인지 본다 |
+
+#### 메일 서비스를 바꿀 때
+
+하루 500통이 모자라거나 `no-reply@diguldigul.site`처럼 우리 도메인의 주소로 보내고 싶을 때 바꾼다. 후보와 요금은 [KAN-87 작업 기록](../work/KAN-87.md)의 "메일 서비스 후보"에 있다(Resend, Amazon SES, Brevo).
+
+1. 새 서비스에 가입하고 발신 도메인(`diguldigul.site`)을 등록한다.
+2. 서비스가 알려 주는 DNS 기록(SPF, DKIM)을 도메인을 산 곳(가비아)의 DNS에 넣는다. DMARC 기록이 없으면 `_dmarc` 이름의 TXT 기록 `v=DMARC1; p=none`으로 시작한다. 이 기록이 없으면 Gmail과 네이버가 스팸으로 보내거나 받지 않는다.
+3. 서버 `.env`의 `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`(587), `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, `ITTING_MAIL_FROM`을 새 값으로 바꾸고 `deploy.sh`로 반영한다. `SPRING_MAIL_HOST`와 `SPRING_MAIL_PORT`는 `set-env.sh`로도 바꿀 수 있다.
+4. "보내 보기"로 확인한다.
+
+코드와 이미지는 바꾸지 않는다. 포트 587과 STARTTLS, 계정 로그인을 받는 서비스면 된다.
+
 ### 프론트엔드 빌드 값을 바꿀 때
 
 `deploy/prod/frontend.build.env`를 고쳐 PR로 올린다. 값은 이미지를 만들 때 박힌다. 서버에서 바꿀 수 없고 다시 배포해야 한다. 이름의 뜻은 `frontend/.env.example`에 있다.
@@ -224,21 +305,21 @@ gcloud compute ssh it-ting-prod --project=it-ting-server --zone=asia-northeast3-
 스크립트가 끝에 "아직 빈 값"을 보여 준다. 값은 비밀값이라 채팅이나 문서에 붙여 넣지 않는다. 넣는 방법은 테스트 서버와 같다([테스트 서버 문서의 4](test-server.md#4-서버의-env에-남은-값-넣기)). 내 PC의 파일에 같은 이름으로 적어 둔 값을 보내거나, 서버에 들어가 `sudo -u deploy nano /opt/it-ting/prod/.env`로 직접 고친다.
 
 ```bash
-grep -E '^(SPRING_MAIL_(HOST|PORT|USERNAME|PASSWORD)|ITTING_MAIL_FROM)=' <운영 값을 적어 둔 파일> | ssh -i ~/.ssh/it-ting-prod-deploy deploy@<도메인> "bash /opt/it-ting/set-env.sh"
+grep -E '^(MATTERMOST_WEBHOOK_URLS_15|MATTERMOST_WEBHOOK_URLS_16)=' <운영 값을 적어 둔 파일> | ssh -i ~/.ssh/it-ting-prod-deploy deploy@<도메인> "bash /opt/it-ting/set-env.sh"
 ```
 
 | 이름 | 넣을 값 |
 |---|---|
 | `PROD_HOST`, `BACKUP_BUCKET` | 스크립트가 채웠다 |
 | `MYSQL_ROOT_PASSWORD`, `MYSQL_PASSWORD` | 스크립트가 무작위로 만들었다 |
-| `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `ITTING_MAIL_FROM` | **필수.** 메일 서비스의 SMTP 값과 보내는 주소. 비면 배포가 "`.env`에 …가 필요합니다"로 멈춘다 |
-| `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | 메일 서비스의 SMTP 계정 |
+| `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT` | 스크립트가 `smtp.gmail.com`, `587`로 채웠다 |
+| `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, `ITTING_MAIL_FROM` | **필수.** 서비스용 Gmail 주소, 그 계정의 앱 비밀번호, 보내는 주소(같은 Gmail 주소). 비면 배포가 "`.env`에 …가 필요합니다"로 멈춘다. 계정을 만드는 순서는 [메일 서비스](#계정-만들기와-값-넣기) |
 | `MATTERMOST_WEBHOOK_URLS_15`, `_16` | 그 기수 Mattermost 서버의 웹후크. 비우면 그 기수는 SSAFY 인증이 `503`이라 가입을 끝낼 수 없다 |
 | `ITTING_PUSH_*` | 선택. 운영용으로 새로 만든다: `backend/`에서 `./gradlew -q vapidKeys`. 비우면 푸시만 보내지 않는다 |
 | `ITTING_GOOGLE_*` | 선택. Google Cloud 콘솔의 "승인된 리디렉션 URI"에 `https://<PROD_HOST>/api/v1/oauth/google/callback`을 더한다. 동의 화면의 게시 상태가 "테스트"면 등록한 계정만 로그인된다. 열 때 "프로덕션"으로 바꾼다 |
 | `BACKUP_ALERT_WEBHOOK_URL` | 선택. 백업 실패를 받을 Discord 웹후크. 배포 채널의 웹후크를 넣어도 된다 |
 
-메일 서비스의 암호화 · 인증 설정(`spring.mail.properties.*`)은 메일 서비스를 정하는 작업에서 `deploy/prod/compose.yaml`에 더한다.
+메일의 암호화 · 로그인 설정은 `application-prod.yml`에 있다(포트 587, STARTTLS 필수). 값만 넣으면 된다.
 
 ### 5. GitHub 시크릿과 변수
 
@@ -263,10 +344,10 @@ PowerShell에서는 `<`를 쓸 수 없다. `Get-Content -Raw ~/.ssh/it-ting-prod
 
 ### 6. 첫 배포
 
-1. 서버의 `.env`에 필수 값(메일)이 들어 있는지 본다. 없으면 배포가 멈춘다.
+1. 서버의 `.env`에 필수 값(메일 계정 셋)이 들어 있는지 본다. 없으면 배포가 멈춘다.
 2. `test` → `main` PR을 만들어 병합한다. `deploy-prod`가 돈다. `main`에는 지금 `README.md`만 있어 첫 PR에 지금까지의 모든 변경이 들어간다.
 3. 끝나면 확인한다.
-   - `https://<PROD_HOST>/`가 열리고 가입 · 로그인이 된다. 인증 메일이 실제로 온다.
+   - `https://<PROD_HOST>/`가 열리고 가입 · 로그인이 된다. 인증 메일이 실제로 온다. 메일 값이 틀려도 배포는 성공하므로 꼭 한 번 보내 본다([보내 보기](#보내-보기)).
    - `https://www.<PROD_HOST>/`가 `https://<PROD_HOST>/`로 넘어간다.
    - `https://<PROD_HOST>/swagger-ui.html`이 열리지 않는다.
    - 서버에서 `sudo systemctl start it-ting-backup`을 한 번 돌려 버킷에 파일이 생기는지 본다: `gcloud storage ls gs://<버킷 이름>/mysql/`
