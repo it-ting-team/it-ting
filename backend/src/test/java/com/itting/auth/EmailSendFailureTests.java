@@ -1,5 +1,6 @@
 package com.itting.auth;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -7,9 +8,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.itting.support.SignupSteps;
 import com.itting.support.TestcontainersConfiguration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -25,6 +29,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import({ TestcontainersConfiguration.class, EmailSendFailureTests.UnreachableMailServer.class })
+@ExtendWith(OutputCaptureExtension.class)
 class EmailSendFailureTests {
 
 	@TestConfiguration(proxyBeanMethods = false)
@@ -46,7 +51,8 @@ class EmailSendFailureTests {
 	MockMvc mockMvc;
 
 	@Test
-	void 메일을_보내지_못하면_503_VERIFICATION_SEND_FAILED이고_재전송_간격을_세지_않는다() throws Exception {
+	void 메일을_보내지_못하면_503_VERIFICATION_SEND_FAILED이고_재전송_간격을_세지_않는다(CapturedOutput output)
+			throws Exception {
 		String email = SignupSteps.newEmail();
 
 		for (int i = 0; i < 2; i++) {
@@ -56,6 +62,10 @@ class EmailSendFailureTests {
 					.andExpect(status().isServiceUnavailable())
 					.andExpect(jsonPath("$.error.code").value("VERIFICATION_SEND_FAILED"));
 		}
+
+		// 로그에는 실패의 종류만 남는다. 받는 사람 주소는 남기지 않는다.
+		assertThat(output).contains("메일을 보내지 못했습니다: MailSendException (원인 ConnectException, SMTP 응답 코드 없음)")
+				.doesNotContain(email);
 	}
 
 }
