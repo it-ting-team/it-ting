@@ -44,11 +44,12 @@ services:
       ITTING_FRONTEND_URL: https://${PROD_HOST:?.env에 PROD_HOST가 필요합니다}
       # 운영 주소 하나만 받는다. 내 PC의 프론트엔드에서 운영 서버를 부르지 않는다.
       ITTING_CORS_ALLOWED_ORIGINS: https://${PROD_HOST}
-      # 메일은 실제로 보낸다. 값이 없으면 서버가 뜨지 않는다. 인증 · 암호화 설정은 메일 서비스를 정할 때 더한다.
+      # 메일은 실제로 보낸다(docs/infra/prod-server.md의 "메일 서비스"). 값이 없으면 배포가 여기서 멈춘다.
+      # 계정으로 로그인하고 STARTTLS로 암호화해 보낸다(application-prod.yml). 포트는 비우면 587이다.
       SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:?.env에 SPRING_MAIL_HOST가 필요합니다}
-      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:?.env에 SPRING_MAIL_PORT가 필요합니다}
-      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
-      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
+      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:?.env에 SPRING_MAIL_USERNAME이 필요합니다}
+      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:?.env에 SPRING_MAIL_PASSWORD가 필요합니다}
       ITTING_MAIL_FROM: ${ITTING_MAIL_FROM:?.env에 ITTING_MAIL_FROM이 필요합니다}
       # 올린 사진. 폴더는 아래 볼륨(images-data)이고, 주소는 https://<PROD_HOST>/images/... 다(프록시가 백엔드로 넘긴다).
       ITTING_IMAGES_STORAGE_DIR: /var/lib/itting/images

@@ -143,8 +143,9 @@ jobs:
           MAILPIT_UI_AUTH: "ci:ci"
           PROD_HOST: example.com
           SPRING_MAIL_HOST: smtp.example.com
-          SPRING_MAIL_PORT: "587"
-          ITTING_MAIL_FROM: no-reply@example.com
+          SPRING_MAIL_USERNAME: ci@example.com
+          SPRING_MAIL_PASSWORD: ci
+          ITTING_MAIL_FROM: ci@example.com
         run: |
           docker compose -f deploy/test/compose.yaml config --quiet
           docker compose -f deploy/prod/compose.yaml config --quiet

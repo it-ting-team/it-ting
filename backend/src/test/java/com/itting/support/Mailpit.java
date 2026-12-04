@@ -12,8 +12,13 @@ import org.springframework.web.client.RestClient;
  */
 public class Mailpit {
 
-	/** 받은 메일 한 통. */
-	public record Message(String subject, String text) {
+	/**
+	 * 받은 메일 한 통.
+	 *
+	 * @param fromName 보내는 사람의 이름. 주소만 있으면 빈 문자열
+	 * @param fromAddress 보내는 사람의 주소
+	 */
+	public record Message(String subject, String text, String fromName, String fromAddress) {
 
 		private static final Pattern CODE = Pattern.compile("[0-9]{6}");
 
@@ -74,7 +79,9 @@ public class Mailpit {
 		}
 		String id = (String) messages.getFirst().get("ID");
 		Map<String, Object> message = restClient.get().uri("/api/v1/message/{id}", id).retrieve().body(Map.class);
-		return new Message((String) message.get("Subject"), (String) message.get("Text"));
+		Map<String, Object> from = (Map<String, Object>) message.get("From");
+		return new Message((String) message.get("Subject"), (String) message.get("Text"), (String) from.get("Name"),
+				(String) from.get("Address"));
 	}
 
 	@SuppressWarnings("unchecked")

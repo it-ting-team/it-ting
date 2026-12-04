@@ -4,7 +4,8 @@
 # Redis: SPRING_DATA_REDIS_HOST, SPRING_DATA_REDIS_PORT, SPRING_DATA_REDIS_PASSWORD
 # 프론트엔드 출처(CORS): ITTING_CORS_ALLOWED_ORIGINS
 # 프론트엔드 주소(재설정 링크 등, 없으면 서버가 뜨지 않는다): ITTING_FRONTEND_URL
-# 메일(없으면 서버가 뜨지 않는다): SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME, SPRING_MAIL_PASSWORD, ITTING_MAIL_FROM
+# 메일(실제로 보낸다. 없으면 서버가 뜨지 않는다. docs/infra/prod-server.md의 "메일 서비스"):
+#   SPRING_MAIL_HOST, SPRING_MAIL_PORT(비우면 587), SPRING_MAIL_USERNAME, SPRING_MAIL_PASSWORD, ITTING_MAIL_FROM
 # Mattermost 웹후크(기수별, 쉼표로 여러 개): ITTING_MATTERMOST_WEBHOOKS_15, ITTING_MATTERMOST_WEBHOOKS_16
 # Google OAuth 클라이언트(없으면 Google 로그인 · 연동만 실패한다): ITTING_GOOGLE_CLIENT_ID, ITTING_GOOGLE_CLIENT_SECRET, ITTING_GOOGLE_REDIRECT_URI(콜백의 전체 주소)
 # 브라우저 푸시 키(없으면 푸시만 보내지 않는다. ./gradlew vapidKeys로 만든다): ITTING_PUSH_PUBLIC_KEY, ITTING_PUSH_PRIVATE_KEY, ITTING_PUSH_SUBJECT(mailto:팀주소)
@@ -15,10 +16,30 @@ server:
   # 원래 요청의 주소와 https 여부를 알아본다. 서버 포트는 밖으로 열지 않으므로 이 헤더는 프록시만 보낼 수 있다.
   forward-headers-strategy: framework
 
+spring:
+  mail:
+    # 메일 서비스의 제출 포트. STARTTLS로 암호화한다.
+    port: 587
+    properties:
+      mail:
+        smtp:
+          # 계정으로 로그인해서 보낸다.
+          auth: true
+          starttls:
+            enable: true
+            # 메일 서버가 암호화를 받지 않으면 보내지 않고 실패한다. 계정 값과 메일이 평문으로 나가지 않게 한다.
+            required: true
+
 management:
   endpoint:
     health:
       show-details: never
+  health:
+    mail:
+      # 메일 헬스체크는 부를 때마다 메일 서버에 접속해 로그인한다. 컨테이너 헬스체크가 10초마다 부르므로 끈다.
+      # 켜 두면 메일 서비스가 잠깐 멈출 때 백엔드가 DOWN으로 보여 배포가 실패한다. 메일 값이 맞는지는
+      # 배포한 뒤 인증 메일을 한 번 보내 확인한다(docs/infra/prod-server.md의 "메일 서비스").
+      enabled: false
 
 # 운영 서버에서는 API 문서를 열지 않는다.
 springdoc:
