@@ -1,9 +1,9 @@
 # 운영 · 관리자 API
 
-관리자가 기수와 SSAFY 인증 웹후크를 관리하고, 신고를 처리하고, 사용자를 정지하고, 공지를 올리고, 관심사와 자기소개 질문을 관리한다. 명세의 다른 관리자 화면(현황, 새 학기)은 아직 쓰지 않았다.
+관리자가 기수와 SSAFY 인증 웹후크를 관리하고, 신고를 처리하고, 사용자를 정지하고, 공지를 올리고, 관심사와 자기소개 질문을 관리하고, 새 학기를 열고, 현황을 본다.
 
 - 명세: [11 운영 · 관리자](../spec/11-admin.md)
-- DB 설계: [계정 · 프로필 · 관심사 · 질문](../db/account.md)의 `generation`, `mattermost_webhook`, [커뮤니티 · 신고](../db/community.md)의 `report`, `report_action`, [계정 · 프로필 · 관심사 · 질문](../db/account.md)의 `interest`, `intro_question`
+- DB 설계: [계정 · 프로필 · 관심사 · 질문](../db/account.md)의 `generation`, `mattermost_webhook`, [커뮤니티 · 신고](../db/community.md)의 `report`, `report_action`, [계정 · 프로필 · 관심사 · 질문](../db/account.md)의 `interest`, `intro_question`, `user_visit`, [땅굴 · 방명록 · 단골 · 추천](../db/burrow.md)의 `term`
 
 ## 목록
 
@@ -29,6 +29,8 @@
 | `PUT` | `/api/v1/admin/interests/{interestId}` | 관심사의 이름을 고친다 | 관리자 | 관리자 – 관심사 2 |
 | `POST` | `/api/v1/admin/intro-questions` | 자기소개 질문을 더한다 | 관리자 | 관리자 – 기능 목록 2 |
 | `PUT` | `/api/v1/admin/intro-questions/{introQuestionId}` | 자기소개 질문을 고친다 | 관리자 | 관리자 – 기능 목록 4 |
+| `POST` | `/api/v1/admin/terms` | 다음 학기를 연다 | 관리자 | 관리자 – 새 학기 2 |
+| `GET` | `/api/v1/admin/dashboard` | 현황 숫자를 준다 | 관리자 | 관리자 – 현황 1 ~ 4 |
 
 ## 영역 규칙
 
@@ -113,6 +115,24 @@
 - 관심사 질문(`INTEREST`)은 대분류가 꼭 있고, TMI 질문(`TMI`)은 대분류가 없다.
 - 고치면 문구, 종류, 대분류가 보낸 값으로 바뀐다. 이미 그 질문에 답한 사람의 답(`user_answer`)은 그대로 두고, 그 답에는 고친 문구가 보인다.
 - 숨기기와 지우기는 없다. 관심사 질문 60%, TMI 질문 40%의 비율은 서버가 강제하지 않는다. 관리자 화면이 지금 비율을 보여 준다.
+
+### 새 학기
+
+- 학기는 연도와 반기(`half`. 1은 상반기, 2는 하반기)다. 지금 학기와 지난 학기는 사용자와 같은 [`GET /api/v1/terms`](00-common.md#get-apiv1terms)로 읽는다. 첫 번째가 지금 학기다.
+- 열 수 있는 것은 지금 학기의 **다음 학기** 하나다. 2026 하반기 다음은 2027 상반기, 그다음은 2027 하반기다.
+- 열면 그 순간부터 그 학기가 지금 학기다. 캠퍼스-층마다 새 들판이 생기고(들판은 학기와 캠퍼스-층의 짝이라 따로 만드는 것이 없다), 땅굴이 있는 사용자는 다음 요청부터 `403 NEW_TERM_INCOMPLETE`를 받아 캠퍼스 · 층을 다시 고른다([05 탐색 · 방문](05-explore-visit.md#post-apiv1meburrowmove)).
+- 땅굴이 있는 관리자도 같다. 학기를 연 뒤에는 캠퍼스 · 층을 고르기 전까지 관리자 API가 `403 NEW_TERM_INCOMPLETE`다.
+- 연 학기는 닫거나 되돌릴 수 없다. 정해 둔 날짜에 저절로 열리지 않는다.
+- 누가 열었는지는 서버 로그에만 남긴다(명세: 새 학기는 처리 기록을 따로 남기지 않는다).
+
+### 현황
+
+- 날짜는 한국 시간으로 자른다. "오늘"은 한국 시간 0시부터, "이번 주"는 월요일 0시부터다.
+- **가입자**는 탈퇴하지 않은 계정이다. 온보딩 중인 계정도 센다. 관리자 계정은 뺀다.
+- **방문자**는 그 기간에 하루라도 접속한 계정 수다. 로그인한 채로 API를 한 번이라도 부르면(정지 · 온보딩 · 새 학기 검사에 막히지 않은 요청) 그 날 접속한 것이다. 관리자 계정은 뺀다. 접속한 뒤 탈퇴한 계정은 그대로 센다.
+- 접속 기록은 KAN-100을 배포한 날부터 쌓인다. 그 전의 날은 0이다.
+- **처리 안 된 신고 대상 수**는 [`GET /api/v1/admin/report-targets?status=OPEN`](#get-apiv1adminreport-targets)의 `totalItems`와 같다.
+- **캠퍼스 · 기수별**은 가입자를 프로필의 캠퍼스 · 기수로 묶은 것이다. 사람이 없는 캠퍼스 · 기수도 0으로 준다.
 
 ## GET /api/v1/admin/generations
 
@@ -1081,6 +1101,101 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
 | `404` | `INTRO_QUESTION_NOT_FOUND` | 없는 질문 |
 | `404` | `INTEREST_CATEGORY_NOT_FOUND` | 없거나 지운 대분류 |
 
+## POST /api/v1/admin/terms
+
+지금 학기의 다음 학기를 연다. 규칙은 [새 학기](#새-학기)에 있다.
+
+- 로그인: 관리자
+- 명세: 관리자 – 새 학기 2
+
+### 요청
+
+| 이름 | 위치 | 타입 | 필수 | 설명 |
+|---|---|---|---|---|
+| `year` | 본문 | 정수 | 필수 | 열려는 학기의 연도. 2026 ~ 2100 |
+| `half` | 본문 | 정수 | 필수 | 1(상반기) 또는 2(하반기) |
+
+열려는 학기를 보내는 까닭: 두 번 누르거나 두 관리자가 함께 눌러도 한 학기만 열리게 하려는 것이다. 서버가 계산한 다음 학기와 다르면 열지 않는다.
+
+```json
+{ "year": 2027, "half": 1 }
+```
+
+### 응답 `data`
+
+상태 코드는 `201`이다. [학기 목록](00-common.md#get-apiv1terms)의 항목과 같은 모양이고 `isCurrent`는 `true`다.
+
+### 응답 예시
+
+```json
+{
+  "success": true,
+  "data": { "id": 2, "year": 2027, "half": 1, "isCurrent": true },
+  "error": null
+}
+```
+
+### 에러
+
+| 상태 | `code` | 언제 |
+|---|---|---|
+| `400` | `INVALID_INPUT` | `year`, `half`가 없거나 범위 밖 |
+| `409` | `TERM_NOT_NEXT` | 지금 학기의 다음 학기가 아님. 같은 학기가 이미 열렸을 때(두 번 누름, 다른 관리자가 먼저 엶)도 이 코드다 |
+## GET /api/v1/admin/dashboard
+
+현황 숫자를 준다. 세는 법은 [현황](#현황)에 있다.
+
+- 로그인: 관리자
+- 명세: 관리자 – 현황 1 ~ 4
+
+### 요청
+
+없음.
+
+### 응답 `data`
+
+| 이름 | 타입 | 설명 |
+|---|---|---|
+| `totalUsers` | 정수 | 가입자 수 |
+| `newUsersToday` | 정수 | 오늘 가입한 수 |
+| `visitorsToday` | 정수 | 오늘 접속한 계정 수 |
+| `visitorsThisWeek` | 정수 | 이번 주 월요일부터 오늘까지 하루라도 접속한 계정 수 |
+| `openReportTargets` | 정수 | 아직 처리하지 않은 신고 대상의 수 |
+| `campuses` | 배열 | 캠퍼스별 가입자. 캠퍼스 순서대로 |
+| `campuses[].campusId` | 정수 | 캠퍼스 id |
+| `campuses[].name` | 문자열 | 캠퍼스 이름 |
+| `campuses[].userCount` | 정수 | 그 캠퍼스의 가입자 수 |
+| `generations` | 배열 | 기수별 가입자. 기수가 큰 것부터 |
+| `generations[].generation` | 정수 | 기수 |
+| `generations[].userCount` | 정수 | 그 기수의 가입자 수 |
+
+### 응답 예시
+
+```json
+{
+  "success": true,
+  "data": {
+    "totalUsers": 128,
+    "newUsersToday": 3,
+    "visitorsToday": 41,
+    "visitorsThisWeek": 97,
+    "openReportTargets": 2,
+    "campuses": [
+      { "campusId": 1, "name": "서울", "userCount": 60 },
+      { "campusId": 2, "name": "대전", "userCount": 21 }
+    ],
+    "generations": [
+      { "generation": 16, "userCount": 58 },
+      { "generation": 15, "userCount": 70 }
+    ]
+  },
+  "error": null
+}
+```
+
+### 에러
+
+공통 에러(`401`, `403`)만 있다.
 ## 명세에 없어 이 문서에서 정한 것
 
 - **관리자가 아닌 계정**(KAN-95): 명세는 관리자 화면이 "역할이 없는 계정에는 없는 주소처럼 보인다"고 했다. API는 공통 규칙대로 `403`과 `FORBIDDEN`으로 답하고, 없는 주소처럼 보이게 하는 것은 프론트엔드가 `GET /api/v1/me`의 `role`로 한다.
@@ -1113,7 +1228,12 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
 - **질문 문구의 길이**(KAN-99): 100자까지.
 - **질문의 종류 바꾸기**(KAN-99): 고칠 때 종류와 대분류도 바꿀 수 있다. 이미 답한 사람의 답은 그대로 둔다.
 
+- **다음 학기**(KAN-100): 지금 학기의 다음 반기 하나만 열 수 있고, 여는 시각은 요청한 때다. 요청에 열려는 학기를 보내게 해 두 번 열리지 않게 했다(`409 TERM_NOT_NEXT`).
+- **접속 기록**(KAN-100): 접속한 날을 `user_visit`에 하루 한 줄 남긴다. 현황의 방문자 수에만 쓴다. 모니터링 지표(DAU · MAU)의 수집은 따로 다룬다([모니터링 지표](../infra/monitoring-metrics.md)).
+- **가입자 · 방문자에서 빼는 계정**(KAN-100): 관리자 계정. 가입자에서는 탈퇴한 계정도 뺀다.
+- **이번 주**(KAN-100): 월요일부터 오늘까지(한국 시간).
+- **탈퇴 사유**(KAN-100): 명세대로 화면과 API를 두지 않는다. 개발자가 DB(`user_withdrawal`)에서 본다.
+
 ## 구현 단계로 넘기는 것
 
-- 명세의 다른 관리자 화면(현황, 새 학기)의 API
 - 누가 언제 웹후크를 등록 · 삭제했는지를 DB에 남기는 것(지금은 서버 로그에만 남긴다)

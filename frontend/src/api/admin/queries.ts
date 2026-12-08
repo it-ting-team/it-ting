@@ -11,7 +11,7 @@ import { onboardingApi } from '../onboarding/api'
 import { onboardingKeys } from '../onboarding/queries'
 import { adminApi } from './api'
 import type { ReportTargetType } from '../community/types'
-import type { AdminUserDto, InterestCreateRequest, IntroQuestionSaveRequest, NoticeSaveRequest, ReportActionRequest, ReportTargetStatus, SuspensionCreateRequest, WebhookCreateRequest } from './types'
+import type { AdminUserDto, InterestCreateRequest, IntroQuestionSaveRequest, NoticeSaveRequest, ReportActionRequest, ReportTargetStatus, SuspensionCreateRequest, TermOpenRequest, WebhookCreateRequest } from './types'
 
 export const adminKeys = {
   all: ['admin'] as const,
@@ -165,3 +165,23 @@ export function useSaveIntroQuestion() {
   })
 }
 
+/* ----- 새 학기 · 현황 ----- */
+/** 지금 학기의 다음 반기 (2026 하반기 → 2027 상반기 → 2027 하반기) */
+export function nextTermOf(t: { year: number; half: 1 | 2 }): TermOpenRequest {
+  return t.half === 1 ? { year: t.year, half: 2 } : { year: t.year + 1, half: 1 }
+}
+/** 현황. 열 때마다 새로 읽는다 */
+export function useAdminDashboard() {
+  return useQuery({ queryKey: [...adminKeys.all, 'dashboard'] as const, queryFn: ({ signal }) => adminApi.dashboard(signal), staleTime: 0 })
+}
+/**
+ * 새 학기 열기. 성공하든 409(다른 관리자가 먼저 엶)든 학기가 바뀌었을 수 있어 모든 조회를 다시 읽는다:
+ * 학기 목록, 내 다음 단계(GET /me 의 새 학기 고르기), 들판
+ */
+export function useOpenTerm() {
+  const qc = useQueryClient()
+  return useSessionMutation({
+    mutationFn: (req: TermOpenRequest) => adminApi.openTerm(req),
+    onSettled: () => qc.invalidateQueries(),
+  })
+}

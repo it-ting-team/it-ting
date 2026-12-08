@@ -1,6 +1,5 @@
 /**
- * 11 운영 · 관리자 — 기수 · SSAFY 인증 웹후크(KAN-95), 신고 처리(KAN-96), 사용자 조치(KAN-97), 공지(KAN-98), 관심사 · 자기소개 질문(KAN-99)을 명세 11-admin.md 대로 만들었다 (ENDPOINTS).
- * 나머지(탈퇴 사유 …)는 아직 서버 API 가 없어 옛 초안 그대로 둔다.
+ * 11 운영 · 관리자 — 실제 서버 호출. 명세 11-admin.md 의 API 전부다 (ENDPOINTS): 기수 · SSAFY 인증 웹후크(KAN-95), 신고 처리(KAN-96), 사용자 조치(KAN-97), 공지(KAN-98), 관심사 · 자기소개 질문(KAN-99), 새 학기 · 현황(KAN-100).
  */
 import { http, seg } from '../client'
 import type { PageDto } from '../common/types'
@@ -8,9 +7,10 @@ import type { NoticeDetailDto } from '../settings/types'
 import type { IntroQuestionDto } from '../onboarding/types'
 import type { ItemsDto } from '../common/types'
 import type { ReportTargetType } from '../community/types'
+import type { TermDto } from '../explore/types'
 import type {
   AdminGenerationDto, AdminInterestDto, AdminReportTargetDetailDto, AdminReportTargetDto, AdminUserDto, InterestCreateRequest, IntroQuestionSaveRequest, MattermostWebhookDto, NoticeSaveRequest, ReportActionRequest,
-  ReportTargetStatus, SuspensionCreateRequest, WebhookCreateRequest, WithdrawReasonStatDto,
+  ReportTargetStatus, SuspensionCreateRequest, WebhookCreateRequest, AdminDashboardDto, TermOpenRequest,
 } from './types'
 
 export const ENDPOINTS: readonly string[] = [
@@ -34,10 +34,16 @@ export const ENDPOINTS: readonly string[] = [
   'PUT /api/v1/admin/interests/{interestId}',
   'POST /api/v1/admin/intro-questions',
   'PUT /api/v1/admin/intro-questions/{introQuestionId}',
+  'POST /api/v1/admin/terms',
+  'GET /api/v1/admin/dashboard',
 ]
 
 export const real = {
-  withdrawStats: (signal?: AbortSignal) => http.get<WithdrawReasonStatDto[]>('/admin/withdraw-reasons', undefined, signal),
+  /* ----- 새 학기 · 현황 (명세 11) ----- */
+  /** POST /admin/terms — 지금 학기의 다음 학기를 연다. 다음 학기가 아니거나 이미 열렸으면 409 TERM_NOT_NEXT */
+  openTerm: (req: TermOpenRequest) => http.post<TermDto>('/admin/terms', req),
+  /** GET /admin/dashboard — 가입자 · 방문자 · 처리 안 된 신고 대상 수 · 캠퍼스 · 기수별 가입자 */
+  dashboard: (signal?: AbortSignal) => http.get<AdminDashboardDto>('/admin/dashboard', undefined, signal),
 
   /* ----- 기수 · SSAFY 인증 웹후크 (명세 11) ----- */
   /** GET /admin/generations — 기수(큰 것부터)와 기수마다의 웹후크(등록한 순서) */

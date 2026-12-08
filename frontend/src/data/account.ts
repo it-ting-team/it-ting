@@ -59,7 +59,7 @@ export function createAccount(a: { method: SignupMethod; password?: string; goog
     : { signup: 'email', googleEmail: null, password: a.password ?? MOCK_PASSWORD })
 }
 
-/** 탈퇴 사유 (F10 회원 탈퇴 · 선택). 관리자 "탈퇴 사유 확인"에서 모아 봄 */
+/** 탈퇴 사유 (F10 회원 탈퇴 · 선택). 화면은 없고 개발자가 DB에서 본다 (명세 11) */
 /** 여섯 가지 (팀 명세 10 설정 회원 탈퇴 2, 11-20). "기타"를 골라도 글 적는 칸은 없음 */
 export const LEAVE_REASONS = ['자주 쓰지 않아요', 'SSAFY 과정이 끝났어요', '맞는 사람이나 모임을 찾지 못했어요', '쓰기 불편해요', '불쾌한 일을 겪었어요', '기타'] as const
 export const leaveLog = createStore<{ reasons: { reason: string; at: string }[] }>({

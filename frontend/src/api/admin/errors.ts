@@ -21,6 +21,7 @@ export const ADMIN_ERRORS: ErrorTable = {
   INTEREST_NAME_DUPLICATED: '이미 있는 관심사 이름이에요.',
   INTEREST_CODE_DUPLICATED: '이미 관심사에 붙은 가구예요. 화면을 새로 고쳐 주세요.',
   INTRO_QUESTION_NOT_FOUND: '없는 질문이에요. 화면을 새로 고쳐 주세요.',
+  TERM_NOT_NEXT: '이미 열린 학기예요. 다른 관리자가 먼저 열었을 수 있어요. 화면을 새로 고쳐 주세요.',
   NOTICE_NOT_FOUND: '없거나 이미 지운 공지예요. 화면을 새로 고쳐 주세요.',
   VERIFICATION_SEND_FAILED: '보내지 못했어요. 웹후크가 지워졌거나, 내가 가입한 기수의 웹후크가 아닐 수 있어요.',
 }

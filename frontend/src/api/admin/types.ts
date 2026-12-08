@@ -1,17 +1,10 @@
 /**
- * 11 운영 · 관리자 DTO. 명세: docs/backend/team-spec/api/(없음 — 11 은 명세 보류)
- *
- * 아래는 옛 초안(docs/backend/api-draft.md, 2026-11-16)의 모양을 그대로 옮긴 것이다 (공통 계층 작업 때 동작을 바꾸지 않으려고).
- * (보류. 지금은 아무도 고치지 않음) 작업자가 명세 모양(숫자 id = Id, 시각 = UtcInstant, 사람 = UserDisplayDto …)으로 바꾼다. 공통 타입은 '../common'
+ * 11 운영 · 관리자 DTO. 명세: docs/api/11-admin.md. 명세 모양 그대로다 (숫자 id = Id, 시각 = UtcInstant, 사람 = UserDisplayDto). 공통 타입은 '../common'
  */
 import type { Id, UserDisplayDto, UtcInstant } from '../common/types'
 import type { ReportReason, ReportTargetType } from '../community/types'
 
-/** 초안의 id (문자열). 명세는 숫자 Id (2026-11-22 공통의 옛 초안 타입 common/legacy.ts 를 지우며 관리자 영역으로 옮김) */
-export type LegacyId = string
-export interface WithdrawReasonStatDto { reason: string; count: number }
-
-/* ===== 기수 · SSAFY 인증 웹후크 (명세 11-admin.md, KAN-95). 위의 초안과 달리 명세 모양 그대로다 ===== */
+/* ===== 기수 · SSAFY 인증 웹후크 (명세 11-admin.md, KAN-95) ===== */
 /** 웹후크 하나. 주소 전체는 서버가 다시 주지 않는다 (끝 4글자만) */
 export interface MattermostWebhookDto { id: number; memo: string; urlTail: string; createdAt: string }
 /** GET /admin/generations 의 items[] · POST /admin/generations 의 data */
@@ -100,3 +93,19 @@ export interface InterestCreateRequest { interestCategoryId: number; code: strin
 /** POST /admin/intro-questions · PUT /admin/intro-questions/{introQuestionId} 요청. 관심사 질문이면 대분류가 꼭 있고 TMI 면 null. content 1 ~ 100자 */
 export interface IntroQuestionSaveRequest { type: 'INTEREST' | 'TMI'; interestCategoryId: number | null; content: string }
 
+/* ===== 새 학기 · 현황 (명세 11-admin.md, KAN-100) ===== */
+/** POST /admin/terms 요청. 열려는 학기 = 지금 학기의 다음 반기 */
+export interface TermOpenRequest { year: number; half: 1 | 2 }
+export interface DashboardCampusDto { campusId: Id; name: string; userCount: number }
+export interface DashboardGenerationDto { generation: number; userCount: number }
+/** GET /admin/dashboard. 가입자 · 방문자에서 관리자 계정은 빠진다. 날짜는 한국 시간 */
+export interface AdminDashboardDto {
+  totalUsers: number
+  newUsersToday: number
+  visitorsToday: number
+  /** 이번 주 월요일부터 오늘까지 */
+  visitorsThisWeek: number
+  openReportTargets: number
+  campuses: DashboardCampusDto[]
+  generations: DashboardGenerationDto[]
+}

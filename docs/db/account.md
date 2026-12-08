@@ -168,6 +168,22 @@ SSAFY 인증이 완료되면 기수와 캠퍼스·층을 저장한다. `profile_
 
 정지 기간은 늘 7일이다(`ends_at` = `starts_at` + 7일). 수동 해제 시 `lifted_at`, `lifted_by`, `lift_reason`(200자까지)을 함께 채운다. 기간 만료 여부는 `ends_at`에서 판단한다. 관리자를 알 수 없는 기존 정지 기록을 이관하는 경우의 예외는 [커뮤니티 · 신고](community.md)의 조치 이력 설계를 따른다.
 
+### `user_visit`
+
+접속한 날을 남긴다. 로그인한 계정이 그 날(한국 시간) 처음 API를 부를 때 한 줄이 생긴다. 관리자 현황의 "오늘 · 이번 주 방문자"를 세는 데 쓴다([관리자 API](../api/11-admin.md#현황), KAN-100).
+
+| 컬럼 이름 | 타입 | 외래키·기본키 | NULL 허용 여부·UNIQUE 여부·도메인 범위 | 설명 |
+| --- | --- | --- | --- | --- |
+| `id` | `BIGINT` | PK | `NOT NULL`, PK로 유일 | 자동 증가 |
+| `user_id` | `BIGINT` | FK → `user.id`(`ON DELETE CASCADE`) | `NOT NULL`, `(user_id, visited_on)` UNIQUE | 접속한 계정 |
+| `visited_on` | `DATE` | — | `NOT NULL`, `(user_id, visited_on)` UNIQUE | 접속한 날. 한국 시간의 날짜다 |
+| `created_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 그 날 처음 접속한 시각 |
+
+- 한 계정에 하루 한 줄이다. 몇 번 접속했는지, 무엇을 봤는지는 남기지 않는다.
+- 요청마다 DB를 쓰지 않게 Redis에 "오늘 적음" 표시를 둔다(`itting:visit:<날짜>:<계정 id>`, 25시간). 표시가 사라져도 UNIQUE가 한 줄로 지킨다.
+- 날짜로 세므로 `visited_on`에 인덱스를 둔다. 탈퇴해도 지우지 않는다(계정 id와 날짜뿐이다). 계정에 딸린 기록이라 `user` 줄을 지우면 함께 지워지게 했다. 서비스는 `user` 줄을 지우지 않으므로(탈퇴는 상태만 바꾼다) 테스트의 정리에서만 일어난다.
+- 엔티티를 두지 않고 SQL로 넣고 센다.
+
 ### `interest_category`
 
 관심사 대분류 목록이다. [00 공통](../spec/00-common.md) 5의 대분류 12개(세부 관심사 199개는 `interest`)를 운영자가 관리한다.
