@@ -51,9 +51,12 @@ services:
       SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:?.env에 SPRING_MAIL_USERNAME이 필요합니다}
       SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:?.env에 SPRING_MAIL_PASSWORD가 필요합니다}
       ITTING_MAIL_FROM: ${ITTING_MAIL_FROM:?.env에 ITTING_MAIL_FROM이 필요합니다}
-      # 올린 사진. 폴더는 아래 볼륨(images-data)이고, 주소는 https://<PROD_HOST>/images/... 다(프록시가 백엔드로 넘긴다).
+      # 올린 사진. .env의 IMAGE_BUCKET이 있으면 그 Cloud Storage 버킷에, 비면 아래 볼륨(images-data)에 둔다.
+      # 주소는 어느 쪽이든 https://<PROD_HOST>/images/... 다(프록시가 백엔드로 넘긴다). 버킷은 VM의 서비스 계정으로 쓴다
+      # (docs/infra/prod-server.md의 "올린 사진").
       ITTING_IMAGES_STORAGE_DIR: /var/lib/itting/images
       ITTING_IMAGES_PUBLIC_BASE_URL: https://${PROD_HOST}
+      ITTING_IMAGES_GCS_BUCKET: ${IMAGE_BUCKET:-}
       # 아래는 비워 두어도 서버가 뜬다. 비우면 그 기능만 실패한다.
       ITTING_PUSH_PUBLIC_KEY: ${ITTING_PUSH_PUBLIC_KEY:-}
       ITTING_PUSH_PRIVATE_KEY: ${ITTING_PUSH_PRIVATE_KEY:-}

@@ -31,7 +31,7 @@ VM 한 대(GCP Compute Engine `e2-medium`, 서울)에 Docker Compose 묶음 둘�
 | `https://<TEST_MAIL_HOST>/` | Mailpit(서버가 보낸 메일을 받아 둔 화면). 아이디와 비밀번호를 묻는다 |
 
 - 화면과 API가 같은 주소라 CORS 설정 없이 세션 쿠키가 실린다.
-- 올린 사진은 백엔드가 서버의 볼륨(`images-data`)에 두고 `https://<TEST_HOST>/images/...`로 준다. 컨테이너를 다시 띄워도 남는다.
+- 올린 사진은 백엔드가 서버의 볼륨(`images-data`)에 두고 `https://<TEST_HOST>/images/...`로 준다. 컨테이너를 다시 띄워도 남는다. 테스트 서버는 버킷을 쓰지 않는다(운영 서버만 쓴다. [운영 서버 문서의 올린 사진](prod-server.md#올린-사진)).
 - 메일은 실제로 보내지 않는다. 인증 메일과 재설정 메일은 Mailpit 화면에서 본다.
 - Swagger는 `https://<TEST_HOST>/swagger-ui.html`에서 연다.
 

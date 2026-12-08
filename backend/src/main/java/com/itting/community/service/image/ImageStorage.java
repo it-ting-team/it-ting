@@ -1,8 +1,9 @@
 package com.itting.community.service.image;
 
 /**
- * 사진 파일을 두는 저장소. 지금은 서버 디스크({@link LocalDiskImageStorage})이고, 외부 저장소(GCS 등)로 바꿀 때는 이
- * 구현만 더한다. API와 DB({@code uploaded_image.image_url})는 그대로다(KAN-53 B).
+ * 사진 파일을 두는 저장소. 서버 디스크({@link LocalDiskImageStorage})와 Cloud Storage 버킷({@link GcsImageStorage})이 있고,
+ * 버킷 이름({@code itting.images.gcs-bucket})이 있으면 버킷을 쓴다. 어느 쪽이든 사진 주소, API, DB({@code uploaded_image.image_url})는
+ * 같다(KAN-53 B, KAN-101).
  */
 public interface ImageStorage {
 
