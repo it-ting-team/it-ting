@@ -51,6 +51,7 @@ public class SecurityConfig {
 			PublicApi.anyMethod("/api/v1/email-verifications/check"),
 			PublicApi.anyMethod("/api/v1/ssafy-verifications"),
 			PublicApi.of(HttpMethod.POST, "/api/v1/users"),
+			PublicApi.of(HttpMethod.POST, "/api/v1/activity-events"),
 			PublicApi.of(HttpMethod.POST, "/api/v1/password-resets"),
 			PublicApi.of(HttpMethod.GET, "/api/v1/password-resets/*"),
 			PublicApi.of(HttpMethod.POST, "/api/v1/password-resets/*/complete"),

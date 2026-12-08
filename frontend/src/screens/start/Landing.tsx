@@ -173,8 +173,8 @@ export default function Landing() {
         </div>
         {sec === 3 && (
           <div className={s.ctaRow}>
-            <Link to="/signup" className={s.ctaMain}>내 땅굴 만들기 <span aria-hidden>→</span></Link>
-            <Link to="/look" className={s.ctaSub}>먼저 둘러보기</Link>
+            <Link to="/signup" className={s.ctaMain} data-track="landing.signup">내 땅굴 만들기 <span aria-hidden>→</span></Link>
+            <Link to="/look" className={s.ctaSub} data-track="landing.look">먼저 둘러보기</Link>
           </div>
         )}
 

@@ -1,5 +1,7 @@
 package com.itting.auth.service;
 
+import com.itting.activity.domain.ActivityEventName;
+import com.itting.activity.service.ActivityRecorder;
 import java.time.Clock;
 import java.time.Instant;
 
@@ -35,8 +37,12 @@ public class SignupService {
 
 	private final Clock clock;
 
+	private final ActivityRecorder activityRecorder;
+
 	public SignupService(SignupRepository signupRepository, CampusFloorRepository campusFloorRepository,
-			UserService userService, PasswordEncoder passwordEncoder, VerificationProperties properties, Clock clock) {
+			UserService userService, PasswordEncoder passwordEncoder, VerificationProperties properties, Clock clock,
+			ActivityRecorder activityRecorder) {
+		this.activityRecorder = activityRecorder;
 		this.signupRepository = signupRepository;
 		this.campusFloorRepository = campusFloorRepository;
 		this.userService = userService;
@@ -74,16 +80,23 @@ public class SignupService {
 					verified.mattermostId(), verified.generation(), campusFloorId, now);
 		};
 		signupRepository.delete(signupToken);
+		activityRecorder.record(ActivityEventName.SIGNUP_COMPLETED, userId, record.method().name());
 		return userId;
 	}
 
 	private SsafyCodeCheck verifySsafyCode(SignupRecord record, String code, Instant now) {
 		SsafyCodeCheck check = signupRepository.verifySsafyCode(record.token(), code, now, properties.maxAttempts());
 		switch (check.result()) {
-			case EXPIRED -> throw new BusinessException(AuthErrorCode.VERIFICATION_CODE_EXPIRED);
-			case MISMATCH -> throw new BusinessException(AuthErrorCode.VERIFICATION_CODE_MISMATCH);
-			case MATCH -> {
+			case EXPIRED -> {
+				activityRecorder.record(ActivityEventName.SSAFY_CODE_EXPIRED);
+				throw new BusinessException(AuthErrorCode.VERIFICATION_CODE_EXPIRED);
 			}
+			case MISMATCH -> {
+				activityRecorder.record(ActivityEventName.SSAFY_CODE_MISMATCH);
+				throw new BusinessException(AuthErrorCode.VERIFICATION_CODE_MISMATCH);
+			}
+			case MATCH -> activityRecorder.record(ActivityEventName.SSAFY_CODE_VERIFIED,
+					String.valueOf(check.generation()));
 		}
 		return check;
 	}

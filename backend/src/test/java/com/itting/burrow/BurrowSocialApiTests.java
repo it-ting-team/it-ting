@@ -87,6 +87,8 @@ class BurrowSocialApiTests {
 				.andExpect(jsonPath("$.data.isRegular").value(true));
 		mvc.perform(get("/api/v1/me/burrow").cookie(owner.session()))
 				.andExpect(jsonPath("$.data.regularCount").value(1));
+		// 등록한 때가 행동 기록에 남는다. 두 번 불러도 한 줄이고, 해제해도 지워지지 않는다.
+		assertThat(activityCount("REGULAR_ADDED", viewer, owner)).isEqualTo(1);
 		for (int attempt = 0; attempt < 2; attempt++) {
 			mvc.perform(delete(REGULAR, owner.burrowId()).cookie(viewer.session())).andExpect(status().isOk())
 					.andExpect(jsonPath("$.data.isRegular").value(false));
@@ -95,6 +97,13 @@ class BurrowSocialApiTests {
 				.andExpect(jsonPath("$.data.isRegular").value(false));
 		mvc.perform(get("/api/v1/me/burrow").cookie(owner.session()))
 				.andExpect(jsonPath("$.data.regularCount").value(0));
+		assertThat(activityCount("REGULAR_ADDED", viewer, owner)).isEqualTo(1);
+	}
+
+	private int activityCount(String name, Member actor, Member subject) {
+		return jdbc.queryForObject(
+				"SELECT COUNT(*) FROM activity_event WHERE name = ? AND user_id = ? AND subject_id = ?", Integer.class, name,
+				actor.userId(), subject.userId());
 	}
 
 	@Test
@@ -183,6 +192,10 @@ class BurrowSocialApiTests {
 		mvc.perform(get("/api/v1/me/burrow").cookie(owner.session()))
 				.andExpect(jsonPath("$.data.guestbookCount").value(1));
 		assertThat(guestbookNotifications(owner)).isEqualTo(1);
+		// 쓴 때가 행동 기록에 남는다(누가 누구에게). 내용은 남지 않는다.
+		assertThat(activityCount("GUESTBOOK_WRITTEN", writer, owner)).isEqualTo(1);
+		assertThat(jdbc.queryForObject("SELECT target FROM activity_event WHERE name = 'GUESTBOOK_WRITTEN'",
+				String.class)).isNull();
 	}
 
 	@Test

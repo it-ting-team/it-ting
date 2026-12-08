@@ -10,7 +10,7 @@ import type { ReportTargetType } from '../community/types'
 import type { TermDto } from '../explore/types'
 import type {
   AdminGenerationDto, AdminInterestDto, AdminReportTargetDetailDto, AdminReportTargetDto, AdminUserDto, InterestCreateRequest, IntroQuestionSaveRequest, MattermostWebhookDto, NoticeSaveRequest, ReportActionRequest,
-  ReportTargetStatus, SuspensionCreateRequest, WebhookCreateRequest, AdminDashboardDto, TermOpenRequest,
+  ReportTargetStatus, SuspensionCreateRequest, WebhookCreateRequest, AdminDashboardDto, TermOpenRequest, WeeklyMetricsDto,
 } from './types'
 
 export const ENDPOINTS: readonly string[] = [
@@ -36,6 +36,8 @@ export const ENDPOINTS: readonly string[] = [
   'PUT /api/v1/admin/intro-questions/{introQuestionId}',
   'POST /api/v1/admin/terms',
   'GET /api/v1/admin/dashboard',
+  'GET /api/v1/admin/weekly-metrics',
+  'POST /api/v1/admin/weekly-metrics/refresh',
 ]
 
 export const real = {
@@ -44,6 +46,10 @@ export const real = {
   openTerm: (req: TermOpenRequest) => http.post<TermDto>('/admin/terms', req),
   /** GET /admin/dashboard — 가입자 · 방문자 · 처리 안 된 신고 대상 수 · 캠퍼스 · 기수별 가입자 */
   dashboard: (signal?: AbortSignal) => http.get<AdminDashboardDto>('/admin/dashboard', undefined, signal),
+  /** GET /admin/weekly-metrics — 집계해 둔 주간 지표. 이번 주부터 weeks 주 */
+  weeklyMetrics: (weeks: number, signal?: AbortSignal) => http.get<WeeklyMetricsDto>('/admin/weekly-metrics', { weeks }, signal),
+  /** POST /admin/weekly-metrics/refresh — 최근 6주를 지금 다시 센다 */
+  refreshWeeklyMetrics: () => http.post<void>('/admin/weekly-metrics/refresh'),
 
   /* ----- 기수 · SSAFY 인증 웹후크 (명세 11) ----- */
   /** GET /admin/generations — 기수(큰 것부터)와 기수마다의 웹후크(등록한 순서) */
