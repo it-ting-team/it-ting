@@ -266,7 +266,7 @@ function MyRow({ c, tab, busy, onUnlike, onAlert, onWithdraw, onManage, onOther 
               ? <button type="button" className={`btn btn-line btn-sm ${c.alert ? s.alertOn : ''}`} aria-pressed={c.alert} disabled={busy} onClick={() => onAlert(!c.alert)}>
                   <span aria-hidden>🔔</span> {c.alert ? '빈자리 알림 받는 중' : '빈자리 알림 받기'}
                 </button>
-              : !closed && c.my === 'NONE' ? <Link to={`/meetups/${m.id}`} className="btn btn-cta btn-sm">참여 신청</Link>
+              : !closed && c.my === 'NONE' ? <Link to={`/meetups/${m.id}`} className="btn btn-cta btn-sm" data-track="meetup-list.apply">참여 신청</Link>
               : <Link to={`/meetups/${m.id}`} className="btn btn-line btn-sm">모임 상세</Link>}
           </>
         ) : tab === 'past' ? (

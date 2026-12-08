@@ -1,5 +1,5 @@
 /**
- * 완성도 검사: 백엔드 확정 명세(docs/backend/team-spec/api/*.md)의 API 제목 133개와 영역마다의 ENDPOINTS 비교
+ * 완성도 검사: 백엔드 확정 명세(docs/backend/team-spec/api/*.md)의 API 제목 136개와 영역마다의 ENDPOINTS 비교
  * (docs/backend/api-v1-foundation.md "완성도 검사").
  *
  * - 명세의 "## GET /api/v1/…" 제목 = 만들어야 할 API
