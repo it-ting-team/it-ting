@@ -16,7 +16,9 @@ public enum CommonErrorCode implements ErrorCode {
 	METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "이 주소에서 허용하지 않는 메서드입니다."),
 	UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 Content-Type입니다."),
 	TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "요청이 너무 잦습니다."),
-	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했습니다.");
+	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했습니다."),
+	/** DB 교착이나 잠금 대기로 끝내지 못했다. 잠시 뒤 다시 하면 된다. */
+	SERVER_BUSY(HttpStatus.SERVICE_UNAVAILABLE, "요청이 몰려 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
 
 	private final HttpStatus status;
 
@@ -43,7 +45,8 @@ public enum CommonErrorCode implements ErrorCode {
 	 */
 	public static CommonErrorCode fromStatus(int status) {
 		return Arrays.stream(values())
-				.filter(code -> code.status.value() == status)
+				// SERVER_BUSY는 DB 교착일 때만 쓴다. 상태 코드만 아는 503을 그것으로 답하지 않는다.
+				.filter(code -> code != SERVER_BUSY && code.status.value() == status)
 				.findFirst()
 				.orElse(status >= 400 && status < 500 ? INVALID_INPUT : INTERNAL_ERROR);
 	}
