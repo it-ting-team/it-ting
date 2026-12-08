@@ -1,5 +1,9 @@
 package com.itting.auth.controller;
 
+import com.itting.auth.domain.AuthErrorCode;
+import com.itting.auth.service.LoginAttemptLimiter;
+import com.itting.global.error.BusinessException;
+import com.itting.global.ratelimit.ClientIp;
 import com.itting.auth.dto.LoginRequest;
 import com.itting.auth.dto.LoginResponse;
 import com.itting.auth.service.LoginService;
@@ -32,17 +36,35 @@ public class SessionController {
 
 	private final SessionService sessionService;
 
-	public SessionController(LoginService loginService, SessionService sessionService) {
+	private final LoginAttemptLimiter loginAttemptLimiter;
+
+	public SessionController(LoginService loginService, SessionService sessionService,
+			LoginAttemptLimiter loginAttemptLimiter) {
+		this.loginAttemptLimiter = loginAttemptLimiter;
 		this.loginService = loginService;
 		this.sessionService = sessionService;
 	}
 
-	@Operation(summary = "로그인", description = "이메일과 비밀번호로 로그인한다. 성공하면 세션 쿠키 ITTING_SESSION을 준다.")
+	@Operation(summary = "로그인", description = "이메일과 비밀번호로 로그인한다. 성공하면 세션 쿠키 ITTING_SESSION을 준다. "
+			+ "10분 안에 같은 이메일로 10번, 같은 IP에서 50번 틀리면 429다.")
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	public ApiResult<LoginResponse> login(@Valid @RequestBody LoginRequest body, HttpServletRequest request,
 			HttpServletResponse response) {
-		LoginResult result = loginService.login(body.email(), body.password());
+		String ip = ClientIp.of(request);
+		loginAttemptLimiter.check(ip, body.email());
+		LoginResult result;
+		try {
+			result = loginService.login(body.email(), body.password());
+		}
+		catch (BusinessException e) {
+			// 비밀번호가 맞은 뒤의 실패(정지된 계정)는 세지 않는다.
+			if (e.getErrorCode() == AuthErrorCode.LOGIN_FAILED) {
+				loginAttemptLimiter.failed(ip, body.email());
+			}
+			throw e;
+		}
+		loginAttemptLimiter.succeeded(body.email());
 		sessionService.start(request, response, result.userId(), result.role());
 		return ApiResult.ok(new LoginResponse(result.userId(), result.nextStep()));
 	}
