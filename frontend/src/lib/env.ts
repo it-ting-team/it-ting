@@ -25,6 +25,12 @@ function str(v: string | undefined, fallback: string): string {
   return t ? t : fallback
 }
 
+/** 문의 메일 주소. 주소 모양이 아니면 빈 값 (빈 값이면 문의 안내를 숨김, components/Contact.tsx) */
+export function contactEmailOf(v: string | undefined): string {
+  const t = v?.trim() ?? ''
+  return /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(t) ? t : ''
+}
+
 /** 끝의 / 를 뗌 ('/api/' → '/api') */
 const trimSlash = (s: string) => (s.length > 1 ? s.replace(/\/+$/, '') : s)
 
@@ -62,4 +68,6 @@ export const ENV = {
    * 참이면 로그인이 입력과 관계없이 성공하고 비로그인으로도 모든 화면이 열림, 401 도 무시 (data/auth.ts LOGIN_FREE)
    */
   loginFree: flag(process.env.NEXT_PUBLIC_LOGIN_FREE),
+  /** 문의를 받는 메일 주소 (00 공통 22). 비어 있으면 문의 안내를 숨긴다. 누구나 보는 공개 주소다 */
+  contactEmail: contactEmailOf(process.env.NEXT_PUBLIC_CONTACT_EMAIL),
 } as const

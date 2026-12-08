@@ -112,6 +112,8 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .footer:not(template) > button { font-size: 12px; color: var(--ink-500); }
 .footer:not(template) > button:hover { text-decoration: underline; }
 .footer:not(template) > button b { font-weight: 700; }
+.footer:not(template) > .footer-contact { margin-right: 0; font-size: 12px; color: var(--ink-500); }
+.footer:not(template) > .footer-contact a { color: inherit; text-decoration: underline; }
 
 /* 움직임 줄이기: CSS 애니메이션·전환을 거의 0으로, 부드러운 스크롤 끔. JS 쪽(3D 입장 연출 등)은 lib/a11y.ts prefersReducedMotion() */
 @media (prefers-reduced-motion: reduce) {
