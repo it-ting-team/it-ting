@@ -25,3 +25,9 @@ export function mockQuestionOf(appId: string): Question | undefined {
   return { id: appId, text: edit.content, kind: edit.type === 'TMI' ? 'tmi' : 'interest', ...(edit.category ? { category: edit.category } : {}), ex: base?.ex ?? '' }
 }
 
+/** 관리자가 더한 목 관심사 (지금 이름으로). 이름이나 id 로 찾는다 */
+export function mockAddedInterest(by: { id?: number; name?: string }): MockAddedInterest | undefined {
+  const { names, added } = adminCatalogStore.get()
+  return added.map((a) => ({ ...a, name: names[a.code] ?? a.name })).find((a) => (by.id != null ? a.id === by.id : a.name === by.name))
+}
+

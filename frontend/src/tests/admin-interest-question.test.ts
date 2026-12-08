@@ -12,7 +12,8 @@ import InterestManage from '../screens/admin/InterestManage'
 import QuestionManage from '../screens/admin/QuestionManage'
 import { adminCatalogStore } from '../data/adminCatalog'
 import { onboardingApi } from '../api/onboarding/api'
-import { questionsOf } from '../api/onboarding/mockRules'
+import { interestNamesOf, questionsOf } from '../api/onboarding/mockRules'
+import { interestSeedId } from '../api/mock/seedIds'
 import { adminApi } from '../api/admin/api'
 import { toInterestCatalog } from '../api/onboarding/interestMap'
 import { subOf } from '../data/interests'
@@ -135,6 +136,20 @@ describe('목 서버의 질문 (KAN-99 리뷰)', () => {
     expect(found.map((q) => q.text)).toEqual(['새로 더한 질문', '고친 첫 질문'])
     expect(found[0].kind).toBe('tmi')
     expect(() => questionsOf([{ introQuestionId: 987654321, answer: '없는 질문' }])).toThrow()
+  })
+})
+
+describe('목 서버의 관심사 (KAN-99 리뷰 2)', () => {
+  it('관리자가 더한 관심사를 사용자 저장 검사와 관심사 태그가 찾는다', async () => {
+    const added = await adminApi.createInterest({ interestCategoryId: 1, code: 'bubble_tea', name: '버블티' })
+    const listed = (await onboardingApi.interestCategories()).items.flatMap((c) => c.interests).find((i) => i.id === added.id)
+    expect(listed).toMatchObject({ code: 'bubble_tea', name: '버블티' })
+    // 저장 검사: 처음 값의 관심사와 더한 관심사를 함께 찾는다. 없는 id 는 여전히 404
+    expect(interestNamesOf([interestSeedId('running'), added.id])).toEqual(['러닝', '버블티'])
+    expect(() => interestNamesOf([987654])).toThrow()
+    // 이름을 고친 뒤에는 고친 이름으로
+    await adminApi.renameInterest(added.id, '밀크티')
+    expect(interestNamesOf([added.id])).toEqual(['밀크티'])
   })
 })
 

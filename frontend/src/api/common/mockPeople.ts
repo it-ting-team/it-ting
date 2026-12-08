@@ -5,6 +5,7 @@
  * - 명세 모양: userDisplay(id) · interestTags(id) · moleDto(worn)
  * id 는 toDtoId 로 숫자로 바꿔 담는다 (common/ids.ts). 앱 쪽에서는 toAppId 로 원래 글자 id 가 돌아온다.
  */
+import { adminCatalogStore, mockAddedInterest } from '../../data/adminCatalog'
 import { ME_ID, USERS, categoryOf } from '../../data/mock'
 import { getMyInterests, subOf } from '../../data/interests'
 import { getMyWorn } from '../../data/moleItems'
@@ -52,9 +53,14 @@ export function interestTags(id: string, viewerId: string = ME_ID): InterestTagD
   const names = id === ME_ID ? getMyInterests(u.interests) : u.interests
   const viewer = rawPerson(viewerId)
   const mine = new Set(viewer ? (viewerId === ME_ID ? getMyInterests(viewer.interests) : viewer.interests) : [])
-  return names.map((name) => ({
+  // 관리자가 고친 이름 · 더한 관심사를 덧입힌다 (data/adminCatalog.ts). 저장된 값은 앱 이름이거나 더한 관심사의 이름이다
+  const renamed = adminCatalogStore.get().names
+  return names.map((name) => {
+    const isShared = id !== viewerId && mine.has(name)
+    const added = subOf(name) ? undefined : mockAddedInterest({ name })
+    if (added) return { id: added.id, code: added.code, name: added.name, interestCategoryId: added.categoryId, isShared }
+    const code = subOf(name)?.id ?? name
     // 관심사 · 대분류 id 는 백엔드 처음 값과 같은 번호 (api/mock/seedIds)
-    id: interestSeedId(subOf(name)?.id ?? name), code: subOf(name)?.id ?? name, name, interestCategoryId: categorySeedId(categoryOf(name)?.id ?? 'etc'),
-    isShared: id !== viewerId && mine.has(name),
-  }))
+    return { id: interestSeedId(code), code, name: renamed[code] ?? name, interestCategoryId: categorySeedId(categoryOf(name)?.id ?? 'etc'), isShared }
+  })
 }

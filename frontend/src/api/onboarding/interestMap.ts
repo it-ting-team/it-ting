@@ -46,6 +46,8 @@ export interface InterestCatalog {
    * id = 앱 대분류 코드(없으면 서버 id 글자), tags[].id = 앱 관심사 코드(없으면 서버 id 글자), tags[].count = userCount
    */
   categories: Category[]
+  /** 서버 id → 지금 이름 (옛 이름으로 들고 있던 선택을 지금 이름으로 바꾸는 데 씀) */
+  nameOfId: Map<Id, string>
   /** 관심사 이름(서버가 준 이름) → 서버 id (요청 본문 interestIds) */
   idOfCode: Map<string, Id>
   idOfName: Map<string, Id>
@@ -59,6 +61,7 @@ export interface InterestCatalog {
 export function toInterestCatalog(dto: ItemsDto<InterestCategoryDto>): InterestCatalog {
   const idOfName = new Map<string, Id>()
   const idOfCode = new Map<string, Id>()
+  const nameOfId = new Map<Id, string>()
   const categoryCodeOfId = new Map<string, string>()
   const unmapped: string[] = []
   const categories: Category[] = dto.items.map((c) => {
@@ -73,12 +76,13 @@ export function toInterestCatalog(dto: ItemsDto<InterestCategoryDto>): InterestC
       learnInterest(i.code ?? subCode, i.name)
       if (!subCode) unmapped.push(`${c.name} / ${i.name}`)
       idOfName.set(i.name, i.id)
+      nameOfId.set(i.id, i.name)
       if (subCode) idOfCode.set(subCode, i.id)
       return { id: subCode ?? `interest-${toAppId(i.id)}`, name: i.name, count: i.userCount }
     })
     return { id: code ?? `category-${appCatId}`, name: def?.name ?? c.name, emoji: def?.emoji ?? '•', tone: def?.tone ?? 'sand', tags }
   })
-  return { categories, idOfName, idOfCode, categoryCodeOfId, unmapped }
+  return { categories, idOfName, idOfCode, nameOfId, categoryCodeOfId, unmapped }
 }
 
 /**
@@ -91,10 +95,33 @@ export function toInterestCatalog(dto: ItemsDto<InterestCategoryDto>): InterestC
 export function interestIdsOf(names: string[], catalog: InterestCatalog, saved?: Readonly<Record<string, Id>>): Id[] {
   return names.map((n) => {
     const code = subOf(n)?.id
-    const id = saved?.[n] ?? catalog.idOfName.get(n) ?? (code ? catalog.idOfCode.get(code) : undefined)
+    // saved 는 자기 속성만 본다 (이름이 constructor · toString 같은 글자여도 물려받은 값을 읽지 않는다)
+    const id = (saved && Object.hasOwn(saved, n) ? saved[n] : undefined) ?? catalog.idOfName.get(n) ?? (code ? catalog.idOfCode.get(code) : undefined)
     if (id == null) throw new Error(`관심사 목록에 없는 관심사: ${n}`)
     return id
   })
+}
+
+/**
+ * 고른 관심사의 이름을 지금 목록의 이름으로 맞춘다 (같은 관심사, 순서 그대로).
+ * 화면을 연 뒤 관리자가 이름을 고쳤으면 초안은 옛 이름을, 목록은 새 이름을 들고 있다. 그대로 고르기 화면을 열면
+ * 이미 고른 관심사가 안 고른 것으로 보여 같은 관심사를 두 번 고르게 된다. 고르기 화면을 열기 전에 이 함수로 맞춘다.
+ * 목록에서 사라진 관심사는 이름과 id 를 그대로 둔다
+ */
+export function withCurrentNames(names: string[], saved: Readonly<Record<string, Id>> | undefined, catalog: InterestCatalog): { interests: string[]; savedInterestIds: Record<string, Id> } {
+  const interests: string[] = []
+  const entries: [string, Id][] = []
+  for (const n of names) {
+    const id = saved && Object.hasOwn(saved, n) ? saved[n] : undefined
+    const name = id == null ? n : catalog.nameOfId.get(id) ?? n
+    if (interests.includes(name)) continue
+    interests.push(name)
+    if (id != null) entries.push([name, id])
+  }
+  // 이름이 __proto__ 여도 자기 속성으로 담는다
+  const savedInterestIds = Object.create(null) as Record<string, Id>
+  for (const [name, id] of entries) savedInterestIds[name] = id
+  return { interests, savedInterestIds }
 }
 
 /**

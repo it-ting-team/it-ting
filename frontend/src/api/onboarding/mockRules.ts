@@ -5,7 +5,7 @@
  */
 import { MAX_PICK, subOf } from '../../data/interests'
 import type { Question } from '../../data/questions'
-import { mockQuestionOf } from '../../data/adminCatalog'
+import { mockAddedInterest, mockQuestionOf } from '../../data/adminCatalog'
 import { NICKNAME_CHARS, RULES } from '../../lib/validation'
 import { conflict, invalidInput, notFound } from '../mock/server'
 import { interestCodeOfSeed } from '../mock/seedIds'
@@ -71,8 +71,11 @@ export function throwIfInvalid(fields: FieldError[]) {
 export function interestNamesOf(ids: Id[]): string[] {
   return ids.map((id) => {
     const s = subOf(interestCodeOfSeed(id) ?? '')
-    if (!s) throw notFound('INTEREST', '관심사를 찾을 수 없습니다.')
-    return s.name_ko
+    if (s) return s.name_ko
+    // 관리자가 더한 관심사도 목록과 같은 곳에서 찾는다
+    const added = typeof id === 'number' ? mockAddedInterest({ id }) : undefined
+    if (!added) throw notFound('INTEREST', '관심사를 찾을 수 없습니다.')
+    return added.name
   })
 }
 

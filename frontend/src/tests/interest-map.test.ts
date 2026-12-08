@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { TAG_TREE } from '../data/interestTags'
-import { categoryCodeOfName, interestCodeOfName, interestIdsOf, toInterestCatalog } from '../api/onboarding/interestMap'
+import { categoryCodeOfName, interestCodeOfName, interestIdsOf, toInterestCatalog, withCurrentNames } from '../api/onboarding/interestMap'
 import { tagName } from '../api/common/mappers'
 import { subOf, toSubIds } from '../data/interests'
 import { planRoom } from '../data/roomPlan'
@@ -193,5 +193,36 @@ describe('이름이 다른 관심사로 옮겨 갔을 때 (KAN-99 리뷰)', () =
     ] })
     expect(subOf('러닝')?.id).toBe('running')
     expect(subOf('커피')?.id).toBe('coffee')
+  })
+})
+
+describe('옛 이름으로 들고 있던 선택 (KAN-99 리뷰 2)', () => {
+  const cat = toInterestCatalog({ items: [
+    { id: 1, name: '음식·음료', interests: [{ id: 2, code: 'cafe_coffee', name: '카페', userCount: 1 }, { id: 7, code: 'dessert', name: 'constructor 모임', userCount: 1 }] },
+    { id: 3, name: '스포츠', interests: [{ id: 12, code: 'running', name: '달리기', userCount: 5 }, { id: 13, code: 'marathon', name: 'toString', userCount: 0 }, { id: 14, code: 'hiking', name: 'constructor', userCount: 0 }] },
+  ] })
+  it('고르기 화면을 열기 전에 지금 이름으로 맞춰, 같은 관심사를 두 번 고르지 않게 한다', () => {
+    // 화면을 열 때 running(12)은 "러닝"이었다
+    const r = withCurrentNames(['러닝', '카페'], { 러닝: 12, 카페: 2 }, cat)
+    expect(r.interests).toEqual(['달리기', '카페'])
+    expect({ ...r.savedInterestIds }).toEqual({ 달리기: 12, 카페: 2 })
+    // 고르기 화면에서 "달리기"는 이미 고른 것으로 보이고, 저장하면 id 가 겹치지 않는다
+    expect(interestIdsOf(r.interests, cat, r.savedInterestIds)).toEqual([12, 2])
+    // 옛 이름과 새 이름이 함께 들어와 있어도 하나로 합친다
+    expect(withCurrentNames(['러닝', '달리기'], { 러닝: 12 }, cat).interests).toEqual(['달리기'])
+  })
+  it('이름이 constructor · toString 같은 글자여도 물려받은 값을 id 로 읽지 않는다', () => {
+    expect(interestIdsOf(['constructor', 'toString', '카페'], cat, { 카페: 2 })).toEqual([14, 13, 2])
+    expect(interestIdsOf(['constructor'], cat, {})).toEqual([14])
+    const r = withCurrentNames(['constructor', 'toString'], {}, cat)
+    expect(r.interests).toEqual(['constructor', 'toString'])
+    expect(Object.keys(r.savedInterestIds)).toEqual([])
+  })
+})
+
+describe('뒷정리', () => {
+  it('앱의 이름으로 되돌린다 (다른 테스트 파일과 저장소를 함께 쓰지 않지만 이 파일 안의 순서에 기대지 않게)', () => {
+    for (const c of TAG_TREE) for (const [code, name] of c.subs) tagName({ code, name })
+    expect(subOf('러닝')?.id).toBe('running')
   })
 })
