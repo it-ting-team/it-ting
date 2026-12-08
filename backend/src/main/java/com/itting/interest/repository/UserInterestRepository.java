@@ -24,7 +24,7 @@ public interface UserInterestRepository extends JpaRepository<UserInterest, User
 
 	/** 계정별 관심사 태그를 고른 순서로 읽는다. */
 	@Query("""
-			SELECT new com.itting.interest.repository.UserInterestTagRow(ui.userId, i.id, i.name, i.interestCategoryId)
+			SELECT new com.itting.interest.repository.UserInterestTagRow(ui.userId, i.id, i.code, i.name, i.interestCategoryId)
 			FROM UserInterest ui
 			JOIN Interest i ON i.id = ui.interestId
 			WHERE ui.userId IN :userIds

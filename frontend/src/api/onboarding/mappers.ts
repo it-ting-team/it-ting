@@ -7,7 +7,8 @@ import { toAppId } from '../common/ids'
 import { toPersonFromDisplay, type Person } from '../common/mappers'
 import type { ItemsDto } from '../common/types'
 import { wornOfMole } from '../common/moleCodes'
-import { appInterestName, categoryCodeOfId, type InterestCatalog } from './interestMap'
+import { categoryCodeOfId, type InterestCatalog } from './interestMap'
+import { tagName } from '../common/mappers'
 import type { IntroQuestionDto, UserProfileDto } from './types'
 
 export * from './interestMap'
@@ -41,9 +42,9 @@ export interface ProfileVM {
 }
 export function toProfile(d: UserProfileDto): ProfileVM {
   const person = toPersonFromDisplay(d.user, d.interests)
-  const interests = d.interests.map((i) => appInterestName(i.name))
+  const interests = d.interests.map(tagName)
   // 두더지 코드는 대문자(명세) → 앱 아이템 id 로 (common/moleCodes)
-  return { person: { ...person, interests, worn: wornOfMole(d.user.mole) }, interests, shared: d.interests.filter((i) => i.isShared).map((i) => appInterestName(i.name)) }
+  return { person: { ...person, interests, worn: wornOfMole(d.user.mole) }, interests, shared: d.interests.filter((i) => i.isShared).map(tagName) }
 }
 
 /* ===== 두더지 ===== */

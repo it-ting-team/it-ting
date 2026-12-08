@@ -81,6 +81,8 @@ export interface UserDisplayDto {
 /** 관심사 태그. 목록의 첫 번째가 대표 관심사 */
 export interface InterestTagDto {
   id: Id
+  /** 바뀌지 않는 코드 (cafe_coffee …). 앱이 이 코드로 가구 · 무드를 고른다 */
+  code: string
   name: string
   interestCategoryId: Id
   /** 나와 겹치는 관심사 (내 관심사를 볼 때는 false) */

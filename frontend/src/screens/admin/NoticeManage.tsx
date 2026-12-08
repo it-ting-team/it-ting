@@ -1,5 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
-import { useBlocker } from '@/lib/nav'
+import { useState, type FormEvent } from 'react'
 import Modal from '../../components/Modal'
 import { ErrorState, SkeletonRows } from '../../components/AsyncState'
 import { Toast } from '../../components/Feedback'
@@ -8,6 +7,7 @@ import { errorText, fieldErrorText } from '../../api/common'
 import { toDtoId } from '../../api/common/ids'
 import { useNotices, type NoticeCategory, type NoticeDetailDto, type NoticeRowVM } from '../../api/settings'
 import { RULES } from '../../lib/validation'
+import { DiscardActions, useDiscardGuard, type DiscardGuard } from './discardGuard'
 import s from './Admin.module.css'
 
 const CATEGORIES: { id: NoticeCategory; label: string }[] = [
@@ -84,31 +84,18 @@ export default function NoticeManage() {
 function EditModal({ editing, onClose, onDone }: { editing: Editing | null; onClose: () => void; onDone: (message: string) => void }) {
   const noticeId = editing?.id ? toDtoId(editing.id) : null
   const q = useAdminNotice(noticeId)
-  // 저장 전 취소 (00 공통 6 · 18): 취소 버튼뿐 아니라 × · 배경 · ESC 로 닫을 때도 바꾼 것이 있으면 한 번 더 묻는다.
-  // 묻는 중의 × · 배경 · ESC 는 내용을 둔 채 물음만 닫는다
-  const dirty = useRef(false)
-  const [confirmDiscard, setConfirmDiscard] = useState(false)
-  // 바꾼 것이 있는데 다른 화면으로 가면(브라우저 뒤로 가기 등) 같은 물음을 띄운다. 버리기로 하면 그때 이동한다
-  const blocker = useBlocker(() => dirty.current)
-  const leaving = blocker.state === 'blocked'
-  const close = () => { dirty.current = false; setConfirmDiscard(false); onClose() }
-  const keepWriting = () => { setConfirmDiscard(false); blocker.reset?.() }
-  const discard = () => { close(); blocker.proceed?.() }
-  const requestClose = () => {
-    if (confirmDiscard || leaving) keepWriting()
-    else if (dirty.current) setConfirmDiscard(true)
-    else close()
-  }
-  const form = { onClose: close, onDone, onRequestClose: requestClose, onDirty: (d: boolean) => { dirty.current = d }, confirmDiscard: confirmDiscard || leaving, onKeepWriting: keepWriting, onDiscard: discard }
+  // 저장 전 취소 (00 공통 6 · 18): 취소 버튼, × · 배경 · ESC, 다른 화면으로 가기를 모두 같은 물음으로 (discardGuard.tsx)
+  const guard = useDiscardGuard(onClose)
+  const form = { onDone, guard }
   return (
-    <Modal open={!!editing} onClose={requestClose} width={620} labelledBy="notice-edit-title">
+    <Modal open={!!editing} onClose={guard.requestClose} width={620} labelledBy="notice-edit-title">
       {editing && (
         noticeId === null ? <NoticeForm key="new" noticeId={null} initial={EMPTY} {...form} />
           : q.isPending ? <div className={s.form}><SkeletonRows count={3} avatar={false} label="공지를 불러오는 중" /></div>
           : q.isError ? (
             <div className={s.form}>
               <ErrorState error={q.error} onRetry={() => void q.refetch()} retrying={q.isRefetching} />
-              <div className={s.formActions}><button type="button" className={s.ghost} onClick={close}>닫기</button></div>
+              <div className={s.formActions}><button type="button" className={s.ghost} onClick={guard.close}>닫기</button></div>
             </div>
           )
           : <NoticeForm key={noticeId} noticeId={noticeId} initial={toDraft(q.data)} {...form} />
@@ -118,25 +105,19 @@ function EditModal({ editing, onClose, onDone }: { editing: Editing | null; onCl
 }
 const toDraft = (d: NoticeDetailDto): Draft => ({ category: d.category, title: d.title, content: d.content })
 
-function NoticeForm({ noticeId, initial, onClose, onDone, onRequestClose, onDirty, confirmDiscard, onKeepWriting, onDiscard }: {
-  noticeId: number | null; initial: Draft; onClose: () => void; onDone: (message: string) => void
-  /** 닫아 달라는 요청. 바꾼 것이 있으면 창이 한 번 더 묻는다 */
-  onRequestClose: () => void; onDirty: (dirty: boolean) => void; confirmDiscard: boolean; onKeepWriting: () => void
-  /** 쓰던 내용을 버리고 닫는다. 막아 둔 이동이 있으면 이어서 간다 */
-  onDiscard: () => void
-}) {
+function NoticeForm({ noticeId, initial, onDone, guard }: { noticeId: number | null; initial: Draft; onDone: (message: string) => void; guard: DiscardGuard }) {
   const save = useSaveNotice()
   const [draft, setDraft] = useState(initial)
   const [err, setErr] = useState<string | null>(null)
   const isDirty = (d: Draft) => d.category !== initial.category || d.title !== initial.title || d.content !== initial.content
   const dirty = isDirty(draft)
   const ready = !!draft.title.trim() && !!draft.content.trim()
-  const patch = (next: Partial<Draft>) => { const d = { ...draft, ...next }; setDraft(d); onDirty(isDirty(d)); setErr(null) }
+  const patch = (next: Partial<Draft>) => { const d = { ...draft, ...next }; setDraft(d); guard.setDirty(isDirty(d)); setErr(null) }
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!ready || save.isPending) return
     save.mutate({ noticeId, req: { category: draft.category, title: draft.title.trim(), content: draft.content.trim() } }, {
-      onSuccess: () => { onDone(noticeId === null ? '공지를 올렸어요' : '공지를 고쳤어요'); onClose() },
+      onSuccess: () => { onDone(noticeId === null ? '공지를 올렸어요' : '공지를 고쳤어요'); guard.close() },
       onError: (x) => setErr(fieldErrorText(x, 'title') ?? fieldErrorText(x, 'content') ?? fieldErrorText(x, 'category') ?? errorText(x, ADMIN_ERRORS)),
     })
   }
@@ -160,19 +141,10 @@ function NoticeForm({ noticeId, initial, onClose, onDone, onRequestClose, onDirt
           : '고쳐도 올린 날짜는 바뀌지 않고, 알림도 다시 가지 않아요.'}
       </p>
       {err && <p className={s.formError} role="alert">{err}</p>}
-      {confirmDiscard ? (
-        // key: 두 줄의 버튼을 React가 재사용하면 "계속 쓰기"를 누른 클릭이 submit 버튼의 클릭이 되어 저장된다
-        <div key="discard" className={s.formActions} role="alertdialog" aria-label="쓰던 내용 버리기">
-          <span className={s.caption}>쓰던 내용이 사라져요. 닫을까요?</span>
-          <button type="button" className={s.ghost} onClick={onKeepWriting}>계속 쓰기</button>
-          <button type="button" className={s.primary} onClick={onDiscard}>닫기</button>
-        </div>
-      ) : (
-        <div key="actions" className={s.formActions}>
-          <button type="button" className={s.ghost} onClick={onRequestClose}>취소</button>
-          <button type="submit" className={s.primary} disabled={!ready || save.isPending || (noticeId !== null && !dirty)}>{noticeId === null ? '올리기' : '저장'}</button>
-        </div>
-      )}
+      <DiscardActions guard={guard}>
+        <button type="button" className={s.ghost} onClick={guard.requestClose}>취소</button>
+        <button type="submit" className={s.primary} disabled={!ready || save.isPending || (noticeId !== null && !dirty)}>{noticeId === null ? '올리기' : '저장'}</button>
+      </DiscardActions>
     </form>
   )
 }

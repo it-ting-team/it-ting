@@ -1,7 +1,7 @@
 /**
  * 08 커뮤니티 DTO → 앱 모양 (화면은 이 결과만 쓴다). id 는 문자열(toAppId), 시각은 ms(parseIso), 카테고리는 한글 이름.
  */
-import { toAppId, toDtoId, toPersonFromDisplay, type Id, type Person } from '../common'
+import { tagName, toAppId, toDtoId, toPersonFromDisplay, type Id, type Person } from '../common'
 import { CATEGORIES } from '../../data/mock'
 import { categorySeedId } from '../mock/seedIds'
 import type { PostCategory, Tone } from '../../data/types'
@@ -157,7 +157,7 @@ export function toPostDetail(d: PostDetailDto): PostDetailVM {
   return {
     id: toAppId(d.id), category: POST_CATEGORY[d.category], title: d.title, content: d.content,
     images: d.images.map((i) => toPhoto(i.url, toAppId(i.id))), author: toPersonFromDisplay(d.author),
-    sharedInterests: d.authorSharedInterests.map((t) => t.name), interests: catNames(d.interestCategories),
+    sharedInterests: d.authorSharedInterests.map(tagName), interests: catNames(d.interestCategories),
     meetup: d.meetup ? toLinkedMeetup(d.meetup) : null, createdAt: parseIso(d.createdAt), edited: d.isEdited,
     views: d.viewCount, likes: d.likeCount, comments: d.commentCount, liked: d.isLiked, bookmarked: d.isBookmarked,
     mine: d.isMine, hidden: d.isHidden, reportedByMe: d.isReportedByMe, canEdit: d.canEdit,

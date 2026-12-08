@@ -6,6 +6,7 @@
  * - 응답에 온 사람은 rememberPerson 으로 USERS 에 채워 둔다 (화면 여러 곳이 아직 USERS[id] 로 닉네임을 찾기 때문.
  *   화면을 usePerson 류로 바꾸면 없앨 다리)
  */
+import { learnInterest } from '../../data/interests'
 import { USERS } from '../../data/mock'
 import type { User } from '../../data/types'
 import { toAppId } from './ids'
@@ -36,6 +37,15 @@ export const affiliationOf = (campus: string | null, gen: number | null, floor: 
 /**
  * 사용자 표시(명세) → 앱 사람. interests 를 주면(프로필 팝업 · 땅굴처럼 관심사 태그가 같이 온 경우) 그 순서로 채운다
  */
+/**
+ * 관심사 태그 → 화면이 쓰는 이름 (서버 이름 그대로). 이름을 그 코드의 관심사로 익혀 둬서 (data/interests learnInterest)
+ * 관리자가 이름을 고친 관심사도 가구 · 무드 · 겹치는 관심사 표시가 그대로다
+ */
+export function tagName(t: { code?: string | null; name: string }): string {
+  learnInterest(t.code, t.name)
+  return t.name
+}
+
 export function toPersonFromDisplay(d: UserDisplayDto, interests?: InterestTagDto[]): Person {
   if (d.isWithdrawn || !d.nickname) return { ...GONE_PERSON }
   const id = toAppId(d.id)
@@ -43,7 +53,7 @@ export function toPersonFromDisplay(d: UserDisplayDto, interests?: InterestTagDt
     id, nickname: d.nickname,
     affiliation: affiliationOf(d.campusName, d.generation, d.floor),
     intro: USERS[id]?.intro ?? '',
-    interests: interests ? interests.map((i) => i.name) : USERS[id]?.interests ?? [],
+    interests: interests ? interests.map(tagName) : USERS[id]?.interests ?? [],
     worn: wornOf(d.mole),
     ...(d.campusName ? { campus: d.campusName, gen: d.generation ?? undefined, floor: d.floor ?? undefined } : {}),
   }

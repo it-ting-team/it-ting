@@ -307,7 +307,7 @@ public class PostQueryRepository {
 	 */
 	public List<PostDetailResponse.SharedInterest> findSharedInterests(Long authorId, Long viewerId) {
 		return jdbc.query("""
-				SELECT i.id, i.name, i.interest_category_id
+				SELECT i.id, i.code, i.name, i.interest_category_id
 				FROM user_interest author_ui
 				JOIN interest i ON i.id = author_ui.interest_id
 				JOIN user_interest viewer_ui ON viewer_ui.interest_id = author_ui.interest_id
@@ -315,7 +315,8 @@ public class PostQueryRepository {
 				WHERE author_ui.user_id = :authorId AND i.deleted_at IS NULL
 				ORDER BY author_ui.sort_order
 				""", Map.of("authorId", authorId, "viewerId", viewerId),
-				(rs, rowNum) -> new PostDetailResponse.SharedInterest(rs.getLong("id"), rs.getString("name"),
+				(rs, rowNum) -> new PostDetailResponse.SharedInterest(rs.getLong("id"), rs.getString("code"),
+						rs.getString("name"),
 						rs.getLong("interest_category_id"), true));
 	}
 

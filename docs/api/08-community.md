@@ -539,7 +539,7 @@ GET /api/v1/posts/204
       "isWithdrawn": false
     },
     "authorSharedInterests": [
-      { "id": 12, "name": "러닝", "interestCategoryId": 3, "isShared": true }
+      { "id": 12, "code": "running", "name": "러닝", "interestCategoryId": 3, "isShared": true }
     ],
     "interestCategories": [{ "id": 3, "name": "운동" }],
     "meetup": {

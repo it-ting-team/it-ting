@@ -5,7 +5,7 @@
  * - 들판은 data/field 의 FieldData 모양(자리 · 주인 · 구역 수 · 내 자리)으로 바꿔 3D 들판 · 미니맵이 그대로 받게 함
  * - "N분 전" 같은 문구는 서버가 주지 않음 → 화면이 시각(ms)으로 만듦
  */
-import { toAppId, toAppIdOrNull, toPersonFromDisplay, type InterestTagDto, type Person } from '../common'
+import { tagName, toAppId, toAppIdOrNull, toPersonFromDisplay, type InterestTagDto, type Person } from '../common'
 import type { FieldData, FieldUser, Floor, Resident } from '../../data/field'
 import type { QnA } from '../../data/types'
 import { parseIso } from '../../lib/time'
@@ -48,7 +48,7 @@ export const toFieldStatuses = (d: FieldStatusesDto): Map<string, boolean> => ne
 /** 질문과 답변 → 앱 Q&A ("Q1. 질문") */
 export const toQna = (answers: AnswerDto[]): QnA[] => [...answers].sort((a, b) => a.slot - b.slot).map((x) => ({ q: `Q${x.slot}. ${x.question}`, a: x.answer }))
 /** 나와 겹치는 관심사 이름 (isShared) */
-export const sharedNames = (tags: InterestTagDto[]): string[] => tags.filter((t) => t.isShared).map((t) => t.name)
+export const sharedNames = (tags: InterestTagDto[]): string[] => tags.filter((t) => t.isShared).map(tagName)
 function personOf(owner: UserBurrowDto['owner'], tags: InterestTagDto[], answers: AnswerDto[], intro?: string | null): Person {
   const p = toPersonFromDisplay(owner, tags)
   return { ...p, qna: toQna(answers), ...(intro !== undefined ? { intro: intro ?? '' } : {}) }
@@ -97,7 +97,7 @@ export const toDailyRecommendation = (d: DailyRecommendationDto): DailyRecommend
   hasReceived: d.hasReceived, recommendedOn: d.recommendedOn,
   friends: d.items.map((x) => ({
     burrowId: toAppId(x.burrowId), owner: personOf(x.owner, x.interests, x.answers),
-    tags: x.interests.map((t) => ({ name: t.name, shared: t.isShared })), qna: toQna(x.answers),
+    tags: x.interests.map((t) => ({ name: tagName(t), shared: t.isShared })), qna: toQna(x.answers),
   })),
 })
 

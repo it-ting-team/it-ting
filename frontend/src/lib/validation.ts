@@ -50,6 +50,8 @@ export const RULES = {
   reportDetail: { label: '신고 사유', max: 100, required: true, db: 'report.detail VARCHAR(100) NULL', spec: '신고 팝업: "기타"면 입력 필수·최대 100자' },
   /* 관리자 (F11) */
   noticeTitle: { label: '공지 제목', max: 100, required: true, db: 'notice.title VARCHAR(100)', spec: '11 관리자 공지 (KAN-58 · 98): 100자' },
+  interestName: { label: '관심사 이름', max: 30, required: true, db: 'interest.name VARCHAR(30)', spec: '11 관리자 관심사 (KAN-99): 30자, 겹치지 않음' },
+  introQuestion: { label: '자기소개 질문', max: 100, required: true, db: 'intro_question.content TEXT', spec: '11 관리자 기능 목록 2 (KAN-99): 100자' },
   noticeContent: { label: '공지 본문', max: 5000, required: true, db: 'notice.content TEXT', spec: '11 관리자 공지 (KAN-98): 5000자' },
 } as const satisfies Record<string, TextRule>
 

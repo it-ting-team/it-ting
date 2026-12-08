@@ -1,19 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { useSearchParams } from '@/lib/nav'
-import Modal from '../../components/Modal'
 import NotFound from '../../components/NotFound'
 import { leaveLog, setAdmin, useAccount } from '../../data/account'
-import { questionStore, saveQuestion, type IntroQuestion, type QuestionType } from '../../data/admin'
-import { CATEGORIES } from '../../data/mock'
 import { AUTH_IS_MOCK, useMe } from '../../api/auth'
 import { areaMode } from '../../api/config'
+import InterestManage from './InterestManage'
 import NoticeManage from './NoticeManage'
+import QuestionManage from './QuestionManage'
 import ReportHandling from './ReportHandling'
 import SsafyVerification from './SsafyVerification'
 import s from './Admin.module.css'
 
-type Menu = 'questions' | 'reports' | 'notice' | 'leave' | 'ssafy'
+type Menu = 'interests' | 'questions' | 'reports' | 'notice' | 'leave' | 'ssafy'
 const MENUS: { id: Menu; title: string; sub: string }[] = [
+  { id: 'interests', title: '관심사', sub: '이름 고치기, 새 관심사' },
   { id: 'questions', title: '자기소개 질문 관리', sub: '추가 · 수정, 종류 지정, 대분류 연결' },
   { id: 'reports', title: '신고 처리', sub: '복구 · 삭제 · 문제없음, 사용자 정지 · 해제' },
   { id: 'notice', title: '공지', sub: '작성 · 수정 · 삭제' },
@@ -21,12 +21,12 @@ const MENUS: { id: Menu; title: string; sub: string }[] = [
   { id: 'ssafy', title: 'SSAFY 인증', sub: '기수 추가, 인증 켜고 끄기, 웹후크' },
 ]
 /**
- * 실제 서버에 붙은 빌드에서는 서버 API 가 있는 메뉴만 보여 준다 (지금은 신고 처리 · 사용자 조치, 공지, SSAFY 인증, 명세 11-admin.md).
+ * 실제 서버에 붙은 빌드에서는 서버 API 가 있는 메뉴만 보여 준다 (지금은 관심사, 자기소개 질문, 신고 처리 · 사용자 조치, 공지, SSAFY 인증, 명세 11-admin.md).
  * 사용자 조치는 메뉴가 없다: 신고 처리에서 쓴 사람을 눌러 연다 (명세 사용자 조치 1).
  * 나머지 메뉴는 이 브라우저의 목 데이터만 고쳐서, 실제 서비스의 관리자에게 보이면 처리된 것처럼 보인다
  */
 const ADMIN_IS_REAL = areaMode('admin') === 'real'
-const REAL_MENUS: Menu[] = ['reports', 'notice', 'ssafy']
+const REAL_MENUS: Menu[] = ['interests', 'questions', 'reports', 'notice', 'ssafy']
 const VISIBLE_MENUS = ADMIN_IS_REAL ? MENUS.filter((m) => REAL_MENUS.includes(m.id)) : MENUS
 
 /**
@@ -34,7 +34,7 @@ const VISIBLE_MENUS = ADMIN_IS_REAL ? MENUS.filter((m) => REAL_MENUS.includes(m.
  * 관리자는 일반 계정에 관리자 역할을 DB에서 직접 준 사람. 서비스 메뉴에 드러나지 않는 별도 주소(/admin)로 들어오고,
  * 역할이 없는 계정에는 없는 주소처럼 보인다(00 공통 21 화면). 프로토타입은 /admin?as=admin 으로 역할을 켬(?as=user 로 끔).
  * 실제 로그인(auth 영역이 real)에서는 GET /me 의 role 이 ADMIN 인 계정만 본다. 역할을 DB에서 방금 받았으면 다시 로그인해야 한다.
- * 세부 화면은 "추후 정한다"라 기능이 동작하는 최소 화면만 둔다. 관심사 태그 · 캠퍼스-층 목록 관리는 넣지 않음(00 공통 19: 관리 화면 없음)
+ * 세부 화면은 "추후 정한다"라 기능이 동작하는 최소 화면만 둔다. 캠퍼스-층 목록 관리는 넣지 않음(00 공통 19: 관리 화면 없음)
  */
 export default function Admin() {
   const [params, setParams] = useSearchParams()
@@ -64,7 +64,8 @@ export default function Admin() {
         ))}
       </nav>
       <main className={s.main}>
-        {menu === 'questions' && <Questions />}
+        {menu === 'interests' && <InterestManage />}
+        {menu === 'questions' && <QuestionManage />}
         {menu === 'reports' && <ReportHandling />}
         {menu === 'notice' && <NoticeManage />}
         {menu === 'leave' && <LeaveReasons />}
@@ -74,65 +75,6 @@ export default function Admin() {
   )
 }
 
-/** 자기소개 질문 관리: 필터(전체 / TMI / 관심사), 목록(질문 · 종류 · 연결 대분류 · 수정), 질문 추가. 숨기거나 지우지 않음 */
-function Questions() {
-  const { list } = questionStore.use()
-  const [filter, setFilter] = useState<'전체' | QuestionType>('전체')
-  const [edit, setEdit] = useState<Partial<IntroQuestion> | null>(null)
-  const shown = list.filter((q) => filter === '전체' || q.type === filter)
-  const interest = list.filter((q) => q.type === '관심사').length
-  const pct = list.length ? Math.round((interest / list.length) * 100) : 0
-  return (
-    <>
-      <div className={s.head}>
-        <h2 className="display">자기소개 질문 관리</h2>
-        <button className={s.primary} onClick={() => setEdit({ type: '관심사', text: '', category: CATEGORIES[0]?.name ?? null })}>+ 질문 추가</button>
-      </div>
-      <div className={s.chips}>
-        {(['전체', 'TMI', '관심사'] as const).map((f) => <button key={f} className={filter === f ? s.chipOn : s.chip} onClick={() => setFilter(f)}>{f}</button>)}
-        <span className={s.ratio}>관심사 {pct}% · TMI {100 - pct}% (목표 60% : 40%)</span>
-      </div>
-      <table className={s.table}>
-        <thead><tr><th>질문</th><th>종류</th><th>연결 대분류</th><th>작업</th></tr></thead>
-        <tbody>
-          {shown.map((q) => (
-            <tr key={q.id}><td>{q.text}</td><td>{q.type}</td><td>{q.category ?? '—'}</td><td><button className={s.link} onClick={() => setEdit(q)}>수정</button></td></tr>
-          ))}
-        </tbody>
-      </table>
-      <p className={s.caption}>저충실도 기능 목록 화면이에요. 관심사 태그 관리는 넣지 않았어요.</p>
-      <Modal open={!!edit} onClose={() => setEdit(null)} width={460} labelledBy="q-title">
-        {edit && (
-          <form className={s.form} onSubmit={(e) => {
-            e.preventDefault()
-            if (!edit.text?.trim()) return
-            saveQuestion({ id: edit.id, text: edit.text.trim(), type: edit.type ?? 'TMI', category: edit.type === '관심사' ? edit.category ?? null : null })
-            setEdit(null)
-          }}>
-            <h3 id="q-title" className="display">{edit.id ? '질문 수정' : '질문 추가'}</h3>
-            <label>질문 문구<input value={edit.text ?? ''} onChange={(e) => setEdit({ ...edit, text: e.target.value })} placeholder="예: 요즘 가장 자주 듣는 노래는?" /></label>
-            <label>종류
-              <select value={edit.type} onChange={(e) => setEdit({ ...edit, type: e.target.value as QuestionType })}>
-                <option value="관심사">관심사</option><option value="TMI">TMI</option>
-              </select>
-            </label>
-            {edit.type === '관심사' && (
-              <label>연결할 관심사 대분류
-                <select value={edit.category ?? ''} onChange={(e) => setEdit({ ...edit, category: e.target.value })}>
-                  {CATEGORIES.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
-                </select>
-              </label>
-            )}
-            <div className={s.formActions}>
-              <button type="button" className={s.ghost} onClick={() => setEdit(null)}>취소</button>
-              <button type="submit" className={s.primary} disabled={!edit.text?.trim()}>저장</button>
-            </div>
-          </form>
-        )}
-      </Modal>
-    </>
-  )
-}
 
 /** 탈퇴 사유 확인: 사유별 건수 + 최근 목록 */
 function LeaveReasons() {

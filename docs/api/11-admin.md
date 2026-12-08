@@ -1,9 +1,9 @@
 # 운영 · 관리자 API
 
-관리자가 기수와 SSAFY 인증 웹후크를 관리하고, 신고를 처리한다. 명세의 다른 관리자 화면(현황, 사용자 조치, 공지, 관심사, 자기소개 질문, 새 학기)은 아직 쓰지 않았다.
+관리자가 기수와 SSAFY 인증 웹후크를 관리하고, 신고를 처리하고, 사용자를 정지하고, 공지를 올리고, 관심사와 자기소개 질문을 관리한다. 명세의 다른 관리자 화면(현황, 새 학기)은 아직 쓰지 않았다.
 
 - 명세: [11 운영 · 관리자](../spec/11-admin.md)
-- DB 설계: [계정 · 프로필 · 관심사 · 질문](../db/account.md)의 `generation`, `mattermost_webhook`, [커뮤니티 · 신고](../db/community.md)의 `report`, `report_action`
+- DB 설계: [계정 · 프로필 · 관심사 · 질문](../db/account.md)의 `generation`, `mattermost_webhook`, [커뮤니티 · 신고](../db/community.md)의 `report`, `report_action`, [계정 · 프로필 · 관심사 · 질문](../db/account.md)의 `interest`, `intro_question`
 
 ## 목록
 
@@ -25,6 +25,10 @@
 | `POST` | `/api/v1/admin/notices` | 공지를 올리고 모든 사용자에게 알린다 | 관리자 | 관리자 – 공지 2 · 4 |
 | `PUT` | `/api/v1/admin/notices/{noticeId}` | 공지를 고친다 | 관리자 | 관리자 – 공지 2 |
 | `DELETE` | `/api/v1/admin/notices/{noticeId}` | 공지를 지운다 | 관리자 | 관리자 – 공지 3 |
+| `POST` | `/api/v1/admin/interests` | 새 관심사를 더한다 | 관리자 | 관리자 – 관심사 3 |
+| `PUT` | `/api/v1/admin/interests/{interestId}` | 관심사의 이름을 고친다 | 관리자 | 관리자 – 관심사 2 |
+| `POST` | `/api/v1/admin/intro-questions` | 자기소개 질문을 더한다 | 관리자 | 관리자 – 기능 목록 2 |
+| `PUT` | `/api/v1/admin/intro-questions/{introQuestionId}` | 자기소개 질문을 고친다 | 관리자 | 관리자 – 기능 목록 4 |
 
 ## 영역 규칙
 
@@ -92,6 +96,23 @@
 - 공지를 **올릴 때만** 공지 알림(`NOTICE_PUBLISHED`)을 만든다. 받는 사람은 탈퇴하지 않은 모든 계정이고, [알림을 만들 때의 규칙](09-notification.md#알림을-만들-때의-규칙)대로 올린 관리자와 공지 알림을 끈 사람은 받지 않는다. 고칠 때는 알림을 다시 만들지 않는다.
 - 고치기와 지우기는 그 공지의 줄을 잠그고 한다. 같은 공지에 둘이 동시에 오면 차례로 처리되어, 지운 뒤에 온 고치기는 `404 NOTICE_NOT_FOUND`다.
 - 지운 공지는 줄을 남기고 `deleted_at`을 채운다. 이미 간 공지 알림은 그대로 두고, 그 알림의 `target.title`은 `null`이 된다.
+
+### 관심사
+
+- 목록은 관리자도 사용자와 같은 [`GET /api/v1/interest-categories`](00-common.md#get-apiv1interest-categories)를 쓴다. 대분류별 세부 관심사의 id, 코드, 이름, 고른 사람 수가 있다.
+- 세부 관심사마다 바뀌지 않는 코드(`interest.code`)가 있다. 앱은 이 코드로 가구 · 무드를 고른다. 이름을 고쳐도 코드는 그대로라 그 관심사를 고른 사람의 관심사 · 가구 · 땅굴 무드가 변하지 않는다.
+- 새 관심사의 가구는 코드로 정한다. 관리자 화면이 앱에 들어 있는 가구 가운데 아직 관심사에 붙지 않은 것을 보여 주고, 고른 가구의 코드를 `code`로 보낸다. 서버는 그 코드의 가구가 앱에 있는지 모른다. 앱에 가구가 없는 코드의 관심사는 이름만 보인다.
+- 이름과 코드는 다른 관심사와 겹칠 수 없다. 대분류가 달라도, 숨긴 관심사(기타언어)와도 겹칠 수 없다.
+- 이름과 코드는 서로도 겹칠 수 없다. 이름이 어느 관심사의 코드와 같은 글자(`coffee` …)이면 `409 INTEREST_NAME_DUPLICATED`, 새 코드가 어느 관심사의 이름과 같은 글자이면 `409 INTEREST_CODE_DUPLICATED`다. 앱이 관심사를 코드로도 이름으로도 찾기 때문에, 같은 글자가 둘을 가리키면 다른 관심사의 가구가 놓인다.
+- 새 관심사는 그 대분류의 맨 뒤에 붙는다(`display_order`가 그 대분류에서 가장 큰 값 + 1. 숨긴 관심사의 `999`는 세지 않는다).
+- 숨기기, 지우기, 순서 바꾸기, 대분류 이름 고치기는 없다.
+
+### 자기소개 질문
+
+- 목록은 관리자도 사용자와 같은 [`GET /api/v1/intro-questions`](00-common.md#get-apiv1intro-questions)를 쓴다. 필터(전체 / TMI / 관심사)는 `type`으로 하거나 받은 목록에서 한다.
+- 관심사 질문(`INTEREST`)은 대분류가 꼭 있고, TMI 질문(`TMI`)은 대분류가 없다.
+- 고치면 문구, 종류, 대분류가 보낸 값으로 바뀐다. 이미 그 질문에 답한 사람의 답(`user_answer`)은 그대로 두고, 그 답에는 고친 문구가 보인다.
+- 숨기기와 지우기는 없다. 관심사 질문 60%, TMI 질문 40%의 비율은 서버가 강제하지 않는다. 관리자 화면이 지금 비율을 보여 준다.
 
 ## GET /api/v1/admin/generations
 
@@ -896,6 +917,170 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
 |---|---|---|
 | `404` | `NOTICE_NOT_FOUND` | 없거나 이미 지운 공지 |
 
+## POST /api/v1/admin/interests
+
+새 세부 관심사를 더한다. 그 대분류의 맨 뒤에 붙고, 바로 [관심사 목록](00-common.md#get-apiv1interest-categories)에 보인다.
+
+- 로그인: 관리자
+- 명세: 관리자 – 관심사 3
+
+### 요청
+
+| 이름 | 위치 | 타입 | 필수 | 설명 |
+|---|---|---|---|---|
+| `interestCategoryId` | 본문 | 정수 | 필수 | 붙일 대분류의 id |
+| `code` | 본문 | 문자열 | 필수 | 코드. 앱에 들어 있는 가구의 코드다. 영어 소문자 · 숫자 · 밑줄 1 ~ 40자 |
+| `name` | 본문 | 문자열 | 필수 | 이름. 앞뒤 공백을 빼고 1 ~ 30자 |
+
+```json
+{ "interestCategoryId": 1, "code": "bubble_tea", "name": "버블티" }
+```
+
+### 서버가 하는 일
+
+1. 대분류의 줄을 잠근다. 같은 대분류에 동시에 더해도 순서가 겹치지 않는다.
+2. 코드와 이름이 다른 관심사와 겹치는지 본다.
+3. 그 대분류에서 가장 큰 순서 + 1로 저장한다.
+
+### 응답 `data`
+
+상태 코드는 `201`이다.
+
+| 이름 | 타입 | 설명 | 값이 오는 곳 |
+|---|---|---|---|
+| `id` | 숫자 | 세부 관심사의 id | `interest.id` |
+| `interestCategoryId` | 숫자 | 속한 대분류의 id | `interest.interest_category_id` |
+| `code` | 문자열 | 코드 | `interest.code` |
+| `name` | 문자열 | 이름 | `interest.name` |
+| `displayOrder` | 숫자 | 대분류 안에서 보여 주는 순서 | `interest.display_order` |
+
+### 응답 예시
+
+```json
+{
+  "success": true,
+  "data": { "id": 201, "interestCategoryId": 1, "code": "bubble_tea", "name": "버블티", "displayOrder": 23 },
+  "error": null
+}
+```
+
+### 에러
+
+| 상태 | `code` | 언제 |
+|---|---|---|
+| `400` | `INVALID_INPUT` | `interestCategoryId`가 없음, `code`가 비었거나 40자를 넘거나 영어 소문자 · 숫자 · 밑줄이 아닌 글자가 있음, `name`이 비었거나 30자를 넘음 |
+| `404` | `INTEREST_CATEGORY_NOT_FOUND` | 없거나 지운 대분류 |
+| `409` | `INTEREST_CODE_DUPLICATED` | 이미 있는 코드, 또는 어느 관심사의 이름과 같은 글자 |
+| `409` | `INTEREST_NAME_DUPLICATED` | 이미 있는 이름, 또는 어느 관심사의 코드와 같은 글자 |
+
+## PUT /api/v1/admin/interests/{interestId}
+
+세부 관심사의 이름을 고친다. 코드, 대분류, 순서는 그대로다.
+
+- 로그인: 관리자
+- 명세: 관리자 – 관심사 2
+
+### 요청
+
+| 이름 | 위치 | 타입 | 필수 | 설명 |
+|---|---|---|---|---|
+| `interestId` | 경로 | 정수 | 필수 | 세부 관심사의 id |
+| `name` | 본문 | 문자열 | 필수 | 새 이름. 앞뒤 공백을 빼고 1 ~ 30자 |
+
+지금 이름과 같은 이름을 보내면 그대로 `200`이다.
+
+### 응답 `data`
+
+[새 관심사를 더할 때](#post-apiv1admininterests)와 같은 모양으로, 고친 뒤의 값이다.
+
+### 응답 예시
+
+```json
+{
+  "success": true,
+  "data": { "id": 2, "interestCategoryId": 1, "code": "cafe_coffee", "name": "카페 투어", "displayOrder": 2 },
+  "error": null
+}
+```
+
+### 에러
+
+| 상태 | `code` | 언제 |
+|---|---|---|
+| `400` | `INVALID_INPUT` | `name`이 비었거나 30자를 넘음 |
+| `404` | `INTEREST_NOT_FOUND` | 없거나 지운 관심사 |
+| `409` | `INTEREST_NAME_DUPLICATED` | 다른 관심사가 쓰는 이름, 또는 어느 관심사의 코드와 같은 글자 |
+
+## POST /api/v1/admin/intro-questions
+
+자기소개 질문을 더한다. 바로 [질문 목록](00-common.md#get-apiv1intro-questions)의 맨 뒤에 보인다.
+
+- 로그인: 관리자
+- 명세: 관리자 – 기능 목록 2
+
+### 요청
+
+| 이름 | 위치 | 타입 | 필수 | 설명 |
+|---|---|---|---|---|
+| `type` | 본문 | 문자열 | 필수 | `INTEREST`(관심사 질문), `TMI` 가운데 하나 |
+| `interestCategoryId` | 본문 | 정수 | 조건 | 관심사 질문이 딸릴 대분류의 id. 관심사 질문이면 꼭 보내고, TMI 질문이면 `null` |
+| `content` | 본문 | 문자열 | 필수 | 질문 문구. 앞뒤 공백을 빼고 1 ~ 100자 |
+
+```json
+{ "type": "INTEREST", "interestCategoryId": 2, "content": "가장 좋아하는 운동 코스는?" }
+```
+
+### 응답 `data`
+
+상태 코드는 `201`이다. [질문 목록](00-common.md#get-apiv1intro-questions)의 항목과 같은 모양(`id`, `type`, `interestCategoryId`, `content`)이다.
+
+### 응답 예시
+
+```json
+{
+  "success": true,
+  "data": { "id": 41, "type": "INTEREST", "interestCategoryId": 2, "content": "가장 좋아하는 운동 코스는?" },
+  "error": null
+}
+```
+
+### 에러
+
+| 상태 | `code` | 언제 |
+|---|---|---|
+| `400` | `INVALID_INPUT` | `type`이 없거나 목록에 없음, `content`가 비었거나 100자를 넘음, 관심사 질문인데 `interestCategoryId`가 없음, TMI 질문인데 `interestCategoryId`가 있음 |
+| `404` | `INTEREST_CATEGORY_NOT_FOUND` | 없거나 지운 대분류 |
+
+## PUT /api/v1/admin/intro-questions/{introQuestionId}
+
+자기소개 질문의 종류, 대분류, 문구를 보낸 값으로 바꾼다. 이미 그 질문에 답한 사람의 답은 그대로다.
+
+- 로그인: 관리자
+- 명세: 관리자 – 기능 목록 4
+
+### 요청
+
+| 이름 | 위치 | 타입 | 필수 | 설명 |
+|---|---|---|---|---|
+| `introQuestionId` | 경로 | 정수 | 필수 | 질문의 id |
+| `type` | 본문 | 문자열 | 필수 | `INTEREST`, `TMI` 가운데 하나 |
+| `interestCategoryId` | 본문 | 정수 | 조건 | 관심사 질문이면 꼭 보내고, TMI 질문이면 `null` |
+| `content` | 본문 | 문자열 | 필수 | 질문 문구. 앞뒤 공백을 빼고 1 ~ 100자 |
+
+세 값을 모두 보낸다. 보내지 않은 값을 그대로 두는 방식이 아니다.
+
+### 응답 `data`
+
+[질문을 더할 때](#post-apiv1adminintro-questions)와 같은 모양으로, 고친 뒤의 값이다.
+
+### 에러
+
+| 상태 | `code` | 언제 |
+|---|---|---|
+| `400` | `INVALID_INPUT` | 더할 때와 같다 |
+| `404` | `INTRO_QUESTION_NOT_FOUND` | 없는 질문 |
+| `404` | `INTEREST_CATEGORY_NOT_FOUND` | 없거나 지운 대분류 |
+
 ## 명세에 없어 이 문서에서 정한 것
 
 - **관리자가 아닌 계정**(KAN-95): 명세는 관리자 화면이 "역할이 없는 계정에는 없는 주소처럼 보인다"고 했다. API는 공통 규칙대로 `403`과 `FORBIDDEN`으로 답하고, 없는 주소처럼 보이게 하는 것은 프론트엔드가 `GET /api/v1/me`의 `role`로 한다.
@@ -920,8 +1105,15 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
 - **공지를 고쳤을 때**(KAN-98): 알림을 다시 보내지 않고 올린 시각도 바꾸지 않는다.
 - **공지 알림을 받는 사람**(KAN-98): 탈퇴하지 않은 모든 계정(온보딩 중인 계정 포함). 올린 관리자는 받지 않는다.
 - **공지 본문의 길이**(KAN-98): 5000자까지.
+- **관심사의 코드**(KAN-99): 명세의 "바뀌지 않는 코드"를 `interest.code`에 둔다. 처음 200개는 앱이 쓰던 코드로 채웠고, 관심사를 주는 모든 응답에 `code`를 더했다.
+- **새 관심사의 가구**(KAN-99): 가구를 따로 저장하지 않는다. 관심사 하나에 가구 하나이므로 가구의 코드가 곧 관심사의 코드다.
+- **이름 · 코드가 겹칠 때**(KAN-99): `409 INTEREST_NAME_DUPLICATED`, `409 INTEREST_CODE_DUPLICATED`. 이름이 코드와 같은 글자인 것도 겹친 것으로 본다.
+- **관심사 · 질문의 목록**(KAN-99): 관리자용 API를 따로 두지 않고 사용자와 같은 목록 API를 쓴다.
+- **대분류 이름**(KAN-99): 고치는 API를 두지 않았다. 명세가 정하지 않았다.
+- **질문 문구의 길이**(KAN-99): 100자까지.
+- **질문의 종류 바꾸기**(KAN-99): 고칠 때 종류와 대분류도 바꿀 수 있다. 이미 답한 사람의 답은 그대로 둔다.
 
 ## 구현 단계로 넘기는 것
 
-- 명세의 다른 관리자 화면(현황, 관심사, 자기소개 질문, 새 학기)의 API
+- 명세의 다른 관리자 화면(현황, 새 학기)의 API
 - 누가 언제 웹후크를 등록 · 삭제했는지를 DB에 남기는 것(지금은 서버 로그에만 남긴다)

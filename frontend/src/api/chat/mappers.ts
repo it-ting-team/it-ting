@@ -1,5 +1,5 @@
 /** 06 채팅 DTO → 앱 모양 (대화 목록 · 대화방 · 메시지 · 요청). 화면은 이 결과만 쓴다 */
-import { GONE_ID, toAppId, toPersonFromDisplay, type Person } from '../common'
+import { GONE_ID, tagName, toAppId, toPersonFromDisplay, type Person } from '../common'
 import { parseIso } from '../../lib/time'
 import type {
   ChatLeaveType, ChatMessageDto, ChatMessageType, ChatRequestCountDto, ChatRequestDirection, ChatRequestDto, ChatRoomDetailDto, ChatRoomSummaryDto,
@@ -134,7 +134,7 @@ export function toChatRoom(d: ChatRoomDetailDto): ChatRoomVM {
     readOnlyReason: d.isReadOnly ? (d.counterpart?.isWithdrawn ? 'gone' : 'left') : undefined,
     leaveType: d.leaveType,
     counterpart: d.counterpart ? toPersonFromDisplay(d.counterpart) : undefined,
-    sharedInterests: d.sharedInterests.map((t) => t.name),
+    sharedInterests: d.sharedInterests.map(tagName),
     meetup: m ? {
       id: toAppId(m.id), hostId: toAppId(m.hostId), title: m.title, category: m.category, startsAt: parseIso(m.startsAt), endsAt: m.endsAt ? parseIso(m.endsAt) : null,
       online: m.mode === 'ONLINE', place: m.place, placeDetail: m.placeDetail, joinUrl: m.joinUrl, capacity: m.capacity, confirmedCount: m.confirmedCount, canceled: m.isCanceled,
@@ -159,7 +159,7 @@ export interface ChatRequestVM {
 export function toChatRequest(d: ChatRequestDto, direction: ChatRequestDirection): ChatRequestVM {
   return {
     id: toAppId(d.id), direction: direction === 'RECEIVED' ? 'received' : 'sent', person: toPersonFromDisplay(d.counterpart),
-    message: d.message ?? '', shared: d.sharedInterests.map((t) => t.name), at: parseIso(d.createdAt), expiresAt: parseIso(d.expiresAt),
+    message: d.message ?? '', shared: d.sharedInterests.map(tagName), at: parseIso(d.createdAt), expiresAt: parseIso(d.expiresAt),
   }
 }
 export interface ChatRequestCount { received: number; sent: number }
