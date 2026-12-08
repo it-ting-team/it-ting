@@ -91,7 +91,8 @@
 | 이름 | 타입 | 설명 | 값이 오는 곳 |
 |---|---|---|---|
 | `id` | 숫자 | 세부 관심사의 id | `interest.id` |
-| `name` | 문자열 | 세부 관심사 이름 | `interest.name` |
+| `code` | 문자열 | 바뀌지 않는 코드(`running` …). 앱이 이 코드로 가구 · 무드를 고른다 | `interest.code` |
+| `name` | 문자열 | 세부 관심사 이름. 관리자가 고칠 수 있다 | `interest.name` |
 | `interestCategoryId` | 숫자 | 속한 대분류의 id | `interest.interest_category_id` |
 | `isShared` | 참/거짓 | 나와 겹치는 관심사인지. 내 관심사를 볼 때는 `false` | 계산: 요청한 사람의 `user_interest`에 같은 `interest_id`가 있는지 |
 
@@ -103,9 +104,9 @@
 
 ```json
 [
-  { "id": 12, "name": "러닝", "interestCategoryId": 3, "isShared": true },
-  { "id": 47, "name": "인디 음악", "interestCategoryId": 1, "isShared": false },
-  { "id": 5, "name": "보드게임", "interestCategoryId": 4, "isShared": false }
+  { "id": 12, "code": "running", "name": "러닝", "interestCategoryId": 3, "isShared": true },
+  { "id": 47, "code": "indie_music", "name": "인디 음악", "interestCategoryId": 1, "isShared": false },
+  { "id": 5, "code": "board_game", "name": "보드게임", "interestCategoryId": 4, "isShared": false }
 ]
 ```
 
@@ -292,7 +293,8 @@ GET /api/v1/interest-categories
 | `items[].name` | 문자열 | 대분류 이름 | `interest_category.name` |
 | `items[].interests` | 목록 | 그 대분류의 세부 관심사 목록 | |
 | `items[].interests[].id` | 숫자 | 세부 관심사의 id. 관심사를 저장하는 API의 `interestIds`에는 이 값을 보낸다 | `interest.id` |
-| `items[].interests[].name` | 문자열 | 세부 관심사 이름 | `interest.name` |
+| `items[].interests[].code` | 문자열 | 바뀌지 않는 코드(`cafe_coffee` …). 영어 소문자 · 숫자 · 밑줄 | `interest.code` |
+| `items[].interests[].name` | 문자열 | 세부 관심사 이름. 관리자가 고칠 수 있다 | `interest.name` |
 | `items[].interests[].userCount` | 숫자 | 그 관심사를 고른 사람 수. 온보딩 2의 칩에 함께 적는다 | 계산: 그 관심사의 `user_interest` 줄 수 |
 
 ### 주는 방식
@@ -301,7 +303,8 @@ GET /api/v1/interest-categories
 - 대분류는 id가 작은 것부터 준다. 세부 관심사는 대분류 안에서 보여 주는 순서(`interest.display_order`가 작은 것부터, 같으면 id가 작은 것부터)로 준다. 둘 다 명세 [00 공통](../spec/00-common.md) 5의 표 순서와 같다. 세부 관심사의 id 순서는 표 순서와 다르다(예: 스포츠는 헬스 8, 필라테스 106, 요가 107, 러닝 9).
 - 세부 관심사마다 고른 사람 수(`userCount`)를 준다. 저장된 관심사만 센다. 화면에서 고르는 중인 것은 세지 않고, 탈퇴한 사람은 관심사가 지워져 빠진다. 아무도 고르지 않았으면 0이다.
 - 내가 고른 관심사인지는 담지 않는다. 고른 관심사는 프로필을 주는 API가 따로 준다.
-- 대분류의 아이콘, 관심사마다의 가구 그림은 프론트엔드가 갖는다.
+- 대분류의 아이콘, 관심사마다의 가구 그림은 프론트엔드가 갖는다. 프론트엔드는 관심사를 이름이 아니라 `code`로 가구와 잇는다. 그래서 [관리자가 이름을 고쳐도](11-admin.md#관심사) 가구는 그대로다. 화면에는 서버가 준 `name`을 보여 준다.
+- 프론트엔드에 가구가 없는 `code`(가구를 아직 배포하지 않은 관심사)는 이름만 보여 준다.
 - 나누지 않고 한 번에 모두 준다.
 
 ### 응답 예시
@@ -317,17 +320,17 @@ GET /api/v1/interest-categories
         "id": 1,
         "name": "음식·음료",
         "interests": [
-          { "id": 1, "name": "맛집탐방", "userCount": 128 },
-          { "id": 2, "name": "카페", "userCount": 31 },
-          { "id": 91, "name": "디저트", "userCount": 4 }
+          { "id": 1, "code": "restaurant_tour", "name": "맛집탐방", "userCount": 128 },
+          { "id": 2, "code": "cafe_coffee", "name": "카페", "userCount": 31 },
+          { "id": 91, "code": "dessert", "name": "디저트", "userCount": 4 }
         ]
       },
       {
         "id": 2,
         "name": "스포츠",
         "interests": [
-          { "id": 8, "name": "헬스", "userCount": 57 },
-          { "id": 106, "name": "필라테스", "userCount": 22 }
+          { "id": 8, "code": "fitness_yoga", "name": "헬스", "userCount": 57 },
+          { "id": 106, "code": "pilates", "name": "필라테스", "userCount": 22 }
         ]
       }
     ]
@@ -446,9 +449,9 @@ GET /api/v1/users/31/profile
       "isWithdrawn": false
     },
     "interests": [
-      { "id": 12, "name": "러닝", "interestCategoryId": 3, "isShared": true },
-      { "id": 47, "name": "인디 음악", "interestCategoryId": 1, "isShared": false },
-      { "id": 5, "name": "보드게임", "interestCategoryId": 4, "isShared": false }
+      { "id": 12, "code": "running", "name": "러닝", "interestCategoryId": 3, "isShared": true },
+      { "id": 47, "code": "indie_music", "name": "인디 음악", "interestCategoryId": 1, "isShared": false },
+      { "id": 5, "code": "board_game", "name": "보드게임", "interestCategoryId": 4, "isShared": false }
     ]
   },
   "error": null

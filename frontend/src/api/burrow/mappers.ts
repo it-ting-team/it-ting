@@ -5,7 +5,8 @@
 import { toAppId, toDtoId } from '../common/ids'
 import { toPersonFromDisplay, type CampusOption, type Person } from '../common/mappers'
 import type { PageDto } from '../common/types'
-import { appInterestName, interestIdsOf, wornOfMole, type InterestCatalog } from '../onboarding'
+import { interestIdsOf, wornOfMole, type InterestCatalog } from '../onboarding'
+import { tagName } from '../common'
 import type { GuestbookEntry } from '../../data/types'
 import type { GuestbookEntryDto, MyBurrowDto, ProfileUpdateRequest } from './types'
 
@@ -32,7 +33,7 @@ export interface MyBurrowVM {
 }
 
 export function toMyBurrow(d: MyBurrowDto): MyBurrowVM {
-  const interests = d.interests.map((i) => appInterestName(i.name))
+  const interests = d.interests.map(tagName)
   const worn = wornOfMole(d.owner.mole)
   const owner = { ...toPersonFromDisplay(d.owner, d.interests), interests, worn, intro: d.intro ?? '' }
   return {

@@ -65,6 +65,31 @@ export const INTEREST_SUBS: InterestSub[] = TAG_TREE.flatMap((c) => c.subs.map((
 const byId = new Map(INTEREST_SUBS.map((s) => [s.id, s]))
 const byName = new Map(INTEREST_SUBS.map((s) => [s.name_ko, s]))
 
+/*
+ * 서버가 준 이름 익히기 (KAN-99): 관리자가 관심사 이름을 고치면 서버 이름이 이 파일의 이름(TAG_TREE)과 달라진다.
+ * 서버는 관심사마다 바뀌지 않는 코드(= 이 파일의 id)를 함께 주므로, 받은 이름을 그 코드의 다른 이름으로 익혀 둔다.
+ * 그러면 화면이 서버 이름을 그대로 들고 다녀도 subOf(이름)이 같은 관심사를 찾아 가구 · 무드 · 이펙트가 그대로다.
+ * 새로고침 뒤 목록을 다시 받기 전에도 저장된 이름을 알아보도록 sessionStorage 에도 둔다
+ */
+const LEARNED_KEY = 'digul.interestNames'
+const learned = new Map<string, string>()
+function restoreLearned() {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(LEARNED_KEY) ?? 'null') as Record<string, string> | null
+    if (v && typeof v === 'object') for (const [name, code] of Object.entries(v)) if (typeof code === 'string' && byId.has(code) && !byName.has(name)) { learned.set(name, code); byName.set(name, byId.get(code)!) }
+  } catch { /* 저장소를 못 쓰면 메모리만 */ }
+}
+if (typeof sessionStorage !== 'undefined') restoreLearned()
+/** 서버가 준 (코드, 이름) 한 쌍을 익힌다. 모르는 코드(앱에 가구가 없는 관심사)는 익히지 않는다 */
+export function learnInterest(code: string | null | undefined, name: string) {
+  if (!code || byName.get(name)?.id === code) return
+  const sub = byId.get(code)
+  if (!sub) return
+  byName.set(name, sub)
+  learned.set(name, code)
+  try { sessionStorage.setItem(LEARNED_KEY, JSON.stringify(Object.fromEntries(learned))) } catch { /* 무시 */ }
+}
+
 /** 소분류 (id 또는 화면 이름으로) */
 export const subOf = (idOrName: string) => byId.get(idOrName) ?? byName.get(idOrName)
 export const interestCatOf = (id: string) => INTEREST_CATS.find((c) => c.id === id)

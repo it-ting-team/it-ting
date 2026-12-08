@@ -91,3 +91,12 @@ export interface SuspensionCreateRequest { reason: SuspensionReason; note: strin
 /* ===== 공지 (명세 11-admin.md, KAN-98). 목록과 한 건 읽기는 설정 영역의 GET /notices 를 쓴다 ===== */
 /** POST /admin/notices · PUT /admin/notices/{noticeId} 요청. 제목 1 ~ 100자, 본문 1 ~ 5000자 (줄바꿈만 있는 글) */
 export interface NoticeSaveRequest { category: 'NOTICE' | 'UPDATE' | 'EVENT'; title: string; content: string }
+
+/* ===== 관심사 · 자기소개 질문 (명세 11-admin.md, KAN-99). 목록은 온보딩 영역의 GET /interest-categories · /intro-questions 를 쓴다 ===== */
+/** PUT /admin/interests/{interestId} · POST /admin/interests 응답 */
+export interface AdminInterestDto { id: number; interestCategoryId: number; code: string; name: string; displayOrder: number }
+/** POST /admin/interests 요청. code = 앱에 들어 있는 가구의 코드 (영어 소문자 · 숫자 · 밑줄 1 ~ 40자), name 1 ~ 30자 */
+export interface InterestCreateRequest { interestCategoryId: number; code: string; name: string }
+/** POST /admin/intro-questions · PUT /admin/intro-questions/{introQuestionId} 요청. 관심사 질문이면 대분류가 꼭 있고 TMI 면 null. content 1 ~ 100자 */
+export interface IntroQuestionSaveRequest { type: 'INTEREST' | 'TMI'; interestCategoryId: number | null; content: string }
+

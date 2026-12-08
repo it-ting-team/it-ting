@@ -7,9 +7,11 @@ import { useSessionMutation } from '../sessionMutation'
 import { commonKeys } from '../common/queries'
 import { settingsKeys } from '../settings/queries'
 import { settingsApi } from '../settings/api'
+import { onboardingApi } from '../onboarding/api'
+import { onboardingKeys } from '../onboarding/queries'
 import { adminApi } from './api'
 import type { ReportTargetType } from '../community/types'
-import type { AdminUserDto, NoticeSaveRequest, ReportActionRequest, ReportTargetStatus, SuspensionCreateRequest, WebhookCreateRequest } from './types'
+import type { AdminUserDto, InterestCreateRequest, IntroQuestionSaveRequest, NoticeSaveRequest, ReportActionRequest, ReportTargetStatus, SuspensionCreateRequest, WebhookCreateRequest } from './types'
 
 export const adminKeys = {
   all: ['admin'] as const,
@@ -127,3 +129,39 @@ export function useDeleteNotice() {
     onSettled: () => qc.invalidateQueries({ queryKey: settingsKeys.notices }),
   })
 }
+
+/* ----- 관심사 · 자기소개 질문 ----- */
+/** 관심사 목록 (서버가 준 그대로: id · 코드 · 이름 · 고른 사람 수). 읽기는 온보딩 영역의 GET /interest-categories 를 쓴다 */
+export function useAdminInterestCategories() {
+  return useQuery({ queryKey: [...adminKeys.all, 'interest-categories'] as const, queryFn: ({ signal }) => onboardingApi.interestCategories(signal) })
+}
+/** 질문 목록 (서버가 준 그대로). 읽기는 온보딩 영역의 GET /intro-questions 를 쓴다 */
+export function useAdminIntroQuestions() {
+  return useQuery({ queryKey: [...adminKeys.all, 'intro-questions'] as const, queryFn: ({ signal }) => onboardingApi.introQuestions(undefined, signal) })
+}
+/** 관심사를 고치거나 더하면 관리자 목록과 사용자 쪽 관심사 목록(온보딩 · 내 정보 수정)을 다시 받는다 */
+function useInterestMutation<V, R>(mutationFn: (v: V) => Promise<R>) {
+  const qc = useQueryClient()
+  return useSessionMutation({
+    mutationFn,
+    onSettled: () => Promise.all([
+      qc.invalidateQueries({ queryKey: [...adminKeys.all, 'interest-categories'] }),
+      qc.invalidateQueries({ queryKey: onboardingKeys.interestCategories }),
+    ]),
+  })
+}
+export const useRenameInterest = () => useInterestMutation((v: { interestId: number; name: string }) => adminApi.renameInterest(v.interestId, v.name))
+export const useCreateInterest = () => useInterestMutation((req: InterestCreateRequest) => adminApi.createInterest(req))
+/** 질문 더하기(introQuestionId 가 null) · 고치기 */
+export function useSaveIntroQuestion() {
+  const qc = useQueryClient()
+  return useSessionMutation({
+    mutationFn: (v: { introQuestionId: number | null; req: IntroQuestionSaveRequest }) =>
+      (v.introQuestionId === null ? adminApi.createIntroQuestion(v.req) : adminApi.updateIntroQuestion(v.introQuestionId, v.req)),
+    onSettled: () => Promise.all([
+      qc.invalidateQueries({ queryKey: [...adminKeys.all, 'intro-questions'] }),
+      qc.invalidateQueries({ queryKey: onboardingKeys.introQuestions }),
+    ]),
+  })
+}
+

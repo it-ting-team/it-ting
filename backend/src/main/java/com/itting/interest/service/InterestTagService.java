@@ -53,7 +53,7 @@ public class InterestTagService {
 		for (UserInterestTagRow row : userInterestRepository.findTagRowsByUserIds(ownerIds)) {
 			boolean shared = !row.ownerId().equals(viewerId) && viewerInterestIds.contains(row.id());
 			tagsByOwner.computeIfAbsent(row.ownerId(), id -> new ArrayList<>())
-					.add(new InterestTagResponse(row.id(), row.name(), row.interestCategoryId(), shared));
+					.add(new InterestTagResponse(row.id(), row.code(), row.name(), row.interestCategoryId(), shared));
 		}
 		return tagsByOwner;
 	}

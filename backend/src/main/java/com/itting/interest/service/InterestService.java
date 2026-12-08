@@ -45,7 +45,8 @@ public class InterestService {
 				.findAllByDeletedAtIsNullOrderByDisplayOrderAscIdAsc()
 				.stream()
 				.collect(Collectors.groupingBy(Interest::getInterestCategoryId,
-						Collectors.mapping(interest -> new InterestResponse(interest.getId(), interest.getName(),
+						Collectors.mapping(interest -> new InterestResponse(interest.getId(), interest.getCode(),
+								interest.getName(),
 								userCounts.getOrDefault(interest.getId(), 0L)), Collectors.toList())));
 
 		List<InterestCategoryResponse> items = interestCategoryRepository.findAllByDeletedAtIsNullOrderByIdAsc()

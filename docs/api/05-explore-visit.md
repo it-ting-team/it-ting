@@ -234,9 +234,9 @@ GET /api/v1/terms/4/fields/12
         },
         "intro": "주말마다 달리고 캠핑 가는 14기입니다.",
         "interests": [
-          { "id": 12, "name": "러닝", "interestCategoryId": 3, "isShared": true },
-          { "id": 61, "name": "캠핑", "interestCategoryId": 5, "isShared": false },
-          { "id": 33, "name": "그림", "interestCategoryId": 2, "isShared": false }
+          { "id": 12, "code": "running", "name": "러닝", "interestCategoryId": 3, "isShared": true },
+          { "id": 61, "code": "camping", "name": "캠핑", "interestCategoryId": 5, "isShared": false },
+          { "id": 33, "code": "drawing_painting", "name": "그림", "interestCategoryId": 2, "isShared": false }
         ],
         "answers": [
           { "slot": 1, "introQuestionId": 8, "question": "가장 좋아하는 운동 코스는?", "answer": "새벽에 한강을 따라 달리는 코스가 좋아요" },
@@ -260,9 +260,9 @@ GET /api/v1/terms/4/fields/12
         },
         "intro": null,
         "interests": [
-          { "id": 12, "name": "러닝", "interestCategoryId": 3, "isShared": false },
-          { "id": 47, "name": "인디 음악", "interestCategoryId": 1, "isShared": false },
-          { "id": 5, "name": "보드게임", "interestCategoryId": 4, "isShared": false }
+          { "id": 12, "code": "running", "name": "러닝", "interestCategoryId": 3, "isShared": false },
+          { "id": 47, "code": "indie_music", "name": "인디 음악", "interestCategoryId": 1, "isShared": false },
+          { "id": 5, "code": "board_game", "name": "보드게임", "interestCategoryId": 4, "isShared": false }
         ],
         "answers": [
           { "slot": 1, "introQuestionId": 5, "question": "운동하고 나서 꼭 먹는 것은?", "answer": "운동하고 나면 무조건 제로 콜라를 마셔요" },
@@ -572,9 +572,9 @@ GET /api/v1/me/daily-recommendation
           "isWithdrawn": false
         },
         "interests": [
-          { "id": 12, "name": "러닝", "interestCategoryId": 3, "isShared": true },
-          { "id": 61, "name": "캠핑", "interestCategoryId": 5, "isShared": false },
-          { "id": 33, "name": "그림", "interestCategoryId": 2, "isShared": false }
+          { "id": 12, "code": "running", "name": "러닝", "interestCategoryId": 3, "isShared": true },
+          { "id": 61, "code": "camping", "name": "캠핑", "interestCategoryId": 5, "isShared": false },
+          { "id": 33, "code": "drawing_painting", "name": "그림", "interestCategoryId": 2, "isShared": false }
         ],
         "answers": [
           { "slot": 1, "introQuestionId": 8, "question": "가장 좋아하는 운동 코스는?", "answer": "새벽에 한강을 따라 달리는 코스가 좋아요" },
@@ -742,9 +742,9 @@ GET /api/v1/users/52/burrow
     },
     "intro": "주말마다 달리고 캠핑 가는 14기입니다.",
     "interests": [
-      { "id": 12, "name": "러닝", "interestCategoryId": 3, "isShared": true },
-      { "id": 61, "name": "캠핑", "interestCategoryId": 5, "isShared": false },
-      { "id": 33, "name": "그림", "interestCategoryId": 2, "isShared": false }
+      { "id": 12, "code": "running", "name": "러닝", "interestCategoryId": 3, "isShared": true },
+      { "id": 61, "code": "camping", "name": "캠핑", "interestCategoryId": 5, "isShared": false },
+      { "id": 33, "code": "drawing_painting", "name": "그림", "interestCategoryId": 2, "isShared": false }
     ],
     "answers": [
       { "slot": 1, "introQuestionId": 8, "question": "가장 좋아하는 운동 코스는?", "answer": "새벽에 한강을 따라 달리는 코스가 좋아요" },

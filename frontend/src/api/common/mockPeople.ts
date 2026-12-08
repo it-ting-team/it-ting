@@ -54,7 +54,7 @@ export function interestTags(id: string, viewerId: string = ME_ID): InterestTagD
   const mine = new Set(viewer ? (viewerId === ME_ID ? getMyInterests(viewer.interests) : viewer.interests) : [])
   return names.map((name) => ({
     // 관심사 · 대분류 id 는 백엔드 처음 값과 같은 번호 (api/mock/seedIds)
-    id: interestSeedId(subOf(name)?.id ?? name), name, interestCategoryId: categorySeedId(categoryOf(name)?.id ?? 'etc'),
+    id: interestSeedId(subOf(name)?.id ?? name), code: subOf(name)?.id ?? name, name, interestCategoryId: categorySeedId(categoryOf(name)?.id ?? 'etc'),
     isShared: id !== viewerId && mine.has(name),
   }))
 }

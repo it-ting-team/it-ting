@@ -1,14 +1,15 @@
 /**
- * 11 운영 · 관리자 — 기수 · SSAFY 인증 웹후크(KAN-95), 신고 처리(KAN-96), 사용자 조치(KAN-97), 공지(KAN-98)를 명세 11-admin.md 대로 만들었다 (ENDPOINTS).
- * 나머지(자기소개 질문 …)는 아직 서버 API 가 없어 옛 초안 그대로 두고, 관리자 화면은 그 부분에서 data/admin.ts 를 바로 쓴다.
+ * 11 운영 · 관리자 — 기수 · SSAFY 인증 웹후크(KAN-95), 신고 처리(KAN-96), 사용자 조치(KAN-97), 공지(KAN-98), 관심사 · 자기소개 질문(KAN-99)을 명세 11-admin.md 대로 만들었다 (ENDPOINTS).
+ * 나머지(탈퇴 사유 …)는 아직 서버 API 가 없어 옛 초안 그대로 둔다.
  */
 import { http, seg } from '../client'
 import type { PageDto } from '../common/types'
 import type { NoticeDetailDto } from '../settings/types'
+import type { IntroQuestionDto } from '../onboarding/types'
 import type { ItemsDto } from '../common/types'
 import type { ReportTargetType } from '../community/types'
 import type {
-  AdminGenerationDto, AdminReportTargetDetailDto, AdminReportTargetDto, AdminUserDto, MattermostWebhookDto, NoticeSaveRequest, ReportActionRequest,
+  AdminGenerationDto, AdminInterestDto, AdminReportTargetDetailDto, AdminReportTargetDto, AdminUserDto, InterestCreateRequest, IntroQuestionSaveRequest, MattermostWebhookDto, NoticeSaveRequest, ReportActionRequest,
   ReportTargetStatus, SuspensionCreateRequest, WebhookCreateRequest, WithdrawReasonStatDto,
 } from './types'
 
@@ -29,6 +30,10 @@ export const ENDPOINTS: readonly string[] = [
   'POST /api/v1/admin/notices',
   'PUT /api/v1/admin/notices/{noticeId}',
   'DELETE /api/v1/admin/notices/{noticeId}',
+  'POST /api/v1/admin/interests',
+  'PUT /api/v1/admin/interests/{interestId}',
+  'POST /api/v1/admin/intro-questions',
+  'PUT /api/v1/admin/intro-questions/{introQuestionId}',
 ]
 
 export const real = {
@@ -77,5 +82,15 @@ export const real = {
   updateNotice: (noticeId: number, req: NoticeSaveRequest) => http.put<NoticeDetailDto>(`/admin/notices/${seg(noticeId)}`, req),
   /** DELETE /admin/notices/{noticeId} — 지우기. 404 NOTICE_NOT_FOUND */
   deleteNotice: (noticeId: number) => http.delete(`/admin/notices/${seg(noticeId)}`),
+
+  /* ----- 관심사 · 자기소개 질문 (명세 11) ----- */
+  /** POST /admin/interests — 새 관심사. 그 대분류의 맨 뒤에 붙는다. 409 INTEREST_CODE_DUPLICATED · INTEREST_NAME_DUPLICATED, 404 INTEREST_CATEGORY_NOT_FOUND */
+  createInterest: (req: InterestCreateRequest) => http.post<AdminInterestDto>('/admin/interests', req),
+  /** PUT /admin/interests/{interestId} — 이름 고치기. 코드는 그대로. 409 INTEREST_NAME_DUPLICATED, 404 INTEREST_NOT_FOUND */
+  renameInterest: (interestId: number, name: string) => http.put<AdminInterestDto>(`/admin/interests/${seg(interestId)}`, { name }),
+  /** POST /admin/intro-questions — 질문 더하기. 404 INTEREST_CATEGORY_NOT_FOUND */
+  createIntroQuestion: (req: IntroQuestionSaveRequest) => http.post<IntroQuestionDto>('/admin/intro-questions', req),
+  /** PUT /admin/intro-questions/{introQuestionId} — 질문 고치기. 404 INTRO_QUESTION_NOT_FOUND */
+  updateIntroQuestion: (introQuestionId: number, req: IntroQuestionSaveRequest) => http.put<IntroQuestionDto>(`/admin/intro-questions/${seg(introQuestionId)}`, req),
 }
 export type AdminApi = typeof real

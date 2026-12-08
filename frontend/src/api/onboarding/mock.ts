@@ -5,6 +5,7 @@
  * id: 대분류 · 세부 관심사는 백엔드 처음 값과 같은 번호(00 공통 5 표 순서, api/mock/seedIds.ts). 앱은 이름으로 잇는다.
  *     질문은 앱 코드(music-1)를 toDtoId 로 목 번호로 (앱 쪽 toAppId 로 되돌아옴). 순서는 대분류 표 순서 → TMI (백엔드 처음 값과 같은 순서)
  */
+import { adminCatalogStore } from '../../data/adminCatalog'
 import { setMockNextStep } from '../../data/auth'
 import { CATEGORIES, ME_ID } from '../../data/mock'
 import { setMyInterests } from '../../data/interests'
@@ -33,10 +34,20 @@ export function userDisplayDto(appId: string): UserDisplayDto {
 }
 
 export const mock: OnboardingApi = {
-  interestCategories: (signal) => mockRead(() => items(CATEGORIES.map((c) => ({
-    id: categorySeedId(c.id), name: c.name,
-    interests: c.tags.map((t) => ({ id: interestSeedId(t.id), name: t.name, userCount: t.count })),
-  }))), { signal }),
+  interestCategories: (signal) => mockRead(() => {
+    // 관리자가 고친 이름 · 더한 관심사를 덧입힌다 (data/adminCatalog.ts)
+    const { names, added } = adminCatalogStore.get()
+    return items(CATEGORIES.map((c) => {
+      const categoryId = categorySeedId(c.id)
+      return {
+        id: categoryId, name: c.name,
+        interests: [
+          ...c.tags.map((t) => ({ id: interestSeedId(t.id), code: t.id, name: names[t.id] ?? t.name, userCount: t.count })),
+          ...added.filter((a) => a.categoryId === categoryId).map((a) => ({ id: a.id, code: a.code, name: names[a.code] ?? a.name, userCount: 0 })),
+        ],
+      }
+    }))
+  }, { signal }),
 
   introQuestions: (type, signal) => mockRead(() => {
     if (type && type !== 'INTEREST' && type !== 'TMI') throw invalidInput({ type: 'INTEREST, TMI 가운데 하나여야 합니다.' })
@@ -46,7 +57,13 @@ export const mock: OnboardingApi = {
       id: toDtoId(q.id), type: q.kind === 'tmi' ? 'TMI' as const : 'INTEREST' as const,
       interestCategoryId: q.kind === 'tmi' || !q.category ? null : categorySeedId(q.category), content: q.text,
     }))
-    return items(type ? all.filter((q) => q.type === type) : all)
+    // 관리자가 고친 질문 · 더한 질문을 덧입힌다 (data/adminCatalog.ts)
+    const edits = adminCatalogStore.get().questions
+    const merged = [
+      ...all.map((q) => edits.find((e) => e.id === q.id) ?? q),
+      ...edits.filter((e) => !all.some((q) => q.id === e.id)),
+    ]
+    return items(type ? merged.filter((q) => q.type === type) : merged)
   }, { signal }),
 
   userProfile: (userId, signal) => mockRead(() => {

@@ -180,7 +180,7 @@ SSAFY 인증이 완료되면 기수와 캠퍼스·층을 저장한다. `profile_
 | `updated_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 행이 마지막으로 바뀐 시각 |
 | `deleted_at` | `DATETIME` | — | `NULL` 허용, 개별 UNIQUE 없음 | 삭제한 시각. NULL이면 삭제되지 않음 |
 
-관심사 대분류와 세부 관심사는 운영자가 DB에서 직접 관리한다(관리 화면 없음). 대분류는 커뮤니티 글의 태그와 관심사 질문의 연결에 쓴다.
+대분류는 운영자가 DB에서 직접 관리한다(관리 화면 없음). 세부 관심사는 관리자가 `/admin`에서 이름을 고치고 새로 더한다([11 운영 · 관리자](../api/11-admin.md#관심사)). 대분류는 커뮤니티 글의 태그와 관심사 질문의 연결에 쓴다.
 
 ### `interest`
 
@@ -190,13 +190,14 @@ SSAFY 인증이 완료되면 기수와 캠퍼스·층을 저장한다. `profile_
 | --- | --- | --- | --- | --- |
 | `id` | `BIGINT` | PK | `NOT NULL`, PK로 유일 | 자동 증가. 세부 관심사 ID |
 | `interest_category_id` | `BIGINT` | FK → `interest_category.id` | `NOT NULL`, 개별 UNIQUE 없음 | 세부 관심사가 속한 대분류 |
-| `name` | `VARCHAR(30)` | — | `NOT NULL`, UNIQUE(대분류가 달라도 겹치지 않음) | 세부 관심사 표시 이름. 앱이 이 이름으로 가구 · 무드를 잇는다. [00 공통](../spec/00-common.md) 5의 표와 글자까지 같아야 한다 |
+| `code` | `VARCHAR(40)` | — | `NOT NULL`, UNIQUE, 영어 소문자 · 숫자 · 밑줄 | 바뀌지 않는 코드(`cafe_coffee` …). 앱이 이 코드로 가구 · 무드를 잇는다. 만든 뒤에는 바꾸지 않는다(KAN-99) |
+| `name` | `VARCHAR(30)` | — | `NOT NULL`, UNIQUE(대분류가 달라도 겹치지 않음) | 세부 관심사 표시 이름. 관리자가 고칠 수 있다. 처음 값은 [00 공통](../spec/00-common.md) 5의 표와 같다 |
 | `display_order` | `SMALLINT` | — | `NOT NULL`, 개별 UNIQUE 없음, 대분류 안에서 `1`부터 | 대분류 안에서 보여 주는 순서. [00 공통](../spec/00-common.md) 5의 표 순서와 같다. 숨긴 관심사는 `999` |
 | `created_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 행이 만들어진 시각 |
 | `updated_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 행이 마지막으로 바뀐 시각 |
 | `deleted_at` | `DATETIME` | — | `NULL` 허용, 개별 UNIQUE 없음 | 삭제한 시각. NULL이면 삭제되지 않음 |
 
-세부 관심사는 땅굴 가구와 겹치는 관심사를 표시하는 데 사용한다. 가구는 세부 관심사마다 하나로 정해져 있고, 어느 관심사에 어느 가구인지는 프론트엔드가 갖는다.
+세부 관심사는 땅굴 가구와 겹치는 관심사를 표시하는 데 사용한다. 가구는 세부 관심사마다 하나로 정해져 있고, 어느 코드에 어느 가구인지는 프론트엔드가 갖는다. KAN-99 마이그레이션이 `code`를 더하고, 그때 있던 200개(숨긴 기타언어 포함)를 앱이 쓰던 코드로 이름을 찾아 채웠다. 새 관심사는 관리자가 고른 가구의 코드로 만들고 그 대분류의 맨 뒤(`display_order`가 가장 큰 값 + 1)에 붙는다.
 
 목록은 대분류 id, 그 안에서는 `display_order`, 같으면 id 순으로 준다. id 순서는 넣은 순서일 뿐이라 화면 순서와 다르다. `display_order`에는 유일 제약이 없다. 개발자가 DB에서 순서를 고칠 때 두 줄의 값을 맞바꿀 수 있게 하려는 것이다. 새 관심사는 그 대분류의 가장 큰 값 다음으로 붙인다([11 관리자](../spec/11-admin.md#관리자--관심사) 관심사 3). 관리자 화면에서는 관심사를 숨기거나 지우거나 순서를 바꾸지 않는다(관심사 4). 숨긴 관심사는 KAN-78 마이그레이션이 숨긴 기타언어 하나이고, 줄은 지우지 않고 `deleted_at`만 채웠다.
 
@@ -223,7 +224,7 @@ SSAFY 인증이 완료되면 기수와 캠퍼스·층을 저장한다. `profile_
 | `id` | `BIGINT` | PK | `NOT NULL`, PK로 유일 | 자동 증가. 질문 ID |
 | `type` | `ENUM` | — | `NOT NULL`, 개별 UNIQUE 없음, `INTEREST` / `TMI` | 관심사 질문 또는 TMI 질문 |
 | `interest_category_id` | `BIGINT` | FK → `interest_category.id` | `NULL` 허용, 개별 UNIQUE 없음, `INTEREST`일 때 필수 | 관심사 질문에 연결된 대분류. TMI는 비워 둠 |
-| `content` | `TEXT` | — | `NOT NULL`, 개별 UNIQUE 없음 | 사용자에게 표시할 질문 문구 |
+| `content` | `TEXT` | — | `NOT NULL`, 개별 UNIQUE 없음 | 사용자에게 표시할 질문 문구. 관리자가 더하고 고치며 API가 100자까지 받는다(KAN-99) |
 | `created_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 질문이 생성된 시각 |
 | `updated_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 행이 마지막으로 바뀐 시각 |
 

@@ -45,6 +45,7 @@ public record PostDetailResponse(
 	/** 관심사 태그({@code docs/api/00-common.md}). 나와 겹치는 것만 담으므로 {@code isShared}는 늘 true다. */
 	public record SharedInterest(
 			@Schema(description = "세부 관심사의 id", example = "9") Long id,
+			@Schema(description = "바뀌지 않는 코드", example = "running") String code,
 			@Schema(description = "세부 관심사 이름", example = "러닝") String name,
 			@Schema(description = "속한 대분류의 id", example = "2") Long interestCategoryId,
 			@Schema(description = "나와 겹치는 관심사인지", example = "true") boolean isShared) {

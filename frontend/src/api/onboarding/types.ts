@@ -10,6 +10,8 @@ import type { Id, InterestTagDto, MoleDto, UserDisplayDto, UtcInstant } from '..
 export interface InterestDto {
   /** 관심사를 저장하는 API 의 interestIds 에 보내는 값 */
   id: Id
+  /** 바뀌지 않는 코드 (cafe_coffee …). 앱이 이 코드로 가구 · 무드를 고른다. 이름은 관리자가 고칠 수 있다 */
+  code: string
   name: string
   /** 그 관심사를 고른 사람 수 (저장된 관심사만, 온보딩 2 칩에 함께 적음) */
   userCount: number

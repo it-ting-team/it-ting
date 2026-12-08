@@ -8,6 +8,9 @@
 import { describe, expect, it } from 'vitest'
 import { TAG_TREE } from '../data/interestTags'
 import { categoryCodeOfName, interestCodeOfName, interestIdsOf, toInterestCatalog } from '../api/onboarding/interestMap'
+import { tagName } from '../api/common/mappers'
+import { subOf, toSubIds } from '../data/interests'
+import { planRoom } from '../data/roomPlan'
 import { toAppId } from '../api/common/ids'
 import { categoryCodeOfSeed, categorySeedId, interestCodeOfSeed, interestSeedId } from '../api/mock/seedIds'
 import { TEAM_DOCS } from './teamDocs'
@@ -91,10 +94,10 @@ describe('명세 00 공통 5 관심사 표 → 앱 코드', () => {
 })
 
 describe('받은 목록 → 앱 모양 · 요청 id', () => {
-  // 실제 서버처럼 DB 숫자 id. 잇기는 이름으로 하므로 id 가 처음 값 순서와 달라도 됨 (일부러 다르게)
+  // 실제 서버처럼 DB 숫자 id. 세부 관심사는 코드로 이으므로 id 가 처음 값 순서와 달라도 됨 (일부러 다르게)
   const dto = { items: [
-    { id: 1, name: '음악·댄스', interests: [{ id: 46, name: 'K-POP', userCount: 128 }, { id: 48, name: '작곡/미디', userCount: 4 }] },
-    { id: 3, name: '스포츠', interests: [{ id: 12, name: '러닝', userCount: 57 }, { id: 99, name: '새로 생긴 관심사', userCount: 0 }] },
+    { id: 1, name: '음악·댄스', interests: [{ id: 46, code: 'kpop', name: 'K-POP', userCount: 128 }, { id: 48, code: 'composing_midi', name: '작곡/미디', userCount: 4 }] },
+    { id: 3, name: '스포츠', interests: [{ id: 12, code: 'running', name: '러닝', userCount: 57 }, { id: 99, code: 'not_shipped_yet', name: '새로 생긴 관심사', userCount: 0 }] },
   ] }
   const cat = toInterestCatalog(dto)
   it('대분류 · 관심사가 앱 코드 · 이모지 · 색으로, 칩 숫자는 userCount', () => {
@@ -110,5 +113,46 @@ describe('받은 목록 → 앱 모양 · 요청 id', () => {
     expect(interestIdsOf(['러닝', 'K-POP'], cat)).toEqual([12, 46])
     expect(() => interestIdsOf(['없는 관심사'], cat)).toThrow()
     expect(cat.categoryCodeOfId.get(toAppId(3))).toBe('sports')
+  })
+})
+
+describe('관리자가 이름을 고친 관심사 (KAN-99)', () => {
+  // 서버 이름이 앱의 표(TAG_TREE)와 달라도 코드가 같으면 같은 관심사다
+  const dto = { items: [
+    { id: 3, name: '스포츠', interests: [{ id: 12, code: 'running', name: '달리기 모임', userCount: 57 }, { id: 13, code: 'marathon', name: '마라톤', userCount: 3 }] },
+  ] }
+  const cat = toInterestCatalog(dto)
+  it('칩은 서버 이름으로 보이고 코드는 그대로', () => {
+    expect(cat.categories[0].tags[0]).toEqual({ id: 'running', name: '달리기 모임', count: 57 })
+    expect(cat.unmapped).toEqual([])
+  })
+  it('고친 이름으로도 같은 관심사를 찾아 가구 · 대분류가 그대로', () => {
+    expect(subOf('달리기 모임')?.id).toBe('running')
+    expect(toSubIds(['달리기 모임', '마라톤'])).toEqual(['running', 'marathon'])
+    expect(planRoom(['달리기 모임']).items.length).toBe(planRoom(['러닝']).items.length)
+    expect(planRoom(['달리기 모임']).items.length).toBeGreaterThan(0)
+  })
+  it('저장은 서버 id 로: 고친 이름이든 옛 이름이든 같은 id', () => {
+    expect(interestIdsOf(['달리기 모임'], cat)).toEqual([12])
+    expect(interestIdsOf(['러닝'], cat)).toEqual([12])
+  })
+  it('관심사 태그의 이름도 익힌다 (다른 사람의 땅굴 · 겹치는 관심사)', () => {
+    expect(tagName({ code: 'camping', name: '캠핑 가자' })).toBe('캠핑 가자')
+    expect(subOf('캠핑 가자')?.id).toBe('camping')
+    // 앱에 없는 코드는 익히지 않는다 (가구 없이 이름만 보인다)
+    expect(tagName({ code: 'not_shipped_yet', name: '새 관심사' })).toBe('새 관심사')
+    expect(subOf('새 관심사')).toBeUndefined()
+  })
+})
+
+describe('서버의 관심사 코드 (KAN-99 마이그레이션) = 앱의 코드', () => {
+  // 마이그레이션이 그때 있던 관심사에 채운 (이름, 코드)가 앱의 표와 같아야 가구가 그대로 이어진다
+  const sql = fs.readFileSync(`${TEAM_DOCS}/../backend/src/main/resources/db/migration/V20261208_1741__add_interest_code.sql`, 'utf8')
+  const seeded = [...sql.matchAll(/^\s*\('([^']+)', '([a-z0-9_]+)'\)[,;]$/gm)].map((m) => [m[2], m[1]])
+  it('199개가 모두 앱의 코드 · 이름과 같고, 숨긴 기타언어만 더 있음', () => {
+    const app = TAG_TREE.flatMap((c) => c.subs.map(([code, name]) => [code, name]))
+    expect(app.length).toBe(199)
+    expect(seeded.filter(([code]) => code !== 'other_language').sort()).toEqual([...app].sort())
+    expect(seeded.filter(([code]) => code === 'other_language')).toEqual([['other_language', '기타언어']])
   })
 })

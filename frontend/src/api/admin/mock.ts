@@ -12,10 +12,14 @@ import { leaveLog } from '../../data/account'
 import { generationStore, type MockGeneration, type MockWebhook } from '../../data/generations'
 import { addServiceNotice, removeServiceNotice, serviceNoticeOf, updateServiceNotice, type ServiceNotice } from '../../data/serviceNotices'
 import { toIso } from '../../lib/time'
+import { adminCatalogStore } from '../../data/adminCatalog'
+import { CATEGORIES } from '../../data/mock'
+import { QUESTIONS } from '../../data/questions'
+import { categorySeedId, interestSeedId } from '../mock/seedIds'
 import type { AdminApi } from './real'
 import type {
   AdminGenerationDto, AdminReportTargetDetailDto, AdminReportTargetDto, AdminSuspensionDto, AdminUserDto, MattermostWebhookDto, ReportAdminDto, ReportHandling,
-  NoticeSaveRequest, SuspensionReason,
+  IntroQuestionSaveRequest, NoticeSaveRequest, SuspensionReason,
 } from './types'
 import type { ReportTargetType } from '../community/types'
 
@@ -102,6 +106,34 @@ function checkedNotice(req: NoticeSaveRequest) {
 }
 const noticeDto = (n: ServiceNotice, category: NoticeCategory): NoticeDetailDto =>
   ({ id: toDtoId(n.id), category, title: n.title, content: n.body.join('\n'), createdAt: toIso(Date.parse(n.date.replace(/\./g, '-'))) })
+
+/* ----- 관심사 · 자기소개 질문 (data/adminCatalog.ts). 규칙은 명세 11 "관심사" · 기능 목록 2 ~ 4 ----- */
+/** 지금 목록의 세부 관심사 (처음 값에 고친 이름 · 더한 것을 덧입힘) */
+function mockInterests(): { id: number; categoryId: number; code: string; name: string }[] {
+  const { names, added } = adminCatalogStore.get()
+  return [
+    ...CATEGORIES.flatMap((c) => c.tags.map((t) => ({ id: interestSeedId(t.id), categoryId: categorySeedId(c.id), code: t.id, name: names[t.id] ?? t.name }))),
+    ...added.map((a) => ({ ...a, name: names[a.code] ?? a.name })),
+  ]
+}
+function checkedInterestName(raw: string, exceptId?: number): string {
+  const name = raw.trim()
+  if (!name || name.length > 30) throw invalidInput({ name: name ? '30자 이하로 써야 합니다.' : '필수 값입니다.' })
+  if (mockInterests().some((i) => i.name === name && i.id !== exceptId)) throw conflict('INTEREST_NAME_DUPLICATED', '이미 있는 관심사 이름입니다.')
+  return name
+}
+const categoryExists = (id: number) => CATEGORIES.some((c) => categorySeedId(c.id) === id)
+function checkedQuestion(req: IntroQuestionSaveRequest) {
+  const content = req.content.trim()
+  if (!content || content.length > 100) throw invalidInput({ content: content ? '100자 이하로 써야 합니다.' : '필수 값입니다.' })
+  if (req.type === 'TMI') {
+    if (req.interestCategoryId != null) throw invalidInput({ interestCategoryId: 'TMI 질문에는 대분류를 보낼 수 없습니다.' })
+  } else {
+    if (req.interestCategoryId == null) throw invalidInput({ interestCategoryId: '관심사 질문은 대분류가 필요합니다.' })
+    if (!categoryExists(req.interestCategoryId)) throw notFound('INTEREST_CATEGORY', '없거나 지운 관심사 대분류입니다.')
+  }
+  return { type: req.type, interestCategoryId: req.type === 'TMI' ? null : req.interestCategoryId, content }
+}
 
 const webhookRequired = () => conflict('GENERATION_WEBHOOK_REQUIRED', 'SSAFY 인증이 켜진 기수에는 웹후크가 하나 이상 있어야 합니다.')
 
@@ -229,5 +261,37 @@ export const mock: AdminApi = {
     if (!serviceNoticeOf(id)) throw notFound('NOTICE', '공지를 찾을 수 없습니다.')
     removeServiceNotice(id)
     return null
+  }),
+
+  createInterest: (req) => mockWrite(() => {
+    if (!/^[a-z0-9_]{1,40}$/.test(req.code)) throw invalidInput({ code: '영어 소문자, 숫자, 밑줄만 쓸 수 있습니다.' })
+    if (!categoryExists(req.interestCategoryId)) throw notFound('INTEREST_CATEGORY', '없거나 지운 관심사 대분류입니다.')
+    if (mockInterests().some((i) => i.code === req.code)) throw conflict('INTEREST_CODE_DUPLICATED', '이미 있는 관심사 코드입니다.')
+    const name = checkedInterestName(req.name)
+    const all = mockInterests()
+    const id = Math.max(200, ...all.map((i) => i.id)) + 1
+    adminCatalogStore.set((s) => ({ ...s, added: [...s.added, { id, categoryId: req.interestCategoryId, code: req.code, name }] }))
+    return { id, interestCategoryId: req.interestCategoryId, code: req.code, name, displayOrder: all.filter((i) => i.categoryId === req.interestCategoryId).length + 1 }
+  }),
+  renameInterest: (interestId, raw) => mockWrite(() => {
+    const all = mockInterests()
+    const target = all.find((i) => i.id === interestId)
+    if (!target) throw notFound('INTEREST', '없거나 지운 관심사입니다.')
+    const name = checkedInterestName(raw, interestId)
+    adminCatalogStore.set((s) => ({ ...s, names: { ...s.names, [target.code]: name } }))
+    return { id: interestId, interestCategoryId: target.categoryId, code: target.code, name, displayOrder: all.filter((i) => i.categoryId === target.categoryId).indexOf(target) + 1 }
+  }),
+  createIntroQuestion: (req) => mockWrite(() => {
+    const next = checkedQuestion(req)
+    const id = Math.max(1000, ...adminCatalogStore.get().questions.map((q) => q.id)) + 1
+    adminCatalogStore.set((s) => ({ ...s, questions: [...s.questions, { id, ...next }] }))
+    return { id, ...next }
+  }),
+  updateIntroQuestion: (introQuestionId, req) => mockWrite(() => {
+    const known = QUESTIONS.some((q) => toDtoId(q.id) === introQuestionId) || adminCatalogStore.get().questions.some((q) => q.id === introQuestionId)
+    if (!known) throw notFound('INTRO_QUESTION', '없는 자기소개 질문입니다.')
+    const next = checkedQuestion(req)
+    adminCatalogStore.set((s) => ({ ...s, questions: [...s.questions.filter((q) => q.id !== introQuestionId), { id: introQuestionId, ...next }] }))
+    return { id: introQuestionId, ...next }
   }),
 }
