@@ -36,8 +36,13 @@ type Key = { targetType: ReportTargetType; targetId: number }
  */
 export default function ReportHandling() {
   const [status, setStatus] = useState<ReportTargetStatus>('OPEN')
-  const [page, setPage] = useState(1)
+  const [wanted, setPage] = useState(1)
+  // 마지막 페이지의 대상을 모두 처리하면 페이지 수가 준다. 빈 페이지에 남지 않게, 서버가 알려 준 마지막 페이지를 넘지 않는다
+  const [lastPage, setLastPage] = useState<number | null>(null)
+  const page = lastPage === null ? wanted : Math.min(wanted, lastPage)
   const q = useAdminReportTargets(status, page)
+  const total = q.data ? Math.max(1, q.data.totalPages) : null
+  if (total !== lastPage) setLastPage(total)
   const [detail, setDetail] = useState<Key | null>(null)
   const [acting, setActing] = useState<{ target: AdminReportTargetDto; action: Handling } | null>(null)
   const [toast, setToast] = useState<string | null>(null)
