@@ -132,6 +132,13 @@ class InterestAdminApiTests {
 		send(put(INTERESTS + "/" + cafe), admin, Map.of("name", "커피"))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.error.code").value("INTEREST_NAME_DUPLICATED"));
+		// 이름은 어느 관심사의 코드와도 같은 글자일 수 없다(앱이 코드로도 이름으로도 찾는다). 자기 코드도 안 된다
+		send(put(INTERESTS + "/" + cafe), admin, Map.of("name", "coffee"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.error.code").value("INTEREST_NAME_DUPLICATED"));
+		send(put(INTERESTS + "/" + cafe), admin, Map.of("name", "cafe_coffee"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.error.code").value("INTEREST_NAME_DUPLICATED"));
 		// 숨긴 관심사의 이름도 겹칠 수 없고, 숨긴 관심사는 고칠 수 없다
 		send(put(INTERESTS + "/" + cafe), admin, Map.of("name", "기타언어"))
 				.andExpect(status().isConflict())
@@ -190,6 +197,15 @@ class InterestAdminApiTests {
 		send(post(INTERESTS), admin, Map.of("interestCategoryId", 1, "code", "bubble_tea", "name", "카페"))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.error.code").value("INTEREST_NAME_DUPLICATED"));
+		// 이름과 코드는 서로도 겹칠 수 없다
+		send(post(INTERESTS), admin, Map.of("interestCategoryId", 1, "code", "bubble_tea", "name", "coffee"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.error.code").value("INTEREST_NAME_DUPLICATED"));
+		jdbcTemplate.update("UPDATE interest SET name = 'bubble_tea' WHERE code = 'dessert'");
+		send(post(INTERESTS), admin, Map.of("interestCategoryId", 1, "code", "bubble_tea", "name", "버블티"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.error.code").value("INTEREST_CODE_DUPLICATED"));
+		jdbcTemplate.update("UPDATE interest SET name = '디저트' WHERE code = 'dessert'");
 		send(post(INTERESTS), admin, Map.of("interestCategoryId", 999, "code", "bubble_tea", "name", "버블티"))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.error.code").value("INTEREST_CATEGORY_NOT_FOUND"));

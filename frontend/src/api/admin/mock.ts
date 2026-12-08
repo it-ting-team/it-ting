@@ -119,7 +119,8 @@ function mockInterests(): { id: number; categoryId: number; code: string; name: 
 function checkedInterestName(raw: string, exceptId?: number): string {
   const name = raw.trim()
   if (!name || name.length > 30) throw invalidInput({ name: name ? '30자 이하로 써야 합니다.' : '필수 값입니다.' })
-  if (mockInterests().some((i) => i.name === name && i.id !== exceptId)) throw conflict('INTEREST_NAME_DUPLICATED', '이미 있는 관심사 이름입니다.')
+  // 이름은 어느 관심사의 코드와도 같은 글자일 수 없다 (앱이 코드로도 이름으로도 찾는다)
+  if (mockInterests().some((i) => (i.name === name && i.id !== exceptId) || i.code === name)) throw conflict('INTEREST_NAME_DUPLICATED', '이미 있는 관심사 이름입니다.')
   return name
 }
 const categoryExists = (id: number) => CATEGORIES.some((c) => categorySeedId(c.id) === id)
@@ -266,7 +267,7 @@ export const mock: AdminApi = {
   createInterest: (req) => mockWrite(() => {
     if (!/^[a-z0-9_]{1,40}$/.test(req.code)) throw invalidInput({ code: '영어 소문자, 숫자, 밑줄만 쓸 수 있습니다.' })
     if (!categoryExists(req.interestCategoryId)) throw notFound('INTEREST_CATEGORY', '없거나 지운 관심사 대분류입니다.')
-    if (mockInterests().some((i) => i.code === req.code)) throw conflict('INTEREST_CODE_DUPLICATED', '이미 있는 관심사 코드입니다.')
+    if (mockInterests().some((i) => i.code === req.code || i.name === req.code)) throw conflict('INTEREST_CODE_DUPLICATED', '이미 있는 관심사 코드입니다.')
     const name = checkedInterestName(req.name)
     const all = mockInterests()
     const id = Math.max(200, ...all.map((i) => i.id)) + 1

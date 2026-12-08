@@ -46,7 +46,7 @@ public class InterestAdminService {
 	public AdminInterestResponse rename(Long adminId, Long interestId, InterestRenameRequest request) {
 		Interest interest = interestRepository.findForUpdate(interestId)
 				.orElseThrow(() -> new BusinessException(InterestErrorCode.INTEREST_NOT_FOUND));
-		if (interestRepository.existsByNameAndIdNot(request.name(), interestId)) {
+		if (interestRepository.existsByNameAndIdNot(request.name(), interestId) || isCode(request.name())) {
 			throw new BusinessException(InterestErrorCode.INTEREST_NAME_DUPLICATED);
 		}
 		String before = interest.getName();
@@ -71,10 +71,10 @@ public class InterestAdminService {
 	public AdminInterestResponse create(Long adminId, InterestCreateRequest request) {
 		interestCategoryRepository.findForUpdate(request.interestCategoryId())
 				.orElseThrow(() -> new BusinessException(InterestErrorCode.INTEREST_CATEGORY_NOT_FOUND));
-		if (interestRepository.existsByCode(request.code())) {
+		if (interestRepository.existsByCode(request.code()) || interestRepository.existsByName(request.code())) {
 			throw new BusinessException(InterestErrorCode.INTEREST_CODE_DUPLICATED);
 		}
-		if (interestRepository.existsByName(request.name())) {
+		if (interestRepository.existsByName(request.name()) || isCode(request.name())) {
 			throw new BusinessException(InterestErrorCode.INTEREST_NAME_DUPLICATED);
 		}
 		int next = interestRepository.findMaxDisplayOrder(request.interestCategoryId(),
@@ -89,6 +89,14 @@ public class InterestAdminService {
 		}
 		log.info("관심사를 더했습니다. adminId={}, interestId={}, code={}", adminId, interest.getId(), interest.getCode());
 		return toResponse(interest);
+	}
+
+	/**
+	 * 이름이 어느 관심사의 코드와 같은 글자인가. 앱은 관심사를 코드로도 이름으로도 찾으므로, 이름이 코드와 같으면 다른 관심사의 가구가 놓인다.
+	 * 그래서 이름과 코드는 서로도 겹칠 수 없다(자기 코드와 같은 이름도 받지 않는다).
+	 */
+	private boolean isCode(String name) {
+		return interestRepository.existsByCode(name);
 	}
 
 	/**

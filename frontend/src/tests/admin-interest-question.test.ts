@@ -45,6 +45,12 @@ describe('관심사', () => {
     fireEvent.click(save)
     expect(await within(dialog).findByText('이미 있는 관심사 이름이에요.')).toBeTruthy()
 
+    // 다른 관심사의 코드와 같은 글자로도 고칠 수 없다 (앱이 코드로도 이름으로도 찾아, 그 관심사의 가구가 놓인다)
+    fireEvent.change(name, { target: { value: 'coffee' } })
+    expect(within(dialog).queryByText('이미 있는 관심사 이름이에요.')).toBeNull()
+    fireEvent.click(save)
+    expect(await within(dialog).findByText('이미 있는 관심사 이름이에요.')).toBeTruthy()
+
     // 저장 전 취소: 바꾼 것이 있으면 한 번 더 묻는다
     fireEvent.change(name, { target: { value: '달리기 모임' } })
     fireEvent.click(within(dialog).getByRole('button', { name: '취소' }))

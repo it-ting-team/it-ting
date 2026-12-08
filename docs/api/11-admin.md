@@ -103,6 +103,7 @@
 - 세부 관심사마다 바뀌지 않는 코드(`interest.code`)가 있다. 앱은 이 코드로 가구 · 무드를 고른다. 이름을 고쳐도 코드는 그대로라 그 관심사를 고른 사람의 관심사 · 가구 · 땅굴 무드가 변하지 않는다.
 - 새 관심사의 가구는 코드로 정한다. 관리자 화면이 앱에 들어 있는 가구 가운데 아직 관심사에 붙지 않은 것을 보여 주고, 고른 가구의 코드를 `code`로 보낸다. 서버는 그 코드의 가구가 앱에 있는지 모른다. 앱에 가구가 없는 코드의 관심사는 이름만 보인다.
 - 이름과 코드는 다른 관심사와 겹칠 수 없다. 대분류가 달라도, 숨긴 관심사(기타언어)와도 겹칠 수 없다.
+- 이름과 코드는 서로도 겹칠 수 없다. 이름이 어느 관심사의 코드와 같은 글자(`coffee` …)이면 `409 INTEREST_NAME_DUPLICATED`, 새 코드가 어느 관심사의 이름과 같은 글자이면 `409 INTEREST_CODE_DUPLICATED`다. 앱이 관심사를 코드로도 이름으로도 찾기 때문에, 같은 글자가 둘을 가리키면 다른 관심사의 가구가 놓인다.
 - 새 관심사는 그 대분류의 맨 뒤에 붙는다(`display_order`가 그 대분류에서 가장 큰 값 + 1. 숨긴 관심사의 `999`는 세지 않는다).
 - 숨기기, 지우기, 순서 바꾸기, 대분류 이름 고치기는 없다.
 
@@ -958,7 +959,7 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
 ```json
 {
   "success": true,
-  "data": { "id": 201, "interestCategoryId": 1, "code": "bubble_tea", "name": "버블티", "displayOrder": 18 },
+  "data": { "id": 201, "interestCategoryId": 1, "code": "bubble_tea", "name": "버블티", "displayOrder": 23 },
   "error": null
 }
 ```
@@ -969,8 +970,8 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
 |---|---|---|
 | `400` | `INVALID_INPUT` | `interestCategoryId`가 없음, `code`가 비었거나 40자를 넘거나 영어 소문자 · 숫자 · 밑줄이 아닌 글자가 있음, `name`이 비었거나 30자를 넘음 |
 | `404` | `INTEREST_CATEGORY_NOT_FOUND` | 없거나 지운 대분류 |
-| `409` | `INTEREST_CODE_DUPLICATED` | 이미 있는 코드 |
-| `409` | `INTEREST_NAME_DUPLICATED` | 이미 있는 이름 |
+| `409` | `INTEREST_CODE_DUPLICATED` | 이미 있는 코드, 또는 어느 관심사의 이름과 같은 글자 |
+| `409` | `INTEREST_NAME_DUPLICATED` | 이미 있는 이름, 또는 어느 관심사의 코드와 같은 글자 |
 
 ## PUT /api/v1/admin/interests/{interestId}
 
@@ -1008,7 +1009,7 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
 |---|---|---|
 | `400` | `INVALID_INPUT` | `name`이 비었거나 30자를 넘음 |
 | `404` | `INTEREST_NOT_FOUND` | 없거나 지운 관심사 |
-| `409` | `INTEREST_NAME_DUPLICATED` | 다른 관심사가 쓰는 이름 |
+| `409` | `INTEREST_NAME_DUPLICATED` | 다른 관심사가 쓰는 이름, 또는 어느 관심사의 코드와 같은 글자 |
 
 ## POST /api/v1/admin/intro-questions
 
@@ -1106,7 +1107,7 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
 - **공지 본문의 길이**(KAN-98): 5000자까지.
 - **관심사의 코드**(KAN-99): 명세의 "바뀌지 않는 코드"를 `interest.code`에 둔다. 처음 200개는 앱이 쓰던 코드로 채웠고, 관심사를 주는 모든 응답에 `code`를 더했다.
 - **새 관심사의 가구**(KAN-99): 가구를 따로 저장하지 않는다. 관심사 하나에 가구 하나이므로 가구의 코드가 곧 관심사의 코드다.
-- **이름 · 코드가 겹칠 때**(KAN-99): `409 INTEREST_NAME_DUPLICATED`, `409 INTEREST_CODE_DUPLICATED`.
+- **이름 · 코드가 겹칠 때**(KAN-99): `409 INTEREST_NAME_DUPLICATED`, `409 INTEREST_CODE_DUPLICATED`. 이름이 코드와 같은 글자인 것도 겹친 것으로 본다.
 - **관심사 · 질문의 목록**(KAN-99): 관리자용 API를 따로 두지 않고 사용자와 같은 목록 API를 쓴다.
 - **대분류 이름**(KAN-99): 고치는 API를 두지 않았다. 명세가 정하지 않았다.
 - **질문 문구의 길이**(KAN-99): 100자까지.
