@@ -5,7 +5,9 @@
 # 운영 서버: 화면과 API를 주소 하나로 준다.
 {$PROD_HOST} {
 	# 접근 로그. 상태 코드와 걸린 시간을 JSON 한 줄로 남긴다(백엔드에 닿지 않은 502도 여기 남는다).
-	# 개인 정보가 남지 않게 IP 주소, 요청 · 응답 헤더(쿠키 포함), 주소의 ? 뒤(재설정 토큰, 로그인 코드)를 지운다.
+	# 개인 정보가 남지 않게 IP 주소, 요청 · 응답 헤더(쿠키 포함), 주소의 ? 뒤(로그인 코드)를 지운다.
+	# 비밀번호 재설정 토큰은 경로에 있다(/password-reset/<토큰>, /api/v1/password-resets/<토큰>). 그 자리도 지운다.
+	# 경로에 비밀값이 오는 주소를 새로 만들면 아래 uri 정규식에 더한다.
 	# 보는 법: docs/infra/prod-server.md의 "지표 보기"
 	log {
 		output stdout
@@ -16,7 +18,7 @@
 				request>client_ip delete
 				request>headers delete
 				request>tls delete
-				request>uri regexp "\?.*$" ""
+				request>uri regexp "(/password-resets?/)[^/?]+|\?.*$" "${1}"
 				resp_headers delete
 				user_id delete
 			}
