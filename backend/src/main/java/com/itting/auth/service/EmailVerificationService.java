@@ -1,5 +1,7 @@
 package com.itting.auth.service;
 
+import com.itting.activity.domain.ActivityEventName;
+import com.itting.activity.service.ActivityRecorder;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Locale;
@@ -35,9 +37,13 @@ public class EmailVerificationService {
 
 	private final Clock clock;
 
+	private final ActivityRecorder activityRecorder;
+
 	public EmailVerificationService(EmailVerificationRepository emailVerificationRepository,
 			SignupRepository signupRepository, UserRepository userRepository, VerificationCodeGenerator codeGenerator,
-			VerificationMailService mailService, VerificationProperties properties, Clock clock) {
+			VerificationMailService mailService, VerificationProperties properties, Clock clock,
+			ActivityRecorder activityRecorder) {
+		this.activityRecorder = activityRecorder;
 		this.emailVerificationRepository = emailVerificationRepository;
 		this.signupRepository = signupRepository;
 		this.userRepository = userRepository;
@@ -72,6 +78,7 @@ public class EmailVerificationService {
 			emailVerificationRepository.deleteAll(key);
 			throw e;
 		}
+		activityRecorder.record(ActivityEventName.EMAIL_CODE_SENT);
 		return expiresAt;
 	}
 
@@ -85,10 +92,15 @@ public class EmailVerificationService {
 		String key = key(email);
 		Instant now = Instant.now(clock);
 		switch (emailVerificationRepository.verify(key, code, now, properties.maxAttempts())) {
-			case EXPIRED -> throw new BusinessException(AuthErrorCode.VERIFICATION_CODE_EXPIRED);
-			case MISMATCH -> throw new BusinessException(AuthErrorCode.VERIFICATION_CODE_MISMATCH);
-			case MATCH -> {
+			case EXPIRED -> {
+				activityRecorder.record(ActivityEventName.EMAIL_CODE_EXPIRED);
+				throw new BusinessException(AuthErrorCode.VERIFICATION_CODE_EXPIRED);
 			}
+			case MISMATCH -> {
+				activityRecorder.record(ActivityEventName.EMAIL_CODE_MISMATCH);
+				throw new BusinessException(AuthErrorCode.VERIFICATION_CODE_MISMATCH);
+			}
+			case MATCH -> activityRecorder.record(ActivityEventName.EMAIL_CODE_VERIFIED);
 		}
 		signupRepository.delete(previousToken);
 		return signupRepository.createEmailSignup(email, now, properties.signupTtl());

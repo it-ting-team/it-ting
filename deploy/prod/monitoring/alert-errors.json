@@ -1,0 +1,32 @@
+{
+  "displayName": "운영: 5분 동안 5xx가 10건 넘음",
+  "documentation": {
+    "content": "프록시가 본 5xx 응답이 5분 동안 10건을 넘었습니다. `metrics.sh access 30m`으로 어느 주소인지 봅니다. 대응은 저장소의 docs/infra/prod-server.md \"알림이 왔을 때\"를 봅니다.",
+    "mimeType": "text/markdown"
+  },
+  "combiner": "OR",
+  "conditions": [
+    {
+      "displayName": "운영: 5분 동안 5xx가 10건 넘음",
+      "conditionThreshold": {
+        "filter": "metric.type=\"custom.googleapis.com/itting/errors_5xx_5m\" AND resource.type=\"gce_instance\"",
+        "aggregations": [
+          {
+            "alignmentPeriod": "300s",
+            "perSeriesAligner": "ALIGN_MAX"
+          }
+        ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 10,
+        "duration": "0s",
+        "trigger": {
+          "count": 1
+        }
+      }
+    }
+  ],
+  "alertStrategy": {
+    "autoClose": "3600s"
+  },
+  "enabled": true
+}

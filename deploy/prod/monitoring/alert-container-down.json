@@ -1,0 +1,32 @@
+{
+  "displayName": "운영: 컨테이너가 꺼져 있음",
+  "documentation": {
+    "content": "컨테이너가 10분 넘게 꺼져 있습니다. 대응은 저장소의 docs/infra/prod-server.md \"알림이 왔을 때\"를 봅니다.",
+    "mimeType": "text/markdown"
+  },
+  "combiner": "OR",
+  "conditions": [
+    {
+      "displayName": "운영: 컨테이너가 꺼져 있음",
+      "conditionThreshold": {
+        "filter": "metric.type=\"custom.googleapis.com/itting/container_running\" AND resource.type=\"gce_instance\"",
+        "aggregations": [
+          {
+            "alignmentPeriod": "300s",
+            "perSeriesAligner": "ALIGN_MIN"
+          }
+        ],
+        "comparison": "COMPARISON_LT",
+        "thresholdValue": 1,
+        "duration": "600s",
+        "trigger": {
+          "count": 1
+        }
+      }
+    }
+  ],
+  "alertStrategy": {
+    "autoClose": "3600s"
+  },
+  "enabled": true
+}

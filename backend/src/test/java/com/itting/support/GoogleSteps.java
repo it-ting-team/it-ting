@@ -55,6 +55,12 @@ public class GoogleSteps {
 				.andReturn().getResponse());
 	}
 
+	/** 방문 식별자를 실어 시작한다({@code ?visit=}). */
+	public Attempt startLogin(String visit) throws Exception {
+		return attemptOf(mockMvc.perform(get("/api/v1/oauth/google").param("visit", visit))
+				.andExpect(status().isFound()).andReturn().getResponse());
+	}
+
 	/** {@code GET /api/v1/oauth/google/verify?purpose=...}를 불러 확인을 시작한다. 로그인한 세션 쿠키를 싣는다. */
 	public Attempt startVerify(Cookie session, String purpose) throws Exception {
 		return attemptOf(verify(session, purpose).andExpect(status().isFound()).andReturn().getResponse());

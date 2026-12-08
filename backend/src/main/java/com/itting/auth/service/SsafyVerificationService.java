@@ -1,5 +1,7 @@
 package com.itting.auth.service;
 
+import com.itting.activity.domain.ActivityEventName;
+import com.itting.activity.service.ActivityRecorder;
 import java.time.Clock;
 import java.time.Instant;
 
@@ -32,9 +34,13 @@ public class SsafyVerificationService {
 
 	private final Clock clock;
 
+	private final ActivityRecorder activityRecorder;
+
 	public SsafyVerificationService(SignupRepository signupRepository, UserRepository userRepository,
 			GenerationService generationService, VerificationCodeGenerator codeGenerator,
-			MattermostService mattermostService, VerificationProperties properties, Clock clock) {
+			MattermostService mattermostService, VerificationProperties properties, Clock clock,
+			ActivityRecorder activityRecorder) {
+		this.activityRecorder = activityRecorder;
 		this.signupRepository = signupRepository;
 		this.userRepository = userRepository;
 		this.generationService = generationService;
@@ -78,6 +84,7 @@ public class SsafyVerificationService {
 			signupRepository.deleteSsafyCodeAndSentAt(signupToken);
 			throw e;
 		}
+		activityRecorder.record(ActivityEventName.SSAFY_CODE_SENT, String.valueOf(generation));
 		return expiresAt;
 	}
 

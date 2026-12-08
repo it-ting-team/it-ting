@@ -1,0 +1,30 @@
+{
+  "displayName": "운영: 서버 상태가 15분 넘게 오지 않음",
+  "documentation": {
+    "content": "감시 스크립트가 값을 보내지 않습니다. 서버가 멈췄거나 타이머(it-ting-monitor.timer)가 돌지 않습니다. 대응은 저장소의 docs/infra/prod-server.md \"알림이 왔을 때\"를 봅니다.",
+    "mimeType": "text/markdown"
+  },
+  "combiner": "OR",
+  "conditions": [
+    {
+      "displayName": "디스크 사용률 값이 오지 않음",
+      "conditionAbsent": {
+        "filter": "metric.type=\"custom.googleapis.com/itting/disk_used_ratio\" AND resource.type=\"gce_instance\"",
+        "aggregations": [
+          {
+            "alignmentPeriod": "300s",
+            "perSeriesAligner": "ALIGN_MAX"
+          }
+        ],
+        "duration": "900s",
+        "trigger": {
+          "count": 1
+        }
+      }
+    }
+  ],
+  "alertStrategy": {
+    "autoClose": "3600s"
+  },
+  "enabled": true
+}

@@ -1,0 +1,12 @@
+# 서버 상태를 5분마다 GCP Monitoring으로 보낸다.
+# 상태 보기: systemctl list-timers it-ting-monitor.timer
+[Unit]
+Description=it-ting 운영 서버 상태를 5분마다 보낸다
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target
