@@ -16,7 +16,7 @@ public interface RegularBurrowRepository extends JpaRepository<RegularBurrow, Re
 			INSERT IGNORE INTO regular_burrow (user_id, burrow_id, created_at)
 			VALUES (:userId, :burrowId, :now)
 			""", nativeQuery = true)
-	void insertIfAbsent(Long userId, Long burrowId, Instant now);
+	int insertIfAbsent(Long userId, Long burrowId, Instant now);
 
 	@Modifying
 	@Query("DELETE FROM RegularBurrow r WHERE r.userId = :userId AND r.burrowId = :burrowId")

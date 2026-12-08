@@ -1,5 +1,6 @@
 package com.itting.activity.service;
 
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import java.time.Clock;
 
 import com.itting.activity.domain.ActivityEventName;
@@ -13,8 +14,10 @@ import org.springframework.stereotype.Component;
  *
  * <ul>
  * <li>기록에 실패해도 원래 요청은 그대로 처리한다. 예외를 삼키고 로그만 남긴다.</li>
- * <li>트랜잭션 밖에서 부른다(컨트롤러나 트랜잭션이 없는 서비스). 그래서 부른 쪽이 그 뒤에 예외를 던져도(예: 로그인 실패) 기록은
- * 남는다. 트랜잭션 안에서 부르면 그 트랜잭션과 함께 저장되고 함께 되돌려진다.</li>
+ * <li>트랜잭션 밖에서 부르면(로그인, 가입 인증) 바로 저장한다. 부른 쪽이 그 뒤에 예외를 던져도(예: 로그인 실패) 기록은 남는다.
+ * 저장에 실패하면 예외를 삼키고 로그만 남긴다.</li>
+ * <li>트랜잭션 안에서 부르면(방명록, 좋아요, 단골) 그 트랜잭션과 함께 저장되고 함께 되돌려진다. 이때는 저장에 실패하면 예외를
+ * 그대로 던진다. DB가 교착으로 트랜잭션을 통째로 되돌린 것을 삼키면, 그 뒤의 쓰기만 따로 저장돼 데이터가 어긋난다.</li>
  * <li>이메일, Mattermost 아이디 같은 값은 받지 않는다. target에는 정해진 낱말(방법, 종류, 기수)만 넣는다.</li>
  * </ul>
  */
@@ -45,10 +48,21 @@ public class ActivityRecorder {
 	 * @param target 정해진 낱말. 없으면 null
 	 */
 	public void record(ActivityEventName name, Long userId, String target) {
+		record(name, userId, target, null);
+	}
+
+	/**
+	 * @param subjectId 무엇에 대한 일인지(글 id, 받은 사람의 계정 id). 종류마다 뜻이 다르다. 없으면 null
+	 */
+	public void record(ActivityEventName name, Long userId, String target, Long subjectId) {
 		try {
-			repository.save(name, ActivityEventRepository.SERVER, userId, VisitId.current(), target, clock.instant());
+			repository.save(name, ActivityEventRepository.SERVER, userId, VisitId.current(), target, subjectId,
+					clock.instant());
 		}
 		catch (RuntimeException e) {
+			if (TransactionSynchronizationManager.isActualTransactionActive()) {
+				throw e;
+			}
 			log.warn("행동 기록을 남기지 못했습니다. name={}, 원인={}", name, e.getClass().getSimpleName());
 		}
 	}

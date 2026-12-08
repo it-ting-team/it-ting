@@ -118,7 +118,9 @@ public class MeetupParticipationRepository {
 				INSERT INTO meetup_application (meetup_id, user_id, status, message, created_at, status_changed_at)
 				VALUES (:meetupId, :userId, 'PENDING', :message, :now, :now)
 				""", parameters, key, new String[] {"id"});
-		return key.getKey().longValue();
+		Long applicationId = key.getKey().longValue();
+		insertHistory(applicationId, MeetupApplicationStatus.PENDING, now);
+		return applicationId;
 	}
 
 	public void reopenApplication(Long applicationId, String message, Instant now) {
@@ -127,11 +129,24 @@ public class MeetupParticipationRepository {
 				WHERE id = :id
 				""", new MapSqlParameterSource().addValue("id", applicationId)
 				.addValue("message", message).addValue("now", utc(now)));
+		insertHistory(applicationId, MeetupApplicationStatus.PENDING, now);
 	}
 
 	public void changeStatus(Long applicationId, MeetupApplicationStatus status, Instant now) {
 		jdbc.update("""
 				UPDATE meetup_application SET status = :status, status_changed_at = :now WHERE id = :id
+				""", Map.of("id", applicationId, "status", status.name(), "now", utc(now)));
+		insertHistory(applicationId, status, now);
+	}
+
+	/**
+	 * 상태가 바뀔 때마다 이력을 한 줄 남긴다({@code meetup_application_history}). 신청 줄에는 마지막 상태만 남으므로,
+	 * 지표(신청 처리 시간, 확정 뒤 취소)는 이 이력으로 센다. 상태를 바꾸는 트랜잭션 안에서 함께 저장된다.
+	 */
+	private void insertHistory(Long applicationId, MeetupApplicationStatus status, Instant now) {
+		jdbc.update("""
+				INSERT INTO meetup_application_history (application_id, status, changed_at)
+				VALUES (:id, :status, :now)
 				""", Map.of("id", applicationId, "status", status.name(), "now", utc(now)));
 	}
 
@@ -156,6 +171,11 @@ public class MeetupParticipationRepository {
 	}
 
 	private void closePending(Long meetupId, MeetupApplicationStatus status, Instant now) {
+		// 이력을 먼저 남긴다. 아래에서 상태를 바꾸면 어느 줄이 PENDING이었는지 알 수 없다.
+		jdbc.update("""
+				INSERT INTO meetup_application_history (application_id, status, changed_at)
+				SELECT id, :status, :now FROM meetup_application WHERE meetup_id = :id AND status = 'PENDING'
+				""", Map.of("id", meetupId, "status", status.name(), "now", utc(now)));
 		jdbc.update("""
 				UPDATE meetup_application SET status = :status, status_changed_at = :now
 				WHERE meetup_id = :id AND status = 'PENDING'
