@@ -4,7 +4,7 @@
 # 내 PC의 .env에 있는 값을 서버로 옮길 때 쓴다(docs/infra/test-server.md의 "서버의 .env에 남은 값 넣기").
 #
 # 사용(내 PC의 저장소 폴더에서):
-#   grep -E '^(MATTERMOST_WEBHOOK_URLS_15|MATTERMOST_WEBHOOK_URLS_16)=' .env \
+#   grep -E '^ITTING_PUSH_(PUBLIC_KEY|PRIVATE_KEY|SUBJECT)=' .env \
 #     | ssh -i ~/.ssh/it-ting-deploy deploy@<TEST_HOST> 'bash /opt/it-ting/set-env.sh'
 #
 # - 이름이 그 서버의 .env.example에 있는 것만 받는다. 있는 이름이면 값을 바꾸고, 없던 이름이면 끝에 더한다.

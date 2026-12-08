@@ -9,11 +9,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.itting.auth.domain.AuthErrorCode;
+import com.itting.generation.service.GenerationService;
 import com.itting.global.error.BusinessException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -27,6 +26,7 @@ import org.springframework.web.client.RestClientResponseException;
  * {@code channel: "@<Mattermost ID>"}를 보내면 그 사람에게 DM으로 간다.
  *
  * <ul>
+ * <li>웹후크는 관리자가 화면에서 등록하고 DB에 둔다({@code mattermost_webhook}). 보낼 때마다 읽으므로 바꾸면 바로 쓰인다.</li>
  * <li>기수마다 웹후크를 여러 개 두고 돌아가며 쓴다. 한 계정에 메시지가 몰리지 않게 한다.</li>
  * <li>한 웹후크가 실패하면 같은 기수의 다음 웹후크로 다시 보낸다.</li>
  * <li>없는 아이디와 지워진 웹후크는 같은 {@code 400}으로 답해 구별할 수 없다. 모든 웹후크가 {@code 400}이면
@@ -36,20 +36,19 @@ import org.springframework.web.client.RestClientResponseException;
  * </ul>
  */
 @Service
-@EnableConfigurationProperties(MattermostService.MattermostProperties.class)
 public class MattermostService {
 
 	private static final Logger log = LoggerFactory.getLogger(MattermostService.class);
 
-	private final MattermostProperties properties;
+	private final GenerationService generationService;
 
 	private final RestClient restClient;
 
 	/** 기수별로 다음에 쓸 웹후크의 순번. 서버를 다시 띄우면 처음부터다. */
 	private final Map<Integer, AtomicInteger> turns = new ConcurrentHashMap<>();
 
-	public MattermostService(MattermostProperties properties) {
-		this.properties = properties;
+	public MattermostService(GenerationService generationService) {
+		this.generationService = generationService;
 		HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
 		JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
 		requestFactory.setReadTimeout(Duration.ofSeconds(5));
@@ -61,7 +60,7 @@ public class MattermostService {
 	 *         {@code VERIFICATION_SEND_FAILED}
 	 */
 	public void sendDirectMessage(int generation, String mattermostId, String text) {
-		List<String> webhooks = properties.webhooksOf(generation);
+		List<String> webhooks = generationService.webhookUrlsOf(generation);
 		if (webhooks.isEmpty()) {
 			log.warn("기수 {}에 Mattermost 웹후크가 없습니다.", generation);
 			throw new BusinessException(AuthErrorCode.VERIFICATION_SEND_FAILED);
@@ -73,12 +72,7 @@ public class MattermostService {
 		for (int i = 0; i < webhooks.size(); i++) {
 			int index = (start + i) % webhooks.size();
 			try {
-				restClient.post()
-						.uri(URI.create(webhooks.get(index)))
-						.contentType(MediaType.APPLICATION_JSON)
-						.body(Map.of("channel", "@" + mattermostId, "text", text))
-						.retrieve()
-						.toBodilessEntity();
+				post(webhooks.get(index), mattermostId, text);
 				return;
 			}
 			catch (RestClientResponseException e) {
@@ -87,8 +81,8 @@ public class MattermostService {
 					allBadRequest = false;
 				}
 			}
-			catch (RestClientException e) {
-				// 예외 메시지에 웹후크 URL이 들어 있으므로 종류만 남긴다.
+			catch (RestClientException | IllegalArgumentException e) {
+				// 예외 메시지에 웹후크 URL이 들어 있으므로 종류만 남긴다. 주소 모양이 틀린 것도 여기로 온다.
 				log.warn("Mattermost 웹후크 연결 실패: 기수 {}, {}번째, {}", generation, index + 1,
 						e.getClass().getSimpleName());
 				allBadRequest = false;
@@ -102,23 +96,33 @@ public class MattermostService {
 	}
 
 	/**
-	 * @param webhooks 기수: 그 기수 Mattermost 서버의 Incoming Webhook URL 목록({@code itting.mattermost.webhooks})
+	 * 웹후크 하나로 시험 메시지를 보낸다(관리자의 "시험 보내기"). 받는 아이디가 맞는 것을 아는 경우에만 쓴다.
+	 * 가입자에게 보낼 때와 달리 {@code 400}도 실패로 본다. 다른 웹후크로 넘기지 않는다.
+	 *
+	 * @throws BusinessException 보내지 못하면 {@code VERIFICATION_SEND_FAILED}
 	 */
-	@ConfigurationProperties("itting.mattermost")
-	public record MattermostProperties(Map<Integer, List<String>> webhooks) {
-
-		public MattermostProperties {
-			webhooks = webhooks == null ? Map.of() : Map.copyOf(webhooks);
+	public void sendTestMessage(String webhookUrl, String mattermostId, String text) {
+		try {
+			post(webhookUrl, mattermostId, text);
 		}
-
-		/** 빈 값은 뺀다(.env에 아무것도 넣지 않은 기수). */
-		List<String> webhooksOf(int generation) {
-			return webhooks.getOrDefault(generation, List.of()).stream()
-					.map(String::strip)
-					.filter(url -> !url.isEmpty())
-					.toList();
+		catch (RestClientResponseException e) {
+			log.warn("Mattermost 웹후크 시험 발송 실패: 상태 {}", e.getStatusCode().value());
+			throw new BusinessException(AuthErrorCode.VERIFICATION_SEND_FAILED);
 		}
+		catch (RestClientException | IllegalArgumentException e) {
+			// 예외 메시지에 웹후크 URL이 들어 있으므로 종류만 남긴다.
+			log.warn("Mattermost 웹후크 시험 발송 연결 실패: {}", e.getClass().getSimpleName());
+			throw new BusinessException(AuthErrorCode.VERIFICATION_SEND_FAILED);
+		}
+	}
 
+	private void post(String webhookUrl, String mattermostId, String text) {
+		restClient.post()
+				.uri(URI.create(webhookUrl))
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(Map.of("channel", "@" + mattermostId, "text", text))
+				.retrieve()
+				.toBodilessEntity();
 	}
 
 }

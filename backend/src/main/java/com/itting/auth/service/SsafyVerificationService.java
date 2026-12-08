@@ -53,7 +53,7 @@ public class SsafyVerificationService {
 		signupRepository.find(signupToken)
 				.filter(found -> !found.isExpired(now))
 				.orElseThrow(() -> new BusinessException(AuthErrorCode.SIGNUP_EXPIRED));
-		if (!generationService.isAvailable(generation)) {
+		if (!generationService.canVerify(generation)) {
 			throw BusinessException.invalidInput("generation", "고를 수 있는 기수가 아닙니다.");
 		}
 		if (userRepository.existsByMattermostId(mattermostId)) {

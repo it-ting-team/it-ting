@@ -37,7 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * {@code /api/v1/password-resets}. 메일은 응답 뒤에 따로 보내므로 Mailpit에 올 때까지 기다린다.
  */
-@SpringBootTest(properties = "itting.generations=15,16,17,18,19,20,21")
+@SpringBootTest
 @AutoConfigureMockMvc
 @Import({ TestcontainersConfiguration.class, MutableClockConfiguration.class })
 @Transactional

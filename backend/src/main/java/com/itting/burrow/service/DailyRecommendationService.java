@@ -91,7 +91,7 @@ public class DailyRecommendationService {
 		}
 
 		DailyRecommendationRequest request = readRequest.get();
-		if (!generations.isAvailable(request.generation())) {
+		if (!generations.exists(request.generation())) {
 			throw BusinessException.invalidInput("generation", "고를 수 있는 기수가 아닙니다.");
 		}
 		campuses.getAvailableFloor(request.campusFloorId());
