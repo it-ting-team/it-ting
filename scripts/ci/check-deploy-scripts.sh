@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# 서버에서 도는 스크립트(deploy/server-env.sh, deploy/set-env.sh)가 테스트 서버와 운영 서버를 제대로 고르는지 본다.
+# 서버에서 도는 스크립트(deploy/server-env.sh, deploy/set-env.sh)가 테스트 서버와 운영 서버를 제대로 고르는지,
+# 지표 표를 만드는 스크립트(deploy/metrics_report.py)가 제대로 세는지 본다.
 # 임시 폴더에 deploy/ 를 복사하고 가짜 .env를 만들어 확인한다. Docker는 쓰지 않는다.
 # 사용: bash scripts/ci/check-deploy-scripts.sh
 set -euo pipefail
@@ -85,6 +86,45 @@ printf 'ITTING_PUSH_SUBJECT=mailto:team@example.com\nTEST_HOST=evil.example.com\
 check "테스트 서버: 받는 이름은 들어간다" "mailto:team@example.com" "$(read_env_value "$work/deploy/test/.env" ITTING_PUSH_SUBJECT)"
 check "테스트 서버: 주소는 받지 않는다" "" "$(read_env_value "$work/deploy/test/.env" TEST_HOST)"
 check "테스트 서버: 운영 서버의 이름은 받지 않는다" "" "$(read_env_value "$work/deploy/test/.env" BACKUP_BUCKET)"
+
+echo "== 지표 표 만들기 (metrics_report.py)"
+prom='http_server_requests_seconds_count{method="GET",status="200",uri="/api/v1/meetups"} 19
+http_server_requests_seconds_count{method="GET",status="500",uri="/api/v1/meetups"} 1
+http_server_requests_seconds_bucket{method="GET",status="200",uri="/api/v1/meetups",le="0.1"} 10
+http_server_requests_seconds_bucket{method="GET",status="200",uri="/api/v1/meetups",le="0.5"} 19
+http_server_requests_seconds_bucket{method="GET",status="200",uri="/api/v1/meetups",le="+Inf"} 19
+hikaricp_connections_pending{pool="HikariPool-1"} 3
+itting_external_send_seconds_count{result="failure",target="mail"} 2'
+api_row="$(printf '%s\n' "$prom" | python3 "$repo/deploy/metrics_report.py" api | tail -n 1 | tr -s ' ')"
+check "API 한 줄: 요청 20, 2xx 19, 5xx 1, p95 500ms" "20 19 0 1 500ms GET /api/v1/meetups" "$api_row"
+deps_out="$(printf '%s\n' "$prom" | python3 "$repo/deploy/metrics_report.py" deps | tr -s ' ')"
+check "의존 서비스: 연결을 기다리는 요청 3" "1" "$(printf '%s\n' "$deps_out" | grep -c '^연결을 기다리는 요청 3$')"
+check "의존 서비스: 메일 실패 2" "1" "$(printf '%s\n' "$deps_out" | grep -c '^mail 0 2 ')"
+access_out="$(printf '%s\n' \
+  '{"logger":"http.log.access.log0","request":{"method":"GET","uri":"/"},"duration":0.01,"status":200}' \
+  '{"logger":"http.log.access.log0","request":{"method":"POST","uri":"/api/v1/login"},"duration":1.5,"status":502}' \
+  | python3 "$repo/deploy/metrics_report.py" access | tr -s ' ')"
+check "접근 로그: 요청 2건" "1" "$(printf '%s\n' "$access_out" | grep -c '^요청 2건')"
+check "접근 로그: 502가 목록에 나온다" "1" "$(printf '%s\n' "$access_out" | grep -c '^1 502 POST /api/v1/login$')"
+
+echo "== 서버 상태 읽기 (prod/monitor.py)"
+monitor_out="$(python3 "$repo/scripts/ci/check_monitor.py" "$repo/deploy/prod")"
+check "디스크 사용률" "disk=0.20" "$(printf '%s
+' "$monitor_out" | sed -n 1p)"
+check "Redis 사용률" "redis=0.50" "$(printf '%s
+' "$monitor_out" | sed -n 2p)"
+check "컨테이너 메모리 사용률" "memory=0.49" "$(printf '%s
+' "$monitor_out" | sed -n 3p)"
+check "끝난 적 있는 작업은 마지막 성공 뒤 흐른 시간" "job_done=60" "$(printf '%s
+' "$monitor_out" | sed -n 4p)"
+check "끝난 적 없는 작업은 띄운 뒤 흐른 시간" "job_never=100" "$(printf '%s
+' "$monitor_out" | sed -n 5p)"
+check "푸시 실패 건수" "push=2" "$(printf '%s
+' "$monitor_out" | sed -n 6p)"
+check "접근 로그의 요청 수와 5xx 수" "requests=2 errors=1" "$(printf '%s
+' "$monitor_out" | sed -n 7p)"
+check "멈춘 컨테이너도 꺼짐으로 보내고 메모리는 실행 중인 것만" "stopped=0 running=1 stats=aaa" "$(printf '%s
+' "$monitor_out" | sed -n 8p)"
 
 if [ "$failed" -ne 0 ]; then
   exit 1

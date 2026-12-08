@@ -1,0 +1,32 @@
+{
+  "displayName": "운영: DB 백업이 26시간 넘게 없음",
+  "documentation": {
+    "content": "DB 백업이 26시간 넘게 성공하지 않았습니다. 타이머가 돌지 않았거나 계속 실패하고 있습니다. 대응은 저장소의 docs/infra/prod-server.md \"알림이 왔을 때\"를 봅니다.",
+    "mimeType": "text/markdown"
+  },
+  "combiner": "OR",
+  "conditions": [
+    {
+      "displayName": "운영: DB 백업이 26시간 넘게 없음",
+      "conditionThreshold": {
+        "filter": "metric.type=\"custom.googleapis.com/itting/backup_age_seconds\" AND resource.type=\"gce_instance\"",
+        "aggregations": [
+          {
+            "alignmentPeriod": "300s",
+            "perSeriesAligner": "ALIGN_MAX"
+          }
+        ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 93600,
+        "duration": "0s",
+        "trigger": {
+          "count": 1
+        }
+      }
+    }
+  ],
+  "alertStrategy": {
+    "autoClose": "3600s"
+  },
+  "enabled": true
+}
