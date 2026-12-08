@@ -1,6 +1,7 @@
 package com.itting.user.repository;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -61,6 +62,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
 		}
 		return locked;
 	}
+
+	/** 탈퇴하지 않은 모든 계정의 id. 모두에게 가는 알림(공지)이 쓴다. */
+	@Query("SELECT u.id FROM User u WHERE u.status = com.itting.user.domain.UserStatus.ACTIVE")
+	List<Long> findActiveIds();
 
 	/** 이메일로 가입한 계정이 있는지. 탈퇴한 계정은 이메일을 비워 두므로 걸리지 않는다. */
 	boolean existsByEmail(String email);

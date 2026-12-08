@@ -35,3 +35,11 @@ export function addServiceNotice(n: Omit<ServiceNotice, 'id' | 'date'>) {
   addNotice({ type: 'NOTICE_PUBLISHED', targetId: item.id }) // 목 서버의 알림 (09 NOTICE_PUBLISHED, 모든 사용자 = 나)
   return item
 }
+/** 관리자 공지 수정: 올린 날짜는 그대로, 알림은 다시 가지 않는다 */
+export function updateServiceNotice(id: string, n: Omit<ServiceNotice, 'id' | 'date'>) {
+  serviceNoticeStore.set((s) => ({ list: s.list.map((x) => (x.id === id ? { ...x, ...n } : x)) }))
+}
+/** 관리자 공지 삭제 */
+export function removeServiceNotice(id: string) {
+  serviceNoticeStore.set((s) => ({ list: s.list.filter((x) => x.id !== id) }))
+}

@@ -87,3 +87,7 @@ export interface AdminUserDto {
 }
 /** POST /admin/users/{userId}/suspensions 요청. 기간은 늘 7일 */
 export interface SuspensionCreateRequest { reason: SuspensionReason; note: string | null }
+
+/* ===== 공지 (명세 11-admin.md, KAN-98). 목록과 한 건 읽기는 설정 영역의 GET /notices 를 쓴다 ===== */
+/** POST /admin/notices · PUT /admin/notices/{noticeId} 요청. 제목 1 ~ 100자, 본문 1 ~ 5000자 (줄바꿈만 있는 글) */
+export interface NoticeSaveRequest { category: 'NOTICE' | 'UPDATE' | 'EVENT'; title: string; content: string }

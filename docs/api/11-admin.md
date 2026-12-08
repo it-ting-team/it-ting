@@ -22,6 +22,9 @@
 | `GET` | `/api/v1/admin/users/{userId}` | 한 사용자의 지금 정지와 정지 이력을 준다 | 관리자 | 관리자 – 사용자 조치 1 |
 | `POST` | `/api/v1/admin/users/{userId}/suspensions` | 7일 동안 정지한다 | 관리자 | 관리자 – 사용자 조치 2 · 3 |
 | `PUT` | `/api/v1/admin/users/{userId}/suspensions/{suspensionId}/lift` | 끝나기 전의 정지를 해제한다 | 관리자 | 관리자 – 사용자 조치 4 |
+| `POST` | `/api/v1/admin/notices` | 공지를 올리고 모든 사용자에게 알린다 | 관리자 | 관리자 – 공지 2 · 4 |
+| `PUT` | `/api/v1/admin/notices/{noticeId}` | 공지를 고친다 | 관리자 | 관리자 – 공지 2 |
+| `DELETE` | `/api/v1/admin/notices/{noticeId}` | 공지를 지운다 | 관리자 | 관리자 – 공지 3 |
 
 ## 영역 규칙
 
@@ -81,6 +84,13 @@
 - 자기 자신과 다른 관리자는 정지할 수 없다. 관리자 역할은 DB에서 뺀다.
 - 정지 기록은 지우지 않는다. 해제하면 해제한 시각 · 관리자 · 사유가 같은 줄에 남는다.
 - 이메일, Mattermost ID 같은 계정 정보는 담지 않는다.
+
+### 공지
+
+- 공지의 목록과 한 건 읽기는 관리자도 사용자와 같은 [`GET /api/v1/notices`](10-settings.md#get-apiv1notices), [`GET /api/v1/notices/{noticeId}`](10-settings.md#get-apiv1noticesnoticeid)를 쓴다. 명세의 목록 항목(분류, 제목, 올린 날짜)이 같다.
+- 분류는 `NOTICE`(공지), `UPDATE`(업데이트), `EVENT`(이벤트) 가운데 하나다. 본문은 줄바꿈만 있는 글이다.
+- 공지를 **올릴 때만** 공지 알림(`NOTICE_PUBLISHED`)을 만든다. 받는 사람은 탈퇴하지 않은 모든 계정이고, [알림을 만들 때의 규칙](09-notification.md#알림을-만들-때의-규칙)대로 올린 관리자와 공지 알림을 끈 사람은 받지 않는다. 고칠 때는 알림을 다시 만들지 않는다.
+- 지운 공지는 줄을 남기고 `deleted_at`을 채운다. 이미 간 공지 알림은 그대로 두고, 그 알림의 `target.title`은 `null`이 된다.
 
 ## GET /api/v1/admin/generations
 
@@ -782,6 +792,109 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
 | `404` | `SUSPENSION_NOT_FOUND` | 그 사람에게 없는 정지 기록 |
 | `409` | `SUSPENSION_NOT_ACTIVE` | 이미 끝났거나 해제한 정지 |
 
+## POST /api/v1/admin/notices
+
+공지를 올리고 모든 사용자에게 공지 알림을 보낸다.
+
+- 로그인: 관리자
+- 명세: 관리자 – 공지 2 · 4
+
+### 요청
+
+| 이름 | 위치 | 타입 | 필수 | 설명 |
+|---|---|---|---|---|
+| `category` | 본문 | 문자열 | 필수 | `NOTICE`, `UPDATE`, `EVENT` 가운데 하나 |
+| `title` | 본문 | 문자열 | 필수 | 제목. 앞뒤 공백을 빼고 1 ~ 100자 |
+| `content` | 본문 | 문자열 | 필수 | 본문. 줄바꿈만 있는 글. 앞뒤 공백을 빼고 1 ~ 5000자 |
+
+```json
+{ "category": "UPDATE", "title": "모임 캘린더가 새로 생겼어요", "content": "내 모임에서 캘린더를 열 수 있어요." }
+```
+
+### 서버가 하는 일
+
+한 트랜잭션에서 한다.
+
+1. `notice`에 한 줄을 만든다.
+2. 탈퇴하지 않은 모든 계정에 `NOTICE_PUBLISHED` 알림을 만든다. 올린 관리자와 공지 알림을 끈 사람은 뺀다.
+
+알림의 실시간 소식과 브라우저 푸시는 커밋한 뒤에 나간다([알림 API](09-notification.md#알림을-만들-때의-규칙)).
+
+### 응답 `data`
+
+`201`. [공지 상세](10-settings.md#get-apiv1noticesnoticeid)와 같은 모양이다(`id`, `category`, `title`, `content`, `createdAt`).
+
+### 응답 예시
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": 12, "category": "UPDATE", "title": "모임 캘린더가 새로 생겼어요",
+    "content": "내 모임에서 캘린더를 열 수 있어요.", "createdAt": "2026-12-08T06:00:00Z"
+  },
+  "error": null
+}
+```
+
+### 에러
+
+| 상태 | `code` | 언제 |
+|---|---|---|
+| `400` | `INVALID_INPUT` | `category`가 없거나 목록에 없음, `title`이 비었거나 100자를 넘음, `content`가 비었거나 5000자를 넘음 |
+
+## PUT /api/v1/admin/notices/{noticeId}
+
+공지의 분류, 제목, 본문을 보낸 값으로 바꾼다. 올린 시각은 그대로이고 알림을 다시 보내지 않는다.
+
+- 로그인: 관리자
+- 명세: 관리자 – 공지 2
+
+### 요청
+
+| 이름 | 위치 | 타입 | 필수 | 설명 |
+|---|---|---|---|---|
+| `noticeId` | 경로 | 정수 | 필수 | 공지의 id |
+| `category` | 본문 | 문자열 | 필수 | `NOTICE`, `UPDATE`, `EVENT` 가운데 하나 |
+| `title` | 본문 | 문자열 | 필수 | 제목. 앞뒤 공백을 빼고 1 ~ 100자 |
+| `content` | 본문 | 문자열 | 필수 | 본문. 앞뒤 공백을 빼고 1 ~ 5000자 |
+
+세 값을 모두 보낸다. 보내지 않은 값을 그대로 두는 방식이 아니다.
+
+### 응답 `data`
+
+[공지 상세](10-settings.md#get-apiv1noticesnoticeid)와 같은 모양으로, 고친 뒤의 값이다.
+
+### 에러
+
+| 상태 | `code` | 언제 |
+|---|---|---|
+| `400` | `INVALID_INPUT` | 올릴 때와 같다 |
+| `404` | `NOTICE_NOT_FOUND` | 없거나 지운 공지 |
+
+## DELETE /api/v1/admin/notices/{noticeId}
+
+공지를 지운다. 사용자의 목록에서 빠지고 상세는 `404 NOTICE_NOT_FOUND`가 된다.
+
+- 로그인: 관리자
+- 명세: 관리자 – 공지 3
+
+### 요청
+
+| 이름 | 위치 | 타입 | 필수 | 설명 |
+|---|---|---|---|---|
+| `noticeId` | 경로 | 정수 | 필수 | 공지의 id |
+
+### 응답 `data`
+
+`null`이다.
+
+### 에러
+
+| 상태 | `code` | 언제 |
+|---|---|---|
+| `404` | `NOTICE_NOT_FOUND` | 없거나 이미 지운 공지 |
+
 ## 명세에 없어 이 문서에서 정한 것
 
 - **관리자가 아닌 계정**(KAN-95): 명세는 관리자 화면이 "역할이 없는 계정에는 없는 주소처럼 보인다"고 했다. API는 공통 규칙대로 `403`과 `FORBIDDEN`으로 답하고, 없는 주소처럼 보이게 하는 것은 프론트엔드가 `GET /api/v1/me`의 `role`로 한다.
@@ -802,8 +915,12 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
 - **해제의 주소**(KAN-97): 해제는 사유를 받으므로 `DELETE`가 아니라 `PUT …/lift`와 본문으로 한다. 해제 사유는 필수이고 200자까지다.
 - **받은 신고**(KAN-97): 따로 API를 두지 않고 신고 대상 목록에 `ownerId`를 더했다.
 - **정지 알림**(KAN-97): 정지 · 해제를 그 사람에게 알리지 않는다. 로그인 팝업이 알린다.
+- **공지의 목록과 읽기**(KAN-98): 관리자용 API를 따로 두지 않고 사용자와 같은 `GET /api/v1/notices`를 쓴다.
+- **공지를 고쳤을 때**(KAN-98): 알림을 다시 보내지 않고 올린 시각도 바꾸지 않는다.
+- **공지 알림을 받는 사람**(KAN-98): 탈퇴하지 않은 모든 계정(온보딩 중인 계정 포함). 올린 관리자는 받지 않는다.
+- **공지 본문의 길이**(KAN-98): 5000자까지.
 
 ## 구현 단계로 넘기는 것
 
-- 명세의 다른 관리자 화면(현황, 공지, 관심사, 자기소개 질문, 새 학기)의 API
+- 명세의 다른 관리자 화면(현황, 관심사, 자기소개 질문, 새 학기)의 API
 - 누가 언제 웹후크를 등록 · 삭제했는지를 DB에 남기는 것(지금은 서버 로그에만 남긴다)

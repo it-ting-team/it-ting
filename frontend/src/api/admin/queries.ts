@@ -1,13 +1,15 @@
 /**
- * 11 운영 · 관리자 — 기수 · SSAFY 인증 웹후크, 신고 처리, 사용자 조치의 TanStack Query 훅 (명세 11-admin.md)
+ * 11 운영 · 관리자 — 기수 · SSAFY 인증 웹후크, 신고 처리, 사용자 조치, 공지의 TanStack Query 훅 (명세 11-admin.md)
  * 바꾼 뒤에는 관리자 목록과 공통 기수 목록(가입 화면 · 추천 친구 설정이 씀)을 함께 다시 받는다
  */
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSessionMutation } from '../sessionMutation'
 import { commonKeys } from '../common/queries'
+import { settingsKeys } from '../settings/queries'
+import { settingsApi } from '../settings/api'
 import { adminApi } from './api'
 import type { ReportTargetType } from '../community/types'
-import type { AdminUserDto, ReportActionRequest, ReportTargetStatus, SuspensionCreateRequest, WebhookCreateRequest } from './types'
+import type { AdminUserDto, NoticeSaveRequest, ReportActionRequest, ReportTargetStatus, SuspensionCreateRequest, WebhookCreateRequest } from './types'
 
 export const adminKeys = {
   all: ['admin'] as const,
@@ -97,3 +99,31 @@ function useUserActionMutation<V extends { userId: number }>(run: (v: V) => Prom
 export const useSuspendUser = () => useUserActionMutation((v: { userId: number; req: SuspensionCreateRequest }) => adminApi.suspendUser(v.userId, v.req))
 export const useLiftSuspension = () => useUserActionMutation((v: { userId: number; suspensionId: number; reason: string }) =>
   adminApi.liftSuspension(v.userId, v.suspensionId, v.reason))
+
+/* ----- 공지 ----- */
+/** 고칠 공지 한 건(분류 코드와 본문 그대로). 읽기는 설정 영역의 GET /notices/{noticeId} 를 쓴다. noticeId 가 null 이면 부르지 않는다 */
+export function useAdminNotice(noticeId: number | null) {
+  return useQuery({
+    queryKey: [...settingsKeys.notices, 'raw', noticeId],
+    queryFn: ({ signal }) => settingsApi.notice(noticeId!, signal),
+    enabled: noticeId !== null,
+    // 고치기 전에는 늘 지금 내용을 다시 받는다 (다른 관리자가 고쳤을 수 있다)
+    staleTime: 0, gcTime: 0,
+  })
+}
+/** 올리기(noticeId 가 null) · 고치기. 사용자 쪽 공지 목록 · 상세도 다시 받는다. 실패해도 다시 받는다 (다른 관리자가 지웠을 수 있다) */
+export function useSaveNotice() {
+  const qc = useQueryClient()
+  return useSessionMutation({
+    mutationFn: (v: { noticeId: number | null; req: NoticeSaveRequest }) =>
+      (v.noticeId === null ? adminApi.createNotice(v.req) : adminApi.updateNotice(v.noticeId, v.req)),
+    onSettled: () => qc.invalidateQueries({ queryKey: settingsKeys.notices }),
+  })
+}
+export function useDeleteNotice() {
+  const qc = useQueryClient()
+  return useSessionMutation({
+    mutationFn: (noticeId: number) => adminApi.deleteNotice(noticeId),
+    onSettled: () => qc.invalidateQueries({ queryKey: settingsKeys.notices }),
+  })
+}
