@@ -7,6 +7,24 @@
 	# 테스트 서버가 검색에 잡히지 않게 한다.
 	header X-Robots-Tag "noindex, nofollow"
 
+	# 접근 로그. 운영 서버(Caddyfile.prod)와 같다. IP 주소, 헤더(쿠키 포함), 주소의 ? 뒤를 지운다.
+	log {
+		output stdout
+		format filter {
+			fields {
+				request>remote_ip delete
+				request>remote_port delete
+				request>client_ip delete
+				request>headers delete
+				request>tls delete
+				request>uri regexp "\?.*$" ""
+				resp_headers delete
+				user_id delete
+			}
+			wrap json
+		}
+	}
+
 	# API · 올린 사진 · Swagger · 헬스체크는 백엔드로 바로 넘긴다. 실시간 소식(SSE)이 Next를 거치지 않는다.
 	@backend path /api/* /images/* /swagger-ui.html /swagger-ui/* /v3/api-docs /v3/api-docs/* /actuator/health
 	handle @backend {

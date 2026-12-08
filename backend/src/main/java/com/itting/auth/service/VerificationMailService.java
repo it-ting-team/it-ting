@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
 
 import com.itting.auth.domain.AuthErrorCode;
 import com.itting.global.error.BusinessException;
+import com.itting.global.metrics.ExternalSendMetrics;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import org.slf4j.Logger;
@@ -43,7 +44,11 @@ public class VerificationMailService {
 
 	private final MailProperties properties;
 
-	public VerificationMailService(JavaMailSender mailSender, MailProperties properties) {
+	private final ExternalSendMetrics sendMetrics;
+
+	public VerificationMailService(JavaMailSender mailSender, MailProperties properties,
+			ExternalSendMetrics sendMetrics) {
+		this.sendMetrics = sendMetrics;
 		this.mailSender = mailSender;
 		this.properties = properties;
 	}
@@ -76,6 +81,7 @@ public class VerificationMailService {
 	}
 
 	private void send(String email, String subject, String text) {
+		long start = System.nanoTime();
 		try {
 			MimeMessage message = mailSender.createMimeMessage();
 			MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
@@ -89,8 +95,10 @@ public class VerificationMailService {
 			helper.setSubject(subject);
 			helper.setText(text);
 			mailSender.send(message);
+			sendMetrics.record(ExternalSendMetrics.MAIL, true, start);
 		}
 		catch (MailException | MessagingException | UnsupportedEncodingException e) {
+			sendMetrics.record(ExternalSendMetrics.MAIL, false, start);
 			// 받는 사람의 이메일과 예외의 문장(서버 주소, 받는 사람 주소가 들어 있음)은 남기지 않는다.
 			// 예외의 종류와 메일 서버의 응답 코드만 남긴다. 무엇을 뜻하는지는 docs/infra/prod-server.md의 "메일 서비스".
 			log.warn("메일을 보내지 못했습니다: {} (원인 {}, SMTP 응답 코드 {})", e.getClass().getSimpleName(),
