@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import Modal from '../../components/Modal'
 import { ErrorState, SkeletonRows } from '../../components/AsyncState'
 import { Toast } from '../../components/Feedback'
@@ -83,36 +83,47 @@ export default function NoticeManage() {
 function EditModal({ editing, onClose, onDone }: { editing: Editing | null; onClose: () => void; onDone: (message: string) => void }) {
   const noticeId = editing?.id ? toDtoId(editing.id) : null
   const q = useAdminNotice(noticeId)
+  // 저장 전 취소 (00 공통 6 · 18): 취소 버튼뿐 아니라 × · 배경 · ESC 로 닫을 때도 바꾼 것이 있으면 한 번 더 묻는다.
+  // 묻는 중의 × · 배경 · ESC 는 내용을 둔 채 물음만 닫는다
+  const dirty = useRef(false)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const close = () => { dirty.current = false; setConfirmDiscard(false); onClose() }
+  const requestClose = () => {
+    if (confirmDiscard) setConfirmDiscard(false)
+    else if (dirty.current) setConfirmDiscard(true)
+    else close()
+  }
+  const form = { onClose: close, onDone, onRequestClose: requestClose, onDirty: (d: boolean) => { dirty.current = d }, confirmDiscard, onKeepWriting: () => setConfirmDiscard(false) }
   return (
-    <Modal open={!!editing} onClose={onClose} width={620} labelledBy="notice-edit-title">
+    <Modal open={!!editing} onClose={requestClose} width={620} labelledBy="notice-edit-title">
       {editing && (
-        noticeId === null ? <NoticeForm key="new" noticeId={null} initial={EMPTY} onClose={onClose} onDone={onDone} />
+        noticeId === null ? <NoticeForm key="new" noticeId={null} initial={EMPTY} {...form} />
           : q.isPending ? <div className={s.form}><SkeletonRows count={3} avatar={false} label="공지를 불러오는 중" /></div>
           : q.isError ? (
             <div className={s.form}>
               <ErrorState error={q.error} onRetry={() => void q.refetch()} retrying={q.isRefetching} />
-              <div className={s.formActions}><button type="button" className={s.ghost} onClick={onClose}>닫기</button></div>
+              <div className={s.formActions}><button type="button" className={s.ghost} onClick={close}>닫기</button></div>
             </div>
           )
-          : <NoticeForm key={noticeId} noticeId={noticeId} initial={toDraft(q.data)} onClose={onClose} onDone={onDone} />
+          : <NoticeForm key={noticeId} noticeId={noticeId} initial={toDraft(q.data)} {...form} />
       )}
     </Modal>
   )
 }
 const toDraft = (d: NoticeDetailDto): Draft => ({ category: d.category, title: d.title, content: d.content })
 
-function NoticeForm({ noticeId, initial, onClose, onDone }: {
+function NoticeForm({ noticeId, initial, onClose, onDone, onRequestClose, onDirty, confirmDiscard, onKeepWriting }: {
   noticeId: number | null; initial: Draft; onClose: () => void; onDone: (message: string) => void
+  /** 닫아 달라는 요청. 바꾼 것이 있으면 창이 한 번 더 묻는다 */
+  onRequestClose: () => void; onDirty: (dirty: boolean) => void; confirmDiscard: boolean; onKeepWriting: () => void
 }) {
   const save = useSaveNotice()
   const [draft, setDraft] = useState(initial)
   const [err, setErr] = useState<string | null>(null)
-  // 저장 전 취소 (00 공통 18): 바꾼 것이 있으면 한 번 더 묻는다
-  const [confirmDiscard, setConfirmDiscard] = useState(false)
-  const dirty = draft.category !== initial.category || draft.title !== initial.title || draft.content !== initial.content
+  const isDirty = (d: Draft) => d.category !== initial.category || d.title !== initial.title || d.content !== initial.content
+  const dirty = isDirty(draft)
   const ready = !!draft.title.trim() && !!draft.content.trim()
-  const patch = (next: Partial<Draft>) => { setDraft({ ...draft, ...next }); setErr(null) }
-  const cancel = () => (dirty ? setConfirmDiscard(true) : onClose())
+  const patch = (next: Partial<Draft>) => { const d = { ...draft, ...next }; setDraft(d); onDirty(isDirty(d)); setErr(null) }
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!ready || save.isPending) return
@@ -145,12 +156,12 @@ function NoticeForm({ noticeId, initial, onClose, onDone }: {
         // key: 두 줄의 버튼을 React가 재사용하면 "계속 쓰기"를 누른 클릭이 submit 버튼의 클릭이 되어 저장된다
         <div key="discard" className={s.formActions} role="alertdialog" aria-label="쓰던 내용 버리기">
           <span className={s.caption}>쓰던 내용이 사라져요. 닫을까요?</span>
-          <button type="button" className={s.ghost} onClick={() => setConfirmDiscard(false)}>계속 쓰기</button>
+          <button type="button" className={s.ghost} onClick={onKeepWriting}>계속 쓰기</button>
           <button type="button" className={s.primary} onClick={onClose}>닫기</button>
         </div>
       ) : (
         <div key="actions" className={s.formActions}>
-          <button type="button" className={s.ghost} onClick={cancel}>취소</button>
+          <button type="button" className={s.ghost} onClick={onRequestClose}>취소</button>
           <button type="submit" className={s.primary} disabled={!ready || save.isPending || (noticeId !== null && !dirty)}>{noticeId === null ? '올리기' : '저장'}</button>
         </div>
       )}

@@ -53,6 +53,12 @@ describe('공지', () => {
     await new Promise((r) => setTimeout(r, 50))
     expect(titles()).toEqual(['모임 캘린더가 새로 생겼어요', '서비스 점검 안내'])
     expect((within(dialog).getByLabelText(/^제목/) as HTMLInputElement).value).toBe('모임 캘린더 안내')
+    // ESC 로 닫을 때도 묻고, 묻는 중의 ESC 는 내용을 둔 채 물음만 닫는다
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(within(dialog).getByText('쓰던 내용이 사라져요. 닫을까요?')).toBeTruthy()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(within(dialog).queryByText('쓰던 내용이 사라져요. 닫을까요?')).toBeNull()
+    expect((within(dialog).getByLabelText(/^제목/) as HTMLInputElement).value).toBe('모임 캘린더 안내')
     fireEvent.click(within(dialog).getByRole('button', { name: '저장' }))
     await waitFor(() => expect(titles()).toEqual(['모임 캘린더 안내', '서비스 점검 안내']))
 
