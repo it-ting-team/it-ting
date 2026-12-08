@@ -97,10 +97,10 @@ describe('locateUser (F5 13 · 00 공통 13: 방문자 뷰 "탐색" → 그 사�
   })
 })
 
-describe('소속 표기 (00 공통 4: 캠퍼스 · 기수 · 층, 반 없음)', () => {
+describe('소속 표기 (00 공통 4: 기수 · 캠퍼스 · 층, 반 없음)', () => {
   it('들판 사람과 실명 목 사용자 모두 "SSAFY N기 · 캠퍼스 · N층"', () => {
     expect(affOf(USERS.yerin)).toBe('SSAFY 16기 · 서울 · 2층')
-    expect(shortAffOf(USERS.yerin)).toBe('서울 · 16기 · 2층')
+    expect(shortAffOf(USERS.yerin)).toBe('16기 · 서울 · 2층')
     const u = fieldOf(MY_FLOOR).residents.find((r) => !r.mine && !USERS[r.user.id]?.affiliation)!.user
     expect(affOf(u)).toMatch(/^SSAFY \d+기 · 서울 · 2층$/)
     expect(affOf(u)).not.toContain('반')
