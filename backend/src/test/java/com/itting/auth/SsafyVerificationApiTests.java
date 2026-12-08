@@ -32,9 +32,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * {@code POST /api/v1/ssafy-verifications}. Mattermost 웹후크는 {@link FakeMattermost}가 받는다.
- * 기수마다 웹후크의 답이 다르다({@link TestcontainersConfiguration#testServiceProperties}).
+ * 기수마다 웹후크의 답이 다르다({@link TestcontainersConfiguration#generationSeeder}).
  */
-@SpringBootTest(properties = "itting.generations=15,16,17,18,19,20,21")
+@SpringBootTest
 @AutoConfigureMockMvc
 @Import({ TestcontainersConfiguration.class, MutableClockConfiguration.class })
 @Transactional

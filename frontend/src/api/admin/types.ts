@@ -53,3 +53,11 @@ export interface AdminMemberDto extends MemberSummaryDto {
 }
 export interface SuspendRequest { reason: string; days: number }
 export interface WithdrawReasonStatDto { reason: string; count: number }
+
+/* ===== 기수 · SSAFY 인증 웹후크 (명세 11-admin.md, KAN-95). 위의 초안과 달리 명세 모양 그대로다 ===== */
+/** 웹후크 하나. 주소 전체는 서버가 다시 주지 않는다 (끝 4글자만) */
+export interface MattermostWebhookDto { id: number; memo: string; urlTail: string; createdAt: string }
+/** GET /admin/generations 의 items[] · POST /admin/generations 의 data */
+export interface AdminGenerationDto { generation: number; isVerificationEnabled: boolean; webhooks: MattermostWebhookDto[] }
+/** POST /admin/generations/{generation}/webhooks 요청 */
+export interface WebhookCreateRequest { url: string; memo: string }

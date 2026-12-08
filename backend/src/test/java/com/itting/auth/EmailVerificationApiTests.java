@@ -33,7 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * {@code POST /api/v1/email-verifications}와 {@code /check}. 메일은 테스트용 Mailpit이 받는다.
  */
-@SpringBootTest(properties = "itting.generations=15,16,17,18,19,20,21")
+@SpringBootTest
 @AutoConfigureMockMvc
 @Import({ TestcontainersConfiguration.class, MutableClockConfiguration.class })
 @Transactional

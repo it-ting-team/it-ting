@@ -95,5 +95,5 @@ export interface CampusDto {
   /** 층 id 는 다른 API 의 campusFloorId */
   floors: { id: Id; floor: number }[]
 }
-/** GET /generations (큰 기수부터) */
-export interface GenerationDto { generation: number }
+/** GET /generations (큰 기수부터). canVerify: 지금 이 기수로 SSAFY 인증(가입)을 할 수 있는지 — 관리자가 켜고 끈다 */
+export interface GenerationDto { generation: number; canVerify: boolean }

@@ -105,6 +105,7 @@ DB 마이그레이션은 백엔드가 뜰 때 Flyway가 적용한다. 되돌릴 
 - `.env`를 고친 뒤의 `deploy.sh`는 가장 최근에 올린 이미지(`prod` 태그)로 다시 띄운다. 되돌리기로 옛 이미지를 띄워 둔 상태라면 `IMAGE_TAG=<그 SHA>`를 앞에 붙인다.
 - 백엔드에 새 필수 환경 변수가 생기면(없으면 서버가 뜨지 않는 것) 그 PR에서 `deploy/prod/compose.yaml`의 `backend.environment`에도 더한다. 비밀값이면 `deploy/prod/.env.example`에 이름을 더하고, **병합 전에** 서버의 `.env`에 값을 넣는다. 필요한 이름은 `application-prod.yml` 맨 위에 적혀 있다.
 - 실시간 소식과 Redis에 대한 주의는 테스트 서버와 같다([테스트 서버의 운영](test-server.md#운영-서버에서)).
+- SSAFY 인증 웹후크와 기수는 `.env`가 아니라 관리자 화면에서 등록한다. 첫 배포 뒤 아무도 가입할 수 없는 상태로 시작하므로 [테스트 서버 문서의 순서](test-server.md#관리자-계정과-ssafy-인증-웹후크)대로 첫 관리자와 웹후크를 넣는다. 웹후크 주소는 매일의 DB 백업에도 들어가므로 백업 버킷의 권한을 넓히지 않는다.
 
 ### DB 백업과 복구
 
@@ -305,7 +306,7 @@ gcloud compute ssh it-ting-prod --project=it-ting-server --zone=asia-northeast3-
 스크립트가 끝에 "아직 빈 값"을 보여 준다. 값은 비밀값이라 채팅이나 문서에 붙여 넣지 않는다. 넣는 방법은 테스트 서버와 같다([테스트 서버 문서의 4](test-server.md#4-서버의-env에-남은-값-넣기)). 내 PC의 파일에 같은 이름으로 적어 둔 값을 보내거나, 서버에 들어가 `sudo -u deploy nano /opt/it-ting/prod/.env`로 직접 고친다.
 
 ```bash
-grep -E '^(MATTERMOST_WEBHOOK_URLS_15|MATTERMOST_WEBHOOK_URLS_16)=' <운영 값을 적어 둔 파일> | ssh -i ~/.ssh/it-ting-prod-deploy deploy@<도메인> "bash /opt/it-ting/set-env.sh"
+grep -E '^(SPRING_MAIL_(USERNAME|PASSWORD)|ITTING_MAIL_FROM)=' <운영 값을 적어 둔 파일> | ssh -i ~/.ssh/it-ting-prod-deploy deploy@<도메인> "bash /opt/it-ting/set-env.sh"
 ```
 
 | 이름 | 넣을 값 |
@@ -314,7 +315,6 @@ grep -E '^(MATTERMOST_WEBHOOK_URLS_15|MATTERMOST_WEBHOOK_URLS_16)=' <운영 값�
 | `MYSQL_ROOT_PASSWORD`, `MYSQL_PASSWORD` | 스크립트가 무작위로 만들었다 |
 | `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT` | 스크립트가 `smtp.gmail.com`, `587`로 채웠다 |
 | `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, `ITTING_MAIL_FROM` | **필수.** 서비스용 Gmail 주소, 그 계정의 앱 비밀번호, 보내는 주소(같은 Gmail 주소). 비면 배포가 "`.env`에 …가 필요합니다"로 멈춘다. 계정을 만드는 순서는 [메일 서비스](#계정-만들기와-값-넣기) |
-| `MATTERMOST_WEBHOOK_URLS_15`, `_16` | 그 기수 Mattermost 서버의 웹후크. 비우면 그 기수는 SSAFY 인증이 `503`이라 가입을 끝낼 수 없다 |
 | `ITTING_PUSH_*` | 선택. 운영용으로 새로 만든다: `backend/`에서 `./gradlew -q vapidKeys`. 비우면 푸시만 보내지 않는다 |
 | `ITTING_GOOGLE_*` | 선택. Google Cloud 콘솔의 "승인된 리디렉션 URI"에 `https://<PROD_HOST>/api/v1/oauth/google/callback`을 더한다. 동의 화면의 게시 상태가 "테스트"면 등록한 계정만 로그인된다. 열 때 "프로덕션"으로 바꾼다 |
 | `BACKUP_ALERT_WEBHOOK_URL` | 선택. 백업 실패를 받을 Discord 웹후크. 배포 채널의 웹후크를 넣어도 된다 |

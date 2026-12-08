@@ -144,7 +144,7 @@ function nextStepNow(): MeDto['nextStep'] {
 const meDto = (): MeDto => {
   const campusFloorKey = `${ME_HOME.campus}|${ME_HOME.floor}`
   return {
-    userId: toDtoId(ME_ID), nextStep: nextStepNow(),
+    userId: toDtoId(ME_ID), role: accountStore.get().admin ? 'ADMIN' : 'USER', nextStep: nextStepNow(),
     campusName: ME_HOME.campus, generation: ME_HOME.gen, floor: ME_HOME.floor, campusFloorId: toDtoId(campusFloorKey),
   }
 }

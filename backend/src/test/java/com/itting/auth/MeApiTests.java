@@ -59,6 +59,7 @@ class MeApiTests {
 						  "success": true,
 						  "data": {
 						    "userId": %d,
+						    "role": "USER",
 						    "nextStep": "ONBOARDING",
 						    "campusName": "서울",
 						    "generation": 15,

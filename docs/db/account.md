@@ -1,6 +1,6 @@
 # 계정 · 프로필 · 관심사 · 질문
 
-계정, 프로필, 관심사, 자기소개 질문과 답변을 저장한다. 계정(`user`)과 프로필(`user_profile`)은 테이블을 나눈다. 명세는 [02 로그인 · 회원가입](../spec/02-auth.md), [03 온보딩](../spec/03-onboarding.md), [04 내 땅굴](../spec/04-my-burrow.md), [10 설정 · 계정](../spec/10-settings.md), [11 운영 · 관리자](../spec/11-admin.md)다. 이름 규칙과 공통 칼럼은 [README](README.md)를 따른다.
+계정, 프로필, 관심사, 자기소개 질문과 답변, 가입할 수 있는 기수와 SSAFY 인증 웹후크를 저장한다. 계정(`user`)과 프로필(`user_profile`)은 테이블을 나눈다. 명세는 [02 로그인 · 회원가입](../spec/02-auth.md), [03 온보딩](../spec/03-onboarding.md), [04 내 땅굴](../spec/04-my-burrow.md), [10 설정 · 계정](../spec/10-settings.md), [11 운영 · 관리자](../spec/11-admin.md)다. 이름 규칙과 공통 칼럼은 [README](README.md)를 따른다.
 
 ```mermaid
 erDiagram
@@ -14,6 +14,7 @@ erDiagram
     interest_category |o--o{ intro_question : "관심사 질문의 대분류"
     user ||--o{ user_answer : "질문 3개의 답변"
     intro_question ||--o{ user_answer : ""
+    generation ||--o{ mattermost_webhook : "SSAFY 인증 코드를 보내는 웹후크"
 ```
 
 ## 가입은 마쳐야 저장하고 온보딩은 다시 시작하기
@@ -131,7 +132,7 @@ Mattermost 인증 정보와 콘텐츠가 참조하는 서비스 내부 계정 ID
 | --- | --- | --- | --- | --- |
 | `user_id` | `BIGINT` | PK, FK → `user.id` | `NOT NULL`, PK로 유일 | 프로필 소유자의 계정 ID |
 | `nickname` | `VARCHAR(12)` | — | `NULL` 허용, `UNIQUE`, 최대 12자 | 온보딩에서 입력하고 최종 확정 시 저장하는 닉네임 |
-| `generation` | `SMALLINT` | — | `NOT NULL`, 개별 UNIQUE 없음 | SSAFY 인증에 사용한 기수. 내 정보 수정에서 변경할 수 없음 |
+| `generation` | `SMALLINT` | — | `NOT NULL`, 개별 UNIQUE 없음 | SSAFY 인증에 사용한 기수(`generation.number`와 같은 값). FK는 걸지 않는다. 내 정보 수정에서 변경할 수 없음 |
 | `campus_floor_id` | `BIGINT` | FK → `campus_floor.id` | `NOT NULL`, 개별 UNIQUE 없음 | 프로필 소속의 기준이 되는 캠퍼스·층 |
 | `intro` | `VARCHAR(150)` | — | `NULL` 허용, 개별 UNIQUE 없음, 최대 150자 | 선택 자기소개 |
 | `profile_image_url` | `VARCHAR(500)` | — | `NULL` 허용, 개별 UNIQUE 없음 | 선택 프로필 사진의 주소. 올리지 않으면 비움 |
@@ -246,6 +247,37 @@ SSAFY 인증이 완료되면 기수와 캠퍼스·층을 저장한다. `profile_
 복합 기본키 `PK(user_id, slot)`는 같은 사용자의 자리 중복을 막는다. 복합 UNIQUE `UNIQUE(user_id, intro_question_id)`는 같은 사용자가 한 질문을 여러 자리에 고르는 것을 막는다. `slot`의 1 ~ 3과 답변의 10 ~ 50자는 CHECK 제약으로 지킨다(KAN-44).
 
 온보딩 최종 확정 시 서로 다른 질문 3개와 각 답변을 저장한다. 질문을 다시 고르면 같은 자리의 질문 ID와 답변을 갱신한다.
+
+### `generation`
+
+기수다. 회원가입과 추천 친구 설정의 기수 목록이 이 테이블에서 나온다. 관리자가 화면에서 더하고 SSAFY 인증을 켜고 끈다([운영 · 관리자 API](../api/11-admin.md)). 지우지 않는다.
+
+| 컬럼 이름 | 타입 | 외래키·기본키 | NULL 허용 여부·UNIQUE 여부·도메인 범위 | 설명 |
+| --- | --- | --- | --- | --- |
+| `id` | `BIGINT` | PK | `NOT NULL`, 자동 증가 | 기수 줄의 ID |
+| `number` | `INT` | — | `NOT NULL`, `UNIQUE`, 1 ~ 99 | 기수(15). API가 주고받는 값은 이 번호다 |
+| `verification_enabled_at` | `DATETIME` | — | `NULL` 허용, 개별 UNIQUE 없음 | SSAFY 인증을 켠 시각. 값이 있으면 이 기수로 가입할 수 있고, 비어 있으면 가입 화면의 목록에서 빠진다 |
+| `created_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 행이 만들어진 시각 |
+| `updated_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 마지막으로 켜거나 끈 시각 |
+
+- `user_profile.generation`은 이 테이블을 FK로 가리키지 않고 기수 번호를 그대로 갖는다. 기수는 지우지 않으므로 어긋나지 않는다.
+- SSAFY 인증이 켜진 기수에는 웹후크가 하나 이상 있어야 한다. 이 규칙은 DB 제약이 아니라 관리자 API가 지킨다(기수 줄을 잠그고 확인한다).
+- 처음 값 15 · 16은 마이그레이션으로 넣었고 둘 다 꺼져 있다(2026-12-08, KAN-95).
+
+### `mattermost_webhook`
+
+기수마다의 Mattermost Incoming Webhook이다. SSAFY 인증 코드를 DM으로 보내는 데 쓴다. 한 기수에 여러 개를 두면 등록한 순서(`id`)로 돌아가며 쓴다.
+
+| 컬럼 이름 | 타입 | 외래키·기본키 | NULL 허용 여부·UNIQUE 여부·도메인 범위 | 설명 |
+| --- | --- | --- | --- | --- |
+| `id` | `BIGINT` | PK | `NOT NULL`, 자동 증가 | 웹후크 ID |
+| `generation_id` | `BIGINT` | FK → `generation.id` | `NOT NULL`, (`generation_id`, `url`) `UNIQUE` | 이 웹후크를 쓰는 기수 |
+| `url` | `VARCHAR(500)` | — | `NOT NULL`, (`generation_id`, `url`) `UNIQUE`, `https://`로 시작 | 웹후크 주소. **비밀값이다** |
+| `memo` | `VARCHAR(20)` | — | `NOT NULL`, 개별 UNIQUE 없음, 1 ~ 20자 | 누구 계정에서 만든 웹후크인지 알아보는 메모 |
+| `created_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 등록한 시각 |
+
+- `url`은 그대로(평문) 저장한다. 주소를 아는 사람은 그 웹후크를 만든 팀원 이름으로 DM을 보낼 수 있으므로 API 응답과 로그에는 내보내지 않는다(응답에는 끝 4글자만). DB 덤프와 백업에는 들어간다.
+- 한 번 쓰면 바꾸지 않아 `updated_at`이 없다. 지우면 줄을 바로 지워 `deleted_at`도 없다.
 
 ## 인증 코드 · 비밀번호 재설정 링크 (DB에 두지 않는다)
 

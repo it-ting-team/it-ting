@@ -5,7 +5,7 @@ import Modal from '../../components/Modal'
 import { Toast } from '../../components/Feedback'
 import { ErrorState } from '../../components/AsyncState'
 import { isApiError } from '../../api/client'
-import { errorText, fieldErrorText, toDtoId, useCampuses, useGenerations } from '../../api/common'
+import { errorText, fieldErrorText, toDtoId, useCampuses, useSignupGenerations } from '../../api/common'
 import {
   AUTH_ERRORS, AUTH_FIELD_OF, AUTH_IS_MOCK, authApi, goGoogle, MOCK_GOOGLE, mockGoogleCallback, mockMailbox, pathAfterLogin, secondsLeft,
   suspendedFromQuery, toMe, toSuspension, useCheckEmailCode, useCompletePasswordReset, useLogin, usePasswordResetLink, useRequestPasswordReset,
@@ -502,7 +502,7 @@ export function SignupSsafy() {
   const [params] = useSearchParams()
   const resetSession = useSessionReset()
   const viaGoogle = params.get('via') === 'google'
-  const gens = useGenerations()
+  const gens = useSignupGenerations()
   const campuses = useCampuses()
   const [gen, setGen] = useState('')
   const [campusId, setCampusId] = useState('')
@@ -592,7 +592,7 @@ export function SignupSsafy() {
         <form className={s.form} noValidate onSubmit={submit}>
           <div className={s.fields}>
             <Select id="ss-gen" label="기수" value={gen} options={(gens.data ?? []).map((g) => [String(g), `${g}기`])} onChange={(v) => { setGen(v); setMmErr(null) }}
-              placeholder={gens.isPending ? '불러오는 중' : '기수를 골라 주세요'} disabled={gens.isPending} />
+              placeholder={gens.isPending ? '불러오는 중' : gens.data?.length ? '기수를 골라 주세요' : '지금 가입할 수 있는 기수가 없어요'} disabled={gens.isPending || !gens.data?.length} />
             <div className={s.row2}>
               <Select id="ss-campus" label="캠퍼스" value={campusId} options={(campuses.data ?? []).map((c) => [c.id, c.name])}
                 onChange={(v) => { setCampusId(v); setFloorId(''); setFloorErr(null) }} placeholder={campuses.isPending ? '불러오는 중' : '캠퍼스'} disabled={campuses.isPending} />

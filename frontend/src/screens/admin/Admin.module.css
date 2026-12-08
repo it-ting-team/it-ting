@@ -34,3 +34,10 @@
 .form textarea { height: auto; padding: 10px 12px; resize: vertical; }
 .formActions { display: flex; justify-content: flex-end; gap: 8px; }
 .formCard { margin-top: 18px; max-width: 720px; background: #fffaf5; border: 1px solid #e6d3c2; border-radius: 12px; }
+/* SSAFY 인증 (기수 카드) */
+.genCard { margin-top: 18px; }
+.genHead { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.genHead h3 { font-size: 18px; }
+.genActs { margin-left: auto; display: flex; gap: 8px; }
+.formError { font-size: 12px; color: #b3402a; }
+.link:disabled, .primary:disabled, .ghost:disabled { opacity: .45; cursor: not-allowed; text-decoration: none; }

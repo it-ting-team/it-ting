@@ -6,6 +6,8 @@ import type { MeDto, NextStep, SuspendedDetail } from './types'
 /** 내 계정 (앱 모양). id 는 문자열 */
 export interface MeVM {
   userId: string
+  /** 관리자 역할인지 (GET /me 의 role) */
+  isAdmin: boolean
   nextStep: NextStep
   campus: string
   gen: number
@@ -13,7 +15,7 @@ export interface MeVM {
   campusFloorId: string
 }
 export const toMe = (d: MeDto): MeVM => ({
-  userId: toAppId(d.userId), nextStep: d.nextStep, campus: d.campusName, gen: d.generation, floor: d.floor, campusFloorId: toAppId(d.campusFloorId),
+  userId: toAppId(d.userId), isAdmin: d.role === 'ADMIN', nextStep: d.nextStep, campus: d.campusName, gen: d.generation, floor: d.floor, campusFloorId: toAppId(d.campusFloorId),
 })
 
 /**

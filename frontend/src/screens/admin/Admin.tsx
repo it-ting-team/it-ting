@@ -10,39 +10,57 @@ import {
 } from '../../data/admin'
 import { CATEGORIES } from '../../data/mock'
 import { addServiceNotice, SERVICE_NOTICE_CATS, type ServiceNoticeCat } from '../../data/serviceNotices'
+import { AUTH_IS_MOCK, useMe } from '../../api/auth'
+import { areaMode } from '../../api/config'
+import SsafyVerification from './SsafyVerification'
 import s from './Admin.module.css'
 import { RULES } from '../../lib/validation'
 
-type Menu = 'questions' | 'reports' | 'users' | 'notice' | 'leave'
+type Menu = 'questions' | 'reports' | 'users' | 'notice' | 'leave' | 'ssafy'
 const MENUS: { id: Menu; title: string; sub: string }[] = [
   { id: 'questions', title: '자기소개 질문 관리', sub: '추가 · 수정, 종류 지정, 대분류 연결' },
   { id: 'reports', title: '신고 처리', sub: '신고 목록 확인, 가려진 글 복구' },
   { id: 'users', title: '사용자 조치', sub: '계정 정지 · 해제' },
   { id: 'notice', title: '공지 작성', sub: '분류 · 제목 · 본문 작성' },
   { id: 'leave', title: '탈퇴 사유 확인', sub: '탈퇴할 때 고른 사유' },
+  { id: 'ssafy', title: 'SSAFY 인증', sub: '기수 추가, 인증 켜고 끄기, 웹후크' },
 ]
+/**
+ * 실제 서버에 붙은 빌드에서는 서버 API 가 있는 메뉴만 보여 준다 (지금은 SSAFY 인증뿐, 명세 11-admin.md).
+ * 나머지 메뉴는 이 브라우저의 목 데이터만 고쳐서, 실제 서비스의 관리자에게 보이면 처리된 것처럼 보인다
+ */
+const ADMIN_IS_REAL = areaMode('admin') === 'real'
+const VISIBLE_MENUS = ADMIN_IS_REAL ? MENUS.filter((m) => m.id === 'ssafy') : MENUS
 
 /**
  * 관리자 – 기능 목록 (Desktop · 저충실도) F11
  * 관리자는 일반 계정에 관리자 역할을 DB에서 직접 준 사람. 서비스 메뉴에 드러나지 않는 별도 주소(/admin)로 들어오고,
  * 역할이 없는 계정에는 없는 주소처럼 보인다(00 공통 21 화면). 프로토타입은 /admin?as=admin 으로 역할을 켬(?as=user 로 끔).
+ * 실제 로그인(auth 영역이 real)에서는 GET /me 의 role 이 ADMIN 인 계정만 본다. 역할을 DB에서 방금 받았으면 다시 로그인해야 한다.
  * 세부 화면은 "추후 정한다"라 기능이 동작하는 최소 화면만 둔다. 관심사 태그 · 캠퍼스-층 목록 관리는 넣지 않음(00 공통 19: 관리 화면 없음)
  */
 export default function Admin() {
   const [params, setParams] = useSearchParams()
   const acc = useAccount()
+  const me = useMe(!AUTH_IS_MOCK)
   useEffect(() => {
     const as = params.get('as')
     if (as === 'admin' || as === 'user') { setAdmin(as === 'admin'); params.delete('as'); setParams(params, { replace: true }) }
   }, [params, setParams])
-  const menu = (MENUS.find((m) => m.id === params.get('m'))?.id ?? 'questions') as Menu
-  if (!acc.admin && params.get('as') !== 'admin') return <NotFound />
+  const menu = (VISIBLE_MENUS.find((m) => m.id === params.get('m'))?.id ?? VISIBLE_MENUS[0].id) as Menu
+  if (AUTH_IS_MOCK) {
+    if (!acc.admin && params.get('as') !== 'admin') return <NotFound />
+  } else {
+    // 역할을 확인하는 동안에는 아무것도 그리지 않는다 (관리자 화면이 있다는 것이 잠깐이라도 보이지 않게)
+    if (me.isPending) return null
+    if (!me.data?.isAdmin) return <NotFound />
+  }
 
   return (
     <div className={s.shell}>
       <nav className={s.side} aria-label="관리자 메뉴">
         <h1 className="display">디굴디굴 관리자</h1>
-        {MENUS.map((m) => (
+        {VISIBLE_MENUS.map((m) => (
           <button key={m.id} className={menu === m.id ? s.navOn : s.nav} onClick={() => setParams({ m: m.id })}>
             <strong>{m.title}</strong><small>{m.sub}</small>
           </button>
@@ -54,6 +72,7 @@ export default function Admin() {
         {menu === 'users' && <Users />}
         {menu === 'notice' && <NoticeWrite />}
         {menu === 'leave' && <LeaveReasons />}
+        {menu === 'ssafy' && <SsafyVerification />}
       </main>
     </div>
   )

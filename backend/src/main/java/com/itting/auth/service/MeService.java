@@ -56,7 +56,7 @@ public class MeService {
 				.orElseThrow(() -> new IllegalStateException("없는 캠퍼스-층: " + profile.getCampusFloorId()));
 		Campus campus = campusRepository.findById(floor.getCampusId())
 				.orElseThrow(() -> new IllegalStateException("없는 캠퍼스: " + floor.getCampusId()));
-		return new MeResponse(user.getId(), nextStepService.of(user), campus.getName(), profile.getGeneration(),
+		return new MeResponse(user.getId(), user.getRole(), nextStepService.of(user), campus.getName(), profile.getGeneration(),
 				floor.getFloor(), floor.getId());
 	}
 

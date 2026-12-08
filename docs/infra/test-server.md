@@ -109,6 +109,35 @@ VM 한 대(GCP Compute Engine `e2-medium`, 서울)에 Docker Compose 묶음 둘�
 - 실시간 소식(`GET /api/v1/me/event-stream`)은 Redis에 기댄다. 소식은 Redis 채널 `itting:event-stream`을 거쳐 모든 백엔드에 전해지므로 백엔드를 여러 대로 늘려도 받는 사람이 어느 서버에 붙어 있든 간다. 로그아웃한 세션의 연결은 Redis가 "키가 지워졌다"고 알려 주면 바로 끊는다(`notify-keyspace-events`). 이 설정은 백엔드가 뜰 때 스스로 켠다. Redis만 다시 띄우면 설정이 풀리고, 그동안은 알림 대신 25초마다 세션을 다시 확인해 끊는다(늦어도 25초 뒤). 백엔드를 다시 띄우면 설정이 다시 켜진다. Redis를 설정을 바꿀 수 없는 관리형 서비스로 옮기면 그쪽에서 직접 켠다.
 - 백엔드를 다시 띄우면 열려 있던 실시간 소식 연결이 모두 끊긴다. 브라우저가 스스로 다시 연결하고 놓친 것은 조회 API로 맞춘다.
 
+### 관리자 계정과 SSAFY 인증 웹후크
+
+SSAFY 인증 코드를 보내는 Mattermost 웹후크와 고를 수 있는 기수는 `.env`가 아니라 DB에 있다. 관리자 화면(`https://<주소>/admin`의 "SSAFY 인증")에서 등록하고 켜고 끈다. 서버를 다시 띄우지 않아도 바로 쓰인다.
+
+처음 배포한 서버에는 15 · 16기가 SSAFY 인증이 꺼진 채로 들어 있다. 웹후크를 등록하고 켜기 전까지는 아무도 가입할 수 없다. 순서는 아래와 같다.
+
+1. 관리자가 될 사람이 먼저 가입해야 한다. 켜진 기수가 하나도 없는 서버에서는 가입할 수 없으므로, 첫 관리자는 6에서 웹후크를 DB에 직접 넣어 가입한다.
+2. 그 계정을 관리자로 바꾼다. 위 표의 "DB에 들어가기"로 들어가 실행한다. 바꾼 뒤 그 계정으로 다시 로그인해야 적용된다.
+
+   ```sql
+   UPDATE `user` SET role = 'ADMIN' WHERE email = '<그 계정의 이메일>';
+   ```
+
+3. `/admin`의 "SSAFY 인증"에서 기수의 "웹후크 등록"에 그 기수 Mattermost의 Incoming Webhook 주소와 메모(누구 계정인지)를 넣는다. 여러 개를 등록하면 돌아가며 쓰고, 실패하면 다음 것으로 보낸다.
+4. "시험 보내기"를 누르면 그 웹후크로 내 Mattermost에 시험 메시지가 온다. 내가 가입한 기수의 웹후크만 이렇게 확인할 수 있다.
+5. 기수의 스위치를 켠다. 가입 화면의 기수 목록에 그 기수가 나온다. 끄면 목록에서 빠지고, 이미 가입한 사람에게는 영향이 없다.
+6. 첫 관리자만: 아직 관리자가 없으면 DB에서 웹후크 하나를 넣고 기수를 켠 뒤 가입한다. 주소는 비밀값이라 명령 기록에 남지 않게 `mysql` 안에서 입력한다.
+
+   ```sql
+   INSERT INTO mattermost_webhook (generation_id, url, memo, created_at)
+   SELECT id, '<웹후크 주소>', '<메모>', UTC_TIMESTAMP(6) FROM generation WHERE number = 16;
+   UPDATE generation SET verification_enabled_at = UTC_TIMESTAMP(6), updated_at = UTC_TIMESTAMP(6) WHERE number = 16;
+   ```
+
+- 웹후크 주소는 비밀값이다. 주소를 아는 사람은 그 웹후크를 만든 팀원 이름으로 DM을 보낼 수 있다. 관리자 화면은 주소의 끝 4글자만 보여 주고, 서버 로그에도 남기지 않는다.
+- 주소가 DB에 있으므로 DB 덤프 파일에도 들어간다. 덤프를 서버 밖으로 옮기거나 공유하지 않는다.
+- 웹후크를 만든 팀원이 Mattermost에서 그 웹후크를 지우면 그 주소로는 더 보내지 못한다. "시험 보내기"가 실패하면 지우고 새로 등록한다.
+- SSAFY 인증이 켜진 기수의 마지막 웹후크는 지울 수 없다. 먼저 스위치를 끈다.
+
 ### 프론트엔드 빌드 값을 바꿀 때
 
 `deploy/test/frontend.build.env`를 고쳐 PR로 올린다. 이름의 뜻은 `frontend/.env.example`에 있다.
@@ -204,11 +233,11 @@ gcloud compute ssh it-ting-test --project=it-ting-server --zone=asia-northeast3-
 내 PC의 `.env`에 같은 이름으로 적어 둔 값을 서버로 보낸다. `deploy/set-env.sh`가 받아 서버의 `.env`에 넣고 이름만 화면에 찍는다. 저장소 폴더에서 실행한다.
 
 ```bash
-grep -E '^(MATTERMOST_WEBHOOK_URLS_(15|16)|ITTING_GOOGLE_CLIENT_(ID|SECRET))=' .env | ssh -i ~/.ssh/it-ting-deploy deploy@test.<도메인> "bash /opt/it-ting/set-env.sh"
+grep -E '^(ITTING_PUSH_(PUBLIC_KEY|PRIVATE_KEY|SUBJECT)|ITTING_GOOGLE_CLIENT_(ID|SECRET))=' .env | ssh -i ~/.ssh/it-ting-deploy deploy@test.<도메인> "bash /opt/it-ting/set-env.sh"
 ```
 
 - `test/.env.example`에 있는 이름만 받는다. 주소와 DB 값(`TEST_HOST`, `MYSQL_*`), 빈 값은 받지 않는다.
-- 보낼 때마다 그 이름의 값 전체가 바뀐다. 웹후크처럼 여러 개를 쉼표로 잇는 값은 늘 전체를 보낸다.
+- 보낼 때마다 그 이름의 값 전체가 바뀐다.
 - 서버가 이미 떠 있으면 `ssh … "bash /opt/it-ting/deploy.sh"`를 실행해야 반영된다.
 
 또는 서버에 들어가 직접 고친다.
@@ -223,10 +252,11 @@ sudo -u deploy nano /opt/it-ting/test/.env
 | `TEST_HOST`, `TEST_MAIL_HOST` | 스크립트가 채웠다. `test.<도메인>`, `mail-test.<도메인>` |
 | `MYSQL_ROOT_PASSWORD`, `MYSQL_PASSWORD` | 스크립트가 무작위로 만들었다 |
 | `MAILPIT_UI_AUTH` | 스크립트가 `team:<무작위>`로 만들었다. 받은 메일 화면에 들어갈 때 이 파일에서 읽는다 |
-| `MATTERMOST_WEBHOOK_URLS_15`, `_16` | 그 기수 Mattermost 서버의 웹후크. 여러 사람의 것을 쉼표로 이으면 돌아가며 쓰고, 실패하면 다음 것으로 보낸다. 비우면 그 기수는 SSAFY 인증이 `503`이라 가입을 끝낼 수 없다 |
 | `ITTING_PUSH_*`, `ITTING_GOOGLE_*` | 선택. 비우면 서버는 뜨고 그 기능만 실패한다 |
 
 Google 로그인을 켜려면 Google Cloud 콘솔(프로젝트 `it-ting-server`)에서 "웹 애플리케이션" OAuth 클라이언트를 만들고 "승인된 리디렉션 URI"에 `https://<TEST_HOST>/api/v1/oauth/google/callback`을 넣는다. 동의 화면의 게시 상태가 "테스트"인 동안에는 테스트 사용자로 등록한 Google 계정만 로그인할 수 있다. 푸시 키는 `backend/`에서 `./gradlew -q vapidKeys`로 만든다(`README.md`의 "브라우저 푸시 키").
+
+SSAFY 인증 웹후크는 `.env`에 넣지 않는다. 첫 배포 뒤 [관리자 화면에서 등록한다](#관리자-계정과-ssafy-인증-웹후크).
 
 ### 5. GitHub 시크릿과 변수
 

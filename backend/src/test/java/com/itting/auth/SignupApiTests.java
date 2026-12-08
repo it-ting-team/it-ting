@@ -40,7 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * {@code POST /api/v1/users}. 이메일 인증 → SSAFY 인증 → 계정 만들기를 실제 API로 진행한다.
  */
-@SpringBootTest(properties = "itting.generations=15,16,17,18,19,20,21")
+@SpringBootTest
 @AutoConfigureMockMvc
 @Import({ TestcontainersConfiguration.class, MutableClockConfiguration.class })
 @Transactional

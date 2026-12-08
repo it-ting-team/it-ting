@@ -27,6 +27,7 @@ import org.springframework.web.filter.CorsFilter;
  * <ul>
  * <li>로그인 없이 부를 수 있는 주소는 {@link #PUBLIC_API}에 적은 것뿐이다. 나머지 {@code /api/**}는 로그인이 필요하다.
  * 새 API가 로그인 없이 불려야 하면 여기에 더한다.</li>
+ * <li>{@link #ADMIN_API}는 관리자만 부를 수 있다.</li>
  * <li>CSRF 토큰은 쓰지 않는다. 세션 쿠키가 {@code SameSite=Lax}라 다른 사이트에서 보낸 POST · DELETE에는 쿠키가 실리지 않는다.
  * 그래서 프론트엔드와 백엔드는 같은 사이트(같은 주 도메인)에 둔다.</li>
  * <li>CORS는 설정 {@code itting.cors.allowed-origins}의 출처만 쿠키와 함께 허용한다.</li>
@@ -54,6 +55,9 @@ public class SecurityConfig {
 			// Google 로그인. 설정의 Google 확인(/api/v1/oauth/google/verify)은 로그인이 필요해 여기 두지 않는다.
 			PublicApi.of(HttpMethod.GET, "/api/v1/oauth/google"),
 			PublicApi.of(HttpMethod.GET, "/api/v1/oauth/google/callback"));
+
+	/** 관리자 역할({@code user.role}이 {@code ADMIN})만 부를 수 있는 API. 역할은 로그인할 때 세션에 담는다. */
+	static final String ADMIN_API = "/api/v1/admin/**";
 
 	/**
 	 * 로그인이 필요하지만 브라우저가 이동하는 주소. 로그인하지 않았으면 JSON {@code 401} 대신 프론트엔드의 로그인 화면으로 보낸다
@@ -103,6 +107,8 @@ public class SecurityConfig {
 							auth.requestMatchers(api.method(), api.path()).permitAll();
 						}
 					}
+					// 관리자 API. 관리자가 아니면 403 FORBIDDEN, 로그인하지 않았으면 401이다.
+					auth.requestMatchers(ADMIN_API).hasRole("ADMIN");
 					auth.requestMatchers("/api/**").authenticated()
 							// Swagger, 헬스체크, 오류 응답(/error)
 							.anyRequest().permitAll();

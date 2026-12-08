@@ -61,8 +61,6 @@ management:
 
 # 서비스 설정
 itting:
-  # 회원가입과 추천 친구 설정에서 고를 수 있는 기수. 인증 코드를 보낼 Mattermost가 연결된 기수만 둔다.
-  generations: 15, 16
   cors:
     # 쿠키를 실어 API를 부를 수 있는 프론트엔드 출처. 프로필마다 정한다.
     allowed-origins: []
@@ -118,9 +116,7 @@ itting:
     # 브라우저가 끊은 연결은 이 신호를 쓰다 실패해 지워지므로, 길게 잡으면 끊긴 연결이 그만큼 오래 남는다.
     heartbeat-interval: 25s
   # 서버가 사용자를 보내는 프론트엔드 주소(재설정 링크, Google 로그인 뒤)는 프로필마다 itting.frontend-url로 정한다.
-  mattermost:
-    # 기수: 그 기수 Mattermost 서버의 Incoming Webhook URL 목록. 프로필마다 .env나 환경 변수로 넣는다.
-    webhooks: {}
+  # 기수와 SSAFY 인증용 Mattermost 웹후크는 설정이 아니라 DB에 있다. 관리자 화면에서 등록한다(docs/api/11-admin.md).
 
 springdoc:
   swagger-ui:

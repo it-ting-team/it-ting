@@ -19,7 +19,7 @@ export const ENDPOINTS: readonly string[] = [
 export const real = {
   /** GET /campuses — 캠퍼스와 층 (로그인 불필요, 한 번에 모두) */
   campuses: (signal?: AbortSignal) => http.get<ItemsDto<CampusDto>>('/campuses', undefined, signal),
-  /** GET /generations — 고를 수 있는 기수 (로그인 불필요, 큰 기수부터) */
+  /** GET /generations — 등록된 기수와 기수마다 지금 가입할 수 있는지 (로그인 불필요, 큰 기수부터) */
   generations: (signal?: AbortSignal) => http.get<ItemsDto<GenerationDto>>('/generations', undefined, signal),
 }
 export type CommonApi = typeof real

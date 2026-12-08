@@ -278,7 +278,7 @@ DB에는 아무것도 저장하지 않는다. 계정은 `POST /api/v1/users`에�
 
 | 위치 | 이름 | 타입 | 필수 | 설명 |
 |---|---|---|---|---|
-| 본문 | `generation` | 숫자 | ✓ | 기수. [`GET /api/v1/generations`](00-common.md#get-apiv1generations)가 준 값 가운데 하나 |
+| 본문 | `generation` | 숫자 | ✓ | 기수. [`GET /api/v1/generations`](00-common.md#get-apiv1generations)가 준 값 가운데 `canVerify`가 참인 것 |
 | 본문 | `mattermostId` | 문자열 | ✓ | SSAFY Mattermost ID. 앞뒤 공백과 앞의 `@`를 떼고 소문자로 바꾼다. 바꾼 값이 영문 소문자 · 숫자 · `.` · `-` · `_` 3 ~ 22자여야 한다(Mattermost 아이디 규칙) |
 
 ```text
@@ -293,7 +293,7 @@ POST /api/v1/ssafy-verifications
 
 1. 입력값의 모양을 본다(`generation`이 있는지, `mattermostId`의 모양). 어긋나면 `400`과 `INVALID_INPUT`.
 2. 가입 쿠키로 [가입 진행 기록](#가입-진행)을 찾는다. 없거나 시간이 지났으면 `409`와 `SIGNUP_EXPIRED`.
-3. `generation`이 기수 목록에 있는지 본다. 없으면 `400`과 `INVALID_INPUT`(`fields`에 `generation`).
+3. `generation`이 SSAFY 인증이 켜진 기수인지 본다. 없는 기수이거나 꺼져 있으면 `400`과 `INVALID_INPUT`(`fields`에 `generation`).
 4. `user.mattermost_id`에 같은 값이 있으면 `409`와 `MATTERMOST_ID_DUPLICATED`.
 5. 재전송 간격이 지나지 않았으면 `429`와 `TOO_MANY_REQUESTS`.
 6. 숫자 6자리 코드를 만들어 가입 진행 기록에 기수, Mattermost ID, 코드, 보낸 시각을 담는다. 이전 코드는 덮어쓴다.
@@ -307,12 +307,12 @@ Mattermost ID가 틀려 메시지가 가지 않아도 같은 응답을 준다. �
 
 #### Mattermost로 보내는 방법
 
-- 기수마다 그 기수 Mattermost 서버의 팀원 계정에서 만든 Incoming Webhook을 여러 개 둔다(서버 설정 `itting.mattermost.webhooks.<기수>`). 웹후크에 `channel: "@<mattermostId>"`를 보내면 그 사람에게 웹후크를 만든 팀원 이름으로 DM이 간다.
+- 기수마다 그 기수 Mattermost 서버의 팀원 계정에서 만든 Incoming Webhook을 여러 개 둔다. 관리자가 화면에서 등록하고 DB(`mattermost_webhook`)에 둔다([운영 · 관리자 API](11-admin.md)). 등록 · 삭제는 다음 요청부터 반영된다. 웹후크에 `channel: "@<mattermostId>"`를 보내면 그 사람에게 웹후크를 만든 팀원 이름으로 DM이 간다.
 - 메시지는 "[디굴디굴] SSAFY 인증 코드는 123456입니다. 5분 안에 입력해 주세요."다.
-- 한 계정에 메시지가 몰리지 않게 웹후크를 돌아가며 쓴다.
+- 한 계정에 메시지가 몰리지 않게 웹후크를 등록한 순서로 돌아가며 쓴다.
 - 한 웹후크가 실패하면 같은 기수의 다음 웹후크로 다시 보낸다.
 - 없는 아이디와 지워진 웹후크는 Mattermost가 같은 `400`으로 답해 구별할 수 없다. 모든 웹후크가 `400`이면 아이디가 틀린 것으로 보고 성공으로 답한다. 연결 오류나 `5xx`가 섞여 모두 실패하면 `503`과 `VERIFICATION_SEND_FAILED`다.
-- 그 기수에 웹후크가 하나도 없으면 `503`과 `VERIFICATION_SEND_FAILED`다.
+- 그 기수에 웹후크가 하나도 없으면 `503`과 `VERIFICATION_SEND_FAILED`다. 관리자 API는 켜진 기수의 마지막 웹후크를 지우지 못하게 막으므로, DB를 직접 고친 경우에만 생긴다.
 
 ### 응답 `data`
 
@@ -589,6 +589,7 @@ GET /api/v1/me
 | 이름 | 타입 | 설명 | 값이 오는 곳 |
 |---|---|---|---|
 | `userId` | 숫자 | 로그인한 계정의 id | `user.id`. 세션에 든 계정 |
+| `role` | enum | `USER`, `ADMIN` 가운데 하나. 프론트엔드가 관리자 화면을 보여 줄지 정하는 데 쓴다 | `user.role` |
 | `nextStep` | enum | `ONBOARDING`, `NEW_TERM`, `HOME` 가운데 하나 | 계산: [다음에 갈 화면](#다음에-갈-화면) |
 | `campusName` | 문자열 | 캠퍼스 이름 | `campus.name`. `user_profile.campus_floor_id`가 가리키는 층의 캠퍼스 |
 | `generation` | 숫자 | 기수 | `user_profile.generation` |
@@ -611,6 +612,7 @@ GET /api/v1/me
   "success": true,
   "data": {
     "userId": 31,
+    "role": "USER",
     "nextStep": "HOME",
     "campusName": "서울",
     "generation": 14,
@@ -628,6 +630,7 @@ GET /api/v1/me
   "success": true,
   "data": {
     "userId": 31,
+    "role": "USER",
     "nextStep": "ONBOARDING",
     "campusName": "서울",
     "generation": 14,
@@ -645,6 +648,7 @@ GET /api/v1/me
   "success": true,
   "data": {
     "userId": 31,
+    "role": "USER",
     "nextStep": "NEW_TERM",
     "campusName": "서울",
     "generation": 14,
@@ -913,6 +917,7 @@ POST /api/v1/password-resets/3fa9c1d27b4e4f0a9c51/complete
 - **보내기 실패**(KAN-39): 메일 서버나 Mattermost에 보내지 못하면 `503`과 `VERIFICATION_SEND_FAILED`. 바로 다시 부를 수 있다.
 - **가입 진행 기록**(KAN-39): 1시간, 가입 쿠키 `ITTING_SIGNUP`([가입 진행](#가입-진행)).
 - **Mattermost**(KAN-39): 기수마다 웹후크를 여러 개 두고 돌아가며 쓰고, 실패하면 다음 웹후크로 보낸다([Mattermost로 보내는 방법](#mattermost로-보내는-방법)).
+- **내 계정 조회의 역할**(KAN-95): `GET /api/v1/me`가 `role`을 준다. 관리자 API를 부를 수 있는지는 세션에 든 역할로 정하므로([운영 · 관리자 API](11-admin.md#관리자만-부를-수-있다)), DB에서 역할을 바꾼 직후에는 이 값과 다를 수 있다. 다시 로그인하면 같아진다.
 - **비밀번호 길이**(KAN-39): 8자 이상 20자 이하([00 공통](../spec/00-common.md) 9).
 - **재설정 메일 요청 간격**(KAN-41): 같은 이메일로 60초 안에 다시 요청하면 메일만 보내지 않고 같은 `201`으로 답한다.
 - **재설정 메일을 보내는 때**(KAN-41): 응답을 먼저 주고 메일은 따로 보낸다. 응답 시간으로 가입 여부가 드러나지 않게 한다.
