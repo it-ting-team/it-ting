@@ -75,6 +75,11 @@ public class Post extends BaseTimeEntity {
 		this.status = PostStatus.HIDDEN;
 	}
 
+	/** 관리자가 신고로 가려진 글을 다시 공개한다. */
+	public void restore() {
+		this.status = PostStatus.PUBLIC;
+	}
+
 	public boolean isWrittenBy(Long userId) {
 		return authorId.equals(userId);
 	}

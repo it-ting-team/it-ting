@@ -1,9 +1,9 @@
 # 운영 · 관리자 API
 
-관리자가 기수와 SSAFY 인증 웹후크를 관리한다. 명세의 다른 관리자 화면(현황, 신고 처리, 사용자 조치, 공지, 관심사, 자기소개 질문, 새 학기)은 화면이 보류 상태라 아직 쓰지 않았다.
+관리자가 기수와 SSAFY 인증 웹후크를 관리하고, 신고를 처리한다. 명세의 다른 관리자 화면(현황, 사용자 조치, 공지, 관심사, 자기소개 질문, 새 학기)은 아직 쓰지 않았다.
 
 - 명세: [11 운영 · 관리자](../spec/11-admin.md)
-- DB 설계: [계정 · 프로필 · 관심사 · 질문](../db/account.md)의 `generation`, `mattermost_webhook`
+- DB 설계: [계정 · 프로필 · 관심사 · 질문](../db/account.md)의 `generation`, `mattermost_webhook`, [커뮤니티 · 신고](../db/community.md)의 `report`, `report_action`
 
 ## 목록
 
@@ -16,6 +16,9 @@
 | `POST` | `/api/v1/admin/generations/{generation}/webhooks` | 웹후크를 등록한다 | 관리자 | 관리자 – SSAFY 인증 4 |
 | `DELETE` | `/api/v1/admin/generations/{generation}/webhooks/{webhookId}` | 웹후크를 지운다 | 관리자 | 관리자 – SSAFY 인증 3 |
 | `POST` | `/api/v1/admin/generations/{generation}/webhooks/{webhookId}/test-messages` | 그 웹후크로 시험 메시지를 보낸다 | 관리자 | 관리자 – SSAFY 인증 5 |
+| `GET` | `/api/v1/admin/report-targets` | 신고를 대상별로 묶어 준다 | 관리자 | 관리자 – 신고 처리 1 · 2 · 3 |
+| `GET` | `/api/v1/admin/report-targets/{targetType}/{targetId}` | 신고 대상 하나를 자세히 준다 | 관리자 | 관리자 – 신고 처리 2 · 3 · 6 |
+| `POST` | `/api/v1/admin/report-targets/{targetType}/{targetId}/actions` | 대상을 복구 · 삭제하거나 문제없음으로 닫는다 | 관리자 | 관리자 – 신고 처리 4 · 5 · 6 |
 
 ## 영역 규칙
 
@@ -49,6 +52,13 @@
 - 주소 전체는 등록할 때 한 번 받고, 어느 API도 다시 주지 않는다. 주소의 끝 4글자(`urlTail`)와 등록할 때 적은 메모로 알아본다.
 - 주소를 고치는 API는 없다. 지우고 새로 등록한다.
 - 서버는 주소를 로그에 남기지 않는다. 누가(관리자 id) 어느 기수에 무엇을 했는지만 남긴다.
+
+### 신고 처리
+
+- 신고 한 건이 아니라 **대상**(글 · 댓글 · 방명록 글 · 사용자)을 처리한다. 한 번 처리하면 그 대상의 닫지 않은 신고가 모두 닫힌다.
+- 처리는 복구(`RESTORE`), 삭제(`DELETE`), 문제없음(`DISMISS`) 세 가지다. 대상의 상태에 따라 할 수 있는 것이 다르고, 서버가 `allowedActions`로 알려 준다([표](#처리할-수-있는-것)).
+- 누가 언제 무엇을 왜 했는지는 `report_action`에 남고 지우지 않는다.
+- 이 API는 커뮤니티의 글 · 댓글뿐 아니라 **방명록 글(들판 · 땅굴 영역)의 상태도 바꾼다.** 신고가 네 종류의 대상을 한 테이블로 받고 가리는 것도 신고 API가 하므로([신고](08-community.md#post-apiv1reports)), 되돌리거나 지우는 것도 한 곳에서 한다. 방명록 글은 그 영역의 코드(`GuestbookReportService`)를 거쳐서만 바꾼다.
 
 ## GET /api/v1/admin/generations
 
@@ -380,6 +390,230 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
 | `404` | `MATTERMOST_WEBHOOK_NOT_FOUND` | 그 기수에 없는 웹후크 |
 | `503` | `VERIFICATION_SEND_FAILED` | 그 웹후크로 보내지 못함(지워진 웹후크, 연결 오류, 다른 기수의 웹후크) |
 
+## GET /api/v1/admin/report-targets
+
+신고를 대상별로 묶어 준다.
+
+- 로그인: 관리자
+- 명세: 관리자 – 신고 처리 1 · 2 · 3
+
+### 요청
+
+| 이름 | 위치 | 타입 | 필수 | 설명 |
+|---|---|---|---|---|
+| `status` | 쿼리 | 문자열 | 선택 | `OPEN`(닫지 않은 신고가 있는 대상, 기본값), `CLOSED`(신고를 모두 닫은 대상) |
+| `page` | 쿼리 | 정수 | 선택 | 1부터. 기본값 1 |
+| `size` | 쿼리 | 정수 | 선택 | 1 ~ 50. 기본값 20 |
+
+### 응답 `data`
+
+페이지 방식이다(`items`, `page`, `size`, `totalItems`, `totalPages`). `items`의 한 줄은 신고 대상 하나다.
+
+| 이름 | 타입 | 설명 | 출처 |
+|---|---|---|---|
+| `targetType` | 문자열 | `POST`(글), `COMMENT`(댓글 · 답글), `MEMBER`(사용자), `GUESTBOOK`(방명록 글) | 저장: `report.target_type` |
+| `targetId` | 정수 | 대상의 id | 저장: `report.target_id` |
+| `targetState` | 문자열 | 대상의 지금 상태. `PUBLIC`(보임), `HIDDEN`(신고로 가려짐), `DELETED`(지워짐. 지운 방명록 글처럼 줄이 없는 것도). 사용자는 늘 `PUBLIC` | 계산: 대상의 `status` |
+| `postId` | 정수 또는 null | 글이면 그 글, 댓글이면 달린 글의 id | 저장: `comment.post_id` |
+| `title` | 문자열 또는 null | 글의 지금 제목. 글이 아니면 null | 저장: 가장 큰 버전의 `post_version.title` |
+| `content` | 문자열 또는 null | 글 · 댓글 · 방명록 글의 지금 본문. 사용자와 지운 방명록 글은 null | 저장: 가장 큰 버전의 `content`, `guestbook_entry.content` |
+| `owner` | [사용자 표시](00-common.md) 또는 null | 대상을 쓴 사람. 사용자 신고면 그 사용자. 알 수 없으면 null | 저장: 대상의 `author_id`. 지운 방명록 글은 `report_action.target_owner_id` |
+| `ownerHistory` | 객체 또는 null | 그 사람의 이전 이력. `owner`가 null이면 null | 아래 |
+| `ownerHistory.actionedCount` | 정수 | 이 사람의 글 · 댓글 · 방명록 글이 신고로 삭제된 횟수(대상 수) | 계산: `report_action`의 `REPORT_ACTIONED` 줄 |
+| `ownerHistory.suspensionCount` | 정수 | 이 사람이 정지된 횟수. 해제한 정지도 센다 | 계산: `user_suspension`의 줄 수 |
+| `reasons` | 문자열 배열 | 신고 사유(`SPAM`, `ABUSE`, `OBSCENE`, `ETC`). 겹치는 것은 한 번만 | 저장: `report.reason` |
+| `reportCount` | 정수 | `OPEN`이면 닫지 않은 신고 수, `CLOSED`면 지금까지 받은 신고 수 | 계산 |
+| `lastReportedAt` | 시각 | 가장 최근에 신고받은 시각 | 저장: `report.created_at` |
+| `status` | 문자열 | `OPEN`, `CLOSED` | 계산: `RECEIVED`인 신고가 있는지 |
+| `allowedActions` | 문자열 배열 | 지금 할 수 있는 처리(`RESTORE`, `DELETE`, `DISMISS`). `CLOSED`면 비어 있다 | 계산: [처리할 수 있는 것](#신고-처리) |
+| `lastAction` | 객체 또는 null | 가장 최근 처리. 없으면 null | 저장: `report_action` |
+| `lastAction.action` | 문자열 | `RESTORE`(복구), `DELETE`(삭제), `DISMISS`(문제없음) | 계산 |
+| `lastAction.reason` | 문자열 | 처리 사유 | 저장: `report_action.reason` |
+| `lastAction.admin` | 객체 | 처리한 관리자의 `id`와 `nickname`(탈퇴했으면 null) | 저장: `report_action.admin_id` |
+| `lastAction.createdAt` | 시각 | 처리한 시각 | 저장: `report_action.created_at` |
+
+### 주는 방식
+
+- `OPEN`은 최근에 신고받은 대상부터, `CLOSED`는 최근에 닫은 대상부터 준다.
+- 신고한 사람, 이메일, Mattermost ID는 담지 않는다. 채팅 대화도 볼 수 없다(명세 신고 처리 2).
+- 지워진 글 · 댓글은 본문을 그대로 준다(줄이 남아 있다). 지운 방명록 글은 줄이 없어 본문이 null이다.
+
+### 응답 예시
+
+```json
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "targetType": "POST",
+        "targetId": 903,
+        "targetState": "HIDDEN",
+        "postId": 903,
+        "title": "주말 러닝 모임 후기",
+        "content": "지난 주말에 다녀왔어요.",
+        "owner": { "id": 31, "nickname": "두더지왕", "profileImageUrl": null, "mole": { "head": "CAP_RED", "face": null, "neck": null, "hand": null }, "campusName": "서울", "generation": 14, "floor": 2, "isWithdrawn": false },
+        "ownerHistory": { "actionedCount": 0, "suspensionCount": 0 },
+        "reasons": ["SPAM", "ETC"],
+        "reportCount": 3,
+        "lastReportedAt": "2026-12-08T02:10:11Z",
+        "status": "OPEN",
+        "allowedActions": ["RESTORE", "DELETE"],
+        "lastAction": null
+      }
+    ],
+    "page": 1,
+    "size": 20,
+    "totalItems": 1,
+    "totalPages": 1
+  },
+  "error": null
+}
+```
+
+### 에러
+
+| 상태 | `code` | 언제 |
+|---|---|---|
+| `400` | `INVALID_INPUT` | `status`가 목록에 없음, `page`가 1보다 작음, `size`가 1 ~ 50이 아님 |
+
+## GET /api/v1/admin/report-targets/{targetType}/{targetId}
+
+신고 대상 하나를 자세히 준다. 고치기 전 버전, 받은 신고 하나하나, 처리 기록이 더해진다.
+
+- 로그인: 관리자
+- 명세: 관리자 – 신고 처리 2 · 3 · 6
+
+### 요청
+
+| 이름 | 위치 | 타입 | 필수 | 설명 |
+|---|---|---|---|---|
+| `targetType` | 경로 | 문자열 | 필수 | `POST`, `COMMENT`, `MEMBER`, `GUESTBOOK` |
+| `targetId` | 경로 | 정수 | 필수 | 대상의 id |
+
+### 응답 `data`
+
+| 이름 | 타입 | 설명 | 출처 |
+|---|---|---|---|
+| `target` | 객체 | 목록의 한 줄과 같은 모양 | 위 |
+| `versions[]` | 배열 | 글 · 댓글의 버전. 번호 순(1이 처음 쓴 것). 그 밖의 대상은 비어 있다 | 저장: `post_version`, `comment_version` |
+| `versions[].version` | 정수 | 버전 번호 | 저장 |
+| `versions[].title` | 문자열 또는 null | 그 버전의 제목. 댓글이면 null | 저장 |
+| `versions[].content` | 문자열 | 그 버전의 본문 | 저장 |
+| `versions[].createdAt` | 시각 | 그 버전을 쓴 시각 | 저장 |
+| `reports[]` | 배열 | 이 대상이 받은 신고. 접수한 순서 | 저장: `report` |
+| `reports[].id` | 정수 | 신고의 id | 저장 |
+| `reports[].reason` | 문자열 | `SPAM`, `ABUSE`, `OBSCENE`, `ETC` | 저장 |
+| `reports[].detail` | 문자열 또는 null | 기타 사유. `ETC`일 때만 | 저장 |
+| `reports[].targetVersion` | 정수 또는 null | 신고 당시 보이던 버전의 번호. 글 · 댓글에만 | 저장 |
+| `reports[].createdAt` | 시각 | 접수한 시각 | 저장 |
+| `reports[].closing` | 객체 또는 null | 이 신고를 닫은 처리. 아직 닫지 않았으면 null | 저장: `report_action` |
+| `reports[].closing.result` | 문자열 | `ACTIONED`(대상을 지우고 닫음), `DISMISSED`(대상을 두거나 복구하고 닫음) | 저장: `report_action.action_type` |
+| `reports[].closing.reason` | 문자열 | 처리 사유 | 저장 |
+| `reports[].closing.admin` | 객체 | 처리한 관리자의 `id`와 `nickname` | 저장 |
+| `reports[].closing.createdAt` | 시각 | 처리한 시각 | 저장 |
+| `restores[]` | 배열 | 이 대상을 복구한 기록. 오래된 것부터 | 저장: `report_action`의 `TARGET_RESTORED` |
+| `restores[].reason` | 문자열 | 복구 사유 | 저장 |
+| `restores[].admin` | 객체 | 복구한 관리자의 `id`와 `nickname` | 저장 |
+| `restores[].createdAt` | 시각 | 복구한 시각 | 저장 |
+
+### 응답 예시
+
+```json
+{
+  "success": true,
+  "data": {
+    "target": { "targetType": "COMMENT", "targetId": 77, "targetState": "PUBLIC", "postId": 903, "title": null, "content": "고친 댓글", "owner": { "id": 31, "nickname": "두더지왕", "profileImageUrl": null, "mole": { "head": null, "face": null, "neck": null, "hand": null }, "campusName": "서울", "generation": 14, "floor": 2, "isWithdrawn": false }, "ownerHistory": { "actionedCount": 1, "suspensionCount": 0 }, "reasons": ["ABUSE"], "reportCount": 1, "lastReportedAt": "2026-12-08T02:10:11Z", "status": "CLOSED", "allowedActions": [], "lastAction": { "action": "DISMISS", "reason": "문제없는 댓글", "admin": { "id": 1, "nickname": "운영두더지" }, "createdAt": "2026-12-08T03:00:00Z" } },
+    "versions": [
+      { "version": 1, "title": null, "content": "처음 댓글", "createdAt": "2026-12-07T11:00:00Z" },
+      { "version": 2, "title": null, "content": "고친 댓글", "createdAt": "2026-12-07T11:05:00Z" }
+    ],
+    "reports": [
+      { "id": 17, "reason": "ABUSE", "detail": null, "targetVersion": 1, "createdAt": "2026-12-08T02:10:11Z", "closing": { "result": "DISMISSED", "reason": "문제없는 댓글", "admin": { "id": 1, "nickname": "운영두더지" }, "createdAt": "2026-12-08T03:00:00Z" } }
+    ],
+    "restores": []
+  },
+  "error": null
+}
+```
+
+### 에러
+
+| 상태 | `code` | 언제 |
+|---|---|---|
+| `400` | `INVALID_INPUT` | `targetType`이 목록에 없음 |
+| `404` | `REPORT_TARGET_NOT_FOUND` | 신고받은 적이 없는 대상 |
+
+## POST /api/v1/admin/report-targets/{targetType}/{targetId}/actions
+
+신고된 대상을 처리하고, 그 대상의 닫지 않은 신고를 모두 닫는다.
+
+- 로그인: 관리자
+- 명세: 관리자 – 신고 처리 4 · 5 · 6
+
+### 요청
+
+| 이름 | 위치 | 타입 | 필수 | 설명 |
+|---|---|---|---|---|
+| `targetType` | 경로 | 문자열 | 필수 | `POST`, `COMMENT`, `MEMBER`, `GUESTBOOK` |
+| `targetId` | 경로 | 정수 | 필수 | 대상의 id |
+| `action` | 본문 | 문자열 | 필수 | `RESTORE`(복구), `DELETE`(삭제), `DISMISS`(문제없음) |
+| `reason` | 본문 | 문자열 | 필수 | 처리 사유. 앞뒤 공백을 빼고 1 ~ 200자 |
+
+```json
+{ "action": "RESTORE", "reason": "문제없는 글" }
+```
+
+### 서버가 하는 일
+
+1. 대상을 잠근다(글 · 댓글 · 방명록 글). 신고를 받는 쪽과 같은 순서라, 처리하는 동안 들어온 신고는 처리 뒤에 새로 세어진다.
+2. 그 대상의 닫지 않은 신고(`RECEIVED`)를 잠근다. 없으면 `409`와 `REPORT_ALREADY_HANDLED`다(다른 관리자가 먼저 처리함).
+3. 대상의 지금 상태에서 할 수 있는 처리인지 본다. 아니면 `409`와 `REPORT_ACTION_NOT_ALLOWED`다.
+4. 처리한다.
+
+   | `action` | 대상 | 신고 |
+   |---|---|---|
+   | `RESTORE` | `PUBLIC`으로 바꾼다. `report_action`에 `TARGET_RESTORED` 줄을 남긴다 | `REPORT_DISMISSED`로 닫는다 |
+   | `DELETE` | 작성자가 지울 때와 같게 지운다. 글은 달린 댓글 · 답글까지, 댓글은 답글까지 `DELETED`로 바꾸고, 방명록 글은 줄을 지운다 | `REPORT_ACTIONED`로 닫는다 |
+   | `DISMISS` | 그대로 둔다 | `REPORT_DISMISSED`로 닫는다 |
+
+5. 닫은 신고마다 `report.status`를 `RESOLVED`로 바꾸고 `report_action`에 한 줄을 남긴다(누가, 무엇을, 왜, 대상을 쓴 사람).
+
+1 ~ 5는 한 트랜잭션이다.
+
+- 복구나 문제없음으로 닫은 뒤에는 신고 수를 0부터 다시 센다. 닫은 신고는 가리는 기준(3명)에 세지 않는다([신고](08-community.md#post-apiv1reports)).
+- 같은 사람은 닫힌 뒤에도 그 대상을 다시 신고할 수 없다.
+- 작성자에게 알리지 않는다. 명세의 알림 목록에 복구 · 삭제 알림이 없다.
+- 글을 지워도 그 글의 댓글에 들어온 신고는 닫지 않는다. 그 댓글은 `DELETED` 대상으로 목록에 남고 `DISMISS`로 닫는다.
+
+### 처리할 수 있는 것
+
+| 대상 | 할 수 있는 처리 |
+|---|---|
+| 가려진(`HIDDEN`) 글 · 댓글 · 방명록 글 | `RESTORE`, `DELETE` |
+| 가려지지 않은(`PUBLIC`) 글 · 댓글 · 방명록 글 | `DISMISS`, `DELETE` |
+| 사용자 | `DISMISS`. 정지는 사용자 조치 화면에서 따로 한다 |
+| 이미 지워진 대상 | `DISMISS` |
+
+### 응답 `data`
+
+`null`이다.
+
+### 응답 예시
+
+```json
+{ "success": true, "data": null, "error": null }
+```
+
+### 에러
+
+| 상태 | `code` | 언제 |
+|---|---|---|
+| `400` | `INVALID_INPUT` | `targetType` · `action`이 목록에 없음, `reason`이 비었거나 200자를 넘음 |
+| `404` | `REPORT_TARGET_NOT_FOUND` | 신고받은 적이 없는 대상 |
+| `409` | `REPORT_ALREADY_HANDLED` | 닫을 신고가 없음 |
+| `409` | `REPORT_ACTION_NOT_ALLOWED` | 지금 상태에서 할 수 없는 처리(가려지지 않은 대상의 복구, 가려진 대상의 문제없음, 사용자 · 지워진 대상의 삭제) |
+
 ## 명세에 없어 이 문서에서 정한 것
 
 - **관리자가 아닌 계정**(KAN-95): 명세는 관리자 화면이 "역할이 없는 계정에는 없는 주소처럼 보인다"고 했다. API는 공통 규칙대로 `403`과 `FORBIDDEN`으로 답하고, 없는 주소처럼 보이게 하는 것은 프론트엔드가 `GET /api/v1/me`의 `role`로 한다.
@@ -387,8 +621,15 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
 - **주소에 쓰는 기수**(KAN-95): 경로의 `{generation}`은 `generation.id`가 아니라 기수 번호다. 다른 API가 모두 기수 번호를 주고받기 때문이다.
 - **웹후크 주소**(KAN-95): DB에 그대로 저장하고, API는 끝 4글자만 준다. `https://`로 시작해야 하고 500자까지다.
 - **기수 번호의 범위**(KAN-95): 1 ~ 99.
+- **신고 처리의 주소**(KAN-96): 처리는 대상에 한 번 하므로 대상을 자원으로 삼았다(`/admin/report-targets/{targetType}/{targetId}`).
+- **문제없음 뒤에 다시 세기**(KAN-96): 명세는 복구나 문제없음 뒤에 "0부터 다시 센다"고 했다. 가리는 기준에 닫지 않은 신고만 세어 맞췄다.
+- **삭제의 범위**(KAN-96): 작성자가 지울 때와 같다. 가려진 방명록 글은 작성자와 땅굴 주인은 지울 수 없지만 관리자는 지울 수 있다.
+- **알림**(KAN-96): 복구 · 삭제를 작성자에게 알리지 않는다.
+- **처리 사유**(KAN-96): 필수, 200자까지.
+- **이력 숫자**(KAN-96): "신고로 처리된 횟수"는 그 사람의 대상이 삭제로 닫힌 횟수다. 복구 · 문제없음은 세지 않는다.
+- **이미 지워진 대상**(KAN-96): 작성자가 먼저 지운 대상의 신고는 문제없음으로만 닫는다.
 
 ## 구현 단계로 넘기는 것
 
-- 명세의 다른 관리자 화면(현황, 신고 처리, 사용자 조치, 공지, 관심사, 자기소개 질문, 새 학기)의 API
+- 명세의 다른 관리자 화면(현황, 사용자 조치, 공지, 관심사, 자기소개 질문, 새 학기)의 API
 - 누가 언제 웹후크를 등록 · 삭제했는지를 DB에 남기는 것(지금은 서버 로그에만 남긴다)

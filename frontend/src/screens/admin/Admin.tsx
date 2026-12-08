@@ -5,13 +5,14 @@ import NotFound from '../../components/NotFound'
 import { Toast } from '../../components/Feedback'
 import { leaveLog, setAdmin, useAccount } from '../../data/account'
 import {
-  liftSuspension, questionStore, reportStore, resolveReport, sanctionStore, saveQuestion, suspend,
-  type IntroQuestion, type QuestionType, type ReportItem,
+  liftSuspension, questionStore, sanctionStore, saveQuestion, suspend,
+  type IntroQuestion, type QuestionType,
 } from '../../data/admin'
 import { CATEGORIES } from '../../data/mock'
 import { addServiceNotice, SERVICE_NOTICE_CATS, type ServiceNoticeCat } from '../../data/serviceNotices'
 import { AUTH_IS_MOCK, useMe } from '../../api/auth'
 import { areaMode } from '../../api/config'
+import ReportHandling from './ReportHandling'
 import SsafyVerification from './SsafyVerification'
 import s from './Admin.module.css'
 import { RULES } from '../../lib/validation'
@@ -19,18 +20,19 @@ import { RULES } from '../../lib/validation'
 type Menu = 'questions' | 'reports' | 'users' | 'notice' | 'leave' | 'ssafy'
 const MENUS: { id: Menu; title: string; sub: string }[] = [
   { id: 'questions', title: '자기소개 질문 관리', sub: '추가 · 수정, 종류 지정, 대분류 연결' },
-  { id: 'reports', title: '신고 처리', sub: '신고 목록 확인, 가려진 글 복구' },
+  { id: 'reports', title: '신고 처리', sub: '대상별 신고 목록, 복구 · 삭제 · 문제없음' },
   { id: 'users', title: '사용자 조치', sub: '계정 정지 · 해제' },
   { id: 'notice', title: '공지 작성', sub: '분류 · 제목 · 본문 작성' },
   { id: 'leave', title: '탈퇴 사유 확인', sub: '탈퇴할 때 고른 사유' },
   { id: 'ssafy', title: 'SSAFY 인증', sub: '기수 추가, 인증 켜고 끄기, 웹후크' },
 ]
 /**
- * 실제 서버에 붙은 빌드에서는 서버 API 가 있는 메뉴만 보여 준다 (지금은 SSAFY 인증뿐, 명세 11-admin.md).
+ * 실제 서버에 붙은 빌드에서는 서버 API 가 있는 메뉴만 보여 준다 (지금은 신고 처리와 SSAFY 인증, 명세 11-admin.md).
  * 나머지 메뉴는 이 브라우저의 목 데이터만 고쳐서, 실제 서비스의 관리자에게 보이면 처리된 것처럼 보인다
  */
 const ADMIN_IS_REAL = areaMode('admin') === 'real'
-const VISIBLE_MENUS = ADMIN_IS_REAL ? MENUS.filter((m) => m.id === 'ssafy') : MENUS
+const REAL_MENUS: Menu[] = ['reports', 'ssafy']
+const VISIBLE_MENUS = ADMIN_IS_REAL ? MENUS.filter((m) => REAL_MENUS.includes(m.id)) : MENUS
 
 /**
  * 관리자 – 기능 목록 (Desktop · 저충실도) F11
@@ -68,7 +70,7 @@ export default function Admin() {
       </nav>
       <main className={s.main}>
         {menu === 'questions' && <Questions />}
-        {menu === 'reports' && <Reports onUsers={() => setParams({ m: 'users' })} />}
+        {menu === 'reports' && <ReportHandling />}
         {menu === 'users' && <Users />}
         {menu === 'notice' && <NoticeWrite />}
         {menu === 'leave' && <LeaveReasons />}
@@ -134,38 +136,6 @@ function Questions() {
           </form>
         )}
       </Modal>
-    </>
-  )
-}
-
-/** 신고 처리: 글 · 댓글 · 사용자 · 방명록 글 신고 목록, 처리 결과 기록, 가려진 글 · 댓글 복구, 방명록 글 삭제 */
-function Reports({ onUsers }: { onUsers: () => void }) {
-  const { list } = reportStore.use()
-  const act = (r: ReportItem, status: ReportItem['status']) => {
-    const memo = window.prompt('처리 결과 메모 (선택)', r.memo ?? '') ?? undefined
-    resolveReport(r.id, status, memo)
-  }
-  return (
-    <>
-      <div className={s.head}><h2 className="display">신고 처리</h2></div>
-      <table className={s.table}>
-        <thead><tr><th>대상</th><th>내용</th><th>사유</th><th>신고한 사람</th><th>날짜</th><th>상태</th><th>작업</th></tr></thead>
-        <tbody>
-          {list.map((r) => (
-            <tr key={r.id}>
-              <td>{r.target}</td><td>{r.summary}</td><td>{r.reason}</td><td>{r.reporter}</td><td>{r.at}</td>
-              <td><span className={r.status === '대기' ? s.badgeWait : s.badge}>{r.status}</span>{r.memo && <small className={s.memo}>{r.memo}</small>}</td>
-              <td className={s.acts}>
-                {r.target === '방명록 글' ? <button className={s.link} onClick={() => act(r, '삭제')}>삭제</button>
-                  : r.target === '사용자' ? <button className={s.link} onClick={onUsers}>계정 조치</button>
-                  : r.status === '가림' ? <button className={s.link} onClick={() => act(r, '복구')}>복구</button>
-                  : <button className={s.link} onClick={() => act(r, '가림')}>가리기</button>}
-                {r.status === '대기' && <button className={s.link} onClick={() => act(r, '문제 없음')}>문제 없음</button>}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </>
   )
 }

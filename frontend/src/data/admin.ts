@@ -21,29 +21,6 @@ export function saveQuestion(q: Omit<IntroQuestion, 'id'> & { id?: string }) {
   }))
 }
 
-export type ReportTarget = '글' | '댓글' | '사용자' | '방명록 글'
-export interface ReportItem {
-  id: string
-  target: ReportTarget
-  summary: string
-  reason: string
-  reporter: string
-  at: string
-  status: '대기' | '가림' | '복구' | '삭제' | '문제 없음'
-  memo?: string
-}
-export const reportStore = createStore<{ list: ReportItem[] }>({
-  list: [
-    { id: 'rp1', target: '글', summary: '‘중고 텐트 나눔해요’', reason: '스팸·홍보', reporter: '하늘', at: '2026.11.14', status: '가림', memo: '외부 판매 링크 반복' },
-    { id: 'rp2', target: '댓글', summary: '“그런 것도 몰라요?”', reason: '욕설·비하·괴롭힘', reporter: '예진', at: '2026.11.15', status: '대기' },
-    { id: 'rp3', target: '사용자', summary: '산책토끼', reason: '기타', reporter: '서연', at: '2026.11.15', status: '대기' },
-    { id: 'rp4', target: '방명록 글', summary: '“광고 보고 오세요 →”', reason: '스팸·홍보', reporter: '닉네임', at: '2026.11.16', status: '대기' },
-  ],
-})
-export function resolveReport(id: string, status: ReportItem['status'], memo?: string) {
-  reportStore.set((s) => ({ list: s.list.map((r) => (r.id === id ? { ...r, status, memo: memo ?? r.memo } : r)) }))
-}
-
 export interface Sanction { userId: string; nickname: string; until: string | null; reason: string }
 export const sanctionStore = createStore<{ list: Sanction[] }>({
   list: [

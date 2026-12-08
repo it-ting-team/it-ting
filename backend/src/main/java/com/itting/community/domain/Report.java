@@ -70,6 +70,11 @@ public class Report extends BaseTimeEntity {
 		return report;
 	}
 
+	/** 관리자가 닫았다. 무엇으로 닫았는지는 {@link ReportAction}에 남긴다. */
+	public void resolve() {
+		this.status = ReportStatus.RESOLVED;
+	}
+
 	public Long getId() {
 		return id;
 	}
