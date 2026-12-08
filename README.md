@@ -94,7 +94,7 @@ cp .env.example .env
 
 내 PC에 MySQL이나 Redis가 이미 떠 있어 포트가 겹치면 `.env`의 `MYSQL_PORT`, `REDIS_PORT`를 다른 번호(예: `3307`)로 바꾼다.
 
-SSAFY 인증 코드(Mattermost DM)를 실제로 보내 보려면 `.env`의 `MATTERMOST_WEBHOOK_URLS_<기수>`에 그 기수 Mattermost의 Incoming Webhook URL을 넣는다. 비워 두면 그 기수로는 보내지 못하고 `503`이 난다. URL은 비밀값이라 공유하지 않는다.
+기수와 SSAFY 인증 코드(Mattermost DM)를 보내는 웹후크는 DB에 있다. 처음에는 15 · 16기가 SSAFY 인증이 꺼진 채로 들어 있어 가입 화면의 기수 목록이 비어 있다. 가입해 보려면 관리자 화면(`/admin`의 "SSAFY 인증")이나 DB에서 웹후크를 등록하고 기수를 켠다. 순서는 [테스트 서버 문서](docs/infra/test-server.md#관리자-계정과-ssafy-인증-웹후크)에 있다. 웹후크 주소는 비밀값이라 공유하지 않는다.
 
 ### 실행과 종료
 
