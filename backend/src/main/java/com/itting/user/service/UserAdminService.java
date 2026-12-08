@@ -93,6 +93,7 @@ public class UserAdminService {
 		// 정지된 사람은 로그인할 수 없다. 이미 로그인한 기기에서도 바로 나가게 한다.
 		sessionService.endAll(userId);
 		// 로그인은 커밋된 정지만 본다. 커밋 직전에 로그인해 생긴 세션이 남지 않게 커밋한 뒤에 한 번 더 지운다.
+		// 그래도 남은 세션은 다음 요청에서 SuspensionInterceptor가 지운다.
 		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
 			@Override
 			public void afterCommit() {

@@ -118,12 +118,13 @@ sequenceDiagram
 | 정지 사유 | `SuspensionReason`(여섯 가지, 7일, 글자 수). `UserSuspension`에 `impose` · `lift` · `isActiveAt` |
 | 에러 코드 | `UserErrorCode`에 `USER_ALREADY_SUSPENDED`, `SUSPENSION_NOT_ALLOWED`, `SUSPENSION_NOT_FOUND`, `SUSPENSION_NOT_ACTIVE` |
 | 신고 목록 | `GET /admin/report-targets`에 `ownerId`. 그 사람이 쓴 대상과 그 사람을 신고한 것만 준다. 지운 방명록 글은 `report_action.target_owner_id`로 찾는다 |
-| 문서 | `docs/api/11-admin.md`(API 3개, 영역 규칙 "사용자 조치", `ownerId`, 정한 것), `docs/db/account.md`(사유를 저장하는 모양, 7일) |
+| 요청마다 정지 확인 | `global/security/SuspensionInterceptor`. 정지 중인 계정의 세션을 지우고 `401` |
+| 문서 | `docs/api/11-admin.md`(API 3개, 영역 규칙 "사용자 조치", `ownerId`, 정한 것), `docs/api-convention.md`(로그인 규칙), `docs/db/account.md`(사유를 저장하는 모양, 7일) |
 | 프론트엔드 | `screens/admin/UserAction.tsx`(이력 · 받은 신고 · 정지 · 해제). 신고 처리의 "쓴 사람"을 눌러 연다. `api/admin`의 타입 · 호출 · 훅 · 목. 옛 초안의 "사용자 조치" 메뉴와 목(`sanctionStore`, `/admin/members`)은 지웠다 |
 
 ### 확인한 것
 
-- `backend/`에서 `./gradlew build` 통과(테스트 902개, 실패 0). 새 테스트 `UserAdminApiTests` 9개, 기존 `ReportAdminApiTests` 11개 통과
+- `backend/`에서 `./gradlew build` 통과(테스트 903개, 실패 0). 새 테스트 `UserAdminApiTests` 10개, 기존 `ReportAdminApiTests` 11개 통과
 - `frontend/`에서 `tsc --noEmit`, ESLint(바꾼 폴더) 통과. `npm test`는 725개 가운데 1개 실패: `unsaved-guard.test.ts`는 Windows의 경로 구분자 때문에 이 PC에서만 실패하는 기존 문제다. 화면 테스트 `admin-report-handling.test.ts`에 "쓴 사람을 눌러 정지 → 해제"를 더했다
 - 화면 연동: 내 전용 MySQL · Redis와 `app.jar`, 실제 모드 프론트엔드(`/admin?m=reports`)로 확인했다
   - 신고 처리의 "쓴 사람"을 누르면 사용자 조치가 열리고, 받은 신고 3개(사용자 신고 1, 글 2)와 "정지된 적이 없어요"가 보임
@@ -132,6 +133,9 @@ sequenceDiagram
   - 해제 사유를 쓰고 해제 → "정상", 이력에 해제한 관리자 · 시각 · 사유, 그 사람이 다시 로그인됨(`201`)
   - 신고 목록의 "쓴 사람" 칸이 "정지 1번"으로 바뀜
 - 로컬 코드 리뷰: P0 0건, P1 0건. 리뷰하며 하나를 고쳤다: 정지가 커밋되기 직전에 로그인해 생긴 세션이 남을 수 있어, 커밋한 뒤에 세션을 한 번 더 지운다
+- Codex 리뷰 P1 2건 고침
+  - 정지와 같은 순간에 진행된 로그인이 정지 확인을 지난 뒤 세션을 저장하면 삭제를 피했다. 로그인한 요청마다 정지 중인지 보고, 정지 중이면 그 세션을 지우고 `401 UNAUTHENTICATED`로 답한다(`SuspensionInterceptor`, 테스트 1개). `docs/api-convention.md`의 로그인 규칙에 적었다
+  - 명세의 "받은 신고 한 건 → 신고 처리"가 빠져 있었다. 받은 신고 줄의 "자세히"가 그 신고의 자세히 보기를 연다(화면 테스트에 더함)
 
 ### 계획과 달라진 점
 
@@ -139,11 +143,11 @@ sequenceDiagram
 - 옛 초안의 "사용자 조치" 메뉴를 지웠다. 명세가 신고를 거쳐서만 열게 했기 때문이다. 목 모드에서도 신고 처리의 "쓴 사람"으로 연다.
 - 응답에 `isAdmin`을 더했다. 화면이 정지 칸을 보여 줄지 정하는 데 쓴다.
 - 탈퇴한 사용자도 조회는 된다(받은 신고의 처리 기록이 남아 있다). 정지는 `404 USER_NOT_FOUND`다.
-- 세션을 커밋 뒤에 한 번 더 지우는 것은 계획에 없었다.
+- 세션을 커밋 뒤에 한 번 더 지우는 것과 요청마다 정지를 확인하는 것은 계획에 없었다. 요청마다 조회가 한 번 는다(`user_suspension`의 `user_id` 색인).
 
 ### 남은 일
 
-- 정지가 커밋되는 바로 그 순간에 걸친 로그인은 아주 짧은 틈에 세션이 남을 수 있다. 로그인이 계정 줄을 잠그지 않기 때문이다. 요청마다 정지를 확인하지는 않는다.
+- 정지되기 전에 열어 둔 실시간 소식 연결(SSE)은 끊지 않는다. 다시 연결할 때 `401`이 된다.
 - 받은 신고는 처리 전 · 처리한 것을 각각 최근 20개만 보여 준다. 더 넘기는 화면은 없다.
 - 현황의 정지 중인 사용자 수는 KAN-100에서 한다.
 

@@ -26,15 +26,22 @@ const REASON_KO: Record<ReportReason, string> = { SPAM: '스팸·홍보', ABUSE:
 const ACTION_KO: Record<ReportHandling, string> = { RESTORE: '복구', DELETE: '삭제', DISMISS: '문제없음' }
 const when = (iso: string) => { const ms = parseIso(iso); return `${dotDate(ms)} ${clock(ms)}` }
 const adminName = (a: ReportAdminDto) => a.nickname ?? '탈퇴한 관리자'
+export type ReportTargetKey = { targetType: ReportTargetType; targetId: number }
 const userName = (u: AdminUserDto) => (u.user.isWithdrawn ? '탈퇴한 사용자' : u.user.nickname ?? '알 수 없음')
 
 /**
  * 관리자 – 사용자 조치 (명세 11): 한 사람의 지금 정지, 받은 신고와 처리 결과, 지난 정지 이력을 보고 7일 정지 · 해제를 한다.
- * - 신고 처리에서 쓴 사람을 눌러서만 연다. 이름으로 찾는 길은 없다
+ * - 신고 처리에서 쓴 사람을 눌러서만 연다. 이름으로 찾는 길은 없다. 받은 신고 한 건을 누르면 그 신고의 자세히 보기로 간다
  * - 기간은 늘 7일이다. 사유는 목록에서 고르고 한 줄을 덧붙일 수 있고, 정지된 사람이 로그인할 때 그대로 보인다
  * - 계정 정보(이메일 …)는 서버가 주지 않는다
  */
-export default function UserAction({ userId, onClose, onDone }: { userId: number | null; onClose: () => void; onDone: (message: string) => void }) {
+export default function UserAction({ userId, onClose, onDone, onOpenReport }: {
+  userId: number | null
+  onClose: () => void
+  onDone: (message: string) => void
+  /** 받은 신고 한 건을 누르면: 신고 처리의 자세히 보기로 간다 (명세 사용자 조치의 나가는 곳) */
+  onOpenReport: (target: ReportTargetKey) => void
+}) {
   const q = useAdminUser(userId)
   return (
     <Modal open={userId !== null} onClose={onClose} width={680} labelledBy="user-action-title">
@@ -43,14 +50,14 @@ export default function UserAction({ userId, onClose, onDone }: { userId: number
         {q.isPending ? <SkeletonRows count={3} avatar={false} label="사용자를 불러오는 중" />
           : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} retrying={q.isRefetching} />
           // 열 때마다 입력을 비우려고 사람마다 새로 만든다
-          : <Body key={q.data.user.id} user={q.data} onDone={onDone} />}
+          : <Body key={q.data.user.id} user={q.data} onDone={onDone} onOpenReport={onOpenReport} />}
         <div className={s.formActions}><button type="button" className={s.ghost} onClick={onClose}>닫기</button></div>
       </div>
     </Modal>
   )
 }
 
-function Body({ user, onDone }: { user: AdminUserDto; onDone: (message: string) => void }) {
+function Body({ user, onDone, onOpenReport }: { user: AdminUserDto; onDone: (message: string) => void; onOpenReport: (target: ReportTargetKey) => void }) {
   const u = user.user
   const now = user.currentSuspension
   return (
@@ -85,7 +92,7 @@ function Body({ user, onDone }: { user: AdminUserDto; onDone: (message: string) 
       )}
 
       <h4 className="display">받은 신고</h4>
-      <ReceivedReports ownerId={u.id} />
+      <ReceivedReports ownerId={u.id} onOpen={onOpenReport} />
     </>
   )
 }
@@ -160,7 +167,7 @@ function LiftForm({ user, suspension, onDone }: { user: AdminUserDto; suspension
 }
 
 /** 받은 신고: 이 사람이 쓴 대상과 이 사람을 신고한 것. 처리 전인 것을 먼저, 그다음 처리한 것 (각각 최근 20개) */
-function ReceivedReports({ ownerId }: { ownerId: number }) {
+function ReceivedReports({ ownerId, onOpen }: { ownerId: number; onOpen: (target: ReportTargetKey) => void }) {
   const open = useAdminUserReportTargets(ownerId, 'OPEN')
   const closed = useAdminUserReportTargets(ownerId, 'CLOSED')
   if (open.isPending || closed.isPending) return <SkeletonRows count={2} avatar={false} label="신고를 불러오는 중" />
@@ -172,7 +179,7 @@ function ReceivedReports({ ownerId }: { ownerId: number }) {
   return (
     <>
       <table className={s.table}>
-        <thead><tr><th>종류</th><th>내용</th><th>사유</th><th>신고 수</th><th>처리</th></tr></thead>
+        <thead><tr><th>종류</th><th>내용</th><th>사유</th><th>신고 수</th><th>처리</th><th>작업</th></tr></thead>
         <tbody>
           {rows.map((t) => (
             <tr key={`${t.targetType}-${t.targetId}`}>
@@ -188,6 +195,9 @@ function ReceivedReports({ ownerId }: { ownerId: number }) {
                     <small className={s.memo}>{t.lastAction.reason}</small>
                   </>
                 )}
+              </td>
+              <td className={s.acts}>
+                <button type="button" className={s.link} onClick={() => onOpen({ targetType: t.targetType, targetId: t.targetId })}>자세히</button>
               </td>
             </tr>
           ))}

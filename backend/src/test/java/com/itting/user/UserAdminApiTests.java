@@ -152,6 +152,27 @@ class UserAdminApiTests {
 	}
 
 	@Test
+	void 세션이_남아_있어도_정지_중이면_요청이_401이고_그_세션이_지워진다() throws Exception {
+		// 정지와 같은 순간에 로그인해 세션 삭제를 피한 경우: 정지 기록만 있고 세션은 살아 있다
+		Cookie session = steps.login(mockMvc, "target@example.com");
+		Cookie bystander = steps.login(mockMvc, "other@example.com");
+		Instant now = Instant.now();
+		testUsers.suspend(target, adminId, "스팸·홍보", now.minus(Duration.ofMinutes(1)), now.plus(Duration.ofDays(7)),
+				null);
+
+		mockMvc.perform(get("/api/v1/me").cookie(session))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
+		// 정지가 끝나도 지워진 세션은 돌아오지 않는다
+		jdbcTemplate.update("UPDATE user_suspension SET lifted_at = UTC_TIMESTAMP(6), lifted_by = ? WHERE user_id = ?",
+				adminId, target);
+		mockMvc.perform(get("/api/v1/me").cookie(session)).andExpect(status().isUnauthorized());
+		// 다른 사람과 관리자의 요청은 그대로다
+		mockMvc.perform(get("/api/v1/me").cookie(bystander)).andExpect(status().isOk());
+		mockMvc.perform(get(USERS + "/" + target).cookie(admin)).andExpect(status().isOk());
+	}
+
+	@Test
 	void 덧붙인_글이_없으면_고른_사유만_적는다() throws Exception {
 		suspend(admin, target, "PRIVACY_EXPOSURE", " ")
 				.andExpect(status().isCreated())

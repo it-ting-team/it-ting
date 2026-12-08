@@ -112,7 +112,7 @@ export default function ReportHandling() {
       )}
 
       <DetailModal target={detail} onClose={() => setDetail(null)} />
-      <UserAction userId={userId} onClose={() => setUserId(null)} onDone={setToast} />
+      <UserAction userId={userId} onClose={() => setUserId(null)} onDone={setToast} onOpenReport={(target) => { setUserId(null); setDetail(target) }} />
       <ActionModal acting={acting} onClose={() => setActing(null)} onDone={(a) => setToast(DONE_KO[a])} />
       <Toast open={!!toast} title={toast ?? ''} onClose={() => setToast(null)} />
     </>

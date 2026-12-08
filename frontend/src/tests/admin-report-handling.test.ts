@@ -86,5 +86,11 @@ describe('신고 처리', () => {
     await within(dialog).findByText('다시 확인함')
     expect(within(dialog).getByText('해제')).toBeTruthy()
     expect(within(dialog).getByRole('button', { name: '7일 정지' })).toBeTruthy()
+
+    // 받은 신고 한 건 → 그 신고의 자세히 보기
+    fireEvent.click(within(dialog).getAllByRole('button', { name: '자세히' })[0])
+    await screen.findByText('신고 자세히')
+    expect(screen.queryByText('사용자 조치')).toBeNull()
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getAllByText('신고받은 글 2').length).toBeGreaterThan(0))
   })
 })
