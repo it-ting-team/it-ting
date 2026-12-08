@@ -45,7 +45,7 @@ A·B·C가 글을 신고해 가려진 뒤 관리자가 복구한다. D가 새로
 
 `report_action`에 복구 행을 남긴다. 복구 시 해당 글·댓글을 잠그고, 그 대상에 이미 접수된 가장 큰 `report.id`를 `restored_through_report_id`에 기록한 뒤 `PUBLIC`으로 바꾼다. 상태 변경과 복구 기록은 한 트랜잭션에서 처리한다.
 
-새 신고도 같은 대상 행을 잠근 뒤 삽입한다. 가장 최근 복구에서 기록한 ID보다 큰 신고만 자동 가림에 집계한다. 복구 이력이 없으면 그 대상의 접수 신고 전체를 집계한다. 기존 `UNIQUE(reporter_id, target_type, target_id)`는 유지한다. 과거에 같은 대상을 신고한 사람은 복구 후에도 다시 신고할 수 없다.
+새 신고도 같은 대상 행을 잠근 뒤 삽입한다. 가장 최근 복구에서 기록한 ID보다 크고 관리자가 아직 닫지 않은(`status`가 `RECEIVED`) 신고만 자동 가림에 집계한다. 복구 이력이 없으면 그 대상의 닫지 않은 신고 전체를 집계한다. 관리자가 문제없음으로 닫은 신고를 빼야 닫은 뒤에 0부터 다시 세어진다(KAN-96). 기존 `UNIQUE(reporter_id, target_type, target_id)`는 유지한다. 과거에 같은 대상을 신고한 사람은 복구 후에도 다시 신고할 수 없다.
 
 세 번째 유효 신고로 공개 상태가 가려짐으로 바뀌는 트랜잭션에서만 작성자 알림을 만든다. 글과 댓글에 별도 알림 종류를 사용하고, 두 경우 모두 신고자 식별 정보를 알림에 담지 않는다. 방명록 글도 같은 규칙으로 가린다([들판 · 땅굴](burrow.md)의 `guestbook_entry.status`). 사용자 신고는 관리자 검토로 처리한다. 이미 삭제된 방명록 글에 대한 신고는 대상 없음으로 처리 상태를 남길 수 있으며, 삭제된 본문은 보관하지 않는다.
 
@@ -318,10 +318,11 @@ A·B·C가 글을 신고해 가려진 뒤 관리자가 복구한다. D가 새로
 | `target_type` | `ENUM` | — | NULL 허용, 개별 UNIQUE 없음, 대상 복구 시 필수, `POST`, `COMMENT`, `GUESTBOOK` | 복구한 대상의 종류 |
 | `target_id` | `BIGINT` | 종류별 논리 참조 | NULL 허용, 개별 UNIQUE 없음, 대상 복구 시 필수 | 복구한 글, 댓글, 방명록 글의 ID |
 | `restored_through_report_id` | `BIGINT` | 논리 참조 → `report.id` | NULL 허용, 개별 UNIQUE 없음 | 복구 직전에 해당 대상에 접수된 가장 큰 신고 ID. 대상에 신고가 없으면 비움 |
+| `target_owner_id` | `BIGINT` | FK → `user.id` | NULL 허용, 개별 UNIQUE 없음 | 처리할 때 대상을 쓴 사람(사용자 신고면 그 사용자). 대상이 이미 없어 알 수 없으면 비움. 지운 방명록 글은 줄이 없으므로 "이 사람이 신고로 처리된 횟수"를 이 값으로 센다(KAN-96) |
 
 신고 종결은 `report_id`로 대상 정보를 읽고, 대상 복구 행은 `target_type`과 `target_id`를 함께 기록한다. 이 테이블은 앞서 확정한 관리자 이력 설계를 표로 옮긴 것이다.
 
-마지막 복구를 찾는 색인 `(target_type, target_id, action_type, id)`를 둔다. CHECK 제약으로 신고 종결(`REPORT_ACTIONED`, `REPORT_DISMISSED`)은 `report_id`만, 대상 복구(`TARGET_RESTORED`)는 `target_type`과 `target_id`를 적게 한다. 테이블은 신고 API와 함께 KAN-53에서 만들었고, 줄을 만드는 관리자 API는 11 관리자에서 만든다.
+마지막 복구를 찾는 색인 `(target_type, target_id, action_type, id)`를 둔다. CHECK 제약으로 신고 종결(`REPORT_ACTIONED`, `REPORT_DISMISSED`)은 `report_id`만, 대상 복구(`TARGET_RESTORED`)는 `target_type`과 `target_id`를 적게 한다. 그 사람의 이력을 세는 색인 `(target_owner_id, action_type)`를 둔다. 테이블은 신고 API와 함께 KAN-53에서 만들었고, 줄을 만드는 관리자 API(`POST /api/v1/admin/report-targets/{targetType}/{targetId}/actions`)와 `target_owner_id`는 KAN-96에서 만들었다.
 
 ## 저장하지 않는 것
 

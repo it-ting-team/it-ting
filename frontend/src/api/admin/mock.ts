@@ -1,21 +1,20 @@
-/** 11 운영 · 관리자 (명세 보류) — 목 서버. data/admin.ts · data/account.ts(탈퇴 사유) · data/serviceNotices.ts */
+/** 11 운영 · 관리자 — 목 서버. 기수 · 신고 처리는 명세대로, 나머지는 옛 초안. data/admin.ts · data/reportTargets.ts · data/account.ts(탈퇴 사유) · data/serviceNotices.ts */
 import { ApiError } from '../client'
 import { conflict, invalidInput, items, mockRead, mockWrite, notFound, paginate } from '../mock/server'
 import { userDisplay } from '../common/mockPeople'
-import { REPORT_REASON_CODE } from '../community/real'
 import type { NoticeCategory } from '../settings/types'
-import { liftSuspension, reportStore, resolveReport, sanctionStore, suspend } from '../../data/admin'
+import { liftSuspension, sanctionStore, suspend } from '../../data/admin'
+import { reportTargetStore, type MockReportTarget } from '../../data/reportTargets'
 import { leaveLog } from '../../data/account'
 import { generationStore, type MockGeneration, type MockWebhook } from '../../data/generations'
 import { addServiceNotice } from '../../data/serviceNotices'
 import { toIso, ymdMs } from '../../lib/time'
 import type { AdminApi } from './real'
-import type { AdminGenerationDto, AdminMemberDto, AdminReportDto, MattermostWebhookDto, MemberSummaryDto, ReportStatus } from './types'
+import type {
+  AdminGenerationDto, AdminMemberDto, AdminReportTargetDetailDto, AdminReportTargetDto, MattermostWebhookDto, MemberSummaryDto, ReportAdminDto, ReportHandling,
+} from './types'
 import type { ReportTargetType } from '../community/types'
 
-const TARGET: Record<string, ReportTargetType> = { 글: 'POST', 댓글: 'COMMENT', 사용자: 'MEMBER', '방명록 글': 'GUESTBOOK' }
-const STATUS: Record<string, ReportStatus> = { 대기: 'RECEIVED', 가림: 'HIDDEN', 복구: 'DISMISSED', 삭제: 'SANCTIONED', '문제 없음': 'DISMISSED' }
-const STATUS_KO: Record<ReportStatus, '대기' | '가림' | '복구' | '삭제' | '문제 없음'> = { RECEIVED: '대기', HIDDEN: '가림', DISMISSED: '문제 없음', SANCTIONED: '삭제' }
 const CAT_KO: Record<NoticeCategory, '공지' | '업데이트' | '이벤트'> = { NOTICE: '공지', UPDATE: '업데이트', EVENT: '이벤트' }
 /** 초안 모양의 사람 (관리자 영역 전용. 명세 모양 userDisplay 에서 만듦) */
 function memberSummary(id: string): MemberSummaryDto {
@@ -36,18 +35,51 @@ function findGeneration(generation: number): MockGeneration {
 function patchGeneration(generation: number, patch: (g: MockGeneration) => MockGeneration) {
   generationStore.set((st) => ({ list: st.list.map((g) => (g.generation === generation ? patch(g) : g)) }))
 }
+/* ----- 신고 처리 (data/reportTargets.ts). 규칙은 명세 11 "신고 처리" ----- */
+/** 목의 관리자는 한 명 */
+const MOCK_ADMIN: ReportAdminDto = { id: 1, nickname: '운영두더지' }
+const openReports = (t: MockReportTarget) => t.reports.filter((r) => !r.closing)
+/** 대상의 종류와 상태에서 할 수 있는 처리 (서버의 ReportAdminService.allowedActions 와 같다) */
+function allowedActions(t: MockReportTarget): ReportHandling[] {
+  if (t.targetType === 'MEMBER' || t.state === 'DELETED') return ['DISMISS']
+  return t.state === 'HIDDEN' ? ['RESTORE', 'DELETE'] : ['DISMISS', 'DELETE']
+}
+function reportTargetDto(t: MockReportTarget): AdminReportTargetDto {
+  const open = openReports(t)
+  const counted = open.length ? open : t.reports
+  const now = t.versions.at(-1)
+  const closed = t.reports.filter((r) => r.closing).at(-1)
+  const all = reportTargetStore.get().list
+  return {
+    targetType: t.targetType, targetId: t.targetId, targetState: t.state, postId: t.postId,
+    title: now?.title ?? null,
+    // 지운 방명록 글은 서버에 줄이 없어 본문을 주지 않는다
+    content: t.targetType === 'GUESTBOOK' && t.state === 'DELETED' ? null : now?.content ?? null,
+    owner: userDisplay(t.ownerId),
+    ownerHistory: {
+      actionedCount: all.filter((x) => x.ownerId === t.ownerId && x.reports.some((r) => r.closing?.result === 'ACTIONED')).length,
+      suspensionCount: sanctionStore.get().list.some((u) => u.userId === t.ownerId && u.until) ? 1 : 0,
+    },
+    reasons: [...new Set(counted.map((r) => r.reason))],
+    reportCount: counted.length,
+    lastReportedAt: counted.at(-1)!.createdAt,
+    status: open.length ? 'OPEN' : 'CLOSED',
+    allowedActions: open.length ? allowedActions(t) : [],
+    lastAction: closed?.closing ? {
+      action: closed.closing.result === 'ACTIONED' ? 'DELETE' : t.restores.some((x) => x.through >= closed.id) ? 'RESTORE' : 'DISMISS',
+      reason: closed.closing.reason, admin: MOCK_ADMIN, createdAt: closed.closing.createdAt,
+    } : null,
+  }
+}
+function findReportTarget(targetType: ReportTargetType, targetId: number): MockReportTarget {
+  const t = reportTargetStore.get().list.find((x) => x.targetType === targetType && x.targetId === targetId)
+  if (!t) throw notFound('REPORT_TARGET', '신고할 대상을 찾을 수 없습니다.')
+  return t
+}
+
 const webhookRequired = () => conflict('GENERATION_WEBHOOK_REQUIRED', 'SSAFY 인증이 켜진 기수에는 웹후크가 하나 이상 있어야 합니다.')
 
 export const mock: AdminApi = {
-  adminReports: (q, signal) => mockRead(() => {
-    const list = reportStore.get().list.filter((r) => !q.status || STATUS[r.status] === q.status).map((r): AdminReportDto => ({
-      id: r.id, targetType: TARGET[r.target], targetId: r.id, targetPreview: r.summary,
-      reporter: { ...memberSummary(''), nickname: r.reporter, status: 'ACTIVE' }, reason: REPORT_REASON_CODE[r.reason] ?? 'ETC', detail: r.memo ?? null,
-      status: STATUS[r.status], reportCount: 1, createdAt: dotIso(r.at),
-    }))
-    return paginate(list, q.page, q.size ?? 20)
-  }, { signal }),
-  resolveReport: (id, status, memo) => mockWrite(() => { if (!reportStore.get().list.some((r) => r.id === id)) throw notFound('REPORT', '신고를 찾을 수 없습니다.'); resolveReport(id, STATUS_KO[status], memo) }),
   adminMembers: (q, signal) => mockRead(() => paginate(sanctionStore.get().list.filter((u) => !q.q || u.nickname.includes(q.q)).map((u): AdminMemberDto => ({
     ...memberSummary(u.userId), id: u.userId, nickname: u.nickname, status: u.until ? 'SUSPENDED' : 'ACTIVE', email: null, role: 'USER',
     createdAt: toIso(Date.UTC(2026, 8, 1)), suspendedUntil: u.until ? dotIso(u.until) : null,
@@ -98,6 +130,40 @@ export const mock: AdminApi = {
     const w = findGeneration(generation).webhooks.find((x) => x.id === webhookId)
     if (!w) throw notFound('MATTERMOST_WEBHOOK', '없는 웹후크입니다.')
     if (w.memo.includes('실패')) throw new ApiError(503, 'VERIFICATION_SEND_FAILED', '인증 코드를 보내지 못했습니다.')
+    return null
+  }),
+
+  reportTargets: (q, signal) => mockRead(() => {
+    const list = reportTargetStore.get().list.map(reportTargetDto).filter((t) => t.status === q.status)
+    const at = (t: AdminReportTargetDto) => (q.status === 'OPEN' ? t.lastReportedAt : t.lastAction?.createdAt ?? '')
+    return paginate(list.sort((a, b) => at(b).localeCompare(at(a))), q.page, q.size ?? 20)
+  }, { signal }),
+  reportTarget: (targetType, targetId, signal) => mockRead((): AdminReportTargetDetailDto => {
+    const t = findReportTarget(targetType, targetId)
+    return {
+      target: reportTargetDto(t),
+      versions: t.targetType === 'POST' || t.targetType === 'COMMENT' ? t.versions : [],
+      reports: t.reports.map((r) => ({ ...r, closing: r.closing && { ...r.closing, admin: MOCK_ADMIN } })),
+      restores: t.restores.map((x) => ({ reason: x.reason, admin: MOCK_ADMIN, createdAt: x.createdAt })),
+    }
+  }, { signal }),
+  handleReportTarget: (targetType, targetId, req) => mockWrite(() => {
+    const reason = req.reason.trim()
+    if (!reason || reason.length > 200) throw invalidInput({ reason: '1자 이상 200자 이하여야 합니다.' })
+    const t = findReportTarget(targetType, targetId)
+    const open = openReports(t)
+    if (!open.length) throw conflict('REPORT_ALREADY_HANDLED', '이미 처리한 신고입니다.')
+    if (!allowedActions(t).includes(req.action)) throw conflict('REPORT_ACTION_NOT_ALLOWED', '지금 상태에서는 할 수 없는 처리입니다.')
+    const createdAt = toIso(Date.now())
+    const closing = { result: req.action === 'DELETE' ? 'ACTIONED' as const : 'DISMISSED' as const, reason, createdAt }
+    reportTargetStore.set((st) => ({
+      list: st.list.map((x) => (x !== t ? x : {
+        ...x,
+        state: req.action === 'RESTORE' ? 'PUBLIC' : req.action === 'DELETE' ? 'DELETED' : x.state,
+        reports: x.reports.map((r) => (r.closing ? r : { ...r, closing })),
+        restores: req.action === 'RESTORE' ? [...x.restores, { reason, createdAt, through: open.at(-1)!.id }] : x.restores,
+      })),
+    }))
     return null
   }),
 }
