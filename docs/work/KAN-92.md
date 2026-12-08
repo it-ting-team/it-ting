@@ -93,7 +93,21 @@ flowchart TD
 - `backend/`에서 `./gradlew build` 통과(결과는 PR 본문)
 - `ScheduledJobMetricsTests` 2개: 실제 작업 빈(`NotificationCleanupJob`)을 부르면 시각이 남고, 예외로 끝나면 실패만 센다
 - `bash scripts/ci/check-deploy-scripts.sh` 모두 통과
-- 운영 서버에서 돌려 본 결과는 배포 뒤 PR 본문과 이 절에 더한다
+- 운영 서버에 배포한 뒤 확인(2026-12-09, PR #102):
+
+  | 본 것 | 결과 |
+  |---|---|
+  | 테스트 서버 `metrics.sh api` · `deps` · `access 15m` | 표가 나온다 |
+  | 운영 서버 `metrics.sh api` | 표가 나온다. `/actuator/prometheus`는 밖에서 404 |
+  | `monitor.py --dry-run` | 지표 30개(디스크 11.9%, Redis 0.7%, 컨테이너 5개의 실행 · 다시 뜬 횟수 · 메모리, DB 연결, 실시간 연결, 1분 작업 2개, 발송 실패, 5분 요청 · 5xx · p95) |
+  | 감시 타이머 | `it-ting-monitor.timer` 설치 · 켬. 첫 실행 "지표 30개를 보냈습니다." |
+  | 알림 정책 | 9개를 만들었다(기존 가용성 2개와 합쳐 11개, 모두 켜짐, 채널 1개) |
+  | 대시보드 | 만들었다 |
+
+- 감시 타이머는 준비 스크립트를 통째로 다시 돌리지 않고 6단계의 명령(`install` 2개, `systemctl enable --now`)만 실행했다
+- 백업 알림 정책은 `backup_age_seconds` 지표가 있어야 만들어진다. 그날 백업(04:00)이 새 `backup.sh`가 올라가기 직전에 돌아 기록 파일이 없었으므로, 백업을 한 번 더 돌린 뒤 만들었다
+- 매일 도는 작업(`*CleanupJob`)의 시각은 그 작업이 처음 돈 뒤부터 온다
+- 알림 메일이 실제로 오는지는 확인하지 못했다(일부러 장애를 내지 않았다)
 
 ### 리뷰에서 고친 것
 
