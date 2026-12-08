@@ -107,6 +107,23 @@ access_out="$(printf '%s\n' \
 check "접근 로그: 요청 2건" "1" "$(printf '%s\n' "$access_out" | grep -c '^요청 2건')"
 check "접근 로그: 502가 목록에 나온다" "1" "$(printf '%s\n' "$access_out" | grep -c '^1 502 POST /api/v1/login$')"
 
+echo "== 서버 상태 읽기 (prod/monitor.py)"
+monitor_out="$(python3 "$repo/scripts/ci/check_monitor.py" "$repo/deploy/prod")"
+check "디스크 사용률" "disk=0.20" "$(printf '%s
+' "$monitor_out" | sed -n 1p)"
+check "Redis 사용률" "redis=0.50" "$(printf '%s
+' "$monitor_out" | sed -n 2p)"
+check "컨테이너 메모리 사용률" "memory=0.49" "$(printf '%s
+' "$monitor_out" | sed -n 3p)"
+check "끝난 적 있는 작업은 마지막 성공 뒤 흐른 시간" "job_done=60" "$(printf '%s
+' "$monitor_out" | sed -n 4p)"
+check "끝난 적 없는 작업은 띄운 뒤 흐른 시간" "job_never=100" "$(printf '%s
+' "$monitor_out" | sed -n 5p)"
+check "푸시 실패 건수" "push=2" "$(printf '%s
+' "$monitor_out" | sed -n 6p)"
+check "접근 로그의 요청 수와 5xx 수" "requests=2 errors=1" "$(printf '%s
+' "$monitor_out" | sed -n 7p)"
+
 if [ "$failed" -ne 0 ]; then
   exit 1
 fi
