@@ -21,7 +21,8 @@ import org.springframework.stereotype.Repository;
  *
  * <ul>
  * <li>한 주는 한국 시간 월요일 00:00부터 다음 월요일 00:00 전까지다.</li>
- * <li>계정으로 세는 지표에서 관리자 계정은 뺀다. 로그인 전의 방문 흐름으로 세는 지표는 누구인지 몰라 빼지 못한다.</li>
+ * <li>관리자 계정이 한 일은 세지 않는다. 행동 기록은 계정이 붙은 줄이 관리자의 것이면 빼고, 대화 · 모임 · 글은 관리자가 낀 것을 뺀다.
+ * 로그인하기 전의 줄(계정이 없는 줄)은 누구인지 몰라 빼지 못한다.</li>
  * <li>관찰 기간이 끝나지 않은 지표는 {@code complete = false}로 준다(예: 7일 안의 재방문은 그 주가 끝나고 7일이 더 지나야 한다).</li>
  * </ul>
  */
@@ -32,7 +33,9 @@ public class WeeklyMetricQueryRepository {
 
 	private static final String MEMBER = "u.role <> 'ADMIN'";
 
-	private static final String EVENT_RANGE = "e.created_at >= :from AND e.created_at < :to";
+	/** 그 주의 행동 기록. 관리자 계정이 남긴 줄은 뺀다(계정이 없는 줄은 남는다). */
+	private static final String EVENT_RANGE = "e.created_at >= :from AND e.created_at < :to AND "
+			+ notAdmin("e.user_id");
 
 	private final NamedParameterJdbcTemplate jdbc;
 
@@ -275,15 +278,18 @@ public class WeeklyMetricQueryRepository {
 				SELECT COUNT(*), COALESCE(SUM(talkers >= 2), 0)
 				FROM (SELECT (SELECT COUNT(DISTINCT m.sender_id) FROM chat_message m
 				              WHERE m.chat_room_id = r.id AND m.type = 'TEXT') AS talkers
-				      FROM chat_room r WHERE r.type = 'DIRECT' AND r.created_at >= :from AND r.created_at < :to) t
+				      FROM chat_room r
+				      WHERE r.type = 'DIRECT' AND r.created_at >= :from AND r.created_at < :to
+				        AND NOT EXISTS (SELECT 1 FROM chat_room_member cm JOIN `user` ad ON ad.id = cm.user_id
+				                        WHERE cm.chat_room_id = r.id AND ad.role = 'ADMIN')) t
 				""", p, 2);
 		out.add(WeeklyMetricValue.ratio("first_chat_rate", chat[1], chat[0], weekDone));
 
 		// 대화 요청 수락: 그 주에 보낸 요청. 응답 기간 5일이 지나야 끝난다.
 		long[] request = row("""
 				SELECT COUNT(*), COALESCE(SUM(r.status = 'ACCEPTED'), 0)
-				FROM chat_request r WHERE r.created_at >= :from AND r.created_at < :to
-				""", p, 2);
+				FROM chat_request r WHERE r.created_at >= :from AND r.created_at < :to AND %s AND %s
+				""".formatted(notAdmin("r.sender_id"), notAdmin("r.receiver_id")), p, 2);
 		out.add(WeeklyMetricValue.ratio("chat_request_accept_rate", request[1], request[0],
 				!now.isBefore(to.plus(5, ChronoUnit.DAYS))));
 
@@ -291,8 +297,8 @@ public class WeeklyMetricQueryRepository {
 		long[] meetup = row("""
 				SELECT COUNT(*), COALESCE(SUM(m.canceled_at IS NULL AND m.deleted_at IS NULL AND EXISTS (
 				           SELECT 1 FROM meetup_application a WHERE a.meetup_id = m.id AND a.status = 'CONFIRMED')), 0)
-				FROM meetup m WHERE m.starts_at >= :from AND m.starts_at < :to AND m.starts_at < :now
-				""", p, 2);
+				FROM meetup m WHERE m.starts_at >= :from AND m.starts_at < :to AND m.starts_at < :now AND %s
+				""".formatted(notAdmin("m.host_id")), p, 2);
 		out.add(WeeklyMetricValue.ratio("meetup_success_rate", meetup[1], meetup[0], weekDone));
 
 		// 신청 처리 시간: 그 주에 수락 · 거절된 신청이 신청부터 걸린 시간의 중앙값(시간).
@@ -301,25 +307,26 @@ public class WeeklyMetricQueryRepository {
 				         (SELECT MAX(s.changed_at) FROM meetup_application_history s
 				          WHERE s.application_id = h.application_id AND s.status = 'PENDING' AND s.id < h.id),
 				         h.changed_at)
-				FROM meetup_application_history h
-				WHERE h.status IN ('CONFIRMED', 'REJECTED') AND h.changed_at >= :from AND h.changed_at < :to
-				""", p, Long.class).stream().filter(java.util.Objects::nonNull).sorted().toList();
+				FROM meetup_application_history h JOIN meetup_application a ON a.id = h.application_id
+				WHERE h.status IN ('CONFIRMED', 'REJECTED') AND h.changed_at >= :from AND h.changed_at < :to AND %s
+				""".formatted(notAdmin("a.user_id")), p, Long.class).stream().filter(java.util.Objects::nonNull).sorted().toList();
 		out.add(new WeeklyMetricValue("meetup_decision_hours", "", (long) waits.size(), null, medianHours(waits),
 				weekDone));
 
 		// 확정 뒤 취소 · 내보내기: 그 주의 취소 · 내보내기 수 ÷ 그 주의 확정 수.
 		long[] leave = row("""
 				SELECT COALESCE(SUM(h.status IN ('CANCELED', 'KICKED')), 0), COALESCE(SUM(h.status = 'CONFIRMED'), 0)
-				FROM meetup_application_history h WHERE h.changed_at >= :from AND h.changed_at < :to
-				""", p, 2);
+				FROM meetup_application_history h JOIN meetup_application a ON a.id = h.application_id
+				WHERE h.changed_at >= :from AND h.changed_at < :to AND %s
+				""".formatted(notAdmin("a.user_id")), p, 2);
 		out.add(WeeklyMetricValue.ratio("meetup_cancel_after_confirm", leave[0], leave[1], weekDone));
 
 		// 반응 받은 글: 그 주에 쓴 글 가운데 쓴 지 48시간이 지난 글 중 댓글이 달린 글.
 		long[] post = row("""
 				SELECT COUNT(*), COALESCE(SUM(EXISTS (SELECT 1 FROM comment c WHERE c.post_id = x.id)), 0)
 				FROM post x
-				WHERE x.created_at >= :from AND x.created_at < :to AND x.created_at <= :now - INTERVAL 48 HOUR
-				""", p, 2);
+				WHERE x.created_at >= :from AND x.created_at < :to AND x.created_at <= :now - INTERVAL 48 HOUR AND %s
+				""".formatted(notAdmin("x.author_id")), p, 2);
 		out.add(WeeklyMetricValue.ratio("post_reply_rate", post[1], post[0],
 				!now.isBefore(to.plus(48, ChronoUnit.HOURS))));
 
@@ -338,8 +345,9 @@ public class WeeklyMetricQueryRepository {
 				FROM (SELECT e.user_id AS writer, e.subject_id AS receiver, MIN(e.created_at) AS first_at
 				      FROM activity_event e
 				      WHERE e.name = 'GUESTBOOK_WRITTEN' AND e.user_id IS NOT NULL AND e.subject_id IS NOT NULL AND %s
+				        AND %s
 				      GROUP BY e.user_id, e.subject_id) t
-				""".formatted(EVENT_RANGE), p, 2);
+				""".formatted(EVENT_RANGE, notAdmin("e.subject_id")), p, 2);
 		out.add(WeeklyMetricValue.ratio("guestbook_return_rate", back[1], back[0],
 				!now.isBefore(to.plus(7, ChronoUnit.DAYS))));
 
@@ -357,6 +365,11 @@ public class WeeklyMetricQueryRepository {
 	}
 
 	// ── 도우미 ──
+
+	/** 그 계정이 관리자가 아니라는 조건. 계정이 비어 있으면 참이다. */
+	private static String notAdmin(String userColumn) {
+		return "NOT EXISTS (SELECT 1 FROM `user` ad WHERE ad.id = " + userColumn + " AND ad.role = 'ADMIN')";
+	}
 
 	/** 조건에 맞는 행동 기록이 있는 방문 흐름의 수. 방문 식별자가 없는 줄은 세지 않는다. */
 	private long visits(MapSqlParameterSource p, String condition) {

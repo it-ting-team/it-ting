@@ -196,15 +196,43 @@ class WeeklyMetricApiTests {
 		event("GUESTBOOK_WRITTEN", guest, null, null, host, "2025-03-06 03:00:00");
 		event("POST_LIKED", guest, null, null, 1L, "2025-03-06 03:00:00");
 		event("REGULAR_ADDED", guest, null, null, host, "2025-03-06 03:00:00");
+		// 관리자가 한 일은 어느 숫자도 바꾸지 않는다: 모임을 열고, 신청해 수락받고, 방명록 · 좋아요 · 단골 · 버튼을 눌렀다
+		long admin = user("2025-01-01 03:00:00", null);
+		testUsers.makeAdmin(admin);
+		jdbc.update("""
+				INSERT INTO meetup (host_id, category, title, capacity, accepts_message, starts_at, mode, place,
+				                    created_at, updated_at)
+				VALUES (?, 'STUDY', '관리자 모임', 4, FALSE, '2025-03-07 10:00:00', 'OFFLINE', '서울',
+				        '2025-03-03 01:00:00', '2025-03-03 01:00:00')
+				""", admin);
+		jdbc.update("""
+				INSERT INTO meetup_application (meetup_id, user_id, status, created_at, status_changed_at)
+				VALUES (?, ?, 'CANCELED', '2025-03-03 10:00:00', '2025-03-05 10:00:00')
+				""", meetupId, admin);
+		long adminApplication = jdbc.queryForObject(
+				"SELECT id FROM meetup_application WHERE meetup_id = ? AND user_id = ?", Long.class, meetupId, admin);
+		history(adminApplication, "PENDING", "2025-03-03 10:00:00");
+		history(adminApplication, "CONFIRMED", "2025-03-04 10:00:00");
+		history(adminApplication, "CANCELED", "2025-03-05 10:00:00");
+		event("GUESTBOOK_WRITTEN", admin, null, null, guest, "2025-03-04 03:00:00");
+		event("GUESTBOOK_WRITTEN", guest, null, null, admin, "2025-03-05 03:00:00");
+		event("POST_LIKED", admin, null, null, 1L, "2025-03-06 03:00:00");
+		event("COMMENT_LIKED", admin, null, null, 1L, "2025-03-06 03:00:00");
+		event("REGULAR_ADDED", admin, null, null, host, "2025-03-06 03:00:00");
+		event("CLICK", admin, "33333333-3333-4333-8333-333333333333", "meetup.apply", null, "2025-03-06 03:00:00");
 
 		Map<String, WeeklyMetricValue> m = calculate();
 
+		assertThat(m).doesNotContainKey("button");
+		assertThat(m.get("comment_likes").numerator()).isZero();
 		assertThat(m.get("meetup_doers").numerator()).isEqualTo(2);
 		assertThat(m.get("meetup_decision_hours").numerator()).isEqualTo(1);
 		assertThat(m.get("meetup_decision_hours").value()).isEqualByComparingTo(new BigDecimal("3.00"));
 		assertRatio(m.get("meetup_success_rate"), 1, 1);
 		assertRatio(m.get("meetup_cancel_after_confirm"), 0, 1);
 		assertThat(m.get("guestbook_writers").numerator()).isEqualTo(2);
+		assertThat(m.get("guestbook_writers").value()).isEqualByComparingTo(new BigDecimal("3"));
+		// guest가 관리자에게 쓴 방명록은 답방을 세는 쌍에 넣지 않는다
 		assertRatio(m.get("guestbook_return_rate"), 1, 2);
 		assertThat(m.get("post_likes").numerator()).isEqualTo(1);
 		assertThat(m.get("regular_adders").numerator()).isEqualTo(1);
