@@ -90,6 +90,7 @@
 - 공지의 목록과 한 건 읽기는 관리자도 사용자와 같은 [`GET /api/v1/notices`](10-settings.md#get-apiv1notices), [`GET /api/v1/notices/{noticeId}`](10-settings.md#get-apiv1noticesnoticeid)를 쓴다. 명세의 목록 항목(분류, 제목, 올린 날짜)이 같다.
 - 분류는 `NOTICE`(공지), `UPDATE`(업데이트), `EVENT`(이벤트) 가운데 하나다. 본문은 줄바꿈만 있는 글이다.
 - 공지를 **올릴 때만** 공지 알림(`NOTICE_PUBLISHED`)을 만든다. 받는 사람은 탈퇴하지 않은 모든 계정이고, [알림을 만들 때의 규칙](09-notification.md#알림을-만들-때의-규칙)대로 올린 관리자와 공지 알림을 끈 사람은 받지 않는다. 고칠 때는 알림을 다시 만들지 않는다.
+- 고치기와 지우기는 그 공지의 줄을 잠그고 한다. 같은 공지에 둘이 동시에 오면 차례로 처리되어, 지운 뒤에 온 고치기는 `404 NOTICE_NOT_FOUND`다.
 - 지운 공지는 줄을 남기고 `deleted_at`을 채운다. 이미 간 공지 알림은 그대로 두고, 그 알림의 `target.title`은 `null`이 된다.
 
 ## GET /api/v1/admin/generations

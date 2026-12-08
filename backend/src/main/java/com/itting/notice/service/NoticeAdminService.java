@@ -78,8 +78,9 @@ public class NoticeAdminService {
 		log.info("공지를 지웠습니다. adminId={}, noticeId={}", adminId, noticeId);
 	}
 
+	/** 줄을 잠그고 읽는다. 고치기와 지우기가 같은 공지에 동시에 오면 차례로 처리된다. */
 	private Notice find(Long noticeId) {
-		return noticeRepository.findByIdAndDeletedAtIsNull(noticeId)
+		return noticeRepository.findForUpdate(noticeId)
 				.orElseThrow(() -> new BusinessException(NoticeErrorCode.NOTICE_NOT_FOUND));
 	}
 

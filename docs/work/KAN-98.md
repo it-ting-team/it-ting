@@ -115,7 +115,7 @@ sequenceDiagram
 
 ### 확인한 것
 
-- `backend/`에서 `./gradlew build` 통과(테스트 909개, 실패 0). 새 테스트 `NoticeAdminApiTests` 6개
+- `backend/`에서 `./gradlew build` 통과(테스트 909개, 실패 0). 새 테스트 `NoticeAdminApiTests` 6개. 그 뒤에 더한 `NoticeAdminConcurrencyTests` 1개는 따로 돌려 통과했고, 잠금을 더한 뒤의 전체 빌드는 PR의 CI(백엔드 빌드 · 테스트)로 확인했다
 - `frontend/`에서 `tsc --noEmit`, ESLint(바꾼 폴더) 통과. `npm test`는 726개 가운데 1개 실패: `unsaved-guard.test.ts`는 Windows의 경로 구분자 때문에 이 PC에서만 실패하는 기존 문제다. 화면 테스트 `admin-notice.test.ts`를 더했다
 - 화면 연동: 내 전용 MySQL · Redis와 `app.jar`, 실제 모드 프론트엔드(`/admin?m=notice`)로 확인했다
   - 공지 둘을 올리면 목록에 최신순으로 분류 · 제목 · 올린 날짜가 보임
@@ -124,6 +124,7 @@ sequenceDiagram
   - 다른 사용자의 알림 화면에 "새 공지가 올라왔어요"가 둘 보이고, 지운 공지의 알림은 "내려간 공지예요"로 보임. 공지 알림을 끈 계정과 올린 관리자에게는 알림이 없음. 고쳤을 때 알림이 늘지 않음
 - 로컬 코드 리뷰: P0 0건, P1 0건. 화면을 눌러 보다가 하나를 고쳤다: "계속 쓰기" 버튼을 React가 "저장" 버튼으로 재사용해, 누르면 그대로 저장됐다. 두 버튼 줄에 `key`를 주었다
 - Codex 리뷰 P1 1건 고침: 공지를 쓰다가 ×, 배경, ESC로 창을 닫으면 저장 전 확인 없이 내용이 사라졌다. 창의 모든 닫기를 같은 확인으로 모으고, 묻는 중의 × · 배경 · ESC는 내용을 둔 채 물음만 닫는다(화면 테스트에 더함)
+- Codex 리뷰 P1 1건 더 고침: 같은 공지에 고치기와 지우기가 동시에 오면, 고치기가 처음 읽은 `deleted_at = null`을 다시 써서 지운 공지가 되살아났다. 고치기와 지우기가 줄을 잠그고 읽는다(`NoticeRepository.findForUpdate`). 잠금 없이는 실패하고 잠그면 통과하는 `NoticeAdminConcurrencyTests`를 더했다
 
 ### 계획과 달라진 점
 
