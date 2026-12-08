@@ -5,6 +5,7 @@
  * ENDPOINTS: 이 영역이 명세대로 구현한 API ("메서드 주소", 주소의 id 자리는 명세 그대로 {이름}).
  * src/tests/api-v1-endpoints.test.ts 가 명세 제목과 비교한다.
  * - 'GET /api/v1/me/event-stream' 은 06 채팅 문서에 있지만 연결 자체는 공통(realtime/eventStream.ts)이 맡아서 여기 적는다
+ * - 'POST /api/v1/activity-events' (12 행동 기록)는 영역이 따로 없어 여기 적는다. 부르는 곳은 lib/activity.ts 다 (지표용이라 실패해도 알리지 않는다)
  * - 00 의 나머지(학기 · 관심사 · 질문 · 프로필 팝업)는 다른 영역이 맡는다: api/explore/PENDING, api/onboarding/PENDING
  */
 import { http } from '../client'
@@ -14,6 +15,7 @@ export const ENDPOINTS: readonly string[] = [
   'GET /api/v1/campuses',
   'GET /api/v1/generations',
   'GET /api/v1/me/event-stream',
+  'POST /api/v1/activity-events',
 ]
 
 export const real = {
