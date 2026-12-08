@@ -1,0 +1,32 @@
+{
+  "displayName": "운영: 1분 예약 작업이 10분 넘게 돌지 않음",
+  "documentation": {
+    "content": "모임 신청 마감 · 일정 알림 작업이 10분 넘게 끝나지 않았습니다. 마감이 지난 모임이 모집 중으로 남습니다. 대응은 저장소의 docs/infra/prod-server.md \"알림이 왔을 때\"를 봅니다.",
+    "mimeType": "text/markdown"
+  },
+  "combiner": "OR",
+  "conditions": [
+    {
+      "displayName": "운영: 1분 예약 작업이 10분 넘게 돌지 않음",
+      "conditionThreshold": {
+        "filter": "metric.type=\"custom.googleapis.com/itting/job_age_seconds\" AND resource.type=\"gce_instance\" AND metric.label.job=monitoring.regex.full_match(\"Meetup.*\")",
+        "aggregations": [
+          {
+            "alignmentPeriod": "300s",
+            "perSeriesAligner": "ALIGN_MAX"
+          }
+        ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 600,
+        "duration": "300s",
+        "trigger": {
+          "count": 1
+        }
+      }
+    }
+  ],
+  "alertStrategy": {
+    "autoClose": "3600s"
+  },
+  "enabled": true
+}

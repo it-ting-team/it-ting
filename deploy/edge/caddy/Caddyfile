@@ -7,7 +7,7 @@
 	# 테스트 서버가 검색에 잡히지 않게 한다.
 	header X-Robots-Tag "noindex, nofollow"
 
-	# 접근 로그. 운영 서버(Caddyfile.prod)와 같다. IP 주소, 헤더(쿠키 포함), 주소의 ? 뒤를 지운다.
+	# 접근 로그. 운영 서버(Caddyfile.prod)와 같다. IP 주소, 헤더(쿠키 포함), 주소의 ? 뒤와 경로의 비밀번호 재설정 토큰을 지운다.
 	log {
 		output stdout
 		format filter {
@@ -17,7 +17,7 @@
 				request>client_ip delete
 				request>headers delete
 				request>tls delete
-				request>uri regexp "\?.*$" ""
+				request>uri regexp "(/password-resets?/)[^/?]+|\?.*$" "${1}"
 				resp_headers delete
 				user_id delete
 			}

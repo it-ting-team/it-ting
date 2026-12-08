@@ -1,5 +1,8 @@
 package com.itting.realtime.service;
 
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.HashMap;
@@ -43,17 +46,35 @@ public class EventStreamConnections {
 
 	private static final Logger log = LoggerFactory.getLogger(EventStreamConnections.class);
 
+	/** 열려 있는 연결 수. */
+	public static final String CONNECTIONS_METRIC = "itting.event.stream.connections";
+
+	/** 연결을 연 횟수. 다시 붙기가 잦은지 본다. */
+	public static final String OPENED_METRIC = "itting.event.stream.opened";
+
 	private final ConcurrentHashMap<Long, Set<EventStreamConnection>> byUser = new ConcurrentHashMap<>();
 
 	private final SessionService sessionService;
 
 	private final JsonMapper jsonMapper;
 
+	private final Counter opened;
+
 	private volatile boolean stopped;
 
-	public EventStreamConnections(SessionService sessionService, JsonMapper jsonMapper) {
+	public EventStreamConnections(SessionService sessionService, JsonMapper jsonMapper, MeterRegistry registry) {
 		this.sessionService = sessionService;
 		this.jsonMapper = jsonMapper;
+		// 지금 열려 있는 연결 수. 서버의 감시 스크립트가 읽는다(docs/infra/monitoring-metrics.md의 "실시간 소식 동시 연결 수").
+		Gauge.builder(CONNECTIONS_METRIC, this, EventStreamConnections::total)
+				.description("열려 있는 실시간 소식(SSE) 연결 수")
+				.register(registry);
+		this.opened = Counter.builder(OPENED_METRIC).description("실시간 소식 연결을 연 횟수").register(registry);
+	}
+
+	/** 열려 있는 연결 수(한 사람이 탭을 여러 개 열면 그만큼 센다). */
+	int total() {
+		return byUser.values().stream().mapToInt(Set::size).sum();
 	}
 
 	/**
@@ -64,6 +85,7 @@ public class EventStreamConnections {
 	 */
 	public SseEmitter open(Long userId, String sessionId) {
 		EventStreamConnection connection = new EventStreamConnection(userId, sessionId, this::remove);
+		opened.increment();
 		byUser.compute(userId, (id, connections) -> {
 			Set<EventStreamConnection> updated = connections == null ? ConcurrentHashMap.newKeySet() : connections;
 			updated.add(connection);

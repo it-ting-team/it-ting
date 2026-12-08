@@ -102,4 +102,8 @@ if ! printf 'Authorization: Bearer %s\n' "$token" \
   fail "GCS 버킷(${bucket})에 올리지 못했습니다"
 fi
 
+# 마지막으로 성공한 시각을 남긴다. 감시 스크립트(monitor.py)가 읽어 백업이 오래 돌지 않았는지 알린다.
+mkdir -p "$dir/prod/.state"
+date +%s > "$dir/prod/.state/backup-last-success"
+
 echo "백업 완료: gs://${bucket}/mysql/${name} (${size} bytes)"
