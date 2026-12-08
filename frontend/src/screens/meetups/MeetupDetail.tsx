@@ -237,7 +237,7 @@ function MeetupDetailView({ d: data }: { d: MeetupDetailVM }) {
                   <span>{note.length} / {MEETUP_LIMITS.message}</span>
                 </div>
               </>}
-              <button className={`btn btn-cta btn-block ${s.applyBtn}`} disabled={!applyOn || run.isPending} onClick={() => act(() => {
+              <button className={`btn btn-cta btn-block ${s.applyBtn}`} data-track="meetup.apply" disabled={!applyOn || run.isPending} onClick={() => act(() => {
                 const msg = m.askMsg ? note.trim() : ''
                 run.mutate({
                   call: () => meetupCalls.apply(m.id, msg || null), errors: MEETUP_ERRORS, errorTitle: '참여 신청을 보내지 못했어요', invalidate: [meetupKeys.all],

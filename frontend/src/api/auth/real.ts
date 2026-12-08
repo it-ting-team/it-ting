@@ -6,6 +6,7 @@
  * 가입 진행 기록도 서버가 가입 쿠키로 가리킨다 (프론트는 읽지 않음). 비밀번호만 화면 상태로 들고 있다가 POST /users 에 담는다.
  * Google 로그인은 fetch 가 아니라 브라우저 이동 (googleLoginUrl → ./google.ts goGoogle)
  */
+import { visitId } from '../../lib/activity'
 import { API_BASE } from '../config'
 import { http, seg } from '../client'
 import type {
@@ -52,7 +53,8 @@ export const real = {
   /** GET /me — 앱을 열 때 로그인 상태 확인. 401 UNAUTHENTICATED 면 "로그인 안 함" (onUnauthorized 를 부르지 않음) */
   me: (signal?: AbortSignal) => http.get<MeDto>('/me', undefined, signal, PUBLIC),
   /** GET /oauth/google — 브라우저가 이 주소로 이동 (fetch 아님) */
-  googleLoginUrl: () => `${API_BASE}/oauth/google`,
+  // 브라우저 이동에는 X-Itting-Visit 헤더를 실을 수 없어 방문 식별자를 쿼리로 붙인다 (02 GET /oauth/google 의 visit)
+  googleLoginUrl: () => `${API_BASE}/oauth/google?visit=${visitId()}`,
 
   /* ----- 비밀번호 재설정 ----- */
   /** POST /password-resets — 재설정 메일 (어떤 이메일이어도 201 null) */

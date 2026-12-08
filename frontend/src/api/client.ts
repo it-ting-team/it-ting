@@ -9,6 +9,7 @@
  * - 401: 갱신 API 가 없으므로(세션은 쓸 때마다 14일 연장) 바로 onUnauthorized 훅 → 로그인 화면 (lib/authFlow)
  * - 재시도: GET 만, 네트워크·타임아웃·408/429/502/503/504 일 때 2번까지 (0.3초 → 0.9초). 쓰기는 재시도하지 않음(중복 등록 방지)
  */
+import { VISIT_HEADER, visitId } from '../lib/activity'
 import { API_BASE } from './config'
 import type { ApiErrorBody, FieldError } from './common/types'
 
@@ -140,7 +141,8 @@ function linkSignals(outer: AbortSignal | undefined, timeoutMs: number) {
 async function once<T>(path: string, o: RequestOptions): Promise<T> {
   const method = o.method ?? 'GET'
   const link = linkSignals(o.signal, o.timeoutMs ?? 10_000)
-  const headers: Record<string, string> = { Accept: 'application/json' }
+  // 방문 식별자: 서버가 남기는 로그인 · 가입 인증 단계를 화면의 클릭과 같은 흐름으로 잇는다 (lib/activity.ts)
+  const headers: Record<string, string> = { Accept: 'application/json', [VISIT_HEADER]: visitId() }
   const form = typeof FormData !== 'undefined' && o.body instanceof FormData
   if (o.body !== undefined && !form) headers['Content-Type'] = 'application/json'
   let res: Response
