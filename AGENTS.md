@@ -16,7 +16,7 @@ Claude Code와 Codex가 이 저장소에서 일할 때 따르는 규칙이다. C
 | `docs/commit-convention.md` | 커밋 메시지, 작성자, 서명 |
 | `docs/ci.md` | PR CI 검사 목록, 실패했을 때 고치는 법 |
 | `docs/work/` | 작업 계획서 · 완료 보고서(`KAN-<번호>.md`). 템플릿은 `_template.md` |
-| `docs/infra/` | 서버 구성과 운영. 테스트 서버(GCP)와 목 사이트(Vercel)는 `test-server.md`, 운영 서버(GCP)는 `prod-server.md` |
+| `docs/infra/` | 서버 구성과 운영. 테스트 서버(GCP)와 목 사이트(Vercel)는 `test-server.md`, 운영 서버(GCP)는 `prod-server.md`. 서비스를 연 뒤 볼 지표와 세는 법은 `monitoring-metrics.md` |
 | `compose.yaml` | 로컬 MySQL, Redis |
 | `deploy/` | 서버 배포 설정. 프록시 `edge/`, 테스트 서버 `test/`, 운영 서버 `prod/`(DB 백업 포함), 목 사이트 빌드 값 `mock/`, 서버에서 도는 `deploy.sh` |
 | `backend/Dockerfile`, `frontend/Dockerfile` | 테스트 서버와 운영 서버에 올리는 이미지 |

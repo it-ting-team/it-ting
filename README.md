@@ -241,6 +241,7 @@ bash scripts/sync-agent-skills.sh
 - [CI](docs/ci.md)
 - [테스트 서버와 목 사이트](docs/infra/test-server.md)
 - [운영 서버](docs/infra/prod-server.md)
+- [모니터링 지표](docs/infra/monitoring-metrics.md)
 - [서비스 명세](docs/spec/)
 - [DB 설계](docs/db/)
 - [API 공통 규칙](docs/api-convention.md), [API 명세](docs/api/)
