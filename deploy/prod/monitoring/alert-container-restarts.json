@@ -1,0 +1,32 @@
+{
+  "displayName": "운영: 컨테이너가 3번 넘게 다시 뜸",
+  "documentation": {
+    "content": "컨테이너가 스스로 3번 넘게 다시 떴습니다. 메모리 부족이나 시작 오류를 확인합니다. 대응은 저장소의 docs/infra/prod-server.md \"알림이 왔을 때\"를 봅니다.",
+    "mimeType": "text/markdown"
+  },
+  "combiner": "OR",
+  "conditions": [
+    {
+      "displayName": "운영: 컨테이너가 3번 넘게 다시 뜸",
+      "conditionThreshold": {
+        "filter": "metric.type=\"custom.googleapis.com/itting/container_restarts\" AND resource.type=\"gce_instance\"",
+        "aggregations": [
+          {
+            "alignmentPeriod": "300s",
+            "perSeriesAligner": "ALIGN_MAX"
+          }
+        ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 2,
+        "duration": "0s",
+        "trigger": {
+          "count": 1
+        }
+      }
+    }
+  ],
+  "alertStrategy": {
+    "autoClose": "3600s"
+  },
+  "enabled": true
+}
