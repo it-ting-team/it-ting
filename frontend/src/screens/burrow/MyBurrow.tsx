@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { affiliationOf } from '../../api/common/mappers'
 import { useSearchParams } from '@/lib/nav'
 import RoomView from '../../components/RoomView'
 import RoomModeToggle from '../../components/RoomModeToggle'
@@ -165,7 +166,7 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
             <Avatar size={64} empty />
             <div>
               <p className={`display ${s.nick}`}>{b.nickname}</p>
-              <p className={s.aff}>SSAFY {b.gen ?? ''}기 · {b.campus} · {b.floor}층</p>
+              <p className={s.aff}>{affiliationOf(b.campus, b.gen ?? null, b.floor)}</p>
             </div>
             <button className={s.penBtn} onClick={() => setMode('edit')} aria-label="내 정보 수정" title="내 정보 수정"><PenIcon size={16} /></button>
           </div>
