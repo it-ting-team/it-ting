@@ -109,9 +109,9 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 .footer:not(template) strong { font-family: var(--font-display); font-weight: 400; color: var(--ink-500); font-size: 15px; }
 .footer:not(template) > span { margin-right: auto; }
-.footer:not(template) > button { font-size: 12px; color: var(--ink-500); }
-.footer:not(template) > button:hover { text-decoration: underline; }
-.footer:not(template) > button b { font-weight: 700; }
+.footer:not(template) > a { font-size: 12px; color: var(--ink-500); }
+.footer:not(template) > a:hover { text-decoration: underline; }
+.footer:not(template) > a b { font-weight: 700; }
 .footer:not(template) > .footer-contact { margin-right: 0; font-size: 12px; color: var(--ink-500); }
 .footer:not(template) > .footer-contact a { color: inherit; text-decoration: underline; }
 
