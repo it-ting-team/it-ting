@@ -6,7 +6,7 @@
 
 | 문서 | 테이블 |
 |---|---|
-| [계정 · 프로필 · 관심사 · 질문](account.md) | `user`, `user_withdrawal`, `user_profile`, `user_suspension`, `interest_category`, `interest`, `user_interest`, `intro_question`, `user_answer` |
+| [계정 · 프로필 · 관심사 · 질문](account.md) | `user`, `user_withdrawal`, `user_profile`, `user_suspension`, `interest_category`, `interest`, `user_interest`, `intro_question`, `user_answer`, `generation`, `mattermost_webhook` |
 | [들판 · 땅굴 입구 · 방명록 · 단골 · 추천](burrow.md) | `term`, `campus`, `campus_floor`, `burrow`, `burrow_entrance`, `guestbook_entry`, `regular_burrow`, `daily_recommendation`, `daily_recommendation_member` |
 | [채팅](chat.md) | `chat_request`, `chat_room`, `chat_room_member`, `chat_message`, `chat_message_image` |
 | [모임](meetup.md) | `meetup`, `meetup_application`, `meetup_like` |

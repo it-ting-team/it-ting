@@ -1,13 +1,24 @@
 /**
- * 11 운영 · 관리자 — 명세에서 보류(관리자 화면 보류)라 옛 초안 그대로 둔다. 관리자 화면은 data/admin.ts 를 바로 쓴다.
- * 명세 API 가 없으므로 ENDPOINTS 는 비어 있고 PENDING 도 없다.
+ * 11 운영 · 관리자 — 기수 · SSAFY 인증 웹후크(명세 11-admin.md, KAN-95)만 명세대로 만들었다 (ENDPOINTS).
+ * 나머지(신고 · 정지 · 공지 …)는 명세에서 보류라 옛 초안 그대로 두고, 관리자 화면은 그 부분에서 data/admin.ts 를 바로 쓴다.
  */
-import { http } from '../client'
+import { http, seg } from '../client'
 import type { PageDto } from '../common/types'
 import type { NoticeCategory } from '../settings/types'
-import type { AdminMemberDto, AdminReportDto, LegacyId as Id, ReportStatus, SuspendRequest, WithdrawReasonStatDto } from './types'
+import type { ItemsDto } from '../common/types'
+import type {
+  AdminGenerationDto, AdminMemberDto, AdminReportDto, LegacyId as Id, MattermostWebhookDto, ReportStatus, SuspendRequest, WebhookCreateRequest, WithdrawReasonStatDto,
+} from './types'
 
-export const ENDPOINTS: readonly string[] = []
+export const ENDPOINTS: readonly string[] = [
+  'GET /api/v1/admin/generations',
+  'POST /api/v1/admin/generations',
+  'PUT /api/v1/admin/generations/{generation}/verification',
+  'DELETE /api/v1/admin/generations/{generation}/verification',
+  'POST /api/v1/admin/generations/{generation}/webhooks',
+  'DELETE /api/v1/admin/generations/{generation}/webhooks/{webhookId}',
+  'POST /api/v1/admin/generations/{generation}/webhooks/{webhookId}/test-messages',
+]
 
 export const real = {
   adminReports: (q: { status?: ReportStatus; page?: number; size?: number }, signal?: AbortSignal) => http.get<PageDto<AdminReportDto>>('/admin/reports', { ...q }, signal),
@@ -18,5 +29,21 @@ export const real = {
   liftSuspension: (memberId: Id) => http.delete<void>(`/admin/members/${memberId}/suspensions/current`),
   withdrawStats: (signal?: AbortSignal) => http.get<WithdrawReasonStatDto[]>('/admin/withdraw-reasons', undefined, signal),
   createNotice: (n: { category: NoticeCategory; title: string; content: string }) => http.post<{ id: Id }>('/admin/notices', n),
+
+  /* ----- 기수 · SSAFY 인증 웹후크 (명세 11) ----- */
+  /** GET /admin/generations — 기수(큰 것부터)와 기수마다의 웹후크(등록한 순서) */
+  generations: (signal?: AbortSignal) => http.get<ItemsDto<AdminGenerationDto>>('/admin/generations', undefined, signal),
+  /** POST /admin/generations — 새 기수 (꺼진 상태). 409 GENERATION_DUPLICATED */
+  createGeneration: (generation: number) => http.post<AdminGenerationDto>('/admin/generations', { generation }),
+  /** PUT …/verification — 켜기. 웹후크가 없으면 409 GENERATION_WEBHOOK_REQUIRED */
+  enableVerification: (generation: number) => http.put<null>(`/admin/generations/${seg(generation)}/verification`),
+  /** DELETE …/verification — 끄기 */
+  disableVerification: (generation: number) => http.delete(`/admin/generations/${seg(generation)}/verification`),
+  /** POST …/webhooks — 등록. 409 MATTERMOST_WEBHOOK_DUPLICATED */
+  addWebhook: (generation: number, req: WebhookCreateRequest) => http.post<MattermostWebhookDto>(`/admin/generations/${seg(generation)}/webhooks`, req),
+  /** DELETE …/webhooks/{webhookId} — 켜진 기수의 마지막 웹후크면 409 GENERATION_WEBHOOK_REQUIRED */
+  deleteWebhook: (generation: number, webhookId: number) => http.delete(`/admin/generations/${seg(generation)}/webhooks/${seg(webhookId)}`),
+  /** POST …/test-messages — 내 Mattermost 로 시험 메시지. 못 보내면 503 VERIFICATION_SEND_FAILED */
+  sendTestMessage: (generation: number, webhookId: number) => http.post<null>(`/admin/generations/${seg(generation)}/webhooks/${seg(webhookId)}/test-messages`),
 }
 export type AdminApi = typeof real

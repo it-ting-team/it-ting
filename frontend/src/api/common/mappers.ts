@@ -57,4 +57,7 @@ export interface CampusOption { id: string; name: string; floors: { id: string; 
 export const toCampuses = (d: ItemsDto<CampusDto>): CampusOption[] =>
   d.items.map((c) => ({ id: toAppId(c.id), name: c.name, floors: c.floors.map((f) => ({ id: toAppId(f.id), floor: f.floor })) }))
 /** 기수 숫자 목록 (큰 것부터) */
+/** 등록된 기수 모두 (추천 친구 설정) */
 export const toGenerations = (d: ItemsDto<GenerationDto>): number[] => d.items.map((g) => g.generation)
+/** SSAFY 인증이 켜진 기수만 (회원가입 3) */
+export const toVerifiableGenerations = (d: ItemsDto<GenerationDto>): number[] => d.items.filter((g) => g.canVerify).map((g) => g.generation)
