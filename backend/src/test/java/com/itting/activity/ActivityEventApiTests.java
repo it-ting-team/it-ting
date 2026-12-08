@@ -20,7 +20,9 @@ import java.util.stream.IntStream;
 
 import com.itting.activity.service.ActivityEventCleanupJob;
 import com.itting.activity.service.VisitId;
+import com.itting.support.FakeGoogle;
 import com.itting.support.FakeMattermost;
+import com.itting.support.GoogleSteps;
 import com.itting.support.Mailpit;
 import com.itting.support.MutableClock;
 import com.itting.support.MutableClockConfiguration;
@@ -69,6 +71,9 @@ class ActivityEventApiTests {
 
 	@Autowired
 	FakeMattermost fakeMattermost;
+
+	@Autowired
+	FakeGoogle fakeGoogle;
 
 	@Autowired
 	MutableClock clock;
@@ -178,6 +183,29 @@ class ActivityEventApiTests {
 			assertThat(row.get("target")).isEqualTo("EMAIL");
 			assertThat(row.get("visit_id")).isEqualTo(VISIT);
 		});
+	}
+
+	@Test
+	void Google_로그인_성공은_시작할_때_받은_방문_식별자와_함께_남는다() throws Exception {
+		GoogleSteps google = new GoogleSteps(mockMvc, fakeGoogle);
+		long userId = testUsers.createGoogleOnlyUser("mole.google@example.com");
+
+		// 콜백은 Google에서 돌아오는 브라우저 이동이라 헤더가 없다. 시작 주소의 visit으로 받는다.
+		GoogleSteps.Attempt attempt = google.startLogin(VISIT);
+		google.callback(attempt, google.codeFor(attempt, TestUsers.googleSub("mole.google@example.com"), "mole.google@example.com"))
+			.andExpect(status().isFound());
+		// 모양이 다른 값은 버린다.
+		GoogleSteps.Attempt broken = google.startLogin("not-a-uuid");
+		google.callback(broken, google.codeFor(broken, TestUsers.googleSub("mole.google@example.com"), "mole.google@example.com"))
+			.andExpect(status().isFound());
+
+		List<Map<String, Object>> rows = rows("LOGIN_SUCCESS");
+		assertThat(rows).hasSize(2).allSatisfy(row -> {
+			assertThat(((Number) row.get("user_id")).longValue()).isEqualTo(userId);
+			assertThat(row.get("target")).isEqualTo("GOOGLE");
+		});
+		assertThat(rows.get(0).get("visit_id")).isEqualTo(VISIT);
+		assertThat(rows.get(1).get("visit_id")).isNull();
 	}
 
 	@Test

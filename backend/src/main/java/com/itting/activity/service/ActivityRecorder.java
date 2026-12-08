@@ -45,8 +45,17 @@ public class ActivityRecorder {
 	 * @param target 정해진 낱말. 없으면 null
 	 */
 	public void record(ActivityEventName name, Long userId, String target) {
+		recordForVisit(name, userId, target, VisitId.current());
+	}
+
+	/**
+	 * 방문 식별자를 직접 준다. 요청에 헤더가 없는 곳(Google에서 돌아오는 콜백)에서 쓴다.
+	 *
+	 * @param visitId 방문 식별자. 없으면 null
+	 */
+	public void recordForVisit(ActivityEventName name, Long userId, String target, String visitId) {
 		try {
-			repository.save(name, ActivityEventRepository.SERVER, userId, VisitId.current(), target, clock.instant());
+			repository.save(name, ActivityEventRepository.SERVER, userId, visitId, target, clock.instant());
 		}
 		catch (RuntimeException e) {
 			log.warn("행동 기록을 남기지 못했습니다. name={}, 원인={}", name, e.getClass().getSimpleName());
