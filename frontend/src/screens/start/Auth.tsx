@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useConsumeArrivalToast, useLocation, useNavigate, useSearchParams } from '@/lib/nav'
 import roomCutout from '../../assets/room-cutout.png'
+import { ContactHint } from '../../components/Contact'
 import Modal from '../../components/Modal'
 import { Toast } from '../../components/Feedback'
 import { ErrorState } from '../../components/AsyncState'
@@ -140,6 +141,7 @@ function SuspendedDialog({ v, onClose }: { v: SuspensionVM | null; onClose: () =
             <div><dt>정지 사유</dt><dd>{v.reason}</dd></div>
             {v.until && <div><dt>정지 기간</dt><dd>{v.until}까지 ({v.days}일)</dd></div>}
           </dl>
+          <ContactHint className={s.dialogHelp} text="정지에 이의가 있으면 메일로 문의해 주세요." />
           <button className={s.primary} onClick={onClose}>확인</button>
         </div>
       )}
@@ -247,6 +249,7 @@ export function Login() {
         <Link to="/password-reset" state={{ email: email.value }}>비밀번호 찾기</Link>
         <span className={s.linkPair}>처음이에요 <Link to="/signup" state={{ email: email.value }} className={s.accentLink}>회원가입</Link></span>
       </div>
+      <ContactHint className={s.contact} text="로그인이 안 되면 메일로 문의해 주세요." />
 
       <SuspendedDialog v={suspended} onClose={() => setSuspended(null)} />
       <Toast open={!!toast} onClose={() => setToast(null)} title={toast ?? ''} />
@@ -620,6 +623,7 @@ export function SignupSsafy() {
               </div>
               {codeErr && <span className={s.err} role="alert">{codeErr}</span>}
               <span className={s.help}>Mattermost 메시지가 오지 않으면 ID를 다시 확인해 주세요.</span>
+              <ContactHint className={s.help} text="그래도 오지 않으면 메일로 문의해 주세요." />
             </div>
           </div>
           <div className={s.terms}>

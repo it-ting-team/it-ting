@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Navigate, NavLink, Outlet, useNavigate, useSearchParams } from '@/lib/nav'
+import { CONTACT_EMAIL } from '../../components/Contact'
 import { ChevronRight } from '../../components/Icons'
 import { ConfirmDialog, Toast } from '../../components/Feedback'
 import { errorText } from '../../api/common'
@@ -72,6 +73,7 @@ export default function Settings() {
             {item('/settings/notices', '공지사항', false)}
             <div className={s.menuStatic}>버전 정보<span>{APP_VERSION}</span></div>
             {item('/settings/credits', '3D 모델 크레딧')}
+            {CONTACT_EMAIL && <a className={`${s.menuStatic} ${s.menuContact}`} href={`mailto:${CONTACT_EMAIL}`}>문의하기<span>{CONTACT_EMAIL}</span></a>}
           </div>
           <div className={s.menuBottom}>
             <button className={`${s.menuItem} ${s.logout}`} onClick={() => setLogoutOpen(true)}>로그아웃</button>

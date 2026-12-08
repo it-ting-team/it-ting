@@ -144,6 +144,10 @@
 .links button:disabled { opacity: .7; cursor: default; }
 .links .accentLink { color: #a9502f; }
 .links .linkWarm { color: #c8643a; }
+/* 문의 안내 (00 공통 22) */
+.contact { font-size: 12px; color: #8f7765; text-align: center; }
+.contact a, .help a, .dialogHelp a { color: inherit; text-decoration: underline; }
+.dialogHelp { display: block; margin: -10px 0 18px; font-size: 13px; color: var(--ink-500); }
 .linkPair { display: inline-flex; gap: 6px; }
 
 .terms { display: flex; flex-direction: column; gap: 10px; }

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CONTACT_EMAIL, ContactLink } from './Contact'
 import Modal from './Modal'
 
 const DOCS = {
@@ -13,7 +14,7 @@ const DOCS = {
 } as const
 
 /**
- * 00 공통 3 푸터: 서비스 정보, 이용약관 · 개인정보처리방침 링크.
+ * 00 공통 3 푸터: 서비스 정보, 이용약관 · 개인정보처리방침 링크, 문의 메일 주소(00 공통 22, 주소가 없으면 숨김).
  * 모임 · 커뮤니티 · 알림처럼 스크롤하는 화면 맨 아래에 둔다
  */
 export default function Footer() {
@@ -24,6 +25,7 @@ export default function Footer() {
       <span>관심사로 이웃을 만나는 땅굴 커뮤니티 · 버전 1.0.0</span>
       <button type="button" onClick={() => setDoc('terms')}>이용약관</button>
       <button type="button" onClick={() => setDoc('privacy')}><b>개인정보처리방침</b></button>
+      {CONTACT_EMAIL && <span className="footer-contact">문의 <ContactLink /></span>}
       <Modal open={!!doc} onClose={() => setDoc(null)} width={440} labelledBy="footer-doc-title">
         {doc && (
           <div style={{ padding: '26px 26px 24px' }}>

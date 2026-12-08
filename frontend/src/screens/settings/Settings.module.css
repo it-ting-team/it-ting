@@ -20,6 +20,10 @@
 .menuItem:hover { background: #f3e2d1; }
 .menuItemOn { background: #f8dcbb; }
 .menuStatic { cursor: default; }
+/* 문의하기 (00 공통 22): 주소가 길어 이름 아래 줄에 둔다 */
+.menuContact { height: auto; padding-top: 9px; padding-bottom: 9px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; cursor: pointer; }
+.menuContact span { word-break: break-all; }
+.menuContact:hover span { text-decoration: underline; }
 .menuStatic span { font-family: var(--font-body); font-size: 11px; color: var(--ink-500); }
 .menuBottom { margin-top: auto; padding-top: 14px; border-top: 1px solid #ead8c6; display: flex; flex-direction: column; gap: 4px; }
 .menuBottom .menuItem, .menuBottom .menuItemOn { padding-left: 12px; }
