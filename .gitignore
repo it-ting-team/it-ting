@@ -1,0 +1,25 @@
+# 비밀값
+.env
+.env.*
+!.env.example
+
+# 운영체제
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.idea/
+*.iml
+.vscode/
+!.vscode/extensions.json
+
+# 로그
+*.log
+
+# AI 에이전트
+.playwright-mcp/
+.claude/settings.local.json
+
+# 로컬에서 올린 사진(itting.images.storage-dir)
+.local-images/

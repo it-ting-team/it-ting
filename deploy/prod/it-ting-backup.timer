@@ -1,0 +1,12 @@
+# 운영 DB 백업을 매일 04:00(한국 시간, 19:00 UTC)에 돌린다.
+# 상태 보기: systemctl list-timers it-ting-backup.timer
+[Unit]
+Description=it-ting 운영 DB 백업을 매일 04:00(한국 시간)에 돌린다
+
+[Timer]
+OnCalendar=*-*-* 19:00:00 UTC
+# 그 시각에 서버가 꺼져 있었으면 켜진 뒤에 한 번 돌린다.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

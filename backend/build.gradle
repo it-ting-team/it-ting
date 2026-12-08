@@ -1,0 +1,61 @@
+plugins {
+	id 'java'
+	id 'org.springframework.boot' version '4.2.0'
+	id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'com.itting'
+version = '0.0.1-SNAPSHOT'
+description = 'it-ting backend'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(25)
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'
+	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+	implementation 'org.springframework.boot:spring-boot-starter-flyway'
+	implementation 'org.springframework.boot:spring-boot-starter-security'
+	implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+	implementation 'org.springframework.boot:spring-boot-starter-session-data-redis'
+	implementation 'org.springframework.boot:spring-boot-starter-mail'
+	implementation 'org.flywaydb:flyway-mysql'
+	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1'
+	// 올린 사진을 Cloud Storage 버킷에 둘 때 쓴다(itting.images.gcs-bucket이 있을 때만)
+	implementation 'com.google.cloud:google-cloud-storage:2.69.0'
+	runtimeOnly 'com.mysql:mysql-connector-j'
+	testImplementation 'org.springframework.boot:spring-boot-starter-actuator-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
+	testImplementation 'org.springframework.boot:spring-boot-testcontainers'
+	testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+	testImplementation 'org.testcontainers:testcontainers-mysql'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+	useJUnitPlatform()
+}
+
+// 실행 jar의 이름을 버전과 상관없이 app.jar로 고정한다. Docker 이미지(backend/Dockerfile)가 이 이름으로 가져간다.
+tasks.named('bootJar') {
+	archiveFileName = 'app.jar'
+}
+
+// 브라우저 푸시(VAPID) 키 한 쌍을 만들어 .env에 붙여 넣을 두 줄로 출력한다. 파일은 만들지 않는다.
+// 실행: ./gradlew -q vapidKeys (-q를 붙이면 두 줄만 나온다)
+tasks.register('vapidKeys', JavaExec) {
+	group = 'application'
+	description = '브라우저 푸시(VAPID) 키를 만들어 .env에 붙여 넣을 두 줄로 출력한다. 파일은 만들지 않는다.'
+	classpath = sourceSets.main.output
+	mainClass = 'com.itting.notification.service.VapidKeyGenerator'
+}

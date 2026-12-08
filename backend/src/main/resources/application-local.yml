@@ -1,0 +1,36 @@
+# 내 PC에서 개발할 때
+# DB는 저장소 루트의 compose.yaml로 띄운 MySQL을 쓴다(docker compose up -d).
+# 접속 값은 저장소 루트의 .env에서 읽는다. backend/에서 실행하든 루트에서 실행하든 찾는다.
+
+spring:
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../.env[.properties]
+  datasource:
+    url: jdbc:mysql://localhost:${MYSQL_PORT:3306}/${MYSQL_DATABASE:itting}
+    # 사용자와 비밀번호는 기본값 없이 .env에서만 읽는다.
+    username: ${MYSQL_USER}
+    password: ${MYSQL_PASSWORD}
+  data:
+    redis:
+      port: ${REDIS_PORT:6379}
+  # 메일은 compose의 Mailpit이 받는다. 받은 메일은 http://localhost:8025
+  mail:
+    host: localhost
+    port: ${MAILPIT_SMTP_PORT:1025}
+
+itting:
+  cors:
+    allowed-origins: http://localhost:3000
+  # 올린 사진은 실행한 폴더 아래 .local-images/에 둔다(git에 올리지 않는다).
+  images:
+    storage-dir: ${ITTING_IMAGES_STORAGE_DIR:./.local-images}
+    public-base-url: ${ITTING_IMAGES_PUBLIC_BASE_URL:http://localhost:${server.port:8080}}
+  # 재설정 링크 등이 가리킬 프론트엔드 주소. 끝에 /를 붙이지 않는다.
+  frontend-url: http://localhost:3000
+
+management:
+  endpoint:
+    health:
+      show-details: always
