@@ -8,6 +8,7 @@ import { ChatIcon, ChevronLeft, ChevronRight, EyeIcon, HeartIcon, PenIcon, Searc
 import { CATEGORIES } from '../../data/mock'
 import type { PostCategory } from '../../data/types'
 import { GONE_ID, type Person } from '../../api/common'
+import { affiliationOf } from '../../api/common/mappers'
 import { useMyPostsSummary, usePostHighlights, type MyPostCardVM, type PhotoVM, type PostCardVM } from '../../api/community'
 import { agoBoard, monthDay } from '../../lib/time'
 import s from './Board.module.css'
@@ -68,10 +69,10 @@ export function HeartFill({ on, size = 14 }: { on?: boolean; size?: number }) {
 
 /* ===== 사람 (00 공통 4 · 15) ===== */
 export const isGone = (u: Person) => u.id === GONE_ID
-/** 소속: SSAFY 서울 · 16기 · 2층 (반은 쓰지 않음). 탈퇴한 사용자는 빈 값 */
+/** 소속: SSAFY 16기 · 서울 · 2층 (00 공통 4: 기수 · 캠퍼스 · 층, 반은 쓰지 않음). 탈퇴한 사용자는 빈 값 */
 export function affLine(u: Person) {
   if (isGone(u) || !u.campus) return ''
-  return `SSAFY ${u.campus} · ${u.gen ?? ''}기 · ${u.floor ?? ''}층`
+  return affiliationOf(u.campus, u.gen ?? null, u.floor ?? null)
 }
 
 /** 닉네임 버튼: 누르면 프로필 팝업. 탈퇴한 사용자는 눌리지 않음 */

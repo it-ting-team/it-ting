@@ -274,11 +274,11 @@ export function affOf(u: User): string {
   if (k) return `SSAFY ${k.gen}기 · ${k.campus} · ${k.floor}층`
   return u.affiliation
 }
-/** 단골 목록용 짧은 소속: "서울 · 16기 · 2층" */
+/** 단골 목록용 짧은 소속: "16기 · 서울 · 2층" (00 공통 4: 기수 · 캠퍼스 · 층) */
 export function shortAffOf(u: User): string {
   const f = u as Partial<FieldUser>
   const k = f.campus ? { campus: f.campus, gen: f.gen, floor: f.floor } : KNOWN[u.id]
-  return k ? `${k.campus} · ${k.gen}기 · ${k.floor}층` : u.affiliation
+  return k ? `${k.gen}기 · ${k.campus} · ${k.floor}층` : u.affiliation
 }
 
 /** id 로 사람 찾기 (들판에서 만든 사람 포함). 방문자 뷰가 직접 열렸을 때를 위해 이번 학기 들판을 모두 만들어 봄 */

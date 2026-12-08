@@ -16,6 +16,7 @@ import { NO_SAVED_ROOM, roomLookOf } from '../../data/roomLook'
 import type { Category } from '../../data/types'
 import { errorText, isApiError, toastApiError } from '../../api'
 import { toDtoId } from '../../api/common'
+import { affiliationOf } from '../../api/common/mappers'
 import { useMe } from '../../api/auth'
 import {
   ONBOARDING_ERRORS, interestIdsOf, toMoleDto, useCheckNickname, useCompleteOnboarding, useInterestCatalog, useIntroQuestions, type InterestCatalog,
@@ -511,7 +512,7 @@ function PreviewStep({ name, worn, picks, qna, onRepick, onConfirm, busy }: { na
   const total = interestFurnitureCount(picks)
   // 캠퍼스 · 기수 · 층은 화면에서 고른 값이 아니라 SSAFY 인증 때 저장한 값 → GET /me (명세 03 "화면마다 부르는 API")
   const me = useMe()
-  const aff = me.data ? `SSAFY ${me.data.gen}기 · ${me.data.campus} · ${me.data.floor}층` : ''
+  const aff = me.data ? affiliationOf(me.data.campus, me.data.gen, me.data.floor) : ''
   // "관심사 확정" 전에는 아무것도 저장하지 않음 (명세 03: 도중에 나가면 저장되지 않음. 예전에는 미리보기에서 바로 기록했음)
   return (
     <div className={s.previewStage}>
