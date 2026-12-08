@@ -1,5 +1,7 @@
 package com.itting.auth.service;
 
+import com.itting.activity.domain.ActivityEventName;
+import com.itting.activity.service.ActivityRecorder;
 import java.io.UnsupportedEncodingException;
 import java.time.Duration;
 import java.util.ArrayDeque;
@@ -46,8 +48,11 @@ public class VerificationMailService {
 
 	private final ExternalSendMetrics sendMetrics;
 
+	private final ActivityRecorder activityRecorder;
+
 	public VerificationMailService(JavaMailSender mailSender, MailProperties properties,
-			ExternalSendMetrics sendMetrics) {
+			ExternalSendMetrics sendMetrics, ActivityRecorder activityRecorder) {
+		this.activityRecorder = activityRecorder;
 		this.sendMetrics = sendMetrics;
 		this.mailSender = mailSender;
 		this.properties = properties;
@@ -57,7 +62,7 @@ public class VerificationMailService {
 	 * @throws BusinessException 메일 서버에 보내지 못하면 {@code VERIFICATION_SEND_FAILED}
 	 */
 	public void sendCode(String email, String code, Duration codeTtl) {
-		send(email, "[디굴디굴] 이메일 인증 코드", """
+		send("VERIFICATION", email, "[디굴디굴] 이메일 인증 코드", """
 				디굴디굴 가입 인증 코드는 %s입니다.
 				%d분 안에 입력해 주세요.
 
@@ -71,7 +76,7 @@ public class VerificationMailService {
 	 * @throws BusinessException 메일 서버에 보내지 못하면 {@code VERIFICATION_SEND_FAILED}
 	 */
 	public void sendPasswordReset(String email, String link, Duration linkTtl) {
-		send(email, "[디굴디굴] 비밀번호 재설정", """
+		send("PASSWORD_RESET", email, "[디굴디굴] 비밀번호 재설정", """
 				아래 링크에서 새 비밀번호를 정해 주세요.
 				%s
 
@@ -80,7 +85,10 @@ public class VerificationMailService {
 				""".formatted(link, linkTtl.toMinutes()));
 	}
 
-	private void send(String email, String subject, String text) {
+	/**
+	 * @param kind 메일의 종류. 보낸 수를 종류별로 센다({@code MAIL_SENT}의 target)
+	 */
+	private void send(String kind, String email, String subject, String text) {
 		long start = System.nanoTime();
 		try {
 			MimeMessage message = mailSender.createMimeMessage();
@@ -96,6 +104,7 @@ public class VerificationMailService {
 			helper.setText(text);
 			mailSender.send(message);
 			sendMetrics.record(ExternalSendMetrics.MAIL, true, start);
+			activityRecorder.record(ActivityEventName.MAIL_SENT, kind);
 		}
 		catch (MailException | MessagingException | UnsupportedEncodingException e) {
 			sendMetrics.record(ExternalSendMetrics.MAIL, false, start);
