@@ -122,6 +122,12 @@ SSAFY 인증 코드를 보내는 Mattermost 웹후크와 고를 수 있는 기�
    UPDATE `user` SET role = 'ADMIN' WHERE email = '<그 계정의 이메일>';
    ```
 
+   Google로 가입한 계정은 `email`이 비어 있다. 그때는 `google_email`로 찾는다.
+
+   ```sql
+   UPDATE `user` SET role = 'ADMIN' WHERE google_email = '<그 계정의 Google 이메일>';
+   ```
+
 3. `/admin`의 "SSAFY 인증"에서 기수의 "웹후크 등록"에 그 기수 Mattermost의 Incoming Webhook 주소와 메모(누구 계정인지)를 넣는다. 여러 개를 등록하면 돌아가며 쓰고, 실패하면 다음 것으로 보낸다.
 4. "시험 보내기"를 누르면 그 웹후크로 내 Mattermost에 시험 메시지가 온다. 내가 가입한 기수의 웹후크만 이렇게 확인할 수 있다.
 5. 기수의 스위치를 켠다. 가입 화면의 기수 목록에 그 기수가 나온다. 끄면 목록에서 빠지고, 이미 가입한 사람에게는 영향이 없다.

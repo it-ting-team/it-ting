@@ -174,6 +174,18 @@ export function nextTermOf(t: { year: number; half: 1 | 2 }): TermOpenRequest {
 export function useAdminDashboard() {
   return useQuery({ queryKey: [...adminKeys.all, 'dashboard'] as const, queryFn: ({ signal }) => adminApi.dashboard(signal), staleTime: 0 })
 }
+/** 지표. 열 때마다 새로 읽는다 */
+export function useWeeklyMetrics(weeks: number) {
+  return useQuery({ queryKey: [...adminKeys.all, 'weekly-metrics', weeks] as const, queryFn: ({ signal }) => adminApi.weeklyMetrics(weeks, signal), staleTime: 0 })
+}
+/** 지표를 지금 다시 집계하고, 끝나면 표를 다시 읽는다 */
+export function useRefreshWeeklyMetrics() {
+  const qc = useQueryClient()
+  return useSessionMutation({
+    mutationFn: () => adminApi.refreshWeeklyMetrics(),
+    onSettled: () => qc.invalidateQueries({ queryKey: [...adminKeys.all, 'weekly-metrics'] }),
+  })
+}
 /**
  * 새 학기 열기. 성공하든 409(다른 관리자가 먼저 엶)든 학기가 바뀌었을 수 있어 모든 조회를 다시 읽는다:
  * 학기 목록, 내 다음 단계(GET /me 의 새 학기 고르기), 들판

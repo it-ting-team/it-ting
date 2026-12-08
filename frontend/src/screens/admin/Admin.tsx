@@ -5,6 +5,7 @@ import { setAdmin, useAccount } from '../../data/account'
 import { AUTH_IS_MOCK, useMe } from '../../api/auth'
 import Dashboard from './Dashboard'
 import InterestManage from './InterestManage'
+import Metrics from './Metrics'
 import NoticeManage from './NoticeManage'
 import QuestionManage from './QuestionManage'
 import ReportHandling from './ReportHandling'
@@ -12,7 +13,7 @@ import SsafyVerification from './SsafyVerification'
 import TermManage from './TermManage'
 import s from './Admin.module.css'
 
-type Menu = 'dashboard' | 'reports' | 'notice' | 'interests' | 'questions' | 'term' | 'ssafy'
+type Menu = 'dashboard' | 'metrics' | 'reports' | 'notice' | 'interests' | 'questions' | 'term' | 'ssafy'
 /**
  * 메뉴는 명세 11 기능 목록의 순서다. 들어오면 현황이 먼저 보인다. 모두 실제 서버 API 에 붙어 있다 (명세 11-admin.md).
  * 사용자 조치는 메뉴가 없다: 신고 처리에서 쓴 사람을 눌러 연다 (명세 사용자 조치 1).
@@ -20,6 +21,7 @@ type Menu = 'dashboard' | 'reports' | 'notice' | 'interests' | 'questions' | 'te
  */
 const MENUS: { id: Menu; title: string; sub: string }[] = [
   { id: 'dashboard', title: '현황', sub: '가입자, 방문자, 처리 안 된 신고' },
+  { id: 'metrics', title: '지표', sub: '주간 활성 사용자, 재방문, 가입 단계, 기능별 이용' },
   { id: 'reports', title: '신고 처리', sub: '복구 · 삭제 · 문제없음, 사용자 정지 · 해제' },
   { id: 'notice', title: '공지', sub: '작성 · 수정 · 삭제' },
   { id: 'interests', title: '관심사', sub: '이름 고치기, 새 관심사' },
@@ -73,6 +75,7 @@ export default function Admin() {
           </p>
         )}
         {menu === 'dashboard' && <Dashboard onOpenReports={() => setParams({ m: 'reports' })} />}
+        {menu === 'metrics' && <Metrics />}
         {menu === 'term' && <TermManage />}
         {menu === 'interests' && <InterestManage />}
         {menu === 'questions' && <QuestionManage />}

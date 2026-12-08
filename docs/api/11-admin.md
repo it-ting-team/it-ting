@@ -1,6 +1,6 @@
 # 운영 · 관리자 API
 
-관리자가 기수와 SSAFY 인증 웹후크를 관리하고, 신고를 처리하고, 사용자를 정지하고, 공지를 올리고, 관심사와 자기소개 질문을 관리하고, 새 학기를 열고, 현황을 본다.
+관리자가 기수와 SSAFY 인증 웹후크를 관리하고, 신고를 처리하고, 사용자를 정지하고, 공지를 올리고, 관심사와 자기소개 질문을 관리하고, 새 학기를 열고, 현황과 지표를 본다.
 
 - 명세: [11 운영 · 관리자](../spec/11-admin.md)
 - DB 설계: [계정 · 프로필 · 관심사 · 질문](../db/account.md)의 `generation`, `mattermost_webhook`, [커뮤니티 · 신고](../db/community.md)의 `report`, `report_action`, [계정 · 프로필 · 관심사 · 질문](../db/account.md)의 `interest`, `intro_question`, `user_visit`, [땅굴 · 방명록 · 단골 · 추천](../db/burrow.md)의 `term`
@@ -31,6 +31,8 @@
 | `PUT` | `/api/v1/admin/intro-questions/{introQuestionId}` | 자기소개 질문을 고친다 | 관리자 | 관리자 – 기능 목록 4 |
 | `POST` | `/api/v1/admin/terms` | 다음 학기를 연다 | 관리자 | 관리자 – 새 학기 2 |
 | `GET` | `/api/v1/admin/dashboard` | 현황 숫자를 준다 | 관리자 | 관리자 – 현황 1 ~ 4 |
+| `GET` | `/api/v1/admin/weekly-metrics` | 집계해 둔 주간 지표를 준다 | 관리자 | 관리자 – 지표 1 ~ 4 |
+| `POST` | `/api/v1/admin/weekly-metrics/refresh` | 주간 지표를 지금 다시 집계한다 | 관리자 | 관리자 – 지표 5 |
 
 ## 영역 규칙
 
@@ -133,6 +135,14 @@
 - 접속 기록은 KAN-100을 배포한 날부터 쌓인다. 그 전의 날은 0이다.
 - **처리 안 된 신고 대상 수**는 [`GET /api/v1/admin/report-targets?status=OPEN`](#get-apiv1adminreport-targets)의 `totalItems`와 같다.
 - **캠퍼스 · 기수별**은 가입자를 프로필의 캠퍼스 · 기수로 묶은 것이다. 사람이 없는 캠퍼스 · 기수도 0으로 준다.
+
+### 지표
+
+- 한 주는 한국 시간 월요일 0시부터 다음 월요일 0시 전까지다. 주는 그 주의 월요일 날짜(`weekStart`)로 가리킨다.
+- 숫자는 미리 세어 [`weekly_metric`](../db/metrics.md)에 둔 것을 준다. 조회할 때 세지 않는다. 서버가 매일 05:10(한국 시간)에 이번 주를 포함한 최근 6주를 다시 세어 그 주의 줄을 통째로 바꾼다. 그보다 오래된 주는 건드리지 않으므로 원본(행동 기록 1년, 알림 30일)이 지워져도 숫자가 남는다.
+- 지표의 이름(`metric`)과 세는 법은 [주간 지표 DB](../db/metrics.md#지표)에 있다. 어떤 줄을 어떤 말로 보일지는 화면이 정한다.
+- `complete`가 `false`면 관찰 기간이 끝나지 않아 다음 집계에서 바뀔 수 있는 숫자다. 이번 주의 숫자, 7일 안의 재방문(그 주가 끝나고 7일 뒤), 대화 요청 수락(5일 뒤), 가입 뒤 4주차 잔존(4주 뒤) 같은 것이다.
+- 계정으로 세는 지표에서 관리자 계정은 뺀다. 방문 흐름으로 세는 지표(로그인 · 가입 단계, 버튼)는 누구인지 몰라 빼지 못한다.
 
 ## GET /api/v1/admin/generations
 
@@ -1196,6 +1206,82 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
 ### 에러
 
 공통 에러(`401`, `403`)만 있다.
+
+## GET /api/v1/admin/weekly-metrics
+
+집계해 둔 주간 지표를 준다. 세는 법은 [지표](#지표)에 있다.
+
+- 로그인: 관리자
+- 명세: 관리자 – 지표 1 ~ 4
+
+### 요청
+
+| 위치 | 이름 | 타입 | 필수 | 설명 |
+|---|---|---|---|---|
+| 쿼리 | `weeks` | 정수 | | 이번 주부터 거슬러 몇 주를 볼지. 1 ~ 26, 기본 8 |
+
+```text
+GET /api/v1/admin/weekly-metrics?weeks=8
+```
+
+### 응답 `data`
+
+| 이름 | 타입 | 설명 |
+|---|---|---|
+| `weeks` | 날짜 배열 | 보여 줄 주의 월요일. 이번 주부터 지난 주 순서로 `weeks`개 |
+| `computedAt` | 시각 \| null | 이 응답의 줄 가운데 가장 늦게 집계한 시각. 줄이 없으면 `null` |
+| `items` | 배열 | 지표. 최근 주부터, 한 주 안에서는 `metric` · `dimension` 순서. 집계한 적 없는 주의 줄은 없다 |
+| `items[].weekStart` | 날짜 | 그 주의 월요일 |
+| `items[].metric` | 문자열 | 지표의 이름. 예: `active_users` |
+| `items[].dimension` | 문자열 | 같은 지표를 나누는 값. `button`은 버튼 · 카드의 이름이다. 없으면 빈 글 |
+| `items[].numerator` | 정수 \| null | 수, 또는 비율의 분자 |
+| `items[].denominator` | 정수 \| null | 비율의 분모. 비율이 아니면 `null` |
+| `items[].value` | 소수 \| null | 평균 · 중앙값 · 횟수처럼 곁들이는 숫자. 소수 둘째 자리까지 |
+| `items[].complete` | 불리언 | 관찰 기간이 끝났으면 `true` |
+
+### 응답 예시
+
+```json
+{
+  "success": true,
+  "data": {
+    "weeks": ["2026-12-07", "2026-11-30"],
+    "computedAt": "2026-12-08T20:10:03.120Z",
+    "items": [
+      { "weekStart": "2026-12-07", "metric": "active_users", "dimension": "", "numerator": 41, "denominator": null, "value": null, "complete": false },
+      { "weekStart": "2026-12-07", "metric": "button", "dimension": "landing.signup", "numerator": 9, "denominator": 52, "value": 11.00, "complete": false },
+      { "weekStart": "2026-11-30", "metric": "revisit_d1", "dimension": "", "numerator": 7, "denominator": 16, "value": null, "complete": false }
+    ]
+  },
+  "error": null
+}
+```
+
+### 에러
+
+| 상태 | `code` | 언제 |
+|---|---|---|
+| `400` | `INVALID_INPUT` | `weeks`가 1 ~ 26이 아니다 |
+
+## POST /api/v1/admin/weekly-metrics/refresh
+
+주간 지표를 지금 다시 집계한다. 매일 05:10에 도는 일을 바로 하는 것이다. 이번 주를 포함한 최근 6주의 줄을 통째로 바꾼다.
+
+- 로그인: 관리자
+- 명세: 관리자 – 지표 5
+
+### 요청
+
+없음.
+
+### 응답 `data`
+
+없다(`null`).
+
+### 에러
+
+공통 에러(`401`, `403`)만 있다.
+
 ## 명세에 없어 이 문서에서 정한 것
 
 - **관리자가 아닌 계정**(KAN-95): 명세는 관리자 화면이 "역할이 없는 계정에는 없는 주소처럼 보인다"고 했다. API는 공통 규칙대로 `403`과 `FORBIDDEN`으로 답하고, 없는 주소처럼 보이게 하는 것은 프론트엔드가 `GET /api/v1/me`의 `role`로 한다.
