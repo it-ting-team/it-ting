@@ -156,7 +156,7 @@ SSAFY 인증이 완료되면 기수와 캠퍼스·층을 저장한다. `profile_
 | --- | --- | --- | --- | --- |
 | `id` | `BIGINT` | PK | `NOT NULL`, PK로 유일 | 자동 증가. 정지 기록 ID |
 | `user_id` | `BIGINT` | FK → `user.id` | `NOT NULL`, 개별 UNIQUE 없음 | 정지 대상 계정 |
-| `reason` | `VARCHAR(200)` | — | `NOT NULL`, 개별 UNIQUE 없음 | 정지 사유. 정지된 사용자의 로그인 안내에 표시 |
+| `reason` | `VARCHAR(200)` | — | `NOT NULL`, 개별 UNIQUE 없음 | 정지 사유. 정지된 사용자의 로그인 안내에 표시. 관리자가 고른 사유(`스팸·홍보` 등 여섯 가지) 또는 `고른 사유: 덧붙인 글`(덧붙인 글은 100자까지)을 글로 저장한다([관리자 API](../api/11-admin.md#사용자-조치), KAN-97) |
 | `starts_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 정지 시작 시각 |
 | `ends_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 정지 종료 시각 |
 | `imposed_by` | `BIGINT` | FK → `user.id` | `NOT NULL`, 개별 UNIQUE 없음(신규 기록) | 정지를 등록한 관리자 계정 |
@@ -166,7 +166,7 @@ SSAFY 인증이 완료되면 기수와 캠퍼스·층을 저장한다. `profile_
 | `created_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 정지 조치를 등록한 시각 |
 | `updated_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 행이 마지막으로 바뀐 시각 |
 
-수동 해제 시 `lifted_at`, `lifted_by`, `lift_reason`을 함께 채운다. 기간 만료 여부는 `ends_at`에서 판단한다. 관리자를 알 수 없는 기존 정지 기록을 이관하는 경우의 예외는 [커뮤니티 · 신고](community.md)의 조치 이력 설계를 따른다.
+정지 기간은 늘 7일이다(`ends_at` = `starts_at` + 7일). 수동 해제 시 `lifted_at`, `lifted_by`, `lift_reason`(200자까지)을 함께 채운다. 기간 만료 여부는 `ends_at`에서 판단한다. 관리자를 알 수 없는 기존 정지 기록을 이관하는 경우의 예외는 [커뮤니티 · 신고](community.md)의 조치 이력 설계를 따른다.
 
 ### `interest_category`
 

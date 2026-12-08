@@ -21,4 +21,7 @@ public interface UserSuspensionRepository extends JpaRepository<UserSuspension, 
 			""")
 	List<UserSuspension> findActive(@Param("userId") Long userId, @Param("now") Instant now);
 
+	/** 그 사람의 정지 기록을 최근 것부터. */
+	List<UserSuspension> findByUserIdOrderByIdDesc(Long userId);
+
 }

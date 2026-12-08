@@ -9,6 +9,7 @@ import {
 import { errorText, fieldErrorText } from '../../api/common'
 import type { ReportReason, ReportTargetType } from '../../api/community'
 import { clock, dotDate, parseIso } from '../../lib/time'
+import UserAction from './UserAction'
 import s from './Admin.module.css'
 
 const REASON_MAX = 200
@@ -33,6 +34,7 @@ type Key = { targetType: ReportTargetType; targetId: number }
  * 관리자 – 신고 처리 (명세 11): 신고를 대상별로 묶은 목록, 자세히 보기(고치기 전 버전 · 신고 하나하나 · 처리 기록), 복구 · 삭제 · 문제없음.
  * - 무엇을 할 수 있는지는 서버가 준다(allowedActions): 가려진 대상은 복구 · 삭제, 가려지지 않은 대상은 문제없음 · 삭제, 사용자는 문제없음만
  * - 한 번 처리하면 그 대상의 신고가 모두 닫힌다. 신고한 사람과 계정 정보는 서버가 주지 않는다
+ * - 쓴 사람을 누르면 사용자 조치(이력 · 정지 · 해제)가 열린다. 사용자 조치로 가는 길은 여기뿐이다
  */
 export default function ReportHandling() {
   const [status, setStatus] = useState<ReportTargetStatus>('OPEN')
@@ -45,6 +47,7 @@ export default function ReportHandling() {
   const [detail, setDetail] = useState<Key | null>(null)
   const [acting, setActing] = useState<{ target: AdminReportTargetDto; action: Handling } | null>(null)
   const [toast, setToast] = useState<string | null>(null)
+  const [userId, setUserId] = useState<number | null>(null)
   const tab = (next: ReportTargetStatus) => { setStatus(next); setPage(1) }
 
   return (
@@ -75,7 +78,9 @@ export default function ReportHandling() {
                   <td>{t.reasons.map((r) => REASON_KO[r]).join(', ')}</td>
                   <td>{t.reportCount}</td>
                   <td>
-                    {ownerName(t)}
+                    {t.owner
+                      ? <button className={s.link} title="사용자 조치 열기" onClick={() => setUserId(t.owner!.id)}>{ownerName(t)}</button>
+                      : ownerName(t)}
                     {t.ownerHistory && (t.ownerHistory.actionedCount > 0 || t.ownerHistory.suspensionCount > 0) && (
                       <small className={s.memo}>신고로 삭제 {t.ownerHistory.actionedCount}번 · 정지 {t.ownerHistory.suspensionCount}번</small>
                     )}
@@ -107,6 +112,7 @@ export default function ReportHandling() {
       )}
 
       <DetailModal target={detail} onClose={() => setDetail(null)} />
+      <UserAction userId={userId} onClose={() => setUserId(null)} onDone={setToast} onOpenReport={(target) => { setUserId(null); setDetail(target) }} />
       <ActionModal acting={acting} onClose={() => setActing(null)} onDone={(a) => setToast(DONE_KO[a])} />
       <Toast open={!!toast} title={toast ?? ''} onClose={() => setToast(null)} />
     </>

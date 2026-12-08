@@ -42,10 +42,12 @@ public class ReportAdminController {
 	@GetMapping
 	public ApiResult<AdminReportTargetListResponse> getTargets(
 			@RequestParam(defaultValue = "OPEN") ReportTargetStatus status,
+			@Parameter(description = "이 사람이 쓴 대상과 이 사람을 신고한 것만 준다(사용자 조치 화면)")
+			@RequestParam(required = false) Long ownerId,
 			@RequestParam(defaultValue = "1") @Min(value = 1, message = "1 이상이어야 합니다.") int page,
 			@RequestParam(defaultValue = "20") @Min(value = 1, message = "1 이상이어야 합니다.")
 			@Max(value = 50, message = "50 이하여야 합니다.") int size) {
-		return ApiResult.ok(reportAdminService.getTargets(status, page, size));
+		return ApiResult.ok(reportAdminService.getTargets(status, ownerId, page, size));
 	}
 
 	@Operation(summary = "신고 대상 상세", description = "대상의 고치기 전 버전, 받은 신고 하나하나, 처리 기록을 준다.")

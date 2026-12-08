@@ -25,7 +25,19 @@ public enum UserErrorCode implements ErrorCode {
 	PASSWORD_UNCHANGED(HttpStatus.BAD_REQUEST, "새 비밀번호가 지금 비밀번호와 같습니다."),
 
 	/** 내가 연 예정 모임이 있어 탈퇴할 수 없음. 회원 탈퇴가 쓴다. 어떤 모임인지는 탈퇴 전 확인이 준다. */
-	HOSTING_MEETUP_EXISTS(HttpStatus.CONFLICT, "내가 연 예정 모임이 있어 탈퇴할 수 없습니다.");
+	HOSTING_MEETUP_EXISTS(HttpStatus.CONFLICT, "내가 연 예정 모임이 있어 탈퇴할 수 없습니다."),
+
+	/** 이미 정지 중인 사람. 관리자의 정지가 쓴다. */
+	USER_ALREADY_SUSPENDED(HttpStatus.CONFLICT, "이미 정지 중인 사용자입니다."),
+
+	/** 정지할 수 없는 사람(자기 자신, 다른 관리자). 관리자의 정지가 쓴다. */
+	SUSPENSION_NOT_ALLOWED(HttpStatus.CONFLICT, "정지할 수 없는 사용자입니다."),
+
+	/** 그 사람에게 없는 정지 기록. 관리자의 정지 해제가 쓴다. */
+	SUSPENSION_NOT_FOUND(HttpStatus.NOT_FOUND, "정지 기록을 찾을 수 없습니다."),
+
+	/** 이미 끝났거나 해제한 정지. 관리자의 정지 해제가 쓴다. */
+	SUSPENSION_NOT_ACTIVE(HttpStatus.CONFLICT, "이미 끝났거나 해제한 정지입니다.");
 
 	private final HttpStatus status;
 

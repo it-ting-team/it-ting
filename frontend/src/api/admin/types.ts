@@ -1,40 +1,14 @@
 /**
- * 11 운영 · 관리자 (명세 보류) DTO. 명세: docs/backend/team-spec/api/(없음 — 11 은 명세 보류)
+ * 11 운영 · 관리자 DTO. 명세: docs/backend/team-spec/api/(없음 — 11 은 명세 보류)
  *
  * 아래는 옛 초안(docs/backend/api-draft.md, 2026-11-16)의 모양을 그대로 옮긴 것이다 (공통 계층 작업 때 동작을 바꾸지 않으려고).
  * (보류. 지금은 아무도 고치지 않음) 작업자가 명세 모양(숫자 id = Id, 시각 = UtcInstant, 사람 = UserDisplayDto …)으로 바꾼다. 공통 타입은 '../common'
  */
-import type { Id, MoleDto, UserDisplayDto, UtcInstant } from '../common/types'
+import type { Id, UserDisplayDto, UtcInstant } from '../common/types'
 import type { ReportReason, ReportTargetType } from '../community/types'
 
 /** 초안의 id (문자열). 명세는 숫자 Id (2026-11-22 공통의 옛 초안 타입 common/legacy.ts 를 지우며 관리자 영역으로 옮김) */
 export type LegacyId = string
-/** member.status (초안) */
-export type MemberStatus = 'ACTIVE' | 'SUSPENDED' | 'WITHDRAWN'
-/** 짧게 보여 주는 사람 (초안. 탈퇴하면 nickname null, status WITHDRAWN) */
-export interface MemberSummaryDto {
-  id: LegacyId
-  nickname: string | null
-  status: MemberStatus
-  generation: number | null
-  campus: string | null
-  floor: number | null
-  mole: MoleDto
-}
-
-/** 초안의 시각 (ISO 8601). 명세는 UtcInstant */
-type IsoDateTime = string
-
-/** member.role */
-export type MemberRole = 'USER' | 'ADMIN'
-
-export interface AdminMemberDto extends MemberSummaryDto {
-  email: string | null
-  role: MemberRole
-  createdAt: IsoDateTime
-  suspendedUntil: IsoDateTime | null
-}
-export interface SuspendRequest { reason: string; days: number }
 export interface WithdrawReasonStatDto { reason: string; count: number }
 
 /* ===== 기수 · SSAFY 인증 웹후크 (명세 11-admin.md, KAN-95). 위의 초안과 달리 명세 모양 그대로다 ===== */
@@ -87,3 +61,29 @@ export interface AdminReportTargetDetailDto {
 }
 /** POST …/actions 요청 */
 export interface ReportActionRequest { action: ReportHandling; reason: string }
+
+/* ===== 사용자 조치 (명세 11-admin.md, KAN-97). 명세 모양 그대로다 ===== */
+/** 정지할 때 고르는 사유 */
+export type SuspensionReason = 'SPAM' | 'ABUSE' | 'OBSCENE' | 'SERVICE_ABUSE' | 'PRIVACY_EXPOSURE' | 'ETC'
+/** 정지 기록 하나. reason 은 고른 사유와 덧붙인 글을 합친 글이다 (정지된 사람의 로그인 팝업에 그대로 보인다) */
+export interface AdminSuspensionDto {
+  id: Id
+  reason: string
+  startsAt: UtcInstant
+  endsAt: UtcInstant
+  imposedBy: ReportAdminDto
+  isActive: boolean
+  liftedAt: UtcInstant | null
+  liftedBy: ReportAdminDto | null
+  liftReason: string | null
+}
+/** GET /admin/users/{userId} · 정지 · 해제의 data. 계정 정보(이메일 …)는 없다 */
+export interface AdminUserDto {
+  user: UserDisplayDto
+  isAdmin: boolean
+  currentSuspension: AdminSuspensionDto | null
+  /** 최근 것부터. 지금 정지 중인 것도 들어 있다 */
+  suspensions: AdminSuspensionDto[]
+}
+/** POST /admin/users/{userId}/suspensions 요청. 기간은 늘 7일 */
+export interface SuspensionCreateRequest { reason: SuspensionReason; note: string | null }
