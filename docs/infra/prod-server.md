@@ -99,6 +99,7 @@ DB 마이그레이션은 백엔드가 뜰 때 Flyway가 적용한다. 되돌릴 
 | DB에 들어가기 | `docker compose -f /opt/it-ting/prod/compose.yaml exec mysql sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"'` |
 | 백업 타이머 상태 | `systemctl list-timers it-ting-backup.timer` |
 | 마지막 백업 결과 | `journalctl -u it-ting-backup -n 50 --no-pager` |
+| API별 요청 수 · 실패 · 응답 시간 | `sudo -u deploy bash /opt/it-ting/metrics.sh api` ([지표 보기](#지표-보기)) |
 | 메모리 보기 | `docker stats --no-stream` |
 | 디스크 보기 | `df -h /` , `docker system df` |
 
@@ -106,6 +107,107 @@ DB 마이그레이션은 백엔드가 뜰 때 Flyway가 적용한다. 되돌릴 
 - 백엔드에 새 필수 환경 변수가 생기면(없으면 서버가 뜨지 않는 것) 그 PR에서 `deploy/prod/compose.yaml`의 `backend.environment`에도 더한다. 비밀값이면 `deploy/prod/.env.example`에 이름을 더하고, **병합 전에** 서버의 `.env`에 값을 넣는다. 필요한 이름은 `application-prod.yml` 맨 위에 적혀 있다.
 - 실시간 소식과 Redis에 대한 주의는 테스트 서버와 같다([테스트 서버의 운영](test-server.md#운영-서버에서)).
 - SSAFY 인증 웹후크와 기수는 `.env`가 아니라 관리자 화면에서 등록한다. 첫 배포 뒤 아무도 가입할 수 없는 상태로 시작하므로 [테스트 서버 문서의 순서](test-server.md#관리자-계정과-ssafy-인증-웹후크)대로 첫 관리자와 웹후크를 넣는다. 웹후크 주소는 매일의 DB 백업에도 들어가므로 백업 버킷의 권한을 넓히지 않는다.
+
+### 지표 보기
+
+무엇을 왜 보는지는 [모니터링 지표 문서](monitoring-metrics.md)의 "백엔드 성능 지표"에 있다. 여기는 보는 방법이다.
+
+| 보려는 것 | 어디서 | 명령 · 주소 |
+|---|---|---|
+| API별 요청 수, 결과(2xx · 4xx · 5xx), 응답 시간 p95 | 서버 | `sudo -u deploy bash /opt/it-ting/metrics.sh api` (글자를 더하면 그 글자가 든 주소만. 예: `api meetups`) |
+| DB 연결 대기 · 타임아웃, 메일 · Mattermost 발송 수 · 실패 · 시간, Redis 명령 시간 | 서버 | `sudo -u deploy bash /opt/it-ting/metrics.sh deps` |
+| 프록시가 본 요청: 상태 코드별 건수, p95, `5xx` 목록(백엔드에 닿지 못한 `502` 포함) | 서버 | `sudo -u deploy bash /opt/it-ting/metrics.sh access 1h` (기간은 `15m`, `24h`처럼) |
+| 밖에서 첫 화면과 헬스체크가 열리는지 | GCP 콘솔 | Monitoring → Uptime checks의 `it-ting-prod-home`, `it-ting-prod-health` |
+
+- `api`와 `deps`는 백엔드를 띄운 뒤부터의 합계다. 배포하거나 백엔드를 다시 시작하면 0부터 다시 센다. 특정 시간대를 보려면 `access`를 쓴다.
+- 지표 주소(`/actuator/prometheus`)는 서버 안에서 부른 요청만 받는다. 프록시는 `/actuator/health`만 넘기고, 백엔드도 컨테이너 밖에서 온 요청에는 `404`로 답한다(`global/security/ActuatorAccessFilter`). `metrics.sh`는 백엔드 컨테이너 안에서 부른다.
+- 접근 로그에는 IP 주소, 쿠키를 포함한 헤더, 주소의 `?` 뒤(Google 로그인 코드), 경로에 든 비밀번호 재설정 토큰을 남기지 않는다(`deploy/edge/caddy/Caddyfile.prod`). 로그 파일은 20MB씩 5개까지 남고 오래된 것부터 지워진다.
+- 테스트 서버에서도 같은 명령을 쓴다. 외부 점검과 알림은 운영 서버에만 건다.
+
+#### 외부 점검과 알림
+
+GCP Monitoring이 5분마다 여러 지역에서 `https://<PROD_HOST>/`와 `/actuator/health`를 부른다. 두 지역 이상에서 5분 넘게 실패하면 알림 채널 "디굴디굴 운영 메일"(서비스용 메일 주소)로 메일이 온다. 다시 열리면 닫혔다는 메일이 온다.
+
+| 무엇 | 이름 |
+|---|---|
+| 점검 | `it-ting-prod-home`(`/`), `it-ting-prod-health`(`/actuator/health`) |
+| 알림 정책 | "운영: 첫 화면이 열리지 않음", "운영: 백엔드 헬스체크 실패". 내용은 `deploy/prod/monitoring/uptime-*.json` |
+| 알림 채널 | "디굴디굴 운영 메일" |
+
+점검은 한 달 100만 번까지 무료이고(지금 약 10만 번), 알림 정책은 2027년 9월 전까지 요금이 없다. 그 뒤에도 가동 점검 지표를 쓰는 정책은 요금이 없다.
+
+다시 만들 때(프로젝트를 옮기거나 지웠을 때):
+
+```bash
+# 알림 채널. 끝에 찍히는 이름(projects/…/notificationChannels/…)을 아래에서 쓴다
+gcloud beta monitoring channels create --project=it-ting-server --display-name="디굴디굴 운영 메일" --type=email --channel-labels=email_address=<서비스용 메일 주소>
+# 점검 둘. Git Bash에서는 경로가 바뀌지 않게 앞에 MSYS2_ARG_CONV_EXCL="--path=" 를 붙인다
+gcloud monitoring uptime create it-ting-prod-home --project=it-ting-server --resource-type=uptime-url --resource-labels=host=<도메인>,project_id=it-ting-server --protocol=https --path=/ --period=5 --timeout=10
+gcloud monitoring uptime create it-ting-prod-health --project=it-ting-server --resource-type=uptime-url --resource-labels=host=<도메인>,project_id=it-ting-server --protocol=https --path=/actuator/health --period=5 --timeout=10
+# 알림 정책. JSON의 check_id를 위에서 만든 점검의 id(이름의 마지막 부분)로 바꾼 뒤 만든다
+gcloud alpha monitoring policies create --project=it-ting-server --policy-from-file=deploy/prod/monitoring/uptime-home.json --notification-channels=<알림 채널 이름>
+gcloud alpha monitoring policies create --project=it-ting-server --policy-from-file=deploy/prod/monitoring/uptime-health.json --notification-channels=<알림 채널 이름>
+```
+
+#### 서버 자원과 예약 작업 감시
+
+서버의 스크립트 `prod/monitor.py`가 5분마다(`it-ting-monitor.timer`) 아래 값을 모아 GCP Monitoring의 사용자 지표 `custom.googleapis.com/itting/<이름>`으로 보낸다. 그래프는 GCP 콘솔 → Monitoring → Dashboards의 "디굴디굴 운영 서버"에서 본다. 기준을 넘으면 알림 채널 "디굴디굴 운영 메일"로 메일이 온다.
+
+| 지표 이름 | 무엇 | 알림 기준 |
+|---|---|---|
+| `disk_used_ratio` | VM 디스크(50GB)를 쓴 비율 | 80%를 10분 넘게 넘음 |
+| `redis_memory_ratio` | Redis가 쓴 메모리 ÷ 상한 256MB | 80%를 10분 넘게 넘음 |
+| `container_memory_ratio` | 컨테이너별 메모리 ÷ 상한 | 90%를 15분 넘게 넘음 |
+| `container_restarts` | 컨테이너가 스스로 다시 뜬 횟수(배포하면 0부터) | 3번 이상 |
+| `container_running` | 컨테이너가 떠 있으면 1 | 10분 넘게 0 |
+| `backup_age_seconds` | DB 백업이 마지막으로 성공한 뒤 흐른 시간 | 26시간 넘음 |
+| `job_age_seconds` | 예약 작업이 마지막으로 끝난 뒤 흐른 시간(`job`별) | 1분마다 도는 두 작업이 10분 넘게 끝나지 않음 |
+| `requests_5m`, `errors_5xx_5m`, `response_p95_seconds_5m` | 프록시가 본 최근 5분의 요청 수, `5xx` 수, 응답 시간 p95 | `5xx`가 5분에 10건 넘음 |
+| `sse_connections` | 열려 있는 실시간 소식 연결 수 | 없음(그래프로 본다) |
+| `db_connections_pending`, `db_connection_timeouts` | DB 연결을 기다리는 요청 수, 못 얻고 끝난 횟수 | 없음 |
+| `send_failures`, `push_failures`, `push_expired` | 메일 · Mattermost 발송 실패, 푸시 실패, 만료된 구독(백엔드를 띄운 뒤부터) | 없음 |
+| (값이 오지 않음) | 스크립트나 서버가 멈춤 | 15분 넘게 `disk_used_ratio`가 오지 않음 |
+
+- 지금 값을 서버에서 바로 보기: `sudo -u deploy python3 /opt/it-ting/prod/monitor.py --dry-run` (보내지 않고 찍기만 한다)
+- 마지막으로 보낸 결과: `journalctl -u it-ting-monitor -n 20 --no-pager`, 타이머 상태: `systemctl list-timers it-ting-monitor.timer`
+- 값 하나를 모으지 못해도 나머지는 보낸다. 배포 중에는 백엔드 값이 한두 번 빠질 수 있다.
+- 예약 작업의 시각은 백엔드가 지표로 내보낸다(`itting.job.last.success`). 백엔드를 띄운 뒤 한 번도 끝나지 않은 1분 작업은 띄운 뒤 흐른 시간으로 본다.
+- 백업의 시각은 `backup.sh`가 성공할 때 `prod/.state/backup-last-success`에 적는다. 이 파일이 생기기 전에는 값을 보내지 않는다.
+- 보낼 때는 VM의 서비스 계정 `it-ting-prod-vm`을 쓴다. 이 계정에 프로젝트의 `roles/monitoring.metricWriter`(지표 쓰기만)를 줬다.
+- 요금: 값 하나가 숫자 하나라 한 달 2MB쯤이다(무료 범위 150MiB). 알림 정책은 2027년 9월부터 정책의 지표 하나에 한 달 0.35달러가 붙는다고 예고돼 있다(이 정책 9개면 약 3달러). 그 전에 필요한 것만 남긴다.
+
+다시 만들 때:
+
+```bash
+# VM의 서비스 계정이 지표를 쓸 수 있게 한다
+gcloud projects add-iam-policy-binding it-ting-server --member="serviceAccount:it-ting-prod-vm@it-ting-server.iam.gserviceaccount.com" --role="roles/monitoring.metricWriter" --condition=None
+# 타이머는 setup-server.sh가 설치한다(다시 실행해도 된다)
+gcloud compute ssh it-ting-prod --project=it-ting-server --zone=asia-northeast3-a --command="sudo bash /opt/it-ting/setup-server.sh prod /home/deploy/.ssh/authorized_keys <도메인> <백업 버킷 이름>"
+# 알림 정책과 대시보드. 지표가 한 번은 들어온 뒤에 만든다(없는 지표로는 정책을 만들 수 없다)
+for f in deploy/prod/monitoring/alert-*.json; do gcloud alpha monitoring policies create --project=it-ting-server --policy-from-file="$f" --notification-channels=<알림 채널 이름>; done
+gcloud monitoring dashboards create --project=it-ting-server --config-from-file=deploy/prod/monitoring/dashboard.json
+```
+
+#### 알림이 왔을 때
+
+1. 브라우저로 `https://<PROD_HOST>/`를 열어 본다. 열리면 잠깐의 끊김이다. 배포 시각과 겹치는지 본다(배포 중 프론트엔드가 다시 뜰 때 몇 초 끊긴다).
+2. 열리지 않으면 서버에 들어가 `docker compose -f /opt/it-ting/prod/compose.yaml ps`로 꺼졌거나 `unhealthy`인 컨테이너를 찾는다.
+3. 헬스체크만 실패하면 백엔드 로그를, 첫 화면만 실패하면 프론트엔드와 프록시 로그를 본다. `metrics.sh access 30m`의 `5xx` 목록이 어느 주소에서 났는지 알려 준다.
+4. 서버에 들어가지지 않으면 GCP 콘솔에서 VM `it-ting-prod`의 상태를 본다. 메모리가 가득 차 멈췄으면 다시 시작한다.
+5. 방금 배포한 뒤 깨졌으면 [되돌리기](#되돌리기)를 한다.
+
+서버 자원 알림:
+
+| 알림 | 먼저 볼 것 |
+|---|---|
+| 디스크 80% | `df -h /`, `docker system df`. 안 쓰는 이미지는 `docker image prune -a`로 지운다. 사진을 서버 볼륨에 두고 있으면(`IMAGE_BUCKET`이 빔) 버킷으로 옮기는 것을 본다 |
+| Redis 80% | `docker compose -f /opt/it-ting/prod/compose.yaml exec redis redis-cli info memory`, `dbsize`. 로그인 세션이 대부분이다. 상한(`deploy/prod/compose.yaml`의 `--maxmemory`)을 올릴지 본다 |
+| 컨테이너 메모리 90% · 다시 뜸 | `docker stats --no-stream`, 백엔드 로그의 `OutOfMemoryError`. 반복되면 VM 크기를 올린다([비용](#비용)) |
+| 컨테이너가 꺼져 있음 | `docker compose -f /opt/it-ting/prod/compose.yaml ps`, 그 컨테이너의 로그 |
+| DB 백업 26시간 | `systemctl list-timers it-ting-backup.timer`, `journalctl -u it-ting-backup -n 50 --no-pager`. 손으로 한 번 돌린다: `sudo systemctl start it-ting-backup` |
+| 1분 예약 작업 10분 | 백엔드 로그에서 `MeetupApplicationDeadlineJob`, `MeetupReminderJob`의 오류를 찾는다. DB 잠금으로 오래 걸리는지 본다 |
+| 5xx 10건 | `sudo -u deploy bash /opt/it-ting/metrics.sh access 30m`의 `5xx` 목록, 백엔드 로그 |
+| 서버 상태가 오지 않음 | `journalctl -u it-ting-monitor -n 20 --no-pager`. 서버에 들어가지지 않으면 VM 상태를 본다 |
 
 ### DB 백업과 복구
 
@@ -336,6 +438,7 @@ gcloud compute ssh it-ting-prod --project=it-ting-server --zone=asia-northeast3-
 3. `/opt/it-ting`에 배포 설정을 복사한다.
 4. `/opt/it-ting/prod/.env`를 만든다(없을 때만). 주소와 백업 버킷 이름을 채우고, DB 비밀번호 둘을 서버에서 무작위로 만든다. 만든 값은 화면에 찍지 않는다.
 5. DB 백업 타이머(`it-ting-backup.timer`)를 설치하고 켠다. 첫 배포 전에는 DB가 없어 백업이 "건너뜁니다"로 끝난다.
+6. 서버 상태 감시 타이머(`it-ting-monitor.timer`)를 설치하고 켠다. 5분마다 [서버 상태를 GCP로 보낸다](#서버-자원과-예약-작업-감시).
 
 다시 실행해도 된다. 이미 있는 `.env`는 건드리지 않는다.
 

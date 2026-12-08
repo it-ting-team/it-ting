@@ -1,0 +1,32 @@
+{
+  "displayName": "운영: Redis 메모리 80% 넘음",
+  "documentation": {
+    "content": "Redis가 상한(256MB)의 80%를 넘게 썼습니다. 차면 로그인과 가입이 함께 실패합니다. 대응은 저장소의 docs/infra/prod-server.md \"알림이 왔을 때\"를 봅니다.",
+    "mimeType": "text/markdown"
+  },
+  "combiner": "OR",
+  "conditions": [
+    {
+      "displayName": "운영: Redis 메모리 80% 넘음",
+      "conditionThreshold": {
+        "filter": "metric.type=\"custom.googleapis.com/itting/redis_memory_ratio\" AND resource.type=\"gce_instance\"",
+        "aggregations": [
+          {
+            "alignmentPeriod": "300s",
+            "perSeriesAligner": "ALIGN_MAX"
+          }
+        ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 0.8,
+        "duration": "600s",
+        "trigger": {
+          "count": 1
+        }
+      }
+    }
+  ],
+  "alertStrategy": {
+    "autoClose": "3600s"
+  },
+  "enabled": true
+}

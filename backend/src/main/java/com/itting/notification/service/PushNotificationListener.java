@@ -1,5 +1,6 @@
 package com.itting.notification.service;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.util.List;
@@ -50,7 +51,12 @@ class PushNotificationListener {
 
 	private static final Logger log = LoggerFactory.getLogger(PushNotificationListener.class);
 
+	/** 푸시 발송 결과별 건수. */
+	public static final String SEND_METRIC = "itting.push.send";
+
 	private final WebPushSender sender;
+
+	private volatile MeterRegistry meterRegistry;
 
 	private final PushSubscriptionRepository pushSubscriptionRepository;
 
@@ -143,9 +149,14 @@ class PushNotificationListener {
 			if (status == 404 || status == 410) {
 				pushSubscriptionService.remove(id);
 				log.info("푸시 서비스가 없는 구독이라고 답해 등록을 지웠습니다. pushSubscriptionId={}, status={}", id, status);
+				count("expired");
 			}
 			else if (status < 200 || status >= 300) {
 				log.warn("푸시 서비스가 푸시를 받지 않았습니다. pushSubscriptionId={}, status={}", id, status);
+				count("rejected");
+			}
+			else {
+				count("success");
 			}
 		}
 		catch (InterruptedException e) {
@@ -154,8 +165,26 @@ class PushNotificationListener {
 		}
 		catch (IOException | GeneralSecurityException | RuntimeException e) {
 			log.warn("푸시를 보내지 못했습니다. pushSubscriptionId={}, 원인={}", id, e.getClass().getSimpleName());
+			count("error");
 		}
 		return true;
+	}
+
+	/**
+	 * 푸시 한 건의 결과를 센다({@code itting.push.send}). {@code result}는 success, expired(없는 구독이라 지움),
+	 * rejected(푸시 서비스가 받지 않음), error(보내지 못함)다.
+	 */
+	private void count(String result) {
+		MeterRegistry registry = meterRegistry;
+		if (registry != null) {
+			registry.counter(SEND_METRIC, "result", result).increment();
+		}
+	}
+
+	/** 지표 저장소. 스프링이 넣어 준다. 테스트가 직접 만든 객체에는 없고, 그때는 세지 않는다. */
+	@Autowired(required = false)
+	void setMeterRegistry(MeterRegistry meterRegistry) {
+		this.meterRegistry = meterRegistry;
 	}
 
 	@PreDestroy

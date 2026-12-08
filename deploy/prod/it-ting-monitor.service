@@ -1,0 +1,15 @@
+# 서버 상태(디스크, 메모리, Redis, 예약 작업, 백업, API 요약)를 모아 GCP Monitoring으로 한 번 보낸다.
+# it-ting-monitor.timer가 5분마다 부른다. deploy/setup-server.sh가 운영 서버의 /etc/systemd/system/ 에 복사한다.
+# 손으로 돌리기: sudo systemctl start it-ting-monitor   결과 보기: journalctl -u it-ting-monitor -n 20
+# 보내지 않고 값만 보기: sudo -u deploy python3 /opt/it-ting/prod/monitor.py --dry-run
+[Unit]
+Description=it-ting 운영 서버 상태를 GCP Monitoring으로 보낸다
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+# docker 그룹에 든 배포 사용자로 돌린다.
+User=deploy
+ExecStart=/usr/bin/python3 /opt/it-ting/prod/monitor.py
+TimeoutStartSec=240
