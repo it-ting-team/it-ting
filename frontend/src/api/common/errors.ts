@@ -18,6 +18,7 @@ export const COMMON_ERRORS: ErrorTable = {
   UNSUPPORTED_MEDIA_TYPE: '보낼 수 없는 형식이에요.',
   TOO_MANY_REQUESTS: '요청이 너무 많아요. 잠시 뒤 다시 시도해 주세요.',
   INTERNAL_ERROR: '서버에 문제가 생겼어요. 잠시 뒤 다시 시도해 주세요.',
+  SERVER_BUSY: '요청이 몰려 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
   // 02 인증: 어느 화면에서든 받을 수 있음
   ONBOARDING_INCOMPLETE: '온보딩을 마친 뒤에 이용할 수 있어요.',
   NEW_TERM_INCOMPLETE: '이번 학기의 캠퍼스와 층을 먼저 골라 주세요.',

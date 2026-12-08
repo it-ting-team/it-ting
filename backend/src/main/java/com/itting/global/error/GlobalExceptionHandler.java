@@ -8,6 +8,7 @@ import com.itting.global.response.ApiResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.MethodParameter;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -133,6 +134,16 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(HttpMediaTypeNotSupportedException.class)
 	ResponseEntity<ApiResult<Void>> handleMediaTypeNotSupported(HttpMediaTypeNotSupportedException e) {
 		return respond(CommonErrorCode.UNSUPPORTED_MEDIA_TYPE, null, null);
+	}
+
+	/**
+	 * DB의 잠금을 얻지 못했다(교착, 잠금 대기 시간 초과). 교착은 {@code DeadlockRetryConfig}가 먼저 다시 해 보므로, 여기까지
+	 * 오는 것은 다시 하지 않는 경우다. 서버 고장이 아니라 잠시 뒤 다시 하면 되는 일이라 {@code 503}으로 답한다.
+	 */
+	@ExceptionHandler(PessimisticLockingFailureException.class)
+	ResponseEntity<ApiResult<Void>> handleLockFailure(PessimisticLockingFailureException e) {
+		log.warn("DB 잠금을 얻지 못했습니다: {}", e.getMostSpecificCause().getMessage());
+		return respond(CommonErrorCode.SERVER_BUSY, null, null);
 	}
 
 	/**
