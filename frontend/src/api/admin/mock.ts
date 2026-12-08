@@ -167,6 +167,46 @@ export const mock: AdminApi = {
     }
   }, { signal }),
 
+  weeklyMetrics: (weeks, signal) => mockRead(() => {
+    // 목 데이터에는 접속 기록 · 행동 기록이 없어 숫자는 견본이다. 이번 주는 집계 중, 지난 주부터는 끝난 것으로 보인다
+    const monday = new Date()
+    monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
+    const starts = Array.from({ length: weeks }, (_, i) => {
+      const d = new Date(monday)
+      d.setDate(d.getDate() - 7 * i)
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    })
+    const sample: [string, string, number | null, number | null, number | null][] = [
+      ['active_users', '', 97, null, null], ['dau_avg', '', 287, null, 41], ['mau', '', 132, null, null], ['signups', '', 18, null, null],
+      ['onboarded_7d', '', 15, 18, null], ['usage_days_1', '', 30, null, null], ['usage_days_2_3', '', 41, null, null], ['usage_days_4plus', '', 26, null, null],
+      ['active_new', '', 16, null, null], ['active_returning', '', 68, null, null], ['active_resurrected', '', 13, null, null], ['withdrawals', '', 1, null, null],
+      ['revisit_d1', '', 7, 16, null], ['revisit_d2_3', '', 4, 16, null], ['revisit_d4_7', '', 2, 16, null], ['revisit_none', '', 3, 16, null],
+      ['retention_w2', '', 12, 18, null], ['retention_w3', '', 10, 18, null], ['retention_w4', '', 9, 18, null],
+      ['login_view', '', 120, null, null], ['login_attempt', '', 96, null, null], ['login_success', '', 88, null, null], ['signup_view', '', 34, null, null],
+      ['email_code_sent', '', 27, null, null], ['email_code_verified', '', 24, null, null], ['ssafy_code_sent', '', 23, null, null], ['ssafy_code_verified', '', 19, null, null],
+      ['signup_completed', '', 18, null, null], ['code_resent', '', 6, null, null], ['code_mismatch', '', 9, null, null], ['code_expired', '', 2, null, null],
+      ['mail_sent', '', 39, null, null], ['mail_sent_day_max', '', 14, null, null],
+      ['meetup_viewers', '', 52, null, null], ['meetup_doers', '', 21, null, null], ['community_viewers', '', 64, null, null], ['post_writers', '', 12, null, null],
+      ['comment_writers', '', 25, null, null], ['chat_viewers', '', 70, null, null], ['chat_senders', '', 48, null, null], ['explore_viewers', '', 81, null, null],
+      ['explore_doers', '', 55, null, null], ['burrow_visitors', '', 49, null, 163], ['guestbook_writers', '', 22, null, 37],
+      ['first_chat_rate', '', 14, 19, null], ['chat_request_accept_rate', '', 19, 31, null], ['meetup_success_rate', '', 6, 8, null], ['meetup_decision_hours', '', 17, null, 3.5],
+      ['meetup_cancel_after_confirm', '', 2, 14, null], ['post_reply_rate', '', 9, 13, null], ['post_likes', '', 58, null, null], ['comment_likes', '', 31, null, null],
+      ['regular_adders', '', 11, null, 15], ['guestbook_return_rate', '', 8, 30, null], ['isolated_rate', '', 23, 118, null],
+      ['button', 'landing.signup', 21, 140, 26], ['button', 'landing.look', 48, 140, 55], ['button', 'recommend.card', 33, 61, 72], ['button', 'meetup.apply', 17, 44, 19],
+    ]
+    return {
+      weeks: starts,
+      computedAt: new Date().toISOString(),
+      items: starts.flatMap((weekStart, i) => sample.map(([metric, dimension, numerator, denominator, value]) => ({
+        weekStart, metric, dimension, denominator, value,
+        // 주마다 조금씩 다르게 보이도록 지난 주일수록 줄인다
+        numerator: numerator == null ? null : Math.max(0, Math.round(numerator * (1 - i * 0.06))),
+        complete: i > 0,
+      }))),
+    }
+  }, { signal }),
+  refreshWeeklyMetrics: () => mockWrite(() => undefined),
+
   generations: (signal) => mockRead(() => items([...generationStore.get().list].sort((a, b) => b.generation - a.generation).map(generationDto)), { signal }),
   createGeneration: (generation) => mockWrite(() => {
     if (!Number.isInteger(generation) || generation < 1 || generation > 99) throw invalidInput({ generation: '1 이상 99 이하여야 합니다.' })

@@ -54,3 +54,15 @@ button.stat span { text-decoration: underline; }
 .split { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
 .notice { margin-bottom: 16px; padding: 12px 16px; background: #fff4d6; border: 1px solid #e6c87a; font-size: 13px; color: var(--ink-900); }
 .notice a { text-decoration: underline; margin-left: 6px; }
+
+/* 지표 (명세 11 "지표"): 주마다 한 칸인 넓은 표 */
+.metricTools { display: flex; align-items: center; gap: 10px; }
+.metricTools select { height: 38px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line-strong); background: #fffaf5; font-size: 14px; }
+.metricSection { margin-top: 24px; }
+.metricScroll { overflow-x: auto; }
+.metricScroll .table { min-width: 720px; }
+.metricScroll .table td { white-space: nowrap; }
+.table th.metricName { background: #faf2ea; border-top: 1px solid #ecdccb; font-size: 13px; color: var(--ink-900); min-width: 220px; }
+.metricSub { display: block; margin-top: 2px; font-size: 11px; color: var(--ink-500); white-space: normal; }
+.metricPending { color: var(--ink-500); font-style: italic; }
+.metricSmall { color: var(--ink-500); }

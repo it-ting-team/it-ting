@@ -13,8 +13,9 @@
 | [커뮤니티 · 신고](community.md) | `post`, `post_version`, `post_image`, `uploaded_image`, `post_interest`, `comment`, `comment_version`, `post_like`, `comment_like`, `post_bookmark`, `report`, `report_action` |
 | [알림 · 공지](notification.md) | `notification`, `notification_setting`, `push_subscription`, `notice` |
 | [행동 기록](activity.md) | `activity_event` |
+| [주간 지표](metrics.md) | `weekly_metric` |
 
-테이블은 모두 44개다. 인증 코드와 비밀번호 재설정 링크, 가입 진행 기록, 잠깐 맡아 둔 닉네임은 DB가 아니라 임시 저장소(Redis)에 둔다.
+테이블은 모두 45개다. 인증 코드와 비밀번호 재설정 링크, 가입 진행 기록, 잠깐 맡아 둔 닉네임은 DB가 아니라 임시 저장소(Redis)에 둔다.
 
 ## 설계 원칙: 저장하는 것과 화면에 그리는 것을 나눈다
 
@@ -103,7 +104,7 @@ erDiagram
     user ||--o{ notification : ""
 ```
 
-지표용 기록 `activity_event`와 딸린 작은 테이블 12개(`user_withdrawal`, `user_suspension`, `user_visit`, `daily_recommendation_member`, `chat_message_image`, `post_version`, `comment_version`, `post_image`, `uploaded_image`, `notification_setting`, `push_subscription`, `notice`)는 그림에서 뺐다. 영역별 그림은 각 문서에 있다.
+지표용 기록 `activity_event` · `weekly_metric`과 딸린 작은 테이블 13개(`meetup_application_history` 포함)(`user_withdrawal`, `user_suspension`, `user_visit`, `daily_recommendation_member`, `chat_message_image`, `post_version`, `comment_version`, `post_image`, `uploaded_image`, `notification_setting`, `push_subscription`, `notice`)는 그림에서 뺐다. 영역별 그림은 각 문서에 있다.
 
 ## 설계하며 정한 것
 

@@ -146,7 +146,8 @@ def backend_values(samples, now):
 
 
 MINUTE_JOBS = ('MeetupApplicationDeadlineJob.rejectExpiredApplications', 'MeetupReminderJob.sendDueReminders')
-DAILY_JOBS = ('NotificationCleanupJob.run', 'CommunityCleanupJob.run')
+DAILY_JOBS = ('NotificationCleanupJob.run', 'CommunityCleanupJob.run', 'ActivityEventCleanupJob.run',
+              'WeeklyMetricJob.run')
 
 
 def access_values(log_lines):

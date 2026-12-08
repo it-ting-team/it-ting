@@ -109,3 +109,29 @@ export interface AdminDashboardDto {
   campuses: DashboardCampusDto[]
   generations: DashboardGenerationDto[]
 }
+
+/* ===== 지표 (명세 11-admin.md "지표", KAN-94) ===== */
+/** 한 주의 지표 하나. 무엇을 어떻게 보일지는 screens/admin/metricsCatalog.ts */
+export interface WeeklyMetricItemDto {
+  /** 그 주의 월요일 (한국 날짜, 'YYYY-MM-DD') */
+  weekStart: string
+  metric: string
+  /** 같은 지표를 나누는 값 (버튼의 이름). 없으면 '' */
+  dimension: string
+  /** 수, 또는 비율의 분자 */
+  numerator: number | null
+  /** 비율의 분모. 비율이 아니면 null */
+  denominator: number | null
+  /** 평균 · 중앙값 · 횟수 */
+  value: number | null
+  /** 관찰 기간이 끝났는지. false 면 아직 바뀔 수 있다 (집계 중) */
+  complete: boolean
+}
+/** GET /admin/weekly-metrics */
+export interface WeeklyMetricsDto {
+  /** 이번 주부터 지난 주 순서 */
+  weeks: string[]
+  /** 마지막으로 집계한 시각. 한 번도 안 했으면 null */
+  computedAt: string | null
+  items: WeeklyMetricItemDto[]
+}
