@@ -9,6 +9,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from './memoryRouter'
 import { createElement as h } from 'react'
 import NoticeManage from '../screens/admin/NoticeManage'
+import { Link } from '../lib/nav'
 import { serviceNoticeStore } from '../data/serviceNotices'
 
 beforeAll(() => { sessionStorage.setItem('digul.api.knobs', 'fast') })
@@ -20,7 +21,7 @@ describe('공지', () => {
   it('올리면 목록 맨 위에 보이고, 고치고, 지움', async () => {
     serviceNoticeStore.set({ list: [{ id: 'sn1', cat: '공지', title: '서비스 점검 안내', date: '2026.11.10', body: ['점검합니다.'] }] })
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(h(QueryClientProvider, { client: qc }, h(MemoryRouter, null, h(NoticeManage))))
+    render(h(QueryClientProvider, { client: qc }, h(MemoryRouter, { initialEntries: ['/admin?m=notice'] }, h(Link, { to: '/home' }, '다른 화면'), h(NoticeManage))))
     await waitFor(() => expect(titles()).toEqual(['서비스 점검 안내']))
 
     // 올리기: 제목과 본문이 있어야 올릴 수 있다
@@ -57,6 +58,12 @@ describe('공지', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(within(dialog).getByText('쓰던 내용이 사라져요. 닫을까요?')).toBeTruthy()
     fireEvent.keyDown(document, { key: 'Escape' })
+    expect(within(dialog).queryByText('쓰던 내용이 사라져요. 닫을까요?')).toBeNull()
+    expect((within(dialog).getByLabelText(/^제목/) as HTMLInputElement).value).toBe('모임 캘린더 안내')
+    // 다른 화면으로 가려 해도 (링크 · 브라우저 뒤로 가기) 같은 물음을 띄우고, 계속 쓰면 이동하지 않는다
+    fireEvent.click(screen.getByText('다른 화면'))
+    expect(within(dialog).getByText('쓰던 내용이 사라져요. 닫을까요?')).toBeTruthy()
+    fireEvent.click(within(dialog).getByRole('button', { name: '계속 쓰기' }))
     expect(within(dialog).queryByText('쓰던 내용이 사라져요. 닫을까요?')).toBeNull()
     expect((within(dialog).getByLabelText(/^제목/) as HTMLInputElement).value).toBe('모임 캘린더 안내')
     fireEvent.click(within(dialog).getByRole('button', { name: '저장' }))

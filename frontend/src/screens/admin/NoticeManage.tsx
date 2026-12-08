@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
+import { useBlocker } from '@/lib/nav'
 import Modal from '../../components/Modal'
 import { ErrorState, SkeletonRows } from '../../components/AsyncState'
 import { Toast } from '../../components/Feedback'
@@ -87,13 +88,18 @@ function EditModal({ editing, onClose, onDone }: { editing: Editing | null; onCl
   // 묻는 중의 × · 배경 · ESC 는 내용을 둔 채 물음만 닫는다
   const dirty = useRef(false)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
+  // 바꾼 것이 있는데 다른 화면으로 가면(브라우저 뒤로 가기 등) 같은 물음을 띄운다. 버리기로 하면 그때 이동한다
+  const blocker = useBlocker(() => dirty.current)
+  const leaving = blocker.state === 'blocked'
   const close = () => { dirty.current = false; setConfirmDiscard(false); onClose() }
+  const keepWriting = () => { setConfirmDiscard(false); blocker.reset?.() }
+  const discard = () => { close(); blocker.proceed?.() }
   const requestClose = () => {
-    if (confirmDiscard) setConfirmDiscard(false)
+    if (confirmDiscard || leaving) keepWriting()
     else if (dirty.current) setConfirmDiscard(true)
     else close()
   }
-  const form = { onClose: close, onDone, onRequestClose: requestClose, onDirty: (d: boolean) => { dirty.current = d }, confirmDiscard, onKeepWriting: () => setConfirmDiscard(false) }
+  const form = { onClose: close, onDone, onRequestClose: requestClose, onDirty: (d: boolean) => { dirty.current = d }, confirmDiscard: confirmDiscard || leaving, onKeepWriting: keepWriting, onDiscard: discard }
   return (
     <Modal open={!!editing} onClose={requestClose} width={620} labelledBy="notice-edit-title">
       {editing && (
@@ -112,10 +118,12 @@ function EditModal({ editing, onClose, onDone }: { editing: Editing | null; onCl
 }
 const toDraft = (d: NoticeDetailDto): Draft => ({ category: d.category, title: d.title, content: d.content })
 
-function NoticeForm({ noticeId, initial, onClose, onDone, onRequestClose, onDirty, confirmDiscard, onKeepWriting }: {
+function NoticeForm({ noticeId, initial, onClose, onDone, onRequestClose, onDirty, confirmDiscard, onKeepWriting, onDiscard }: {
   noticeId: number | null; initial: Draft; onClose: () => void; onDone: (message: string) => void
   /** 닫아 달라는 요청. 바꾼 것이 있으면 창이 한 번 더 묻는다 */
   onRequestClose: () => void; onDirty: (dirty: boolean) => void; confirmDiscard: boolean; onKeepWriting: () => void
+  /** 쓰던 내용을 버리고 닫는다. 막아 둔 이동이 있으면 이어서 간다 */
+  onDiscard: () => void
 }) {
   const save = useSaveNotice()
   const [draft, setDraft] = useState(initial)
@@ -157,7 +165,7 @@ function NoticeForm({ noticeId, initial, onClose, onDone, onRequestClose, onDirt
         <div key="discard" className={s.formActions} role="alertdialog" aria-label="쓰던 내용 버리기">
           <span className={s.caption}>쓰던 내용이 사라져요. 닫을까요?</span>
           <button type="button" className={s.ghost} onClick={onKeepWriting}>계속 쓰기</button>
-          <button type="button" className={s.primary} onClick={onClose}>닫기</button>
+          <button type="button" className={s.primary} onClick={onDiscard}>닫기</button>
         </div>
       ) : (
         <div key="actions" className={s.formActions}>
