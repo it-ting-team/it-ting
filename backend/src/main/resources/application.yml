@@ -92,6 +92,8 @@ itting:
     # 로그인에서 틀린 횟수. 성공한 로그인은 세지 않는다.
     login-failure-by-ip: { limit: 50, window: 10m }
     login-failure-by-email: { limit: 10, window: 10m }
+    # 행동 기록 보내기(화면 진입 · 클릭), IP마다. 한 반이 같은 IP로 쓴다. 한 번에 20개까지 묶어 보낸다.
+    activity-events: { limit: 6000, window: 10m }
   mail:
     # 인증 메일의 보내는 사람 주소. 프로필마다 정한다.
     from: no-reply@itting.local

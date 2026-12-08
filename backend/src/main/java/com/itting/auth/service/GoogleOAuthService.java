@@ -1,5 +1,7 @@
 package com.itting.auth.service;
 
+import com.itting.activity.domain.ActivityEventName;
+import com.itting.activity.service.ActivityRecorder;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -84,12 +86,15 @@ public class GoogleOAuthService {
 
 	private final SecureRandom random = new SecureRandom();
 
+	private final ActivityRecorder activityRecorder;
+
 	public GoogleOAuthService(GoogleProperties properties, GoogleClient googleClient,
 			GoogleOAuthStateRepository stateRepository, GoogleOAuthCookieService cookieService,
 			GoogleVerificationService verificationService, GoogleRedirectUrls redirects,
 			SignupRepository signupRepository, SignupCookieService signupCookieService,
 			VerificationProperties verificationProperties, SessionService sessionService, LoginService loginService,
-			UserRepository userRepository, Clock clock) {
+			UserRepository userRepository, Clock clock, ActivityRecorder activityRecorder) {
+		this.activityRecorder = activityRecorder;
 		this.properties = properties;
 		this.googleClient = googleClient;
 		this.stateRepository = stateRepository;
@@ -218,6 +223,7 @@ public class GoogleOAuthService {
 				return redirects.suspended(suspension.get().reason(), suspension.get().endsAt());
 			}
 			sessionService.start(request, response, user.getId(), user.getRole());
+			activityRecorder.record(ActivityEventName.LOGIN_SUCCESS, user.getId(), "GOOGLE");
 			return redirects.loggedIn();
 		}
 		// 처음 쓰는 Google 계정. 계정은 회원가입 3을 마칠 때 만든다. 이 브라우저의 이전 가입 진행 기록은 덮어쓴다.
