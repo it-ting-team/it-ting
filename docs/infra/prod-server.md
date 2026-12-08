@@ -99,6 +99,7 @@ DB 마이그레이션은 백엔드가 뜰 때 Flyway가 적용한다. 되돌릴 
 | DB에 들어가기 | `docker compose -f /opt/it-ting/prod/compose.yaml exec mysql sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"'` |
 | 백업 타이머 상태 | `systemctl list-timers it-ting-backup.timer` |
 | 마지막 백업 결과 | `journalctl -u it-ting-backup -n 50 --no-pager` |
+| API별 요청 수 · 실패 · 응답 시간 | `sudo -u deploy bash /opt/it-ting/metrics.sh api` ([지표 보기](#지표-보기)) |
 | 메모리 보기 | `docker stats --no-stream` |
 | 디스크 보기 | `df -h /` , `docker system df` |
 
@@ -106,6 +107,55 @@ DB 마이그레이션은 백엔드가 뜰 때 Flyway가 적용한다. 되돌릴 
 - 백엔드에 새 필수 환경 변수가 생기면(없으면 서버가 뜨지 않는 것) 그 PR에서 `deploy/prod/compose.yaml`의 `backend.environment`에도 더한다. 비밀값이면 `deploy/prod/.env.example`에 이름을 더하고, **병합 전에** 서버의 `.env`에 값을 넣는다. 필요한 이름은 `application-prod.yml` 맨 위에 적혀 있다.
 - 실시간 소식과 Redis에 대한 주의는 테스트 서버와 같다([테스트 서버의 운영](test-server.md#운영-서버에서)).
 - SSAFY 인증 웹후크와 기수는 `.env`가 아니라 관리자 화면에서 등록한다. 첫 배포 뒤 아무도 가입할 수 없는 상태로 시작하므로 [테스트 서버 문서의 순서](test-server.md#관리자-계정과-ssafy-인증-웹후크)대로 첫 관리자와 웹후크를 넣는다. 웹후크 주소는 매일의 DB 백업에도 들어가므로 백업 버킷의 권한을 넓히지 않는다.
+
+### 지표 보기
+
+무엇을 왜 보는지는 [모니터링 지표 문서](monitoring-metrics.md)의 "백엔드 성능 지표"에 있다. 여기는 보는 방법이다.
+
+| 보려는 것 | 어디서 | 명령 · 주소 |
+|---|---|---|
+| API별 요청 수, 결과(2xx · 4xx · 5xx), 응답 시간 p95 | 서버 | `sudo -u deploy bash /opt/it-ting/metrics.sh api` (글자를 더하면 그 글자가 든 주소만. 예: `api meetups`) |
+| DB 연결 대기 · 타임아웃, 메일 · Mattermost 발송 수 · 실패 · 시간, Redis 명령 시간 | 서버 | `sudo -u deploy bash /opt/it-ting/metrics.sh deps` |
+| 프록시가 본 요청: 상태 코드별 건수, p95, `5xx` 목록(백엔드에 닿지 못한 `502` 포함) | 서버 | `sudo -u deploy bash /opt/it-ting/metrics.sh access 1h` (기간은 `15m`, `24h`처럼) |
+| 밖에서 첫 화면과 헬스체크가 열리는지 | GCP 콘솔 | Monitoring → Uptime checks의 `it-ting-prod-home`, `it-ting-prod-health` |
+
+- `api`와 `deps`는 백엔드를 띄운 뒤부터의 합계다. 배포하거나 백엔드를 다시 시작하면 0부터 다시 센다. 특정 시간대를 보려면 `access`를 쓴다.
+- 지표 주소(`/actuator/prometheus`)는 서버 안에서 부른 요청만 받는다. 프록시는 `/actuator/health`만 넘기고, 백엔드도 컨테이너 밖에서 온 요청에는 `404`로 답한다(`global/security/ActuatorAccessFilter`). `metrics.sh`는 백엔드 컨테이너 안에서 부른다.
+- 접근 로그에는 IP 주소, 쿠키를 포함한 헤더, 주소의 `?` 뒤(비밀번호 재설정 토큰, Google 로그인 코드)를 남기지 않는다(`deploy/edge/caddy/Caddyfile.prod`). 로그 파일은 20MB씩 5개까지 남고 오래된 것부터 지워진다.
+- 테스트 서버에서도 같은 명령을 쓴다. 외부 점검과 알림은 운영 서버에만 건다.
+
+#### 외부 점검과 알림
+
+GCP Monitoring이 5분마다 여러 지역에서 `https://<PROD_HOST>/`와 `/actuator/health`를 부른다. 두 지역 이상에서 5분 넘게 실패하면 알림 채널 "디굴디굴 운영 메일"(서비스용 메일 주소)로 메일이 온다. 다시 열리면 닫혔다는 메일이 온다.
+
+| 무엇 | 이름 |
+|---|---|
+| 점검 | `it-ting-prod-home`(`/`), `it-ting-prod-health`(`/actuator/health`) |
+| 알림 정책 | "운영: 첫 화면이 열리지 않음", "운영: 백엔드 헬스체크 실패". 내용은 `deploy/prod/monitoring/uptime-*.json` |
+| 알림 채널 | "디굴디굴 운영 메일" |
+
+점검은 한 달 100만 번까지 무료이고(지금 약 10만 번), 알림 정책은 2027년 9월 전까지 요금이 없다. 그 뒤에도 가동 점검 지표를 쓰는 정책은 요금이 없다.
+
+다시 만들 때(프로젝트를 옮기거나 지웠을 때):
+
+```bash
+# 알림 채널. 끝에 찍히는 이름(projects/…/notificationChannels/…)을 아래에서 쓴다
+gcloud beta monitoring channels create --project=it-ting-server --display-name="디굴디굴 운영 메일" --type=email --channel-labels=email_address=<서비스용 메일 주소>
+# 점검 둘. Git Bash에서는 경로가 바뀌지 않게 앞에 MSYS2_ARG_CONV_EXCL="--path=" 를 붙인다
+gcloud monitoring uptime create it-ting-prod-home --project=it-ting-server --resource-type=uptime-url --resource-labels=host=<도메인>,project_id=it-ting-server --protocol=https --path=/ --period=5 --timeout=10
+gcloud monitoring uptime create it-ting-prod-health --project=it-ting-server --resource-type=uptime-url --resource-labels=host=<도메인>,project_id=it-ting-server --protocol=https --path=/actuator/health --period=5 --timeout=10
+# 알림 정책. JSON의 check_id를 위에서 만든 점검의 id(이름의 마지막 부분)로 바꾼 뒤 만든다
+gcloud alpha monitoring policies create --project=it-ting-server --policy-from-file=deploy/prod/monitoring/uptime-home.json --notification-channels=<알림 채널 이름>
+gcloud alpha monitoring policies create --project=it-ting-server --policy-from-file=deploy/prod/monitoring/uptime-health.json --notification-channels=<알림 채널 이름>
+```
+
+#### 알림이 왔을 때
+
+1. 브라우저로 `https://<PROD_HOST>/`를 열어 본다. 열리면 잠깐의 끊김이다. 배포 시각과 겹치는지 본다(배포 중 프론트엔드가 다시 뜰 때 몇 초 끊긴다).
+2. 열리지 않으면 서버에 들어가 `docker compose -f /opt/it-ting/prod/compose.yaml ps`로 꺼졌거나 `unhealthy`인 컨테이너를 찾는다.
+3. 헬스체크만 실패하면 백엔드 로그를, 첫 화면만 실패하면 프론트엔드와 프록시 로그를 본다. `metrics.sh access 30m`의 `5xx` 목록이 어느 주소에서 났는지 알려 준다.
+4. 서버에 들어가지지 않으면 GCP 콘솔에서 VM `it-ting-prod`의 상태를 본다. 메모리가 가득 차 멈췄으면 다시 시작한다.
+5. 방금 배포한 뒤 깨졌으면 [되돌리기](#되돌리기)를 한다.
 
 ### DB 백업과 복구
 

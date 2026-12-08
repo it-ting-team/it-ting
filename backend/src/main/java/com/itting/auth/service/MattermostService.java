@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import com.itting.auth.domain.AuthErrorCode;
 import com.itting.generation.service.GenerationService;
 import com.itting.global.error.BusinessException;
+import com.itting.global.metrics.ExternalSendMetrics;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -44,11 +45,14 @@ public class MattermostService {
 
 	private final RestClient restClient;
 
+	private final ExternalSendMetrics sendMetrics;
+
 	/** 기수별로 다음에 쓸 웹후크의 순번. 서버를 다시 띄우면 처음부터다. */
 	private final Map<Integer, AtomicInteger> turns = new ConcurrentHashMap<>();
 
-	public MattermostService(GenerationService generationService) {
+	public MattermostService(GenerationService generationService, ExternalSendMetrics sendMetrics) {
 		this.generationService = generationService;
+		this.sendMetrics = sendMetrics;
 		HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
 		JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
 		requestFactory.setReadTimeout(Duration.ofSeconds(5));
@@ -116,13 +120,22 @@ public class MattermostService {
 		}
 	}
 
+	/** 웹후크 하나로 보낸다. 걸린 시간과 결과를 지표로 남긴다(실패는 예외가 난 경우). */
 	private void post(String webhookUrl, String mattermostId, String text) {
-		restClient.post()
-				.uri(URI.create(webhookUrl))
-				.contentType(MediaType.APPLICATION_JSON)
-				.body(Map.of("channel", "@" + mattermostId, "text", text))
-				.retrieve()
-				.toBodilessEntity();
+		long start = System.nanoTime();
+		boolean success = false;
+		try {
+			restClient.post()
+					.uri(URI.create(webhookUrl))
+					.contentType(MediaType.APPLICATION_JSON)
+					.body(Map.of("channel", "@" + mattermostId, "text", text))
+					.retrieve()
+					.toBodilessEntity();
+			success = true;
+		}
+		finally {
+			sendMetrics.record(ExternalSendMetrics.MATTERMOST, success, start);
+		}
 	}
 
 }

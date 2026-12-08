@@ -11,6 +11,12 @@ services:
   caddy:
     image: caddy:2.11
     restart: unless-stopped
+    # 접근 로그가 표준 출력으로 나온다(Caddyfile의 log). 20MB씩 5개까지만 남긴다.
+    logging:
+      driver: json-file
+      options:
+        max-size: 20m
+        max-file: "5"
     # 서버 종류에 맞는 설정 파일을 읽는다. Caddyfile은 테스트 서버, Caddyfile.prod는 운영 서버다.
     command: ["caddy", "run", "--config", "/etc/caddy/${EDGE_CADDYFILE:-Caddyfile}", "--adapter", "caddyfile"]
     ports:

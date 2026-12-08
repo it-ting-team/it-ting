@@ -169,6 +169,8 @@ jobs:
           bash -n deploy/set-env.sh
           bash -n deploy/prod/backup.sh
           bash -n deploy/prod/restore.sh
+          bash -n deploy/metrics.sh
+          python3 -m py_compile deploy/metrics_report.py
       - name: 배포 스크립트가 서버를 고르는지
         run: bash scripts/ci/check-deploy-scripts.sh
 
