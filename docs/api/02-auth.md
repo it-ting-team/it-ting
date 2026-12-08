@@ -137,6 +137,25 @@
 - 코드를 다시 보내는 API는 따로 없다. 같은 API를 다시 부르면 새 코드를 보내고 이전 코드는 쓸 수 없게 된다.
 - 재전송 간격 안에 다시 부르면 `429`와 `TOO_MANY_REQUESTS`로 답한다.
 
+### 요청 제한
+
+메일 한도를 다 쓰게 하거나 비밀번호를 계속 넣어 보는 것을 막는다(KAN-102). 넘으면 `429`와 `TOO_MANY_REQUESTS`로 답한다. 공통 규칙은 [API 규칙의 요청 제한](../api-convention.md#요청-제한).
+
+| API | 세는 것 | 기준 |
+|---|---|---|
+| `POST /api/v1/email-verifications` | 한 IP의 요청 | 10분에 30번, 하루 200번 |
+| `POST /api/v1/ssafy-verifications` | 한 IP의 요청 | 10분에 30번, 하루 200번 |
+| `POST /api/v1/password-resets` | 한 IP의 요청 | 10분에 10번, 하루 50번 |
+| `POST /api/v1/sessions` | 한 IP에서 틀린 횟수 | 10분에 50번 |
+| `POST /api/v1/sessions` | 한 이메일로 틀린 횟수 | 10분에 10번 |
+
+- 발송 API는 입력값 검사(`400`)를 지난 요청을 모두 센다. 이미 가입한 이메일이라 `409`로 답한 요청도 센다.
+- 로그인은 `LOGIN_FAILED`만 센다. 성공한 로그인과 `ACCOUNT_SUSPENDED`는 세지 않는다. 기준만큼 틀리면 기간이 지날 때까지 맞는 비밀번호도 `429`다. 로그인에 성공하면 그 이메일의 횟수를 지운다(IP의 횟수는 그대로 둔다).
+- 이메일은 대소문자를 가리지 않고 센다.
+- 캠퍼스에서는 여러 사람이 같은 IP를 쓴다. 한 반이 한꺼번에 가입해도 걸리지 않게 IP 기준을 넉넉히 잡았다.
+- 인증 코드의 재전송 간격(60초), 코드 5번 틀리면 지움, 재설정 메일의 60초 간격은 그대로이고 이 제한과 따로 센다.
+- 코드 확인, 가입, 재설정 링크에는 이 제한을 걸지 않았다. 코드는 5번 틀리면 지워지고, 가입은 인증을 마친 쿠키가 있어야 하고, 재설정 링크는 추측할 수 없는 값이다.
+
 ### 세션 쿠키
 
 로그인시키는 API(`POST /api/v1/users`, `POST /api/v1/sessions`, 이미 가입한 계정의 Google 콜백)는 세션을 Redis에 만들고 응답 헤더로 세션 쿠키를 준다. 응답 본문에는 세션 값을 담지 않는다([API 공통 규칙](../api-convention.md)의 로그인).
@@ -196,6 +215,7 @@ DB에는 아무것도 저장하지 않는다.
 |---|---|---|
 | `409` | `EMAIL_DUPLICATED` | 이미 가입한 이메일 |
 | `503` | `VERIFICATION_SEND_FAILED` | 메일 서버에 보내지 못함. 바로 다시 부를 수 있다 |
+| `429` | `TOO_MANY_REQUESTS` | 한 IP에서 너무 많이 요청함([요청 제한](#요청-제한)) |
 
 ```json
 {
@@ -278,7 +298,7 @@ DB에는 아무것도 저장하지 않는다. 계정은 `POST /api/v1/users`에�
 
 | 위치 | 이름 | 타입 | 필수 | 설명 |
 |---|---|---|---|---|
-| 본문 | `generation` | 숫자 | ✓ | 기수. [`GET /api/v1/generations`](00-common.md#get-apiv1generations)가 준 값 가운데 하나 |
+| 본문 | `generation` | 숫자 | ✓ | 기수. [`GET /api/v1/generations`](00-common.md#get-apiv1generations)가 준 값 가운데 `canVerify`가 참인 것 |
 | 본문 | `mattermostId` | 문자열 | ✓ | SSAFY Mattermost ID. 앞뒤 공백과 앞의 `@`를 떼고 소문자로 바꾼다. 바꾼 값이 영문 소문자 · 숫자 · `.` · `-` · `_` 3 ~ 22자여야 한다(Mattermost 아이디 규칙) |
 
 ```text
@@ -293,7 +313,7 @@ POST /api/v1/ssafy-verifications
 
 1. 입력값의 모양을 본다(`generation`이 있는지, `mattermostId`의 모양). 어긋나면 `400`과 `INVALID_INPUT`.
 2. 가입 쿠키로 [가입 진행 기록](#가입-진행)을 찾는다. 없거나 시간이 지났으면 `409`와 `SIGNUP_EXPIRED`.
-3. `generation`이 기수 목록에 있는지 본다. 없으면 `400`과 `INVALID_INPUT`(`fields`에 `generation`).
+3. `generation`이 SSAFY 인증이 켜진 기수인지 본다. 없는 기수이거나 꺼져 있으면 `400`과 `INVALID_INPUT`(`fields`에 `generation`).
 4. `user.mattermost_id`에 같은 값이 있으면 `409`와 `MATTERMOST_ID_DUPLICATED`.
 5. 재전송 간격이 지나지 않았으면 `429`와 `TOO_MANY_REQUESTS`.
 6. 숫자 6자리 코드를 만들어 가입 진행 기록에 기수, Mattermost ID, 코드, 보낸 시각을 담는다. 이전 코드는 덮어쓴다.
@@ -307,12 +327,12 @@ Mattermost ID가 틀려 메시지가 가지 않아도 같은 응답을 준다. �
 
 #### Mattermost로 보내는 방법
 
-- 기수마다 그 기수 Mattermost 서버의 팀원 계정에서 만든 Incoming Webhook을 여러 개 둔다(서버 설정 `itting.mattermost.webhooks.<기수>`). 웹후크에 `channel: "@<mattermostId>"`를 보내면 그 사람에게 웹후크를 만든 팀원 이름으로 DM이 간다.
+- 기수마다 그 기수 Mattermost 서버의 팀원 계정에서 만든 Incoming Webhook을 여러 개 둔다. 관리자가 화면에서 등록하고 DB(`mattermost_webhook`)에 둔다([운영 · 관리자 API](11-admin.md)). 등록 · 삭제는 다음 요청부터 반영된다. 웹후크에 `channel: "@<mattermostId>"`를 보내면 그 사람에게 웹후크를 만든 팀원 이름으로 DM이 간다.
 - 메시지는 "[디굴디굴] SSAFY 인증 코드는 123456입니다. 5분 안에 입력해 주세요."다.
-- 한 계정에 메시지가 몰리지 않게 웹후크를 돌아가며 쓴다.
+- 한 계정에 메시지가 몰리지 않게 웹후크를 등록한 순서로 돌아가며 쓴다.
 - 한 웹후크가 실패하면 같은 기수의 다음 웹후크로 다시 보낸다.
 - 없는 아이디와 지워진 웹후크는 Mattermost가 같은 `400`으로 답해 구별할 수 없다. 모든 웹후크가 `400`이면 아이디가 틀린 것으로 보고 성공으로 답한다. 연결 오류나 `5xx`가 섞여 모두 실패하면 `503`과 `VERIFICATION_SEND_FAILED`다.
-- 그 기수에 웹후크가 하나도 없으면 `503`과 `VERIFICATION_SEND_FAILED`다.
+- 그 기수에 웹후크가 하나도 없으면 `503`과 `VERIFICATION_SEND_FAILED`다. 관리자 API는 켜진 기수의 마지막 웹후크를 지우지 못하게 막으므로, DB를 직접 고친 경우에만 생긴다.
 
 ### 응답 `data`
 
@@ -339,6 +359,7 @@ Mattermost ID가 틀려 메시지가 가지 않아도 같은 응답을 준다. �
 | `409` | `SIGNUP_EXPIRED` | 가입 진행 기록이 없거나 시간이 지남 |
 | `409` | `MATTERMOST_ID_DUPLICATED` | 다른 계정이 가입에 쓴 Mattermost ID |
 | `503` | `VERIFICATION_SEND_FAILED` | Mattermost에 보내지 못함. 바로 다시 부를 수 있다 |
+| `429` | `TOO_MANY_REQUESTS` | 한 IP에서 너무 많이 요청함([요청 제한](#요청-제한)) |
 
 ## POST /api/v1/users
 
@@ -510,6 +531,7 @@ POST /api/v1/sessions
 |---|---|---|
 | `401` | `LOGIN_FAILED` | 이메일이나 비밀번호가 맞지 않음. 어느 쪽이 틀렸는지는 알리지 않는다 |
 | `403` | `ACCOUNT_SUSPENDED` | 정지된 계정. `error.detail`에 사유와 끝나는 시각을 담는다 |
+| `429` | `TOO_MANY_REQUESTS` | 같은 이메일이나 같은 IP에서 너무 많이 틀림([요청 제한](#요청-제한)). 맞는 비밀번호도 이 응답이다 |
 
 `ACCOUNT_SUSPENDED`의 `detail`:
 
@@ -589,6 +611,7 @@ GET /api/v1/me
 | 이름 | 타입 | 설명 | 값이 오는 곳 |
 |---|---|---|---|
 | `userId` | 숫자 | 로그인한 계정의 id | `user.id`. 세션에 든 계정 |
+| `role` | enum | `USER`, `ADMIN` 가운데 하나. 프론트엔드가 관리자 화면을 보여 줄지 정하는 데 쓴다 | `user.role` |
 | `nextStep` | enum | `ONBOARDING`, `NEW_TERM`, `HOME` 가운데 하나 | 계산: [다음에 갈 화면](#다음에-갈-화면) |
 | `campusName` | 문자열 | 캠퍼스 이름 | `campus.name`. `user_profile.campus_floor_id`가 가리키는 층의 캠퍼스 |
 | `generation` | 숫자 | 기수 | `user_profile.generation` |
@@ -611,6 +634,7 @@ GET /api/v1/me
   "success": true,
   "data": {
     "userId": 31,
+    "role": "USER",
     "nextStep": "HOME",
     "campusName": "서울",
     "generation": 14,
@@ -628,6 +652,7 @@ GET /api/v1/me
   "success": true,
   "data": {
     "userId": 31,
+    "role": "USER",
     "nextStep": "ONBOARDING",
     "campusName": "서울",
     "generation": 14,
@@ -645,6 +670,7 @@ GET /api/v1/me
   "success": true,
   "data": {
     "userId": 31,
+    "role": "USER",
     "nextStep": "NEW_TERM",
     "campusName": "서울",
     "generation": 14,
@@ -793,7 +819,7 @@ DB에는 아무것도 저장하지 않는다.
 
 ### 에러
 
-공통 에러 코드만 쓴다.
+공통 에러 코드만 쓴다. 한 IP에서 너무 많이 요청하면 `429`와 `TOO_MANY_REQUESTS`다([요청 제한](#요청-제한)). 이메일과는 상관없이 세므로 가입 여부가 드러나지 않는다.
 
 ## GET /api/v1/password-resets/{token}
 
@@ -902,6 +928,7 @@ POST /api/v1/password-resets/3fa9c1d27b4e4f0a9c51/complete
 ## 구현하며 정한 것
 
 - **세션 쿠키**(KAN-38): 이름은 `ITTING_SESSION`이다. 마지막으로 쓴 뒤 14일 동안 유지하고, 세션이 살아 있는 요청마다 다시 14일로 늘린다([API 공통 규칙](../api-convention.md#로그인)).
+- **요청 제한**(KAN-102): 발송 3개는 IP로, 로그인은 틀린 횟수를 IP와 이메일로 센다. 기준과 까닭은 [요청 제한](#요청-제한). 여러 IP를 쓰는 공격까지 막는 메일 전체 하루 상한이나 CAPTCHA는 두지 않았다.
 - **로그인한 뒤 세션**(KAN-38): 로그인에 성공하면 세션 id를 새로 만들고, 그 브라우저의 이전 세션은 버린다. 세션에는 계정 id만 둔다.
 - **로그인 실패의 응답 시간**(KAN-38): 없는 이메일이어도 비밀번호 비교를 한 번 해서, 응답 시간으로 가입 여부를 알 수 없게 한다. 72바이트보다 긴 비밀번호는 비교하지 않고 `LOGIN_FAILED`다.
 - **정지 기록이 겹칠 때**(KAN-38): `ACCOUNT_SUSPENDED`의 `detail`은 지금 정지 중인 기록 가운데 가장 늦게 끝나는 것의 사유와 끝 시각이다.
@@ -913,6 +940,7 @@ POST /api/v1/password-resets/3fa9c1d27b4e4f0a9c51/complete
 - **보내기 실패**(KAN-39): 메일 서버나 Mattermost에 보내지 못하면 `503`과 `VERIFICATION_SEND_FAILED`. 바로 다시 부를 수 있다.
 - **가입 진행 기록**(KAN-39): 1시간, 가입 쿠키 `ITTING_SIGNUP`([가입 진행](#가입-진행)).
 - **Mattermost**(KAN-39): 기수마다 웹후크를 여러 개 두고 돌아가며 쓰고, 실패하면 다음 웹후크로 보낸다([Mattermost로 보내는 방법](#mattermost로-보내는-방법)).
+- **내 계정 조회의 역할**(KAN-95): `GET /api/v1/me`가 `role`을 준다. 관리자 API를 부를 수 있는지는 세션에 든 역할로 정하므로([운영 · 관리자 API](11-admin.md#관리자만-부를-수-있다)), DB에서 역할을 바꾼 직후에는 이 값과 다를 수 있다. 다시 로그인하면 같아진다.
 - **비밀번호 길이**(KAN-39): 8자 이상 20자 이하([00 공통](../spec/00-common.md) 9).
 - **재설정 메일 요청 간격**(KAN-41): 같은 이메일로 60초 안에 다시 요청하면 메일만 보내지 않고 같은 `201`으로 답한다.
 - **재설정 메일을 보내는 때**(KAN-41): 응답을 먼저 주고 메일은 따로 보낸다. 응답 시간으로 가입 여부가 드러나지 않게 한다.

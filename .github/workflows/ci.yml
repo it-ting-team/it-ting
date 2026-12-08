@@ -108,7 +108,8 @@ jobs:
             "$DISCORD_WEBHOOK_PR_URL"
 
   docker:
-    # 테스트 서버에 올릴 이미지가 만들어지는지, 배포 설정이 맞는지 본다. 올리지는 않는다(올리는 것은 deploy-test.yml).
+    # 서버에 올릴 이미지가 만들어지는지, 테스트 서버와 운영 서버의 배포 설정이 맞는지 본다.
+    # 올리지는 않는다(올리는 것은 deploy-test.yml, deploy-prod.yml).
     name: Docker 이미지 · 배포 설정
     needs: changes
     if: github.event_name == 'pull_request' && needs.changes.outputs.docker == 'true'
@@ -140,20 +141,36 @@ jobs:
           MYSQL_USER: itting
           MYSQL_PASSWORD: ci
           MAILPIT_UI_AUTH: "ci:ci"
+          PROD_HOST: example.com
+          SPRING_MAIL_HOST: smtp.example.com
+          SPRING_MAIL_USERNAME: ci@example.com
+          SPRING_MAIL_PASSWORD: ci
+          ITTING_MAIL_FROM: ci@example.com
         run: |
           docker compose -f deploy/test/compose.yaml config --quiet
-          docker compose -f deploy/edge/compose.yaml config --quiet
+          docker compose -f deploy/prod/compose.yaml config --quiet
+          EDGE_CADDYFILE=Caddyfile docker compose -f deploy/edge/compose.yaml config --quiet
+          EDGE_CADDYFILE=Caddyfile.prod docker compose -f deploy/edge/compose.yaml config --quiet
       - name: Caddyfile
         run: |
           docker run --rm \
             -e TEST_HOST=test.example.com -e TEST_MAIL_HOST=mail-test.example.com \
             -v "$PWD/deploy/edge/caddy:/etc/caddy:ro" \
-            caddy:2.11 caddy validate --config /etc/caddy/Caddyfile
+            caddy:2.11 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          docker run --rm \
+            -e PROD_HOST=example.com \
+            -v "$PWD/deploy/edge/caddy:/etc/caddy:ro" \
+            caddy:2.11 caddy validate --config /etc/caddy/Caddyfile.prod --adapter caddyfile
       - name: 배포 스크립트 문법
         run: |
           bash -n deploy/deploy.sh
+          bash -n deploy/server-env.sh
           bash -n deploy/setup-server.sh
           bash -n deploy/set-env.sh
+          bash -n deploy/prod/backup.sh
+          bash -n deploy/prod/restore.sh
+      - name: 배포 스크립트가 서버를 고르는지
+        run: bash scripts/ci/check-deploy-scripts.sh
 
   merge-flow:
     name: 병합 흐름

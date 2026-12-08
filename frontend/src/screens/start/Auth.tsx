@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useConsumeArrivalToast, useLocation, useNavigate, useSearchParams } from '@/lib/nav'
 import roomCutout from '../../assets/room-cutout.png'
+import { ContactHint } from '../../components/Contact'
 import Modal from '../../components/Modal'
 import { Toast } from '../../components/Feedback'
 import { ErrorState } from '../../components/AsyncState'
 import { isApiError } from '../../api/client'
-import { errorText, fieldErrorText, toDtoId, useCampuses, useGenerations } from '../../api/common'
+import { errorText, fieldErrorText, toDtoId, useCampuses, useSignupGenerations } from '../../api/common'
 import {
   AUTH_ERRORS, AUTH_FIELD_OF, AUTH_IS_MOCK, authApi, goGoogle, MOCK_GOOGLE, mockGoogleCallback, mockMailbox, pathAfterLogin, secondsLeft,
   suspendedFromQuery, toMe, toSuspension, useCheckEmailCode, useCompletePasswordReset, useLogin, usePasswordResetLink, useRequestPasswordReset,
@@ -140,6 +141,7 @@ function SuspendedDialog({ v, onClose }: { v: SuspensionVM | null; onClose: () =
             <div><dt>정지 사유</dt><dd>{v.reason}</dd></div>
             {v.until && <div><dt>정지 기간</dt><dd>{v.until}까지 ({v.days}일)</dd></div>}
           </dl>
+          <ContactHint className={s.dialogHelp} text="정지에 이의가 있으면 메일로 문의해 주세요." />
           <button className={s.primary} onClick={onClose}>확인</button>
         </div>
       )}
@@ -204,6 +206,7 @@ export function Login() {
       setBusy(null)
       const code = codeOf(err)
       if (code === 'LOGIN_FAILED') setFailed(true)
+      else if (code === 'TOO_MANY_REQUESTS') setFormErr(AUTH_ERRORS.LOGIN_LIMITED)
       else if (code === 'ACCOUNT_SUSPENDED' && isApiError(err)) setSuspended(toSuspension(err.detail as Partial<SuspendedDetail> | null))
       else setFormErr(errorText(err, AUTH_ERRORS))
     }
@@ -246,6 +249,7 @@ export function Login() {
         <Link to="/password-reset" state={{ email: email.value }}>비밀번호 찾기</Link>
         <span className={s.linkPair}>처음이에요 <Link to="/signup" state={{ email: email.value }} className={s.accentLink}>회원가입</Link></span>
       </div>
+      <ContactHint className={s.contact} text="로그인이 안 되면 메일로 문의해 주세요." />
 
       <SuspendedDialog v={suspended} onClose={() => setSuspended(null)} />
       <Toast open={!!toast} onClose={() => setToast(null)} title={toast ?? ''} />
@@ -502,7 +506,7 @@ export function SignupSsafy() {
   const [params] = useSearchParams()
   const resetSession = useSessionReset()
   const viaGoogle = params.get('via') === 'google'
-  const gens = useGenerations()
+  const gens = useSignupGenerations()
   const campuses = useCampuses()
   const [gen, setGen] = useState('')
   const [campusId, setCampusId] = useState('')
@@ -592,7 +596,7 @@ export function SignupSsafy() {
         <form className={s.form} noValidate onSubmit={submit}>
           <div className={s.fields}>
             <Select id="ss-gen" label="기수" value={gen} options={(gens.data ?? []).map((g) => [String(g), `${g}기`])} onChange={(v) => { setGen(v); setMmErr(null) }}
-              placeholder={gens.isPending ? '불러오는 중' : '기수를 골라 주세요'} disabled={gens.isPending} />
+              placeholder={gens.isPending ? '불러오는 중' : gens.data?.length ? '기수를 골라 주세요' : '지금 가입할 수 있는 기수가 없어요'} disabled={gens.isPending || !gens.data?.length} />
             <div className={s.row2}>
               <Select id="ss-campus" label="캠퍼스" value={campusId} options={(campuses.data ?? []).map((c) => [c.id, c.name])}
                 onChange={(v) => { setCampusId(v); setFloorId(''); setFloorErr(null) }} placeholder={campuses.isPending ? '불러오는 중' : '캠퍼스'} disabled={campuses.isPending} />
@@ -619,11 +623,12 @@ export function SignupSsafy() {
               </div>
               {codeErr && <span className={s.err} role="alert">{codeErr}</span>}
               <span className={s.help}>Mattermost 메시지가 오지 않으면 ID를 다시 확인해 주세요.</span>
+              <ContactHint className={s.help} text="그래도 오지 않으면 메일로 문의해 주세요." />
             </div>
           </div>
           <div className={s.terms}>
-            <label><input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} /><span className={s.box} aria-hidden />이용약관 동의 <em>필수</em></label>
-            <label><input type="checkbox" checked={privacy} onChange={(e) => setPrivacy(e.target.checked)} /><span className={s.box} aria-hidden />개인정보 수집·이용 동의 <em>필수</em></label>
+            <label><input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} /><span className={s.box} aria-hidden />이용약관 동의 <em>필수</em><a className={s.termsView} href="/terms" target="_blank" rel="noreferrer">보기</a></label>
+            <label><input type="checkbox" checked={privacy} onChange={(e) => setPrivacy(e.target.checked)} /><span className={s.box} aria-hidden />개인정보 수집·이용 동의 <em>필수</em><a className={s.termsView} href="/privacy" target="_blank" rel="noreferrer">보기</a></label>
           </div>
           {formErr && <p className={s.formErr} role="alert">{formErr}</p>}
           <button className={`${s.primary} ${s.aBtn}`} disabled={!ready || busy === 'submit'} aria-busy={busy === 'submit'}>
@@ -701,7 +706,8 @@ export function PasswordResetSent() {
   const nav = useNavigate()
   const requestReset = useRequestPasswordReset()
   const loc = useLocation() as { state?: { email?: string } }
-  const email = loc.state?.email ?? 'demo@ssafy.com'
+  // 주소로 바로 들어오면 보낸 이메일을 모른다 → 요청 화면으로. 예전에는 예시 주소를 채워 "다시 보내기"가 그 주소로 나갔다 (KAN-64 확인 필요)
+  const email = loc.state?.email ?? ''
   const gap = useCountdown()
   const [toast, setToast] = useState<{ title: string; desc?: string } | null>(null)
   const cooling = (gap.left ?? 0) > 0
@@ -712,6 +718,7 @@ export function PasswordResetSent() {
       setToast({ title: '재설정 메일을 다시 보냈어요', desc: '이전에 보낸 링크는 더 이상 쓸 수 없어요' })
     } catch (e) { setToast({ title: '메일을 보내지 못했어요', desc: errorText(e, AUTH_ERRORS) }) }
   }
+  if (!email) return <Navigate to="/password-reset" replace />
   return (
     <AuthFrame after={AUTH_IS_MOCK
       ? <button className={s.protoLink} onClick={() => nav(mockMailbox.resetLink(email))}>체험용 · 메일 속 링크 열기</button>

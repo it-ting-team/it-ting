@@ -33,7 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * {@code POST /api/v1/email-verifications}와 {@code /check}. 메일은 테스트용 Mailpit이 받는다.
  */
-@SpringBootTest(properties = "itting.generations=15,16,17,18,19,20,21")
+@SpringBootTest
 @AutoConfigureMockMvc
 @Import({ TestcontainersConfiguration.class, MutableClockConfiguration.class })
 @Transactional
@@ -77,6 +77,9 @@ class EmailVerificationApiTests {
 
 		Mailpit.Message mail = mailpit.latestTo(email);
 		assertThat(mail.subject()).isEqualTo("[디굴디굴] 이메일 인증 코드");
+		// 받은 편지함에 "디굴디굴 <주소>"로 보인다.
+		assertThat(mail.fromName()).isEqualTo("디굴디굴");
+		assertThat(mail.fromAddress()).isEqualTo("no-reply@itting.local");
 		assertThat(mail.text()).contains("디굴디굴 가입 인증 코드는 " + mail.code() + "입니다.", "5분 안에 입력해 주세요.");
 	}
 

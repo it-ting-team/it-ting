@@ -38,6 +38,8 @@ export interface SessionDto { userId: Id; nextStep: NextStep }
 /** GET /me — 로그인 상태 · 다음 화면 · 소속. 401 이면 "로그인하지 않음" */
 export interface MeDto {
   userId: Id
+  /** 계정의 역할. ADMIN 이면 관리자 화면(/admin)을 보여 준다 (11 관리자) */
+  role: 'USER' | 'ADMIN'
   nextStep: NextStep
   campusName: string
   generation: number

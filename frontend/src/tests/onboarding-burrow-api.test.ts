@@ -55,20 +55,22 @@ describe('두더지 코드 (명세: 영어 대문자 · 숫자 · 밑줄)', () =
 })
 
 describe('00 목록 · 프로필 (목 서버)', () => {
-  it('GET /interest-categories: 대분류 12 · 세부 90, 숫자 id, userCount', async () => {
+  it('GET /interest-categories: 대분류 12 · 세부 199, 숫자 id, userCount', async () => {
     const d = await onboarding.interestCategories()
     expect(d.items).toHaveLength(12)
-    expect(d.items.flatMap((c) => c.interests)).toHaveLength(90)
+    expect(d.items.flatMap((c) => c.interests)).toHaveLength(199)
     expect(typeof d.items[0].interests[0].id).toBe('number')
     const cat = toInterestCatalog(d)
     expect(cat.unmapped).toEqual([])
-    expect(cat.categories[0].tags[1]).toMatchObject({ id: 'cafe_coffee', name: '카페/커피' })
-    // 백엔드 처음 값과 같은 번호: 대분류 1 ~ 12, 세부 1 ~ 90 이 00 공통 5 표 순서 (명세 dev 9ea6698 api/00 응답 예시)
+    expect(cat.categories[0].tags[1]).toMatchObject({ id: 'cafe_coffee', name: '카페' })
+    // DB 와 같은 번호: 대분류 1 ~ 12 는 00 공통 5 표 순서. 세부는 표 순서(display_order)로 오고, id 는 처음 값 1 ~ 90 + v3.9 새 관심사 91 ~ 200
+    // (숨긴 기타언어 55 는 빠짐. KAN-78 마이그레이션)
     expect(d.items.map((c) => c.id)).toEqual(Array.from({ length: 12 }, (_, i) => i + 1))
-    expect(d.items.flatMap((c) => c.interests.map((i) => i.id))).toEqual(Array.from({ length: 90 }, (_, i) => i + 1))
+    expect(d.items.flatMap((c) => c.interests.map((i) => i.id)).sort((a, b) => Number(a) - Number(b)))
+      .toEqual(Array.from({ length: 200 }, (_, i) => i + 1).filter((i) => i !== 55))
     expect(d.items[0]).toMatchObject({ id: 1, name: '음식·음료' })
-    expect(d.items[0].interests.slice(0, 3).map((i) => [i.id, i.name])).toEqual([[1, '맛집탐방'], [2, '카페/커피'], [3, '주류/와인/위스키']])
-    expect(d.items[1].interests.slice(0, 2).map((i) => [i.id, i.name])).toEqual([[8, '헬스/필라테스/요가'], [9, '러닝/마라톤']])
+    expect(d.items[0].interests.slice(0, 6).map((i) => [i.id, i.name])).toEqual([[1, '맛집탐방'], [2, '카페'], [91, '디저트'], [92, '커피'], [93, '소주'], [3, '맥주']])
+    expect(d.items[1].interests.slice(0, 4).map((i) => [i.id, i.name])).toEqual([[8, '헬스'], [106, '필라테스'], [107, '요가'], [9, '러닝']])
   })
   it('GET /intro-questions: type 거르기, TMI 는 interestCategoryId null, 대분류 코드로 이어짐', async () => {
     const all = await onboarding.introQuestions()
@@ -127,7 +129,7 @@ describe('03 온보딩 (목 서버)', () => {
     expect(r.nextStep).toBe('HOME')
     expect(toAppId(r.userId)).toBe(ME_ID)
     expect(getMyProfile().nickname).toBe('새벽산책')
-    expect(getMyInterests([])).toEqual(['차/다도', 'K-POP', '고양이'])
+    expect(getMyInterests([])).toEqual(['차', 'K-POP', '고양이'])
     expect(getMyWorn()).toEqual(['hat_beret', 'prop_palette'])
   })
 })
@@ -136,7 +138,7 @@ describe('04 내 땅굴 (목 서버)', () => {
   it('GET /me/burrow → 앱 모양 (관심사 순서 · 질문 자리 · 두더지 · 입구)', async () => {
     const b = toMyBurrow(await burrow.myBurrow())
     expect(b.burrowId).toBe(ME_ID)
-    expect(b.interests[0]).toBe('차/다도')
+    expect(b.interests[0]).toBe('차')
     expect(b.answers.map((a) => a.slot)).toEqual([1, 2, 3])
     expect(b.worn).toEqual(['hat_beret', 'prop_palette'])
     expect(b.entrance.campusFloorId).toBe(b.campusFloorId)
@@ -166,10 +168,10 @@ describe('04 내 땅굴 (목 서버)', () => {
     const campuses = [{ id: '대전|1', name: '대전', floors: [{ id: '대전|1', floor: 1 }] }]
     const cf = campusFloorIdOf(campuses, '대전', 1)!
     const next = toMyBurrow(await burrow.updateProfile(toProfileUpdate({
-      nickname: now.nickname, intro: '안녕하세요', campus: '대전', floor: 1, interests: ['고양이', '차/다도', 'K-POP', '영화'],
+      nickname: now.nickname, intro: '안녕하세요', campus: '대전', floor: 1, interests: ['고양이', '차', 'K-POP', '영화'],
       qna: now.answers.map((a) => ({ qid: a.questionId, a: a.answer })),
     }, catalog, cf)))
-    expect(next.interests).toEqual(['고양이', '차/다도', 'K-POP', '영화'])
+    expect(next.interests).toEqual(['고양이', '차', 'K-POP', '영화'])
     expect(next.campus).toBe('대전')
     expect(next.floor).toBe(1)
     expect(next.intro).toBe('안녕하세요')

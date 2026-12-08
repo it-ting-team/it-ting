@@ -12,7 +12,7 @@
 | 메서드 | 주소 | 하는 일 | 로그인 | 명세의 화면 · 항목 |
 |---|---|---|---|---|
 | `GET` | `/api/v1/campuses` | 캠퍼스와 층 목록을 준다 | 불필요 | 00 공통 19 |
-| `GET` | `/api/v1/generations` | 고를 수 있는 기수 목록을 준다 | 불필요 | 02 회원가입 3 · 3, 05 추천 친구 설정 2 |
+| `GET` | `/api/v1/generations` | 기수 목록과 기수마다 지금 가입할 수 있는지를 준다 | 불필요 | 02 회원가입 3 · 3, 05 추천 친구 설정 2 |
 | `GET` | `/api/v1/terms` | 학기 목록을 준다 | 필요(온보딩 중에도 · 새 학기를 고르기 전에도) | 00 공통 19 |
 | `GET` | `/api/v1/interest-categories` | 관심사 대분류와 세부 관심사를 준다 | 필요(온보딩 중에도 · 새 학기를 고르기 전에도) | 00 공통 5, 03 온보딩 2 |
 | `GET` | `/api/v1/intro-questions` | 자기소개 질문 목록을 준다 | 필요(온보딩 중에도 · 새 학기를 고르기 전에도) | 03 온보딩 3 · 2, 04 내 정보 수정 4 |
@@ -91,7 +91,8 @@
 | 이름 | 타입 | 설명 | 값이 오는 곳 |
 |---|---|---|---|
 | `id` | 숫자 | 세부 관심사의 id | `interest.id` |
-| `name` | 문자열 | 세부 관심사 이름 | `interest.name` |
+| `code` | 문자열 | 바뀌지 않는 코드(`running` …). 앱이 이 코드로 가구 · 무드를 고른다 | `interest.code` |
+| `name` | 문자열 | 세부 관심사 이름. 관리자가 고칠 수 있다 | `interest.name` |
 | `interestCategoryId` | 숫자 | 속한 대분류의 id | `interest.interest_category_id` |
 | `isShared` | 참/거짓 | 나와 겹치는 관심사인지. 내 관심사를 볼 때는 `false` | 계산: 요청한 사람의 `user_interest`에 같은 `interest_id`가 있는지 |
 
@@ -103,9 +104,9 @@
 
 ```json
 [
-  { "id": 12, "name": "러닝", "interestCategoryId": 3, "isShared": true },
-  { "id": 47, "name": "인디 음악", "interestCategoryId": 1, "isShared": false },
-  { "id": 5, "name": "보드게임", "interestCategoryId": 4, "isShared": false }
+  { "id": 12, "code": "running", "name": "러닝", "interestCategoryId": 3, "isShared": true },
+  { "id": 47, "code": "indie_music", "name": "인디 음악", "interestCategoryId": 1, "isShared": false },
+  { "id": 5, "code": "board_game", "name": "보드게임", "interestCategoryId": 4, "isShared": false }
 ]
 ```
 
@@ -167,7 +168,7 @@ GET /api/v1/campuses
 
 ## GET /api/v1/generations
 
-SSAFY 인증을 할 수 있는 기수 목록을 준다. 회원가입 3의 기수 고르기와 추천 친구 설정의 기수 고르기가 함께 쓴다.
+기수 목록을 준다. 회원가입 3의 기수 고르기와 추천 친구 설정의 기수 고르기가 함께 쓴다. 회원가입 3은 `canVerify`가 참인 기수만 보여 주고, 추천 친구 설정은 모두 보여 준다.
 
 - 로그인: 불필요
 - 명세: 02 회원가입 3 · 3, 05 추천 친구 설정 2
@@ -185,11 +186,13 @@ GET /api/v1/generations
 | 이름 | 타입 | 설명 | 값이 오는 곳 |
 |---|---|---|---|
 | `items` | 목록 | 기수 목록 | |
-| `items[].generation` | 숫자 | 기수 | 서버 설정 |
+| `items[].generation` | 숫자 | 기수 | `generation.number` |
+| `items[].canVerify` | 참/거짓 | 지금 이 기수로 SSAFY 인증(가입)을 할 수 있는지 | 계산: `generation.verification_enabled_at`에 값이 있으면 참 |
 
 ### 주는 방식
 
-- 기수는 DB에 테이블이 없다. 인증 코드를 보낼 Mattermost가 연결된 기수를 서버 설정(`itting.generations`)에 두고, 그 목록을 준다. 같은 기수가 두 번 적혀 있어도 한 번만 준다.
+- 등록된 기수(`generation`)를 모두 준다. SSAFY 인증이 꺼진 기수도 준다. 그 기수로 이미 가입한 사람이 있어 추천 친구 설정에서는 고를 수 있어야 하기 때문이다.
+- 기수를 더하고 SSAFY 인증을 켜고 끄는 것은 관리자가 한다([운영 · 관리자 API](11-admin.md#기수와-ssafy-인증)). 바꾸면 다음 요청부터 반영된다.
 - 큰 기수부터 준다.
 - 나누지 않고 한 번에 모두 준다.
 
@@ -199,7 +202,11 @@ GET /api/v1/generations
 {
   "success": true,
   "data": {
-    "items": [ { "generation": 15 }, { "generation": 14 }, { "generation": 13 } ]
+    "items": [
+      { "generation": 16, "canVerify": true },
+      { "generation": 15, "canVerify": true },
+      { "generation": 14, "canVerify": false }
+    ]
   },
   "error": null
 }
@@ -264,7 +271,7 @@ GET /api/v1/terms
 
 ## GET /api/v1/interest-categories
 
-관심사 대분류 12개와 그 아래 세부 관심사 90개를 한 번에 준다. 온보딩 2, 내 정보 수정의 관심사 고르기, 커뮤니티 글의 관심사 태그가 함께 쓴다.
+관심사 대분류 12개와 그 아래 세부 관심사 199개를 한 번에 준다. 온보딩 2, 내 정보 수정의 관심사 고르기, 커뮤니티 글의 관심사 태그가 함께 쓴다.
 
 - 로그인: 필요(온보딩 중에도 · 새 학기를 고르기 전에도)
 - 명세: 00 공통 5, 03 온보딩 2 · 2 ~ 3
@@ -286,16 +293,18 @@ GET /api/v1/interest-categories
 | `items[].name` | 문자열 | 대분류 이름 | `interest_category.name` |
 | `items[].interests` | 목록 | 그 대분류의 세부 관심사 목록 | |
 | `items[].interests[].id` | 숫자 | 세부 관심사의 id. 관심사를 저장하는 API의 `interestIds`에는 이 값을 보낸다 | `interest.id` |
-| `items[].interests[].name` | 문자열 | 세부 관심사 이름 | `interest.name` |
+| `items[].interests[].code` | 문자열 | 바뀌지 않는 코드(`cafe_coffee` …). 영어 소문자 · 숫자 · 밑줄 | `interest.code` |
+| `items[].interests[].name` | 문자열 | 세부 관심사 이름. 관리자가 고칠 수 있다 | `interest.name` |
 | `items[].interests[].userCount` | 숫자 | 그 관심사를 고른 사람 수. 온보딩 2의 칩에 함께 적는다 | 계산: 그 관심사의 `user_interest` 줄 수 |
 
 ### 주는 방식
 
 - 지우지 않은 대분류와 세부 관심사만 준다(`deleted_at`이 비어 있는 줄).
-- 대분류와 세부 관심사 모두 id가 작은 것부터 준다. 순서 칼럼이 없어서 임시로 정한 순서다.
+- 대분류는 id가 작은 것부터 준다. 세부 관심사는 대분류 안에서 보여 주는 순서(`interest.display_order`가 작은 것부터, 같으면 id가 작은 것부터)로 준다. 둘 다 명세 [00 공통](../spec/00-common.md) 5의 표 순서와 같다. 세부 관심사의 id 순서는 표 순서와 다르다(예: 스포츠는 헬스 8, 필라테스 106, 요가 107, 러닝 9).
 - 세부 관심사마다 고른 사람 수(`userCount`)를 준다. 저장된 관심사만 센다. 화면에서 고르는 중인 것은 세지 않고, 탈퇴한 사람은 관심사가 지워져 빠진다. 아무도 고르지 않았으면 0이다.
 - 내가 고른 관심사인지는 담지 않는다. 고른 관심사는 프로필을 주는 API가 따로 준다.
-- 대분류의 아이콘, 관심사마다의 가구 그림은 프론트엔드가 갖는다.
+- 대분류의 아이콘, 관심사마다의 가구 그림은 프론트엔드가 갖는다. 프론트엔드는 관심사를 이름이 아니라 `code`로 가구와 잇는다. 그래서 [관리자가 이름을 고쳐도](11-admin.md#관심사) 가구는 그대로다. 화면에는 서버가 준 `name`을 보여 준다.
+- 프론트엔드에 가구가 없는 `code`(가구를 아직 배포하지 않은 관심사)는 이름만 보여 준다.
 - 나누지 않고 한 번에 모두 준다.
 
 ### 응답 예시
@@ -311,17 +320,17 @@ GET /api/v1/interest-categories
         "id": 1,
         "name": "음식·음료",
         "interests": [
-          { "id": 1, "name": "맛집탐방", "userCount": 128 },
-          { "id": 2, "name": "카페/커피", "userCount": 31 },
-          { "id": 3, "name": "주류/와인/위스키", "userCount": 4 }
+          { "id": 1, "code": "restaurant_tour", "name": "맛집탐방", "userCount": 128 },
+          { "id": 2, "code": "cafe_coffee", "name": "카페", "userCount": 31 },
+          { "id": 91, "code": "dessert", "name": "디저트", "userCount": 4 }
         ]
       },
       {
         "id": 2,
         "name": "스포츠",
         "interests": [
-          { "id": 8, "name": "헬스/필라테스/요가", "userCount": 57 },
-          { "id": 9, "name": "러닝/마라톤", "userCount": 22 }
+          { "id": 8, "code": "fitness_yoga", "name": "헬스", "userCount": 57 },
+          { "id": 106, "code": "pilates", "name": "필라테스", "userCount": 22 }
         ]
       }
     ]
@@ -440,9 +449,9 @@ GET /api/v1/users/31/profile
       "isWithdrawn": false
     },
     "interests": [
-      { "id": 12, "name": "러닝", "interestCategoryId": 3, "isShared": true },
-      { "id": 47, "name": "인디 음악", "interestCategoryId": 1, "isShared": false },
-      { "id": 5, "name": "보드게임", "interestCategoryId": 4, "isShared": false }
+      { "id": 12, "code": "running", "name": "러닝", "interestCategoryId": 3, "isShared": true },
+      { "id": 47, "code": "indie_music", "name": "인디 음악", "interestCategoryId": 1, "isShared": false },
+      { "id": 5, "code": "board_game", "name": "보드게임", "interestCategoryId": 4, "isShared": false }
     ]
   },
   "error": null
@@ -471,6 +480,7 @@ GET /api/v1/users/31/profile
 ## 명세에 없어 이 문서에서 정한 것
 
 - **기수 목록**: 명세는 기수를 "목록에서 고른다"고만 적었다. 인증 코드를 보낼 수 있는 기수를 서버가 알아야 하므로 서버가 목록을 준다. 큰 기수부터 준다.
+- **SSAFY 인증이 꺼진 기수**(KAN-95): 목록에서 빼지 않고 `canVerify`를 거짓으로 준다. 가입 화면만 그 기수를 뺀다.
 - **관심사를 고른 사람 수**: 저장된 관심사만 센다. 목록을 받을 때의 값이고, 화면을 보는 동안 다른 사람이 고르거나 빼도 바뀌지 않는다.
 - **탈퇴한 사람의 프로필 팝업**: 명세는 눌러도 팝업이 열리지 않는다고 했다. 주소로 직접 불러도 `USER_NOT_FOUND`로 답한다.
 - **탈퇴한 사용자의 두더지**: `mole`을 `null`로 주지 않고 네 부위가 모두 `null`인 객체로 준다. 프론트엔드가 `mole`이 있는지를 따로 검사하지 않아도 된다.
@@ -479,12 +489,12 @@ GET /api/v1/users/31/profile
 
 ## 구현 단계로 넘기는 것
 
-- 캠퍼스 · 층 · 기수 목록의 실제 값. 지금은 캠퍼스 · 층에 명세의 임시 값(서울 · 대전 · 부울경 · 구미 · 광주, 1 ~ 20층)을 마이그레이션으로 넣었고, 기수는 서버 설정 `itting.generations`에 15 · 16을 두었다(2026-11-22)
+- 캠퍼스 · 층 · 기수 목록의 실제 값. 지금은 캠퍼스 · 층에 명세의 임시 값(서울 · 대전 · 부울경 · 구미 · 광주, 1 ~ 20층)을 마이그레이션으로 넣었고, 기수는 15 · 16을 마이그레이션으로 넣었고 그 뒤는 관리자가 더한다(2026-12-08, KAN-95)
 - 프로필 사진을 올리는 API와 사진 주소의 모양(올리는 곳이 명세의 보류한 결정이고, 파일 업로드 방식을 정하지 않았다)
 
 ## 구현하며 정한 것
 
-- **관심사 · 질문의 순서**(KAN-43): 순서 칼럼은 두지 않고 id 순 그대로 준다. 관심사는 명세 [00 공통](../spec/00-common.md) 5의 표 순서대로 넣어 id 순이 표 순서와 같다.
+- **관심사 · 질문의 순서**(KAN-43, KAN-78): 대분류와 자기소개 질문은 순서 칼럼을 두지 않고 id 순 그대로 준다. 대분류는 명세 [00 공통](../spec/00-common.md) 5의 표 순서대로 넣어 id 순이 표 순서와 같다. 세부 관심사는 KAN-78에서 199개로 늘리며 `interest.display_order`를 더해 그 순서로 준다.
 - **학기 처음 값**(KAN-43): 2026 하반기 하나(2026-07-01 00:00 한국 시간에 열림). 다음 학기는 여는 방법이 정해지기 전까지 마이그레이션으로 더한다.
 - **자기소개 질문 처음 값**(KAN-43): 명세에 문구가 없어 초안 40개를 넣었다(관심사 질문은 대분류마다 2개 = 24개, TMI 16개). 문구는 [작업 기록](../work/KAN-43.md#부록-자기소개-질문-초안)에 있다.
 - **"온보딩 중에도", "새 학기를 고르기 전에도"**(KAN-43, KAN-44): 학기 · 관심사 · 질문 목록은 셋 다 온보딩 중에도, 새 학기를 고르기 전에도 부를 수 있다. 읽기만 하는 기준 목록이라 열어도 문제가 없다. 막는 장치는 KAN-44에서 만들었다([로그인 · 회원가입 API](02-auth.md#온보딩을-마치지-않은-계정)).

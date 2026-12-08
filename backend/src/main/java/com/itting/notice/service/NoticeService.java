@@ -16,7 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 공지를 읽는다. 로그인한 누구나 같은 공지를 본다. 공지를 올리고 고치는 일은 11 운영 · 관리자에서 한다.
+ * 공지를 읽는다. 로그인한 누구나 같은 공지를 본다. 공지를 올리고 고치는 일은 {@link NoticeAdminService}가 한다.
  */
 @Service
 @Transactional(readOnly = true)

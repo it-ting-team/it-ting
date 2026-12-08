@@ -6,7 +6,7 @@
 
 | 문서 | 테이블 |
 |---|---|
-| [계정 · 프로필 · 관심사 · 질문](account.md) | `user`, `user_withdrawal`, `user_profile`, `user_suspension`, `interest_category`, `interest`, `user_interest`, `intro_question`, `user_answer` |
+| [계정 · 프로필 · 관심사 · 질문](account.md) | `user`, `user_withdrawal`, `user_profile`, `user_suspension`, `user_visit`, `interest_category`, `interest`, `user_interest`, `intro_question`, `user_answer`, `generation`, `mattermost_webhook` |
 | [들판 · 땅굴 입구 · 방명록 · 단골 · 추천](burrow.md) | `term`, `campus`, `campus_floor`, `burrow`, `burrow_entrance`, `guestbook_entry`, `regular_burrow`, `daily_recommendation`, `daily_recommendation_member` |
 | [채팅](chat.md) | `chat_request`, `chat_room`, `chat_room_member`, `chat_message`, `chat_message_image` |
 | [모임](meetup.md) | `meetup`, `meetup_application`, `meetup_like` |
@@ -46,14 +46,14 @@
 | 칼럼 | 두는 곳 | 빼는 곳과 까닭 |
 |---|---|---|
 | `created_at` | 모든 테이블 | `chat_room_member`는 `joined_at`이 같은 뜻이다. `daily_recommendation_member`, `post_interest`, `chat_message_image`는 부모 행에 딸려 함께 생기므로 부모의 시각을 따른다 |
-| `updated_at` | 만든 뒤에 값이 바뀌는 테이블 | 한 번 쓰면 바뀌지 않는 테이블(버전, 메시지, 좋아요 · 저장 · 단골, 조치 기록, 탈퇴 기록)에는 두지 않는다. `chat_request.responded_at`, `meetup_application.status_changed_at`, `notification.read_at`은 같은 뜻이라 따로 두지 않는다 |
+| `updated_at` | 만든 뒤에 값이 바뀌는 테이블 | 한 번 쓰면 바뀌지 않는 테이블(버전, 메시지, 좋아요 · 저장 · 단골, 조치 기록, 탈퇴 기록, 접속 기록)에는 두지 않는다. `chat_request.responded_at`, `meetup_application.status_changed_at`, `notification.read_at`은 같은 뜻이라 따로 두지 않는다 |
 | `deleted_at` | 지워도 줄을 남겨야 하는 테이블(`interest_category`, `interest`, `campus`, `campus_floor`, `meetup`, `post`, `comment`, `notice`) | 아래 네 경우 |
 
 `deleted_at`을 두지 않는 경우는 넷이다.
 
 - **켜고 끄는 관계**(`user_interest`, `regular_burrow`, `meetup_like`, `post_like`, `comment_like`, `post_bookmark`): 지운 줄이 남아 있으면 다시 켤 때 기본키에 걸린다. 끄면 줄을 지운다.
 - **상태나 다른 시각이 그 역할을 하는 테이블**: `user`는 `status`와 `user_withdrawal`, `chat_request`와 `meetup_application`은 `status`, `chat_room_member`는 `left_at`으로 안다.
-- **지우지 않는 기록**(`post_version`, `comment_version`, `report`, `report_action`, `user_suspension`, `user_withdrawal`, `chat_message`, `intro_question`, `daily_recommendation`, `daily_recommendation_member`), **기간이 지나면 정리하는 줄**(`notification`은 30일), **지우면 줄을 바로 지우는 글**(`guestbook_entry`. 시간이 지나도 지우지 않는다).
+- **지우지 않는 기록**(`post_version`, `comment_version`, `report`, `report_action`, `user_suspension`, `user_withdrawal`, `user_visit`, `chat_message`, `intro_question`, `daily_recommendation`, `daily_recommendation_member`), **기간이 지나면 정리하는 줄**(`notification`은 30일), **지우면 줄을 바로 지우는 글**(`guestbook_entry`. 시간이 지나도 지우지 않는다).
 - **탈퇴하면 실제로 지우는 개인 정보**(`user_profile`, `user_interest`, `user_answer`, `burrow`, `burrow_entrance`, `push_subscription`, `notification_setting`, 받은 `notification`).
 
 ## 전체 관계
@@ -101,7 +101,7 @@ erDiagram
     user ||--o{ notification : ""
 ```
 
-딸린 작은 테이블 11개(`user_withdrawal`, `user_suspension`, `daily_recommendation_member`, `chat_message_image`, `post_version`, `comment_version`, `post_image`, `uploaded_image`, `notification_setting`, `push_subscription`, `notice`)는 그림에서 뺐다. 영역별 그림은 각 문서에 있다.
+딸린 작은 테이블 12개(`user_withdrawal`, `user_suspension`, `user_visit`, `daily_recommendation_member`, `chat_message_image`, `post_version`, `comment_version`, `post_image`, `uploaded_image`, `notification_setting`, `push_subscription`, `notice`)는 그림에서 뺐다. 영역별 그림은 각 문서에 있다.
 
 ## 설계하며 정한 것
 
@@ -149,5 +149,5 @@ erDiagram
 
 ## 아직 다루지 않은 것
 
-- 관리자 신고 처리·복구 이력과 계정 정지·해제 조치는 관련 문서에 반영했다. 새 학기를 여는 방식과 남은 운영 정책은 [명세의 보류한 결정](../spec/open-issues.md) 및 영역별 검토 항목을 따른다.
+- 관리자 신고 처리·복구 이력과 계정 정지·해제 조치는 관련 문서에 반영했다. 새 학기는 관리자가 화면에서 연다(KAN-100). 남은 운영 정책은 [명세의 보류한 결정](../spec/open-issues.md) 및 영역별 검토 항목을 따른다.
 - 파일(글 사진)을 어디에 올리는지, 실시간(메시지, 알림 점)을 어떻게 보내는지는 DB 설계가 아니라 구현 방식이다.

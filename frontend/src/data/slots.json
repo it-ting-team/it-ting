@@ -1916,84 +1916,6 @@
   }
  },
  {
-  "name": "furniture_slot_22",
-  "slot_type": "shared_big",
-  "kind": "floor",
-  "category": null,
-  "pos_blender": [
-   -1.14,
-   -2.45,
-   0
-  ],
-  "rz_deg": 20,
-  "pos_three": [
-   -1.14,
-   0,
-   2.45
-  ],
-  "ry_deg": 20,
-  "max_m": {
-   "w": 0.5,
-   "d": 0.4,
-   "h": 0.5
-  },
-  "mount": "floor",
-  "occupant": null,
-  "drop": {
-   "note": "v3.8: 모델 키(size h)에 맞는 drop_by_height 줄을 씀",
-   "basis": "상자(max_m, 키 단계별)"
-  },
-  "note": "v3.8 추가",
-  "drop_by_height": [
-   {
-    "max_h": 0.5,
-    "mode": "fall",
-    "H": 2.0,
-    "S": 0,
-    "dust": 0.6
-   }
-  ]
- },
- {
-  "name": "furniture_slot_23",
-  "slot_type": "shared_big",
-  "kind": "floor",
-  "category": null,
-  "pos_blender": [
-   1.14,
-   -2.45,
-   0
-  ],
-  "rz_deg": -20,
-  "pos_three": [
-   1.14,
-   0,
-   2.45
-  ],
-  "ry_deg": -20,
-  "max_m": {
-   "w": 0.5,
-   "d": 0.4,
-   "h": 0.5
-  },
-  "mount": "floor",
-  "occupant": null,
-  "drop": {
-   "note": "v3.8: 모델 키(size h)에 맞는 drop_by_height 줄을 씀",
-   "basis": "상자(max_m, 키 단계별)"
-  },
-  "note": "v3.8 추가",
-  "drop_by_height": [
-   {
-    "max_h": 0.5,
-    "mode": "fall",
-    "H": 2.0,
-    "S": 0,
-    "dust": 0.6
-   }
-  ]
- },
- {
   "name": "furniture_slot_24",
   "slot_type": "shared_big",
   "kind": "wall",
@@ -2194,5 +2116,296 @@
    "note": "v3.8.1 새 작은 소품 자리: 제자리 등장(pop)"
   },
   "note": "v3.8.1 추가. 작은 소품 모델을 model_scale 배로 키워(바닥) 줄여(원탁) 놓음. max_m 은 배율을 곱한 뒤의 상자. 원탁 위는 원탁 윗면 높이(three y 0.39)에 놓음"
+ },
+ {
+  "name": "pet_slot_06",
+  "slot_type": "pet",
+  "kind": "pet_floor",
+  "category": "pet",
+  "pos_blender": [
+   0.0,
+   -1.8,
+   0
+  ],
+  "rz_deg": 0.0,
+  "pos_three": [
+   0.0,
+   0,
+   1.8
+  ],
+  "ry_deg": 0.0,
+  "max_m": {
+   "w": 0.4,
+   "d": 0.4,
+   "h": 0.4
+  },
+  "pet": "hamster",
+  "drop": {
+   "mode": "pop",
+   "H": null,
+   "S": null,
+   "dust": 0.6,
+   "basis": "model",
+   "note": "pop: 동물과 용품을 같이 제자리 등장(최대 1.08배). v3.9 새 쌍은 상자(동물 0.40 · 용품 0.35) 기준 다른 칸과 10cm 이상(가장 가까운 것 아래 확인 줄)"
+  },
+  "occupant": "pet_hamster",
+  "pair_slot": "prop_slot_25",
+  "pet_offset_from_prop": {
+   "prop": "hamster_cage",
+   "local_blender": [
+    0.0,
+    -0.3,
+    0
+   ],
+   "local_three": [
+    0.0,
+    0,
+    0.3
+   ]
+  },
+  "note": "v3.9 1단계(2026-11-28): 새 동물 쌍. 다른 모든 바닥 칸 상자 · 원탁 둘레 · 방석 · 시작점 · 우체통 · 고정 장식과 10cm 이상(앞 러그는 밟고 지나가는 납작한 것이라 위에 놓음), 화면 아래 865px · 오른쪽 1068px 안"
+ },
+ {
+  "name": "prop_slot_25",
+  "slot_type": "prop",
+  "kind": "pet_floor",
+  "category": "pet",
+  "pos_blender": [
+   0.0,
+   -1.5,
+   0
+  ],
+  "rz_deg": 0.0,
+  "pos_three": [
+   0.0,
+   0,
+   1.5
+  ],
+  "ry_deg": 0.0,
+  "max_m": {
+   "w": 0.35,
+   "d": 0.35,
+   "h": 0.35
+  },
+  "pet": "hamster",
+  "drop": {
+   "mode": "pop",
+   "H": null,
+   "S": null,
+   "dust": 0.6,
+   "basis": "model",
+   "note": "pop: 동물과 용품을 같이 제자리 등장(최대 1.08배). v3.9 새 쌍은 상자(동물 0.40 · 용품 0.35) 기준 다른 칸과 10cm 이상(가장 가까운 것 아래 확인 줄)"
+  },
+  "occupant": "hamster_cage",
+  "pair_slot": "pet_slot_06",
+  "note": "v3.9 1단계(2026-11-28): 새 동물 쌍. 다른 모든 바닥 칸 상자 · 원탁 둘레 · 방석 · 시작점 · 우체통 · 고정 장식과 10cm 이상(앞 러그는 밟고 지나가는 납작한 것이라 위에 놓음), 화면 아래 865px · 오른쪽 1068px 안"
+ },
+ {
+  "name": "pet_slot_07",
+  "slot_type": "pet",
+  "kind": "pet_floor",
+  "category": "pet",
+  "pos_blender": [
+   -0.44,
+   -2.35,
+   0
+  ],
+  "rz_deg": 20.0,
+  "pos_three": [
+   -0.44,
+   0,
+   2.35
+  ],
+  "ry_deg": 20.0,
+  "max_m": {
+   "w": 0.4,
+   "d": 0.4,
+   "h": 0.4
+  },
+  "pet": "rabbit",
+  "drop": {
+   "mode": "pop",
+   "H": null,
+   "S": null,
+   "dust": 0.6,
+   "basis": "model",
+   "note": "pop: 동물과 용품을 같이 제자리 등장(최대 1.08배). v3.9 새 쌍은 상자(동물 0.40 · 용품 0.35) 기준 다른 칸과 10cm 이상(가장 가까운 것 아래 확인 줄)"
+  },
+  "occupant": "pet_rabbit",
+  "pair_slot": "prop_slot_26",
+  "pet_offset_from_prop": {
+   "prop": "rabbit_hutch",
+   "local_blender": [
+    0.338,
+    -0.123,
+    0
+   ],
+   "local_three": [
+    0.338,
+    0,
+    0.123
+   ]
+  },
+  "note": "v3.9 1단계(2026-11-28): 새 동물 쌍. 다른 모든 바닥 칸 상자 · 원탁 둘레 · 방석 · 시작점 · 우체통 · 고정 장식과 10cm 이상(앞 러그는 밟고 지나가는 납작한 것이라 위에 놓음), 화면 아래 865px · 오른쪽 1068px 안"
+ },
+ {
+  "name": "prop_slot_26",
+  "slot_type": "prop",
+  "kind": "pet_floor",
+  "category": "pet",
+  "pos_blender": [
+   -0.8,
+   -2.35,
+   0
+  ],
+  "rz_deg": 20.0,
+  "pos_three": [
+   -0.8,
+   0,
+   2.35
+  ],
+  "ry_deg": 20.0,
+  "max_m": {
+   "w": 0.35,
+   "d": 0.35,
+   "h": 0.35
+  },
+  "pet": "rabbit",
+  "drop": {
+   "mode": "pop",
+   "H": null,
+   "S": null,
+   "dust": 0.6,
+   "basis": "model",
+   "note": "pop: 동물과 용품을 같이 제자리 등장(최대 1.08배). v3.9 새 쌍은 상자(동물 0.40 · 용품 0.35) 기준 다른 칸과 10cm 이상(가장 가까운 것 아래 확인 줄)"
+  },
+  "occupant": "rabbit_hutch",
+  "pair_slot": "pet_slot_07",
+  "note": "v3.9 1단계(2026-11-28): 새 동물 쌍. 다른 모든 바닥 칸 상자 · 원탁 둘레 · 방석 · 시작점 · 우체통 · 고정 장식과 10cm 이상(앞 러그는 밟고 지나가는 납작한 것이라 위에 놓음), 화면 아래 865px · 오른쪽 1068px 안"
+ },
+ {
+  "name": "pet_slot_08",
+  "slot_type": "pet",
+  "kind": "pet_floor",
+  "category": "pet",
+  "pos_blender": [
+   0.44,
+   -2.35,
+   0
+  ],
+  "rz_deg": -20.0,
+  "pos_three": [
+   0.44,
+   0,
+   2.35
+  ],
+  "ry_deg": -20.0,
+  "max_m": {
+   "w": 0.4,
+   "d": 0.4,
+   "h": 0.4
+  },
+  "pet": "guinea_pig",
+  "drop": {
+   "mode": "pop",
+   "H": null,
+   "S": null,
+   "dust": 0.6,
+   "basis": "model",
+   "note": "pop: 동물과 용품을 같이 제자리 등장(최대 1.08배). v3.9 새 쌍은 상자(동물 0.40 · 용품 0.35) 기준 다른 칸과 10cm 이상(가장 가까운 것 아래 확인 줄)"
+  },
+  "occupant": "pet_guinea_pig",
+  "pair_slot": "prop_slot_27",
+  "pet_offset_from_prop": {
+   "prop": "guinea_pig_house",
+   "local_blender": [
+    -0.338,
+    -0.123,
+    0
+   ],
+   "local_three": [
+    -0.338,
+    0,
+    0.123
+   ]
+  },
+  "note": "v3.9 1단계(2026-11-28): 새 동물 쌍. 다른 모든 바닥 칸 상자 · 원탁 둘레 · 방석 · 시작점 · 우체통 · 고정 장식과 10cm 이상(앞 러그는 밟고 지나가는 납작한 것이라 위에 놓음), 화면 아래 865px · 오른쪽 1068px 안"
+ },
+ {
+  "name": "prop_slot_27",
+  "slot_type": "prop",
+  "kind": "pet_floor",
+  "category": "pet",
+  "pos_blender": [
+   0.8,
+   -2.35,
+   0
+  ],
+  "rz_deg": -20.0,
+  "pos_three": [
+   0.8,
+   0,
+   2.35
+  ],
+  "ry_deg": -20.0,
+  "max_m": {
+   "w": 0.35,
+   "d": 0.35,
+   "h": 0.35
+  },
+  "pet": "guinea_pig",
+  "drop": {
+   "mode": "pop",
+   "H": null,
+   "S": null,
+   "dust": 0.6,
+   "basis": "model",
+   "note": "pop: 동물과 용품을 같이 제자리 등장(최대 1.08배). v3.9 새 쌍은 상자(동물 0.40 · 용품 0.35) 기준 다른 칸과 10cm 이상(가장 가까운 것 아래 확인 줄)"
+  },
+  "occupant": "guinea_pig_house",
+  "pair_slot": "pet_slot_08",
+  "note": "v3.9 1단계(2026-11-28): 새 동물 쌍. 다른 모든 바닥 칸 상자 · 원탁 둘레 · 방석 · 시작점 · 우체통 · 고정 장식과 10cm 이상(앞 러그는 밟고 지나가는 납작한 것이라 위에 놓음), 화면 아래 865px · 오른쪽 1068px 안"
+ },
+ {
+  "name": "prop_slot_28",
+  "slot_type": "prop",
+  "kind": "table_center",
+  "category": "food",
+  "pos_blender": [
+   0.0,
+   0.0,
+   0.39
+  ],
+  "rz_deg": 0.0,
+  "pos_three": [
+   0.0,
+   0.39,
+   0.0
+  ],
+  "ry_deg": 0.0,
+  "max_m": {
+   "w": 0.45,
+   "d": 0.42,
+   "h": 0.525
+  },
+  "model_scale": 1.5,
+  "occupant": null,
+  "exclude_nodes": [
+   "bathroom_scale"
+  ],
+  "hide_when_used": [
+   "round_table_teapot",
+   "round_table_cup_01",
+   "round_table_cup_02"
+  ],
+  "drop": {
+   "mode": "pop",
+   "H": null,
+   "S": null,
+   "dust": null,
+   "basis": "rule",
+   "note": "v3.9 원탁 가운데 음식: 제자리 등장(pop). 찻주전자 · 컵은 같은 때 사라짐"
+  },
+  "note": "v3.9 6단계(2026-11-29). 음식(food) 대분류의 작은 모델 중 처음 고른 하나만 (체중계 bathroom_scale 은 식탁에 안 어울려 뺌). model_scale 1.5 를 곱해 원탁 윗면(three y 0.39) 가운데에 놓고, 쓰는 동안 hide_when_used 노드(room_base_v3_1 의 원탁 위 찻주전자 · 컵)를 숨김. 음식 소품 22종 모두 두더지(방석 2곳 앉기 · 앉아 있기 · 일어나기 · 커피) 모든 프레임에서 2cm 이상. max_m 은 작은 소품 상자 0.30 × 0.28 × 0.35 에 배율을 곱한 것"
  }
 ]

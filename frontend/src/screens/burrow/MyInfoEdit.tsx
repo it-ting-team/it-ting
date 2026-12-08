@@ -9,7 +9,7 @@ import { ANSWER_MAX, ANSWER_MIN, answerOk, questionOf, questionTag, type Questio
 import { MIN_PICK, NICK_MAX } from '../../data/myBurrow'
 import { errorText, isApiError, toastApiError } from '../../api'
 import { useCampuses } from '../../api/common'
-import { useCheckNickname, useInterestCatalog, useIntroQuestions } from '../../api/onboarding'
+import { useCheckNickname, useInterestCatalog, useIntroQuestions, withCurrentNames } from '../../api/onboarding'
 import { BURROW_ERRORS, campusFloorIdOf, toProfileUpdate, useUpdateProfile, type MyBurrowVM, type ProfileDraft } from '../../api/burrow'
 import QuestionList from '../onboarding/QuestionList'
 import InterestPickPage from './InterestPickPage'
@@ -23,7 +23,7 @@ import { INTRO_MAX, clampText, lengthOf, nicknameCharsMessage } from '../../lib/
 
 /** 내 땅굴 값 → 수정 화면 값 */
 const draftOf = (b: MyBurrowVM): ProfileDraft => ({
-  nickname: b.nickname, intro: b.intro, campus: b.campus, floor: b.floor, interests: [...b.interests],
+  nickname: b.nickname, intro: b.intro, campus: b.campus, floor: b.floor, interests: [...b.interests], savedInterestIds: { ...b.interestIds },
   qna: b.answers.map((a) => ({ qid: a.questionId, a: a.answer })),
 })
 
@@ -175,7 +175,11 @@ export default function MyInfoEdit({ initial, focusIntro, onCancel, onSaved, onD
                 </button>
               ))}
             </div>
-            <button className={s.dashedBtn} onClick={() => setPicking(true)} disabled={!catalog.data}><PlusIcon size={14} /> 관심사 고르기</button>
+            <button className={s.dashedBtn} onClick={() => {
+              // 관리자가 이름을 고친 관심사는 지금 이름으로 맞춘 뒤에 연다 (옛 이름으로는 고르기 화면이 안 고른 것으로 본다)
+              if (catalog.data) set(withCurrentNames(d.interests, d.savedInterestIds, catalog.data))
+              setPicking(true)
+            }} disabled={!catalog.data}><PlusIcon size={14} /> 관심사 고르기</button>
             {d.interests.length < MIN_PICK && <small className={m.msgBad}>관심사는 {MIN_PICK}개 이상 골라 주세요</small>}
             <small className={m.note}>관심사를 바꾸면 땅굴 가구도 함께 바뀌어요. 맨 앞 관심사가 땅굴 무드를 정해요.</small>
           </div>
@@ -210,7 +214,13 @@ export default function MyInfoEdit({ initial, focusIntro, onCancel, onSaved, onD
       </aside>
 
       {picking && catalog.data && (
-        <InterestPickPage categories={catalog.data.categories} initial={d.interests} onCancel={() => setPicking(false)} onDone={(list) => { set({ interests: list }); setPicking(false) }} />
+        <InterestPickPage categories={catalog.data.categories} initial={d.interests} onCancel={() => setPicking(false)} onDone={(list) => {
+          // 전부터 골라 둔 것만 원래 id 를 지킨다. 새로 고른 이름은 지금 목록의 관심사다
+          const kept = new Set(d.interests)
+          const saved = d.savedInterestIds ?? {}
+          set({ interests: list, savedInterestIds: Object.fromEntries(list.filter((n) => kept.has(n) && Object.hasOwn(saved, n)).map((n) => [n, saved[n]])) })
+          setPicking(false)
+        }} />
       )}
 
       <Modal open={qSlot !== null} onClose={() => setQSlot(null)} width={560} labelledBy="q-swap-title">

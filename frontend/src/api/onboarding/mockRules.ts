@@ -4,7 +4,8 @@
  * (burrow/mock.ts 도 이 파일을 쓴다. 두 영역 모두 온보딩 · 내 땅굴 작업자 몫)
  */
 import { MAX_PICK, subOf } from '../../data/interests'
-import { QUESTIONS, type Question } from '../../data/questions'
+import type { Question } from '../../data/questions'
+import { mockAddedInterest, mockQuestionOf } from '../../data/adminCatalog'
 import { NICKNAME_CHARS, RULES } from '../../lib/validation'
 import { conflict, invalidInput, notFound } from '../mock/server'
 import { interestCodeOfSeed } from '../mock/seedIds'
@@ -70,15 +71,19 @@ export function throwIfInvalid(fields: FieldError[]) {
 export function interestNamesOf(ids: Id[]): string[] {
   return ids.map((id) => {
     const s = subOf(interestCodeOfSeed(id) ?? '')
-    if (!s) throw notFound('INTEREST', '관심사를 찾을 수 없습니다.')
-    return s.name_ko
+    if (s) return s.name_ko
+    // 관리자가 더한 관심사도 목록과 같은 곳에서 찾는다
+    const added = typeof id === 'number' ? mockAddedInterest({ id }) : undefined
+    if (!added) throw notFound('INTEREST', '관심사를 찾을 수 없습니다.')
+    return added.name
   })
 }
 
 /** introQuestionId(목 번호) → 목 질문 (없는 질문이면 404 INTRO_QUESTION_NOT_FOUND) */
 export function questionsOf(answers: AnswerRequest[]): Question[] {
   return answers.map((a) => {
-    const q = QUESTIONS.find((x) => x.id === toAppId(a.introQuestionId))
+    // 관리자가 더하거나 고친 질문도 같은 곳에서 찾는다 (질문 목록과 같은 값)
+    const q = mockQuestionOf(toAppId(a.introQuestionId))
     if (!q) throw notFound('INTRO_QUESTION', '질문을 찾을 수 없습니다.')
     return q
   })

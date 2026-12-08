@@ -82,8 +82,8 @@ describe('들판 (GET /terms/{termId}/fields · /fields/{campusFloorId})', () =>
     const dto: FieldDto = {
       term: { id: 4, year: 2026, half: 2, isCurrent: true }, campusFloorId: 12, campusName: '서울', floor: 2,
       items: [
-        { slot: 31, burrowId: 18, isMine: true, owner: owner(31, '두더지왕'), interests: [{ id: 12, name: '러닝', interestCategoryId: 3, isShared: false }], answers: [], intro: null },
-        { slot: 7, burrowId: 27, isMine: false, owner: owner(52, '새벽산책'), interests: [{ id: 12, name: '러닝', interestCategoryId: 3, isShared: true }, { id: 61, name: '캠핑', interestCategoryId: 5, isShared: false }], answers: [{ slot: 1, introQuestionId: 8, question: '가장 좋아하는 운동 코스는?', answer: '한강' }], intro: '주말마다 달리고 캠핑 가는 14기입니다.' },
+        { slot: 31, burrowId: 18, isMine: true, owner: owner(31, '두더지왕'), interests: [{ id: 12, code: 'running', name: '러닝', interestCategoryId: 3, isShared: false }], answers: [], intro: null },
+        { slot: 7, burrowId: 27, isMine: false, owner: owner(52, '새벽산책'), interests: [{ id: 12, code: 'running', name: '러닝', interestCategoryId: 3, isShared: true }, { id: 61, code: 'camping', name: '캠핑', interestCategoryId: 5, isShared: false }], answers: [{ slot: 1, introQuestionId: 8, question: '가장 좋아하는 운동 코스는?', answer: '한강' }], intro: '주말마다 달리고 캠핑 가는 14기입니다.' },
       ],
     }
     const vm = P.toField(dto)

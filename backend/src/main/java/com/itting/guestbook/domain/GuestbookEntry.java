@@ -55,6 +55,11 @@ public class GuestbookEntry extends BaseTimeEntity {
 		this.status = GuestbookEntryStatus.HIDDEN;
 	}
 
+	/** 관리자가 신고로 가려진 글을 다시 공개한다. */
+	public void restore() {
+		this.status = GuestbookEntryStatus.PUBLIC;
+	}
+
 	public boolean isHidden() {
 		return status == GuestbookEntryStatus.HIDDEN;
 	}

@@ -4,11 +4,16 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.mysql.MySQLContainer;
@@ -16,7 +21,7 @@ import org.testcontainers.utility.DockerImageName;
 
 /**
  * 테스트용 MySQL, Redis, Mailpit을 Docker 컨테이너로 띄운다. 로컬 compose.yaml과 같은 이미지와 설정을 쓴다.
- * Mattermost 웹후크는 {@link FakeMattermost}로, Google의 토큰 · 사용자 정보 주소는 {@link FakeGoogle}로 흉내 낸다.
+ * Mattermost 웹후크는 {@link FakeMattermost}로(주소는 DB에 넣는다), Google의 토큰 · 사용자 정보 주소는 {@link FakeGoogle}로 흉내 낸다.
  * 테스트가 실제 메일이나 Mattermost, Google로 요청하는 일은 없다.
  * 푸시 키는 비워 둔다(푸시를 보내지 않는다).
  * DB나 세션을 쓰는 테스트는 {@code @Import(TestcontainersConfiguration.class)}를 붙인다.
@@ -63,38 +68,13 @@ public class TestcontainersConfiguration {
 		return new FakeGoogle();
 	}
 
-	/**
-	 * 메일 서버와 Mattermost 웹후크를 테스트용으로 바꾼다. 로컬 .env의 실제 웹후크가 쓰이지 않게 기수마다 덮어쓴다.
-	 *
-	 * <ul>
-	 * <li>15: 둘 다 성공(돌아가며 쓰기)</li>
-	 * <li>16: 하나</li>
-	 * <li>17: 500 다음 성공(넘기기)</li>
-	 * <li>18: 400 다음 성공(지워진 웹후크 넘기기)</li>
-	 * <li>19: 모두 400(아이디가 틀림 → 성공으로 답함)</li>
-	 * <li>20: 500과 연결 오류(보내기 실패)</li>
-	 * <li>21: 웹후크 없음</li>
-	 * </ul>
-	 * 15 · 16 말고는 고를 수 있는 기수에 없으므로, 쓰는 테스트가 {@code itting.generations}를 늘린다.
-	 */
+	/** 메일 서버, Google, 푸시, 사진 폴더를 테스트용으로 바꾼다. */
 	@Bean
 	DynamicPropertyRegistrar testServiceProperties(@Qualifier("mailpitContainer") GenericContainer<?> mailpitContainer,
-			FakeMattermost fakeMattermost, FakeGoogle fakeGoogle) {
+			FakeGoogle fakeGoogle) {
 		return registry -> {
 			registry.add("spring.mail.host", mailpitContainer::getHost);
 			registry.add("spring.mail.port", () -> mailpitContainer.getMappedPort(1025));
-			registry.add("itting.mattermost.webhooks.15",
-					() -> fakeMattermost.url("ok-15a") + "," + fakeMattermost.url("ok-15b"));
-			registry.add("itting.mattermost.webhooks.16", () -> fakeMattermost.url("ok-16"));
-			registry.add("itting.mattermost.webhooks.17",
-					() -> fakeMattermost.url("down-17") + "," + fakeMattermost.url("ok-17"));
-			registry.add("itting.mattermost.webhooks.18",
-					() -> fakeMattermost.url("bad-18") + "," + fakeMattermost.url("ok-18"));
-			registry.add("itting.mattermost.webhooks.19",
-					() -> fakeMattermost.url("bad-19a") + "," + fakeMattermost.url("bad-19b"));
-			registry.add("itting.mattermost.webhooks.20",
-					() -> fakeMattermost.url("down-20") + "," + FakeMattermost.refusedUrl());
-			registry.add("itting.mattermost.webhooks.21", () -> "");
 			// 로컬 .env의 실제 Google OAuth 값이 테스트에 섞이지 않게 덮어쓰고, 토큰 · 사용자 정보 주소는 가짜 Google로 보낸다.
 			registry.add("itting.google.client-id", () -> FakeGoogle.CLIENT_ID);
 			registry.add("itting.google.client-secret", () -> FakeGoogle.CLIENT_SECRET);
@@ -108,6 +88,48 @@ public class TestcontainersConfiguration {
 			registry.add("itting.push.subject", () -> "");
 			// 올린 사진은 로컬의 .local-images가 아니라 테스트용 임시 폴더에 둔다.
 			registry.add("itting.images.storage-dir", () -> IMAGE_DIR.toString());
+		};
+	}
+
+	/**
+	 * 기수 15 ~ 21을 SSAFY 인증이 켜진 상태로 두고, 기수마다 {@link FakeMattermost}의 웹후크를 넣는다. 서버가 뜬 뒤 한 번 돈다.
+	 * 마이그레이션은 15 · 16을 꺼진 채로 넣으므로 여기서 켠다.
+	 *
+	 * <ul>
+	 * <li>15: 둘 다 성공(돌아가며 쓰기)</li>
+	 * <li>16: 하나</li>
+	 * <li>17: 500 다음 성공(넘기기)</li>
+	 * <li>18: 400 다음 성공(지워진 웹후크 넘기기)</li>
+	 * <li>19: 모두 400(아이디가 틀림 → 성공으로 답함)</li>
+	 * <li>20: 500과 연결 오류(보내기 실패)</li>
+	 * <li>21: 켜져 있지만 웹후크 없음(관리자 API로는 만들 수 없는 상태)</li>
+	 * </ul>
+	 */
+	@Bean
+	ApplicationRunner generationSeeder(JdbcTemplate jdbcTemplate, FakeMattermost fakeMattermost) {
+		return args -> {
+			Map<Integer, List<String>> webhooks = new LinkedHashMap<>();
+			webhooks.put(15, List.of(fakeMattermost.url("ok-15a"), fakeMattermost.url("ok-15b")));
+			webhooks.put(16, List.of(fakeMattermost.url("ok-16")));
+			webhooks.put(17, List.of(fakeMattermost.url("down-17"), fakeMattermost.url("ok-17")));
+			webhooks.put(18, List.of(fakeMattermost.url("bad-18"), fakeMattermost.url("ok-18")));
+			webhooks.put(19, List.of(fakeMattermost.url("bad-19a"), fakeMattermost.url("bad-19b")));
+			webhooks.put(20, List.of(fakeMattermost.url("down-20"), FakeMattermost.refusedUrl()));
+			webhooks.put(21, List.of());
+			webhooks.forEach((number, urls) -> {
+				jdbcTemplate.update("""
+						INSERT INTO generation (number, verification_enabled_at, created_at, updated_at)
+						VALUES (?, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))
+						ON DUPLICATE KEY UPDATE verification_enabled_at = UTC_TIMESTAMP(6)
+						""", number);
+				Long generationId = jdbcTemplate.queryForObject("SELECT id FROM generation WHERE number = ?",
+						Long.class, number);
+				jdbcTemplate.update("DELETE FROM mattermost_webhook WHERE generation_id = ?", generationId);
+				urls.forEach(url -> jdbcTemplate.update("""
+						INSERT INTO mattermost_webhook (generation_id, url, memo, created_at)
+						VALUES (?, ?, '테스트', UTC_TIMESTAMP(6))
+						""", generationId, url));
+			});
 		};
 	}
 

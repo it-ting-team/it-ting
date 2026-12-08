@@ -50,6 +50,29 @@ public class UserSuspension extends BaseTimeEntity {
 	protected UserSuspension() {
 	}
 
+	/** 관리자가 내린 새 정지. */
+	public static UserSuspension impose(Long userId, String reason, Instant startsAt, Instant endsAt, Long adminId) {
+		UserSuspension suspension = new UserSuspension();
+		suspension.userId = userId;
+		suspension.reason = reason;
+		suspension.startsAt = startsAt;
+		suspension.endsAt = endsAt;
+		suspension.imposedBy = adminId;
+		return suspension;
+	}
+
+	/** {@code now}에 정지 중인지. 끝났거나 해제했으면 아니다. */
+	public boolean isActiveAt(Instant now) {
+		return liftedAt == null && !startsAt.isAfter(now) && endsAt.isAfter(now);
+	}
+
+	/** 관리자가 끝나기 전에 해제한다. 해제한 시각, 관리자, 사유를 함께 남긴다. */
+	public void lift(Instant now, Long adminId, String liftReason) {
+		this.liftedAt = now;
+		this.liftedBy = adminId;
+		this.liftReason = liftReason;
+	}
+
 	public Long getId() {
 		return id;
 	}

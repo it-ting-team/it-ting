@@ -1,8 +1,9 @@
 /**
- * 고른 관심사 → 땅굴 가구 배치 계획 (3D 핸드오프 v3.8 PLACEMENT_v3_8.md, 2026-11-21 새 규칙으로 바꿈)
+ * 고른 관심사 → 땅굴 가구 배치 계획 (3D 핸드오프 v3.8 PLACEMENT_v3_8.md, 2026-11-21 새 규칙으로 바꿈. v3.9 자리 59칸 · 소분류 199, KAN-77)
  * three.js 없이 계산만 함 → 온보딩 "땅굴 만들기" 목록과 3D 방(three/roomScene.ts)이 같은 결과를 씀.
  *
- * 배치는 data/roomPlanV38.ts 가 정함 (소분류 하나 = 모델 하나: 작은 → 선반, 큰 → 바닥 공용 20칸, 벽 → 벽 공용 4칸, 동물 → 짝 자리).
+ * 배치는 data/roomPlanV38.ts 가 정함 (소분류 하나 = 모델 하나: 작은 → 선반 · 바닥 소품 칸 · 원탁 가운데(음식), 큰 → 바닥 공용 18칸, 벽 → 벽 공용 4칸,
+ * 동물 → 짝 자리 8쌍, 큰 자리가 없으면 대체 소품).
  * 여기서는 그 결과를 방이 읽는 모양(PlannedItem: 카탈로그 행 + 슬롯)으로 바꾸고 낙하 시간표를 짬.
  * - 낙하 순서: 부피 큰 것부터 0.12초 간격 (동물과 짝 용품은 같은 시각, v3.4)
  * - 낙하 시간 (2026-11-12 사용자 요청 "2초 안에"): 마지막 시작이 DROP_SPAN(1.0초)을 넘으면 전체를 그 안으로 줄임
@@ -62,6 +63,10 @@ export interface Slot {
   small_prop_rule?: { used_in_v3_8_1?: boolean; model_scale: number }
   /** v3.8: 자리에 원래 놓이던 것(동물은 pet_cat 등, 용품은 cat_bed 등). 같은 종 짝 고르기에 씀 */
   occupant?: string | null
+  /** v3.9 원탁 가운데 칸(prop_slot_28): 이 칸에 놓지 않는 모델 노드 (체중계) */
+  exclude_nodes?: string[]
+  /** v3.9 원탁 가운데 칸: 칸을 쓰는 동안 숨기는 기본 가구 노드 (room_base_v3_1 의 찻주전자 · 컵 2) */
+  hide_when_used?: string[]
 }
 
 export const FURNITURE_CATALOG = catalogRaw as unknown as FurnitureRow[]

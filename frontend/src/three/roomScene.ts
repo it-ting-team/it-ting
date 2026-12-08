@@ -27,6 +27,7 @@ import { interestCatOf, subOf } from '../data/interests'
 import { createStyler, type Styler } from './roomStyle'
 import { STYLE_VERSION, type RoomStyle } from '../data/roomStyle'
 import { createRoomFx, type RoomFx } from './interestFx/roomFx'
+import { pushBack, wallFitOf } from './wallFit'
 
 /*
  * 땅굴 방 장면 — 3D 핸드오프 v2 (design/digul_3d_handoff_v2, docs/room_spec.md) + v3 (design/digul_3d_handoff_v3)
@@ -99,6 +100,8 @@ const seatKind = (v?: string): Seat['kind'] => (v === 'beanbag' || v === 'chair'
 const urlOf = (r: FurnitureRow) => { const f = r.glb_compressed ?? r.glb; const k = f ? `../assets/models/room/${f}` : ''; return MODEL_KEYS.has(k) ? k : undefined }
 /** 가구별 동작 (카탈로그에 없는 정보). 원탁엔 찻주전자·컵이 있어서 커피 */
 const ACTS: Record<string, FurnitureData['act']> = { round_table: 'drink' }
+/** v3.9 원탁 가운데 음식 칸 (prop_slot_28) */
+const TABLE_SLOT = SLOTS.find((s) => s.kind === 'table_center')
 
 const ROOM_R = 3.25            // 방 반지름
 const FLOOR_Y = .03            // 러그 위 (두더지 기본 자리)
@@ -321,6 +324,8 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
   let styler: Styler | null = null
   /** 기본 가구 노드와 카탈로그 행 (모양이 바뀌면 발자리·앉는 높이를 다시 잼) */
   const baseNodes: { c: FurnitureRow; node: THREE.Object3D }[] = []
+  /** 꾸미기 전 원탁 윗면 높이 (원탁 가운데 음식 칸의 높이를 꾸민 원탁에 맞출 때 기준, v3.9) */
+  let tableTop0: number | null = null
   /** 칠하기 모드: 가구를 누르면 걷지 않고 이 함수로 가구 id 를 알림 */
   let pickCb: ((id: string | null) => void) | null = null
 
@@ -517,6 +522,32 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     ownPop?: boolean
   }
   const drops: Drop[] = []
+  /**
+   * v3.9 원탁 가운데 음식 칸(prop_slot_28, KAN-77): 칸을 쓰는 동안 찻주전자 · 컵(hide_when_used)을 숨기고,
+   * 음식을 꾸민 원탁 윗면에 맞춰 올리고 내림 (꾸미기 "낮게"는 윗면이 62% 높이, 테이블보는 1.2cm 위).
+   * 꾸미기(styler.apply · reset)는 노드를 원래 모습으로 되돌린 뒤 다시 입히므로, 꾸미기를 입힐 때마다 다시 부름.
+   * restyle: 음식이 빠졌을 때 숨긴 것을 꾸미기 값대로 되돌림
+   */
+  const syncTableFood = (restyle = false) => {
+    const tbl = baseNodes.find((b) => b.c.id === 'round_table')?.node
+    if (!tbl || !TABLE_SLOT) return
+    const food = drops.find((d) => d.it.slot.name === TABLE_SLOT.name)
+    const tea = (TABLE_SLOT.hide_when_used ?? []).map((n) => tbl.getObjectByName(n)).filter((o): o is THREE.Object3D => !!o)
+    if (!food) {
+      if (restyle) { if (style && styler) styler.apply(style); else for (const o of tea) o.visible = true }
+      return
+    }
+    for (const o of tea) o.visible = false
+    const top = tbl.getObjectByName('round_table_top')
+    if (!top || tableTop0 === null) return
+    tbl.updateMatrixWorld(true)
+    let y = new THREE.Box3().setFromObject(top).max.y
+    const cloth = tbl.getObjectByName('style_cloth')
+    if (cloth) y = Math.max(y, new THREE.Box3().setFromObject(cloth).max.y)
+    const ny = TABLE_SLOT.pos_three[1] + (y - tableTop0)
+    food.pos[1] = ny
+    food.g.position.y = ny
+  }
   /** 방 전체 가구 낙하가 아니라, 꾸미기에서 단어를 바꿔 새로 놓인 것만 제자리에서 등장하는 중인 수 */
   let popping = 0
   let addItem: ((it: PlannedItem, own: boolean, srcRoot: THREE.Object3D | null) => Drop) | null = null
@@ -558,6 +589,10 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
       const node = roots.get(urlOf(c)!)?.getObjectByName(c.node)
       if (!node) continue
       if (c.type === 'base') { styler.register(c.id, c.name_ko, node, 'base'); baseNodes.push({ c, node }) }
+      if (c.id === 'round_table') {
+        const top = node.getObjectByName('round_table_top')
+        if (top) { node.updateWorldMatrix(true, true); tableTop0 = new THREE.Box3().setFromObject(top).max.y }
+      }
       // 벽 장식 중 팔레트 재질(나무 선반 3개)만 테마 색을 따라감. 가랜드·액자·매달린 화분은 구운 그림 한 장이라 그대로 (2026-11-18)
       else if (c.type === 'deco' && c.id !== 'string_lights') styler.register(c.id, c.name_ko, node, 'item')
     }
@@ -594,13 +629,17 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
       const ry = THREE.MathUtils.degToRad(slot.ry_deg)
       // 선반 소품: 카탈로그 shelf_offset_forward_m 만큼 칸의 앞쪽(슬롯 +Z = 방 쪽)으로 (HANDOFF_v3_2 3번)
       const fwd = slot.kind === 'shelf' ? row.shelf_offset_forward_m ?? 0 : 0
-      const pos: [number, number, number] = [slot.pos_three[0] + Math.sin(ry) * fwd, slot.pos_three[1], slot.pos_three[2] + Math.cos(ry) * fwd]
-      g.position.set(...pos)
-      g.rotation.order = 'YXZ'; g.rotation.y = ry
       const src = it.built ? srcRoot?.getObjectByName(row.node) : null
+      // 벽 칸 모델: 칸 · 모델 쌍마다 잰 만큼 돔 벽 쪽으로 밀고 벽 기울기만큼 눕힘 (KAN-79, wallFit.ts). 블록은 그대로
+      const fit = slot.mount === 'wall_hung' && src ? wallFitOf(slot.name, row.node) : null
+      const at: [number, number, number] = [slot.pos_three[0] + Math.sin(ry) * fwd, slot.pos_three[1], slot.pos_three[2] + Math.cos(ry) * fwd]
+      const pos = fit ? pushBack(at, ry, fit.back) : at
+      g.position.set(...pos)
+      // 등장(pop) · 낙하는 rotation.y 와 크기만 바꾸므로 눕힌 각(rotation.x)은 그대로 남음
+      g.rotation.order = 'YXZ'; g.rotation.y = ry; g.rotation.x = fit?.tilt ?? 0
       const size = fillSlot(g, it, src ?? null)
       // 벽에 걸린 것·선반·원탁 위 소품은 발자리 없음 (원탁 위는 원탁 발자리가 막음)
-      const hung = slot.mount === 'wall_hung' || slot.kind === 'shelf' || slot.kind === 'table_top'
+      const hung = slot.mount === 'wall_hung' || slot.kind === 'shelf' || slot.kind === 'table_top' || slot.kind === 'table_center'
       const data: FurnitureData = {
         id: row.id, label: row.name_ko, hint: it.built ? row.name_ko : `${row.name_ko} · 3D 모델 준비 중`,
         // 벽에 걸린 것·선반 소품은 두더지가 앞까지 걸어가지 않음 (앞이 다른 가구일 수 있음)
@@ -646,6 +685,7 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     }
     syncFeet()
     if (style) { styler.apply(style); measureBase() }
+    syncTableFood()
 
     // 천장 구멍
     holeObj = holeS
@@ -999,6 +1039,7 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
         dr.ownPop = !asNew
         dr.own = asNew ? -(it.start - firstStart) : 0
         if (style) styler?.apply(style)
+        syncTableFood()
         syncFeet()
         dr.g.visible = false; popping = Math.max(popping, 1) // 첫 프레임에 stepDrops 가 0 크기(pop) 또는 시작 높이(낙하)로 보임
         backdrop?.invalidate(); sharpOff(); fullNext = true
@@ -1008,6 +1049,7 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
       if (!u || cached) place(cached?.getObjectByName(it.row.node) ?? null)
       else softLoad(u).then((gl) => { roots.set(u, gl?.scene ?? null); place(gl?.scene.getObjectByName(it.row.node) ?? null) })
     }
+    if (removed.some((it) => it.slot.name === TABLE_SLOT?.name)) syncTableFood(true) // 원탁 음식이 빠짐: 찻주전자 · 컵을 꾸미기 값대로
     if (changed) { syncFeet(); backdrop?.invalidate(); sharpOff(); fullNext = true; loop.wake() }
   }
   const applyFurniture = (choice: FurnChoice) => {
@@ -1318,6 +1360,7 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
       if (g.__roomLook) g.__roomLook = { ...g.__roomLook, style: next ?? null }
       if (!styler) return
       if (next) styler.apply(next); else styler.reset()
+      syncTableFood()
       measureBase()
       // 방 그림이 바뀜 → 배경(A)·선명한 방(S) 다시
       backdrop?.invalidate(); sharpOff(); fullNext = true

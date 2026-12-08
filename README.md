@@ -94,7 +94,7 @@ cp .env.example .env
 
 내 PC에 MySQL이나 Redis가 이미 떠 있어 포트가 겹치면 `.env`의 `MYSQL_PORT`, `REDIS_PORT`를 다른 번호(예: `3307`)로 바꾼다.
 
-SSAFY 인증 코드(Mattermost DM)를 실제로 보내 보려면 `.env`의 `MATTERMOST_WEBHOOK_URLS_<기수>`에 그 기수 Mattermost의 Incoming Webhook URL을 넣는다. 비워 두면 그 기수로는 보내지 못하고 `503`이 난다. URL은 비밀값이라 공유하지 않는다.
+기수와 SSAFY 인증 코드(Mattermost DM)를 보내는 웹후크는 DB에 있다. 처음에는 15 · 16기가 SSAFY 인증이 꺼진 채로 들어 있어 가입 화면의 기수 목록이 비어 있다. 가입해 보려면 관리자 화면(`/admin`의 "SSAFY 인증")이나 DB에서 웹후크를 등록하고 기수를 켠다. 순서는 [테스트 서버 문서](docs/infra/test-server.md#관리자-계정과-ssafy-인증-웹후크)에 있다. 웹후크 주소는 비밀값이라 공유하지 않는다.
 
 ### 실행과 종료
 
@@ -182,10 +182,11 @@ Google 로그인과 설정의 Google 연동을 실제로 써 보려면 Google Cl
 
 | 무엇 | 올라가는 것 | 다시 배포되는 때 | 주소 |
 |---|---|---|---|
+| 운영 서버 (GCP) | 프론트엔드 + 백엔드, 실제 데이터 | `test` → `main` PR을 병합할 때 | https://diguldigul.site (아직 열지 않았다) |
 | 테스트 서버 (GCP) | 프론트엔드 + 백엔드, 실제 데이터 | `dev` → `test` PR을 병합할 때 | https://test.diguldigul.site |
 | 목 사이트 (Vercel) | 프론트엔드만, 목 데이터 | `dev`에 `frontend/` 변경이 병합될 때 | https://diguldigul-mock.vercel.app |
 
-배포 결과는 Discord의 배포 채널로 온다. 구성, 처음 만드는 법, 로그 보기, 되돌리기는 [테스트 서버와 목 사이트](docs/infra/test-server.md)에 있다.
+배포 결과는 Discord의 배포 채널로 온다. 구성, 처음 만드는 법, 로그 보기, 되돌리기는 [테스트 서버와 목 사이트](docs/infra/test-server.md)와 [운영 서버](docs/infra/prod-server.md)에 있다.
 
 ## AI 에이전트
 
@@ -239,6 +240,8 @@ bash scripts/sync-agent-skills.sh
 - [커밋 메시지 규칙](docs/commit-convention.md)
 - [CI](docs/ci.md)
 - [테스트 서버와 목 사이트](docs/infra/test-server.md)
+- [운영 서버](docs/infra/prod-server.md)
+- [모니터링 지표](docs/infra/monitoring-metrics.md)
 - [서비스 명세](docs/spec/)
 - [DB 설계](docs/db/)
 - [API 공통 규칙](docs/api-convention.md), [API 명세](docs/api/)

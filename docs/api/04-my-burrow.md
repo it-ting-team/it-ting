@@ -141,9 +141,9 @@ GET /api/v1/me/burrow
     "campusFloorId": 12,
     "intro": null,
     "interests": [
-      { "id": 12, "name": "러닝", "interestCategoryId": 3, "isShared": false },
-      { "id": 47, "name": "인디 음악", "interestCategoryId": 1, "isShared": false },
-      { "id": 5, "name": "보드게임", "interestCategoryId": 4, "isShared": false }
+      { "id": 12, "code": "running", "name": "러닝", "interestCategoryId": 3, "isShared": false },
+      { "id": 47, "code": "indie_music", "name": "인디 음악", "interestCategoryId": 1, "isShared": false },
+      { "id": 5, "code": "board_game", "name": "보드게임", "interestCategoryId": 4, "isShared": false }
     ],
     "answers": [
       { "slot": 1, "introQuestionId": 5, "question": "운동하고 나서 꼭 먹는 것은?", "answer": "운동하고 나면 무조건 제로 콜라를 마셔요" },
@@ -323,10 +323,10 @@ PATCH /api/v1/me/profile
     "campusFloorId": 15,
     "intro": "달리기와 음악을 좋아하는 14기입니다.",
     "interests": [
-      { "id": 47, "name": "인디 음악", "interestCategoryId": 1, "isShared": false },
-      { "id": 12, "name": "러닝", "interestCategoryId": 3, "isShared": false },
-      { "id": 5, "name": "보드게임", "interestCategoryId": 4, "isShared": false },
-      { "id": 30, "name": "등산", "interestCategoryId": 3, "isShared": false }
+      { "id": 47, "code": "indie_music", "name": "인디 음악", "interestCategoryId": 1, "isShared": false },
+      { "id": 12, "code": "running", "name": "러닝", "interestCategoryId": 3, "isShared": false },
+      { "id": 5, "code": "board_game", "name": "보드게임", "interestCategoryId": 4, "isShared": false },
+      { "id": 30, "code": "hiking", "name": "등산", "interestCategoryId": 3, "isShared": false }
     ],
     "answers": [
       { "slot": 1, "introQuestionId": 5, "question": "운동하고 나서 꼭 먹는 것은?", "answer": "운동하고 나면 무조건 제로 콜라를 마셔요" },

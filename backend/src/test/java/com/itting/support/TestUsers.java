@@ -69,6 +69,16 @@ public class TestUsers {
 		return insertUser(null, null, null, "ADMIN", "ACTIVE");
 	}
 
+	/**
+	 * 계정을 관리자로 바꾼다. 역할은 로그인할 때 세션에 담기므로 바꾼 뒤에 로그인한다.
+	 * API로 바꾼 값(온보딩 완료 등)이 아직 DB에 쓰이지 않았을 수 있어, 비우기 전에 먼저 내보낸다.
+	 */
+	public void makeAdmin(long userId) {
+		entityManager.flush();
+		jdbcTemplate.update("UPDATE `user` SET role = 'ADMIN' WHERE id = ?", userId);
+		entityManager.clear();
+	}
+
 	public void markOnboarded(long userId) {
 		jdbcTemplate.update("UPDATE `user` SET onboarded_at = UTC_TIMESTAMP(6) WHERE id = ?", userId);
 		entityManager.clear();

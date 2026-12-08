@@ -234,9 +234,9 @@ GET /api/v1/terms/4/fields/12
         },
         "intro": "주말마다 달리고 캠핑 가는 14기입니다.",
         "interests": [
-          { "id": 12, "name": "러닝", "interestCategoryId": 3, "isShared": true },
-          { "id": 61, "name": "캠핑", "interestCategoryId": 5, "isShared": false },
-          { "id": 33, "name": "그림", "interestCategoryId": 2, "isShared": false }
+          { "id": 12, "code": "running", "name": "러닝", "interestCategoryId": 3, "isShared": true },
+          { "id": 61, "code": "camping", "name": "캠핑", "interestCategoryId": 5, "isShared": false },
+          { "id": 33, "code": "drawing_painting", "name": "그림", "interestCategoryId": 2, "isShared": false }
         ],
         "answers": [
           { "slot": 1, "introQuestionId": 8, "question": "가장 좋아하는 운동 코스는?", "answer": "새벽에 한강을 따라 달리는 코스가 좋아요" },
@@ -260,9 +260,9 @@ GET /api/v1/terms/4/fields/12
         },
         "intro": null,
         "interests": [
-          { "id": 12, "name": "러닝", "interestCategoryId": 3, "isShared": false },
-          { "id": 47, "name": "인디 음악", "interestCategoryId": 1, "isShared": false },
-          { "id": 5, "name": "보드게임", "interestCategoryId": 4, "isShared": false }
+          { "id": 12, "code": "running", "name": "러닝", "interestCategoryId": 3, "isShared": false },
+          { "id": 47, "code": "indie_music", "name": "인디 음악", "interestCategoryId": 1, "isShared": false },
+          { "id": 5, "code": "board_game", "name": "보드게임", "interestCategoryId": 4, "isShared": false }
         ],
         "answers": [
           { "slot": 1, "introQuestionId": 5, "question": "운동하고 나서 꼭 먹는 것은?", "answer": "운동하고 나면 무조건 제로 콜라를 마셔요" },
@@ -572,9 +572,9 @@ GET /api/v1/me/daily-recommendation
           "isWithdrawn": false
         },
         "interests": [
-          { "id": 12, "name": "러닝", "interestCategoryId": 3, "isShared": true },
-          { "id": 61, "name": "캠핑", "interestCategoryId": 5, "isShared": false },
-          { "id": 33, "name": "그림", "interestCategoryId": 2, "isShared": false }
+          { "id": 12, "code": "running", "name": "러닝", "interestCategoryId": 3, "isShared": true },
+          { "id": 61, "code": "camping", "name": "캠핑", "interestCategoryId": 5, "isShared": false },
+          { "id": 33, "code": "drawing_painting", "name": "그림", "interestCategoryId": 2, "isShared": false }
         ],
         "answers": [
           { "slot": 1, "introQuestionId": 8, "question": "가장 좋아하는 운동 코스는?", "answer": "새벽에 한강을 따라 달리는 코스가 좋아요" },
@@ -627,7 +627,7 @@ POST /api/v1/me/daily-recommendation
 ### 서버가 하는 일
 
 1. 오늘 이미 받았으면 새로 뽑지 않고, 요청 본문도 보지 않고, 저장된 결과로 `200`으로 답한다. 조건을 바꿔 다시 보내도 처음 결과가 그대로 온다.
-2. 입력값의 모양을 본다. `generation`이 기수 목록에 없으면 `400`과 `INVALID_INPUT`.
+2. 입력값의 모양을 본다. `generation`이 기수 목록에 없으면 `400`과 `INVALID_INPUT`. SSAFY 인증이 꺼진 기수(`canVerify`가 거짓)도 고를 수 있다.
 3. `campusFloorId`가 지우지 않은 캠퍼스-층인지 본다. 아니면 `404`와 `CAMPUS_FLOOR_NOT_FOUND`.
 4. 후보를 고른다. 고른 캠퍼스-층의 이번 학기 들판에 땅굴 입구가 있고, `user.status`가 `ACTIVE`이고, 온보딩을 마쳤고, 프로필의 기수가 고른 기수와 같은 사람이다. 요청한 사람과, 요청한 사람이 단골로 담은 땅굴의 주인은 뺀다.
 5. 후보마다 요청한 사람에게 추천된 횟수를 센다. `daily_recommendation`에서 `user_id`가 요청한 사람인 줄에 딸린 `daily_recommendation_member` 가운데 `target_user_id`가 그 후보인 줄 수다.
@@ -742,9 +742,9 @@ GET /api/v1/users/52/burrow
     },
     "intro": "주말마다 달리고 캠핑 가는 14기입니다.",
     "interests": [
-      { "id": 12, "name": "러닝", "interestCategoryId": 3, "isShared": true },
-      { "id": 61, "name": "캠핑", "interestCategoryId": 5, "isShared": false },
-      { "id": 33, "name": "그림", "interestCategoryId": 2, "isShared": false }
+      { "id": 12, "code": "running", "name": "러닝", "interestCategoryId": 3, "isShared": true },
+      { "id": 61, "code": "camping", "name": "캠핑", "interestCategoryId": 5, "isShared": false },
+      { "id": 33, "code": "drawing_painting", "name": "그림", "interestCategoryId": 2, "isShared": false }
     ],
     "answers": [
       { "slot": 1, "introQuestionId": 8, "question": "가장 좋아하는 운동 코스는?", "answer": "새벽에 한강을 따라 달리는 코스가 좋아요" },

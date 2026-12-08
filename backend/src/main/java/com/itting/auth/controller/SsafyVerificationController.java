@@ -1,5 +1,9 @@
 package com.itting.auth.controller;
 
+import com.itting.global.ratelimit.ClientIp;
+import com.itting.global.ratelimit.RateLimitProperties;
+import com.itting.global.ratelimit.RateLimiter;
+import jakarta.servlet.http.HttpServletRequest;
 import com.itting.auth.dto.SsafyVerificationRequest;
 import com.itting.auth.dto.VerificationCodeSentResponse;
 import com.itting.auth.service.SignupCookieService;
@@ -28,7 +32,14 @@ public class SsafyVerificationController {
 
 	private final SsafyVerificationService ssafyVerificationService;
 
-	public SsafyVerificationController(SsafyVerificationService ssafyVerificationService) {
+	private final RateLimiter rateLimiter;
+
+	private final RateLimitProperties rateLimitProperties;
+
+	public SsafyVerificationController(SsafyVerificationService ssafyVerificationService, RateLimiter rateLimiter,
+			RateLimitProperties rateLimitProperties) {
+		this.rateLimiter = rateLimiter;
+		this.rateLimitProperties = rateLimitProperties;
 		this.ssafyVerificationService = ssafyVerificationService;
 	}
 
@@ -38,7 +49,11 @@ public class SsafyVerificationController {
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	public ApiResult<VerificationCodeSentResponse> send(@Valid @RequestBody SsafyVerificationRequest body,
-			@Parameter(hidden = true) @CookieValue(name = SignupCookieService.COOKIE_NAME, required = false) String signupToken) {
+			@Parameter(hidden = true) @CookieValue(name = SignupCookieService.COOKIE_NAME, required = false) String signupToken,
+			HttpServletRequest request) {
+		String ip = ClientIp.of(request);
+		rateLimiter.consume("ssafy-verification", ip, rateLimitProperties.verificationSend());
+		rateLimiter.consume("ssafy-verification-day", ip, rateLimitProperties.verificationSendDaily());
 		return ApiResult.ok(new VerificationCodeSentResponse(
 				ssafyVerificationService.send(signupToken, body.generation(), body.mattermostId())));
 	}

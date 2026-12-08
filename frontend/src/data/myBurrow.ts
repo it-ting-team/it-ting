@@ -13,6 +13,7 @@ import { FURNITURE_CATALOG, type FurnitureRow, type RoomPlan } from './roomPlan'
 import { wallpaperForCategory } from './wallpapers'
 import { ME_HOME, MY_FLOOR, moveMyBurrow } from './field'
 import { questionOf, type Question } from './questions'
+import { mockQuestionOf } from './adminCatalog'
 
 /* ---------- 저장 도우미 ---------- */
 const mem = new Map<string, unknown>()
@@ -72,7 +73,7 @@ export function setMyProfile(p: Partial<MyProfile>) {
 }
 /** 질문 + 답변 (질문을 못 찾으면 뺌) */
 export const qnaOf = (list: MyQnA[]): { q: Question; a: string }[] =>
-  list.map((x) => ({ q: questionOf(x.qid)!, a: x.a })).filter((x) => !!x.q)
+  list.map((x) => ({ q: (mockQuestionOf(x.qid) ?? questionOf(x.qid))!, a: x.a })).filter((x) => !!x.q)
 /** 소속 한 줄 "SSAFY 16기 · 서울 · 12층" (반은 쓰지 않음) */
 export const myAffiliation = (p: Pick<MyProfile, 'campus' | 'floor'>) => `SSAFY ${ME_HOME.gen}기 · ${p.campus} · ${p.floor}층`
 

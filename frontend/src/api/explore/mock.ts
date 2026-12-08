@@ -9,6 +9,7 @@
  *
  * 새 학기를 고르지 않은 계정(data/field isNewTermPending, 시연 ?newterm=demo): 학기 목록 · 이사 말고는 403 NEW_TERM_INCOMPLETE
  */
+import { openedTermCount, shiftTerm } from '../../data/adminTerms'
 import { conflict, forbidden, invalidInput, items, mockRead, mockWrite, notFound } from '../mock/server'
 import { interestTags, rawPerson, userDisplay } from '../common/mockPeople'
 import { toAppId, toDtoId } from '../common/ids'
@@ -44,7 +45,10 @@ function guard() {
 
 /* ===== 직렬화 (저장소 → DTO) ===== */
 const halfOf = (term: string): 1 | 2 => (term.endsWith('상반기') ? 1 : 2)
-export const termDto = (term: string): TermDto => ({ id: toDtoId(term), year: Number(term.split(' ')[0]), half: halfOf(term), isCurrent: term === CURRENT_TERM })
+/** 관리자가 학기를 열었으면(목) 그 수만큼 이름을 뒤로 민다 (data/adminTerms.ts). id 와 들판은 그대로다 */
+export const termDto = (term: string): TermDto => ({
+  id: toDtoId(term), ...shiftTerm(Number(term.split(' ')[0]), halfOf(term), openedTermCount()), isCurrent: term === CURRENT_TERM,
+})
 const cfKey = (campus: string, floor: number) => `${campus}|${floor}`
 const burrowIdOf = (userId: string): Id => toDtoId(`b-${userId}`)
 const entranceDto = (spot: { floor: Floor; seat: number }): EntranceDto => ({ termId: toDtoId(spot.floor.term), campusFloorId: toDtoId(cfKey(spot.floor.campus, spot.floor.floor)), slot: spot.seat })

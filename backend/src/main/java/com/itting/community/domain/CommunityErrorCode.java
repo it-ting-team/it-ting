@@ -42,7 +42,13 @@ public enum CommunityErrorCode implements ErrorCode {
 	OWN_TARGET_NOT_ALLOWED(HttpStatus.FORBIDDEN, "내 글이나 나 자신은 신고할 수 없습니다."),
 
 	/** 같은 대상은 한 번만 신고할 수 있다. 관리자가 복구한 뒤에도 다시 신고할 수 없다. */
-	ALREADY_REPORTED(HttpStatus.CONFLICT, "이미 신고한 대상입니다.");
+	ALREADY_REPORTED(HttpStatus.CONFLICT, "이미 신고한 대상입니다."),
+
+	/** 관리자가 처리하려는 대상에 닫지 않은 신고가 없다. 다른 관리자가 먼저 처리했을 때다. */
+	REPORT_ALREADY_HANDLED(HttpStatus.CONFLICT, "이미 처리한 신고입니다."),
+
+	/** 대상의 지금 상태에서 할 수 없는 처리다. 가려지지 않은 대상의 복구, 가려진 대상의 문제없음, 사용자나 이미 지워진 대상의 삭제. */
+	REPORT_ACTION_NOT_ALLOWED(HttpStatus.CONFLICT, "지금 상태에서는 할 수 없는 처리입니다.");
 
 	private final HttpStatus status;
 

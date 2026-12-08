@@ -8,6 +8,7 @@
  * - 예전 가중치 규칙 Σ(1 + 1000/인원) — 남의 땅굴 벽지에만 남아 있다가 2026-11-18 지움 (data/roomLook.ts 한 곳)
  */
 import { describe, expect, it } from 'vitest'
+import { wordsOfSub } from '../data/interestWords'
 import { INTEREST_CATS, INTEREST_SUBS, MAX_PICK, categoriesOf, subOf, toSubIds } from '../data/interests'
 import { DROP_LEN, DROP_SPAN, FURNITURE_CATALOG, SLOTS, planRoom } from '../data/roomPlan'
 import { CATEGORIES } from '../data/mock'
@@ -30,16 +31,16 @@ function randomPicks(r: () => number, n: number) {
   return out
 }
 
-describe('관심사 목록 (2026-11-18 확정본, 자세한 것은 interest-tags.test.ts)', () => {
-  it('대분류 12 · 소분류 90 · 최대 10개 (F3 2-5)', () => {
+describe('관심사 목록 (v3.9 2026-11-29 KAN-77, 자세한 것은 interest-tags.test.ts)', () => {
+  it('대분류 12 · 소분류 199 · 최대 10개 (F3 2-5)', () => {
     expect(INTEREST_CATS).toHaveLength(12)
-    expect(INTEREST_SUBS).toHaveLength(90)
+    expect(INTEREST_SUBS).toHaveLength(199)
     expect(MAX_PICK).toBe(10)
     expect(MIN_PICK).toBe(3)
   })
   it('소분류 id 와 화면 이름이 겹치지 않음 (subOf 가 이름으로도 찾음)', () => {
-    expect(new Set(INTEREST_SUBS.map((s) => s.id)).size).toBe(90)
-    expect(new Set(INTEREST_SUBS.map((s) => s.name_ko)).size).toBe(90)
+    expect(new Set(INTEREST_SUBS.map((s) => s.id)).size).toBe(199)
+    expect(new Set(INTEREST_SUBS.map((s) => s.name_ko)).size).toBe(199)
   })
   it('모든 세부 관심사의 카테고리가 있음 · 카테고리마다 세부 관심사가 하나 이상', () => {
     for (const s of INTEREST_SUBS) expect(INTEREST_CATS.some((c) => c.id === s.category), s.id).toBe(true)
@@ -120,19 +121,21 @@ describe('planRoom: 관심사 → 가구 배치 (3D 핸드오프 v3.8, 규칙 �
       for (const id of picks) expect(p.items.some((it) => it.sub === id), id).toBe(true)
     }
   })
-  it('작은 모델은 선반 · 바닥 · 원탁 위(v3.8.1), 큰 모델은 바닥 · 벽 공용 자리에, 동물은 동물 자리에', () => {
+  it('작은 모델은 선반 · 바닥 · 원탁 위(v3.8.1) · 원탁 가운데(v3.9 음식), 큰 모델은 바닥 · 벽 공용 자리에, 동물은 동물 자리에', () => {
     const r = rng(7)
     for (let k = 0; k < 100; k++) {
       for (const it of planRoom(randomPicks(r, 10)).items) {
         if (it.row.type === 'pet') expect(it.slot.slot_type).toBe('pet')
         else if (it.row.type === 'sub_prop' && it.slot.kind === 'pet_floor') expect(it.slot.slot_type).toBe('prop')
-        else if (it.row.type === 'sub_prop') expect(['shelf', 'floor_prop', 'table_top', 'floor']).toContain(it.slot.kind) // v3.8.1: 작은 소품은 선반 · 바닥 · 원탁 위
+        else if (it.row.type === 'sub_prop') expect(['shelf', 'floor_prop', 'table_top', 'table_center', 'floor']).toContain(it.slot.kind) // v3.8.1: 작은 소품은 선반 · 바닥 · 원탁 위, v3.9: 원탁 가운데(음식)
         else expect(it.slot.slot_type).toBe('shared_big')
       }
     }
   })
-  it('반려동물 소분류는 용품 + 짝 동물이 같은 시각에 떨어짐 (v3.4)', () => {
-    for (const sub of subsOfCat('pet_plant').filter((s) => ['dog', 'cat', 'bird', 'insect_reptile', 'small_animal'].includes(s.id))) {
+  it('반려동물 소분류는 용품 + 짝 동물이 같은 시각에 떨어짐 (v3.4, v3.9 에서 8종)', () => {
+    const pets = subsOfCat('pet_plant').filter((s) => wordsOfSub(s.id)?.words[0].pet)
+    expect(pets).toHaveLength(8)
+    for (const sub of pets) {
       const p = planRoom([sub.id])
       const pair = p.items.filter((it) => it.sub === sub.id)
       expect(pair.map((it) => it.row.type).sort()).toEqual(['pet', 'sub_prop'])
@@ -159,7 +162,7 @@ describe('planRoom: 관심사 → 가구 배치 (3D 핸드오프 v3.8, 규칙 �
   })
   it('모든 모델은 대분류 glb 안 node 로 찾음 (둥근 블록 없음)', () => {
     const p = planRoom(INTEREST_SUBS.slice(0, 10).map((s) => s.id))
-    expect(p.items.every((it) => it.built && /^interest_.*_v3_8_draco_webp\.glb$/.test(it.row.glb_compressed ?? ''))).toBe(true)
+    expect(p.items.every((it) => it.built && /^interest_.*_v3_9_draco_webp\.glb$/.test(it.row.glb_compressed ?? ''))).toBe(true)
   })
   it('공용 바닥 자리의 낙하 값은 모델 키 단계별로 고른 값이 슬롯에 들어 있음', () => {
     const r = rng(11)
@@ -169,9 +172,10 @@ describe('planRoom: 관심사 → 가구 배치 (3D 핸드오프 v3.8, 규칙 �
 
 describe('가구 고르기 → 단어 고르기 (v3.8, 꾸미기 소품 탭은 5단계)', () => {
   it('"/"로 묶인 소분류만 고를 단어가 있고, 한 단어는 고정', () => {
-    expect(wordChoices(INTEREST_SUBS.find((s) => s.name_ko === '카페/커피')!.id)).toEqual(['카페', '커피'])
+    expect(wordChoices(INTEREST_SUBS.find((s) => s.name_ko === '캠핑/글램핑')!.id)).toEqual(['캠핑', '글램핑'])
+    expect(wordChoices(INTEREST_SUBS.find((s) => s.name_ko === '카페')!.id)).toEqual([]) // v3.9 에서 카페 · 커피가 나뉨
     expect(wordChoices(INTEREST_SUBS.find((s) => s.name_ko === '영화')!.id)).toEqual([])
-    expect(wordChoices(INTEREST_SUBS.find((s) => s.name_ko === '액세서리/기타')!.id)).toEqual([])
+    expect(wordChoices(INTEREST_SUBS.find((s) => s.name_ko === '금속공예')!.id)).toEqual([])
   })
   it('가구 후보(예전 가구 탭)는 비어 있음', () => {
     expect(INTEREST_SUBS.every((s) => furnitureCandidates(s.id, [s.id]).length === 0)).toBe(true)

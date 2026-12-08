@@ -37,7 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * {@code /api/v1/password-resets}. 메일은 응답 뒤에 따로 보내므로 Mailpit에 올 때까지 기다린다.
  */
-@SpringBootTest(properties = "itting.generations=15,16,17,18,19,20,21")
+@SpringBootTest
 @AutoConfigureMockMvc
 @Import({ TestcontainersConfiguration.class, MutableClockConfiguration.class })
 @Transactional
@@ -93,6 +93,8 @@ class PasswordResetApiTests {
 
 		Mailpit.Message mail = mailpit.awaitLatestTo(email, 1);
 		assertThat(mail.subject()).isEqualTo("[디굴디굴] 비밀번호 재설정");
+		assertThat(mail.fromName()).isEqualTo("디굴디굴");
+		assertThat(mail.fromAddress()).isEqualTo("no-reply@itting.local");
 		assertThat(mail.link()).startsWith("http://localhost:3000/password-reset/");
 		assertThat(mail.text()).contains("링크는 30분 동안 한 번만 쓸 수 있어요.");
 		mockMvc.perform(get("/api/v1/password-resets/" + token(mail)))

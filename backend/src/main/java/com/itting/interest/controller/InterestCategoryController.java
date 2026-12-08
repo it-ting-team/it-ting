@@ -25,7 +25,7 @@ public class InterestCategoryController {
 	}
 
 	@Operation(summary = "관심사 대분류와 세부 관심사",
-			description = "지우지 않은 대분류와 세부 관심사를 id 순으로, 세부 관심사마다 고른 사람 수와 함께 준다. 로그인이 필요하다(온보딩 중에도).")
+			description = "지우지 않은 대분류(id 순)와 세부 관심사(대분류 안에서 보여 주는 순서)를 세부 관심사마다 고른 사람 수와 함께 준다. 로그인이 필요하다(온보딩 중에도).")
 	@GetMapping
 	public ApiResult<InterestCategoryListResponse> getInterestCategories() {
 		return ApiResult.ok(interestService.getInterestCategories());

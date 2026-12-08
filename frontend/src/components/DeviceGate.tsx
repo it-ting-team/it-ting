@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { usePathname } from 'next/navigation'
 import logo from '../assets/logo.svg'
 import mound from '../assets/mole-mound.png'
 import styles from './DeviceGate.module.css'
@@ -15,6 +16,10 @@ export function isUnsupportedDevice() {
   return mobile || window.innerWidth < MIN_DESKTOP_WIDTH
 }
 
+/** 어느 기기에서나 읽을 수 있어야 하는 화면: 약관 전문 (00 공통 23). 가입하기 전에, 휴대폰에서도 읽을 수 있어야 한다 */
+export const ANY_DEVICE_PATHS = ['/terms', '/privacy']
+export const isAnyDevicePath = (pathname: string | null | undefined) => ANY_DEVICE_PATHS.includes((pathname ?? '').replace(/\/+$/, '') || '/')
+
 function bypassed() {
   try {
     if (/[?&]device=any\b/.test(window.location.href)) sessionStorage.setItem(BYPASS_KEY, '1')
@@ -25,6 +30,7 @@ function bypassed() {
 /**
  * 00 공통 20 지원 기기: 이번 범위는 데스크톱 웹만. 휴대폰 · 태블릿으로 열면(비밀번호 재설정 링크, 공유 링크 포함)
  * 서비스 화면 대신 "PC에서 이용해 주세요" 안내만 보여준다.
+ * 약관 전문(/terms · /privacy)은 어느 기기에서나 보여준다 (00 공통 23).
  * 개발 확인용: 주소에 ?device=any 를 붙이면 이 탭에서는 안내를 건너뜀
  */
 export default function DeviceGate({ children }: { children: ReactNode }) {
@@ -36,7 +42,9 @@ export default function DeviceGate({ children }: { children: ReactNode }) {
     window.addEventListener('resize', on)
     return () => window.removeEventListener('resize', on)
   }, [])
-  if (!blocked) return <>{children}</>
+  // 훅은 조건 없이 부른다. 약관 화면에서 다른 화면으로 넘어가면 다시 안내를 보여준다
+  const open = isAnyDevicePath(usePathname())
+  if (!blocked || open) return <>{children}</>
   const copy = async () => {
     try { await navigator.clipboard.writeText(window.location.href); setCopied(true) } catch { setCopied(false) }
   }

@@ -32,8 +32,13 @@ describe('모임 카테고리 6개', () => {
     for (const m of all) expect(isMeetupCategory(m.category), `${m.id}: ${m.category}`).toBe(true)
     expect(new Set(all.map((m) => m.category)).size).toBe(6)
   })
-  it('카테고리 이름은 소분류 관심사 이름과 겹치지 않음 (관심사와 관계없는 분류)', () => {
-    for (const c of MEETUP_CATEGORIES) expect(subOf(c.name), c.name).toBeUndefined()
+  it('카테고리 이름은 소분류 관심사 이름과 "기타" 하나만 겹치고, 겹쳐도 모임 카테고리로 찾음 (관심사와 관계없는 분류)', () => {
+    // v3.9(KAN-77): 음악·댄스의 "기타"(악기, 예전 기타/베이스/일렉)가 모임 카테고리 "기타"와 이름이 같음 (사용자 2026-11-27 결정)
+    expect(MEETUP_CATEGORIES.filter((c) => subOf(c.name)).map((c) => c.name)).toEqual(['기타'])
+    expect(subOf('기타')?.category).toBe('music_dance')
+    // 모임 쪽은 자기 표만 봄: 이름 · 코드 · 색이 모임 카테고리 그대로
+    expect(meetupCategoryOf('기타')).toMatchObject({ code: 'ETC', tone: 'sand' })
+    expect(isMeetupCategory('기타')).toBe(true)
   })
 })
 

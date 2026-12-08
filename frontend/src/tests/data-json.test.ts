@@ -13,7 +13,7 @@ import { INTEREST_CATS, INTEREST_SUBS } from '../data/interests'
 import wallRaw from '../data/wallpapers.json'
 
 interface Row { id: string; type: string; category: string | null; sub_interest?: string | null; glb: string | null; glb_compressed?: string; size_m: { w: number; d: number; h: number }; slot: { kind: string; name?: string | null } | null; status: string; sit_point: string | null }
-interface Slot { name: string; kind: string; category: string | null; pos_three: number[]; ry_deg: number; max_m: { w: number; d: number; h: number }; drop: { mode: string } }
+interface Slot { name: string; slot_type: string; kind: string; category: string | null; pos_three: number[]; ry_deg: number; max_m: { w: number; d: number; h: number }; drop: { mode: string } }
 const CATALOG = catalogRaw as unknown as Row[]
 const SLOTS = slotsRaw as unknown as Slot[]
 /** 관심사는 2026-11-18 확정본(data/interestTags.ts + 3D 연결 data/interest3d.ts). 예전 interestCatalog.json 복사본은 지움 */
@@ -149,7 +149,7 @@ describe('관심사 3D 연결 · furnitureCatalog · slots (3D 핸드오프 v3, 
     expect(new Set(SLOTS.map((s) => s.name)).size).toBe(SLOTS.length)
     expect(new Set([...CATS, ...SUBS].map((r) => r.id)).size).toBe(CATS.length + SUBS.length)
   })
-  it('v3.8.1: 카탈로그에는 기본 가구(고정 장식 5개 포함) · 장식 · 우체통만 있고(관심사 모델은 interest_words_v3_8.json), 침대 · 협탁은 없음', () => {
+  it('v3.8.1: 카탈로그에는 기본 가구(고정 장식 5개 포함) · 장식 · 우체통만 있고(관심사 모델은 interest_words_v3_9.json), 침대 · 협탁은 없음', () => {
     for (const r of CATALOG) expect(['base', 'deco', 'prop'], r.id).toContain(r.type)
     expect(CATALOG.filter((r) => r.type === 'base').map((r) => r.id).sort()).toEqual(['cabinet_low', 'ceiling_lamp', 'cushion_sky', 'cushion_yellow', 'floor_lamp', 'floor_plant_big', 'round_table', 'rug_front_oval', 'rug_right_small'])
     for (const r of CATALOG.filter((r) => r.type === 'base')) expect(r.glb_compressed, r.id).toBe('room_base_v3_1_draco_webp.glb')
@@ -158,13 +158,22 @@ describe('관심사 3D 연결 · furnitureCatalog · slots (3D 핸드오프 v3, 
     for (const c of CATS) { expect(c.max_pick, c.id).toBe(10); expect(c.kit, c.id).toBeTruthy(); expect(c.furniture, c.id).toEqual([]) }
     for (const s of SUBS) { expect(s.prop, s.id).toBeNull(); expect(s.slot_kind, s.id).toBeNull() }
   })
-  it('슬롯 54개 v3.8.1: 바닥 공용 20 · 벽 공용 4 · 선반 12 · 동물 5 + 용품 5 · 앞 구석 2 · 우체통 1 · 작은 소품 바닥 3 + 원탁 위 2', () => {
-    expect(SLOTS).toHaveLength(54)
+  it('슬롯 59개 v3.9: 바닥 공용 18 · 벽 공용 4 · 선반 12 · 동물 8 + 용품 8 · 앞 구석 2 · 우체통 1 · 작은 소품 바닥 3 + 원탁 위 2 + 원탁 가운데 1', () => {
+    expect(SLOTS).toHaveLength(59)
+    expect(SLOTS.filter((s) => s.slot_type === 'shared_big' && s.kind === 'floor')).toHaveLength(18)
+    expect(SLOTS.filter((s) => s.slot_type === 'shared_big' && s.kind === 'wall')).toHaveLength(4)
     expect(SLOTS.filter((s) => s.kind === 'shelf')).toHaveLength(12)
     expect(SLOTS.filter((s) => s.kind === 'floor_prop')).toHaveLength(3)
+    expect(SLOTS.filter((s) => s.slot_type === 'prop' && s.kind === 'floor')).toHaveLength(2) // 앞 구석 13 · 14
     expect(SLOTS.filter((s) => s.kind === 'table_top')).toHaveLength(2)
-    expect(SLOTS.filter((s) => s.kind === 'pet_floor')).toHaveLength(10)
+    expect(SLOTS.filter((s) => s.kind === 'pet_floor')).toHaveLength(16)
+    expect(SLOTS.filter((s) => s.slot_type === 'pet')).toHaveLength(8)
     expect(SLOTS.filter((s) => s.name === 'mailbox_slot')).toHaveLength(1)
+    // v3.9: 앞쪽 큰 자리 22 · 23 은 뺐고(인형뽑기만 들어가던 자리), 원탁 가운데 음식 칸 28 을 더함
+    for (const n of ['furniture_slot_22', 'furniture_slot_23']) expect(slot(n), n).toBeUndefined()
+    const center = SLOTS.filter((s) => s.kind === 'table_center')
+    expect(center.map((s) => s.name)).toEqual(['prop_slot_28'])
+    expect(center[0]).toMatchObject({ model_scale: 1.5, exclude_nodes: ['bathroom_scale'], hide_when_used: ['round_table_teapot', 'round_table_cup_01', 'round_table_cup_02'] })
   })
   it('행이 가리키는 슬롯 이름은 모두 slots.json 에 있음', () => {
     for (const r of CATALOG) if (r.slot?.name) expect(slot(r.slot.name), `${r.id} → ${r.slot.name}`).toBeDefined()

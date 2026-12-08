@@ -18,7 +18,7 @@ export const onboardingKeys = {
   profile: (userId: string) => ['onboarding', 'profile', userId] as const,
 }
 
-/** 관심사 대분류 12 · 세부 90 (+ id ↔ 앱 코드 표). 화면은 data.categories 를 예전 CATEGORIES 자리에 씀 */
+/** 관심사 대분류 12 · 세부 199 (+ id ↔ 앱 코드 표). 화면은 data.categories 를 예전 CATEGORIES 자리에 씀 */
 export function useInterestCatalog() {
   return useQuery({
     queryKey: onboardingKeys.interestCategories,

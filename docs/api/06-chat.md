@@ -438,7 +438,7 @@ GET /api/v1/chat-rooms/21
       "isWithdrawn": false
     },
     "sharedInterests": [
-      { "id": 12, "name": "러닝", "interestCategoryId": 3, "isShared": true }
+      { "id": 12, "code": "running", "name": "러닝", "interestCategoryId": 3, "isShared": true }
     ],
     "meetup": null,
     "notice": null,
@@ -1044,8 +1044,8 @@ GET /api/v1/me/chat-requests?direction=RECEIVED
         },
         "message": "보드게임 좋아하신다고 해서요. 같이 해요!",
         "sharedInterests": [
-          { "id": 5, "name": "보드게임", "interestCategoryId": 4, "isShared": true },
-          { "id": 12, "name": "러닝", "interestCategoryId": 3, "isShared": true }
+          { "id": 5, "code": "board_game", "name": "보드게임", "interestCategoryId": 4, "isShared": true },
+          { "id": 12, "code": "running", "name": "러닝", "interestCategoryId": 3, "isShared": true }
         ],
         "createdAt": "2026-11-20T05:12:44Z",
         "expiresAt": "2026-11-25T05:12:44Z"

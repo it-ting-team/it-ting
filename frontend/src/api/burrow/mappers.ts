@@ -4,8 +4,9 @@
  */
 import { toAppId, toDtoId } from '../common/ids'
 import { toPersonFromDisplay, type CampusOption, type Person } from '../common/mappers'
-import type { PageDto } from '../common/types'
-import { appInterestName, interestIdsOf, wornOfMole, type InterestCatalog } from '../onboarding'
+import type { Id, PageDto } from '../common/types'
+import { interestIdsOf, wornOfMole, type InterestCatalog } from '../onboarding'
+import { tagName } from '../common'
 import type { GuestbookEntry } from '../../data/types'
 import type { GuestbookEntryDto, MyBurrowDto, ProfileUpdateRequest } from './types'
 
@@ -22,6 +23,8 @@ export interface MyBurrowVM {
   intro: string
   /** 앱 관심사 이름 (고른 순서, 첫 번째가 대표 관심사 → 땅굴 무드) */
   interests: string[]
+  /** 저장돼 있는 관심사의 (이름 → 서버 id). 내 정보 수정이 전부터 골라 둔 관심사를 원래 id 로 저장하는 데 쓴다 */
+  interestIds: Record<string, Id>
   /** 질문 3개와 답변 (자리 순서). questionId 는 앱 id 글자 */
   answers: { slot: number; questionId: string; question: string; answer: string }[]
   /** 입은 아이템 id (두더지) */
@@ -32,13 +35,13 @@ export interface MyBurrowVM {
 }
 
 export function toMyBurrow(d: MyBurrowDto): MyBurrowVM {
-  const interests = d.interests.map((i) => appInterestName(i.name))
+  const interests = d.interests.map(tagName)
   const worn = wornOfMole(d.owner.mole)
   const owner = { ...toPersonFromDisplay(d.owner, d.interests), interests, worn, intro: d.intro ?? '' }
   return {
     burrowId: toAppId(d.burrowId), owner,
     nickname: d.owner.nickname ?? '', campus: d.owner.campusName ?? '', gen: d.owner.generation, floor: d.owner.floor ?? 0,
-    campusFloorId: toAppId(d.campusFloorId), intro: d.intro ?? '', interests,
+    campusFloorId: toAppId(d.campusFloorId), intro: d.intro ?? '', interests, interestIds: Object.fromEntries(d.interests.map((i) => [i.name, i.id])),
     answers: [...d.answers].sort((a, b) => a.slot - b.slot).map((a) => ({ slot: a.slot, questionId: toAppId(a.introQuestionId), question: a.question, answer: a.answer })),
     worn, regularCount: d.regularCount, guestbookCount: d.guestbookCount,
     entrance: { termId: toAppId(d.entrance.termId), campusFloorId: toAppId(d.entrance.campusFloorId), slot: d.entrance.slot },
@@ -52,6 +55,11 @@ export interface ProfileDraft {
   campus: string
   floor: number
   interests: string[]
+  /**
+   * 화면을 열 때 저장돼 있던 관심사의 (이름 → 서버 id). 그대로 둔 관심사는 이 id 로 저장한다.
+   * 관심사를 다시 고르면 새로 고른 이름은 여기에서 뺀다 (그때의 목록에서 고른 것이므로 목록의 id 가 맞다)
+   */
+  savedInterestIds?: Record<string, Id>
   qna: { qid: string; a: string }[]
 }
 
@@ -65,7 +73,7 @@ export function toProfileUpdate(d: ProfileDraft, catalog: InterestCatalog, campu
   return {
     nickname: d.nickname.trim(),
     campusFloorId: toDtoId(campusFloorId),
-    interestIds: interestIdsOf(d.interests, catalog),
+    interestIds: interestIdsOf(d.interests, catalog, d.savedInterestIds),
     answers: d.qna.map((x) => ({ introQuestionId: toDtoId(x.qid), answer: x.a.trim() })),
     intro: d.intro.trim() || null, // 앞뒤 공백을 지우고, 비었으면 null (명세 04, 서버도 같은 규칙)
   }

@@ -83,17 +83,18 @@ describe('같은 사람은 내 땅굴과 방문자 뷰가 같은 방', () => {
 })
 
 describe('저장한 방 값 검사 (roomLookOf 에 저장한 값을 줄 때)', () => {
-  const names = ['카페/커피', '영화', '축구'] // 카페/커피 = 단어 고르기(카페 · 커피)
+  const names = ['캠핑/글램핑', '영화', '축구'] // 캠핑/글램핑 = 단어 고르기(캠핑 · 글램핑). v3.9 에서 카페 · 커피가 나뉘어 카페는 한 단어
 
   it('저장한 게 없으면 계산', () => {
     expect(L.roomLookOf('u1', names, null).from.wallpaper).toBe('auto')
   })
   it('모르는 벽지 id 는 버리고 계산 값', () => {
-    expect(L.roomLookOf('u1', names, { wallpaperId: 'wallpaper_99_none', furniture: {}, themeId: null }).wallpaper).toBe(wallpaperForCategory('food'))
+    expect(L.roomLookOf('u1', names, { wallpaperId: 'wallpaper_99_none', furniture: {}, themeId: null }).wallpaper).toBe(wallpaperForCategory('outdoor'))
   })
   it('관심사에 없는 선택 · 고를 수 없는 단어는 버림, 고를 수 있는 단어는 남김 (v3.8)', () => {
     const first = INTEREST_SUBS.find((s) => s.name_ko === names[0])!
     const cand = M.wordChoices(first.id)
+    expect(cand).toEqual(['캠핑', '글램핑'])
     // 영화는 한 단어(고정)라 고를 게 없음, 모르는 단어 · 관심사에 없는 소분류도 버림
     const look = L.roomLookOf('u1', names, { wallpaperId: null, themeId: null, furniture: { [first.id]: cand.at(-1)!, [INTEREST_SUBS.find((s) => s.name_ko === names[1])!.id]: '영화', baseball: '야구' } })
     expect(look.furniture).toEqual({ [first.id]: cand.at(-1)! })

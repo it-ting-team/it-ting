@@ -1,5 +1,6 @@
 package com.itting;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -10,7 +11,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import com.itting.support.TestcontainersConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -25,6 +28,27 @@ class ItTingApplicationTests {
 
 		@Autowired
 		MockMvc mockMvc;
+
+		@Autowired
+		ApplicationContext context;
+
+		@Autowired
+		JavaMailSenderImpl mailSender;
+
+		@Test
+		void 메일_서버가_답하지_않을_때_기다리는_시간이_걸려_있고_Mailpit에는_암호화_없이_보낸다() {
+			assertThat(mailSender.getJavaMailProperties())
+					.containsEntry("mail.smtp.connectiontimeout", "5000")
+					.containsEntry("mail.smtp.timeout", "10000")
+					.containsEntry("mail.smtp.writetimeout", "10000")
+					.doesNotContainKey("mail.smtp.starttls.required")
+					.doesNotContainKey("mail.smtp.auth");
+		}
+
+		@Test
+		void 헬스체크가_메일_서버도_본다() {
+			assertThat(context.containsBean("mailHealthContributor")).isTrue();
+		}
 
 		@Test
 		void 헬스체크가_UP을_준다() throws Exception {
@@ -60,6 +84,29 @@ class ItTingApplicationTests {
 
 		@Autowired
 		MockMvc mockMvc;
+
+		@Autowired
+		ApplicationContext context;
+
+		@Autowired
+		JavaMailSenderImpl mailSender;
+
+		@Test
+		void 메일은_계정으로_로그인하고_STARTTLS가_안_되면_보내지_않는다() {
+			assertThat(mailSender.getJavaMailProperties())
+					.containsEntry("mail.smtp.auth", "true")
+					.containsEntry("mail.smtp.starttls.enable", "true")
+					.containsEntry("mail.smtp.starttls.required", "true")
+					.containsEntry("mail.smtp.connectiontimeout", "5000")
+					.containsEntry("mail.smtp.timeout", "10000")
+					.containsEntry("mail.smtp.writetimeout", "10000");
+		}
+
+		@Test
+		void 헬스체크가_메일_서버를_보지_않는다() {
+			// 켜 두면 컨테이너 헬스체크가 10초마다 메일 서비스에 로그인하고, 메일 서비스가 멈추면 배포가 실패한다.
+			assertThat(context.containsBean("mailHealthContributor")).isFalse();
+		}
 
 		@Test
 		void 헬스체크가_UP을_준다() throws Exception {

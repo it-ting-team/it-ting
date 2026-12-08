@@ -1,0 +1,13 @@
+# 운영 DB 백업을 한 번 돌린다. it-ting-backup.timer가 매일 부른다.
+# deploy/setup-server.sh가 운영 서버의 /etc/systemd/system/ 에 복사한다.
+# 손으로 돌리기: sudo systemctl start it-ting-backup   결과 보기: journalctl -u it-ting-backup -n 50
+[Unit]
+Description=it-ting 운영 DB 백업 (mysqldump → GCS)
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+# docker 그룹에 든 배포 사용자로 돌린다.
+User=deploy
+ExecStart=/usr/bin/bash /opt/it-ting/prod/backup.sh

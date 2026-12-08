@@ -34,3 +34,23 @@
 .form textarea { height: auto; padding: 10px 12px; resize: vertical; }
 .formActions { display: flex; justify-content: flex-end; gap: 8px; }
 .formCard { margin-top: 18px; max-width: 720px; background: #fffaf5; border: 1px solid #e6d3c2; border-radius: 12px; }
+/* SSAFY 인증 (기수 카드) */
+.genCard { margin-top: 18px; }
+.genHead { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.genHead h3 { font-size: 18px; }
+.genActs { margin-left: auto; display: flex; gap: 8px; }
+.formError { font-size: 12px; color: #b3402a; }
+.link:disabled, .primary:disabled, .ghost:disabled { opacity: .45; cursor: not-allowed; text-decoration: none; }
+
+/* 현황 · 새 학기의 숫자 칸 */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.stat { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; background: #faf2ea; border: 1px solid #e6d3c2; text-align: left; color: var(--ink-900); }
+.stat small { font-size: 11px; color: var(--ink-700); }
+.stat strong { font-family: var(--font-display); font-size: 26px; font-weight: 400; }
+.stat span { font-size: 12px; color: var(--ink-500); }
+button.stat { cursor: pointer; }
+button.stat:hover, button.stat:focus-visible { border-color: var(--ink-700); }
+button.stat span { text-decoration: underline; }
+.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
+.notice { margin-bottom: 16px; padding: 12px 16px; background: #fff4d6; border: 1px solid #e6c87a; font-size: 13px; color: var(--ink-900); }
+.notice a { text-decoration: underline; margin-left: 6px; }

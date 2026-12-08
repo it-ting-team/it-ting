@@ -227,6 +227,36 @@ class OnboardingApiTests {
 	}
 
 	@Test
+	void 새로_넣은_관심사로_확정할_수_있다() throws Exception {
+		long userId = testUsers.createEmailUser("mole@example.com", PASSWORD);
+		long coffee = interestId("커피");
+		long yoga = interestId("요가");
+		long others = interestId("그외동물");
+		assertThat(List.of(coffee, yoga, others)).containsExactly(92L, 107L, 200L);
+
+		complete(login("mole@example.com"),
+				steps.completeBody("두더지왕", List.of(others, coffee, yoga), steps.questionIds(3)))
+				.andExpect(status().isCreated());
+		entityManager.flush();
+
+		assertThat(jdbcTemplate.queryForList(
+				"SELECT interest_id FROM user_interest WHERE user_id = ? ORDER BY sort_order", Long.class, userId))
+				.containsExactly(others, coffee, yoga);
+	}
+
+	@Test
+	void 숨긴_기타언어를_고르면_404_INTEREST_NOT_FOUND다() throws Exception {
+		long userId = testUsers.createEmailUser("mole@example.com", PASSWORD);
+		List<Long> interests = steps.interestIds(2);
+
+		complete(login("mole@example.com"), steps.completeBody("두더지왕",
+				List.of(interests.get(0), interestId("기타언어"), interests.get(1)), steps.questionIds(3)))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.error.code").value("INTEREST_NOT_FOUND"));
+		assertNothingSaved(userId);
+	}
+
+	@Test
 	void 지운_관심사를_고르면_404_INTEREST_NOT_FOUND다() throws Exception {
 		long userId = testUsers.createEmailUser("mole@example.com", PASSWORD);
 		List<Long> interests = steps.interestIds(3);
@@ -356,6 +386,10 @@ class OnboardingApiTests {
 						.content(steps.completeBody("두더지왕")))
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
+	}
+
+	private long interestId(String name) {
+		return jdbcTemplate.queryForObject("SELECT id FROM interest WHERE name = ?", Long.class, name);
 	}
 
 	private void assertNothingSaved(long userId) {
