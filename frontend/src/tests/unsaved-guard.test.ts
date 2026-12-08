@@ -10,7 +10,10 @@ describe('저장 전 확인 화면은 이동도 막음', () => {
     const fs = (await import(/* @vite-ignore */ FS)) as { readFileSync(p: string, e: string): string; readdirSync(p: string, o: { recursive: boolean }): string[] }
     // MyBurrow 의 확인은 내 정보 수정 → 꾸미기로 넘어갈 때만. 바꾼 내용은 MyInfoEdit · DecorPanel 이 들고 있고 거기서 이동을 막음
     const DELEGATES = new Set(['burrow/MyBurrow.tsx'])
-    const files = fs.readdirSync('src/screens', { recursive: true }).filter((f) => f.endsWith('.tsx') && !f.endsWith('UnsavedDialog.tsx') && !DELEGATES.has(f))
+    const files = fs.readdirSync('src/screens', { recursive: true })
+      // Windows 는 burrow\MyBurrow.tsx 로 준다 → 아래 비교와 읽기를 / 로 맞춤
+      .map((f) => f.replaceAll('\\', '/'))
+      .filter((f) => f.endsWith('.tsx') && !f.endsWith('UnsavedDialog.tsx') && !DELEGATES.has(f))
     const missing: string[] = []
     let checked = 0
     for (const f of files) {

@@ -706,7 +706,8 @@ export function PasswordResetSent() {
   const nav = useNavigate()
   const requestReset = useRequestPasswordReset()
   const loc = useLocation() as { state?: { email?: string } }
-  const email = loc.state?.email ?? 'demo@ssafy.com'
+  // 주소로 바로 들어오면 보낸 이메일을 모른다 → 요청 화면으로. 예전에는 예시 주소를 채워 "다시 보내기"가 그 주소로 나갔다 (KAN-64 확인 필요)
+  const email = loc.state?.email ?? ''
   const gap = useCountdown()
   const [toast, setToast] = useState<{ title: string; desc?: string } | null>(null)
   const cooling = (gap.left ?? 0) > 0
@@ -717,6 +718,7 @@ export function PasswordResetSent() {
       setToast({ title: '재설정 메일을 다시 보냈어요', desc: '이전에 보낸 링크는 더 이상 쓸 수 없어요' })
     } catch (e) { setToast({ title: '메일을 보내지 못했어요', desc: errorText(e, AUTH_ERRORS) }) }
   }
+  if (!email) return <Navigate to="/password-reset" replace />
   return (
     <AuthFrame after={AUTH_IS_MOCK
       ? <button className={s.protoLink} onClick={() => nav(mockMailbox.resetLink(email))}>체험용 · 메일 속 링크 열기</button>
