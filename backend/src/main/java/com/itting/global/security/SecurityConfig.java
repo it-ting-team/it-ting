@@ -11,6 +11,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -132,6 +134,18 @@ public class SecurityConfig {
 		return new HttpSessionSecurityContextRepository();
 	}
 
+	/**
+	 * 아무도 찾지 못하는 계정 저장소. 로그인은 {@code LoginService}가 하므로 쓰이지 않는다. 등록해 두지 않으면 Spring이
+	 * 임시 계정을 만들고 시작 로그에 그 비밀번호("Using generated security password")를 남긴다.
+	 */
+	@Bean
+	UserDetailsService userDetailsService() {
+		return username -> {
+			throw new UsernameNotFoundException("로그인은 LoginService가 한다.");
+		};
+	}
+
+	/** 비밀번호는 BCrypt로 바꿔 저장한다. */
 	@Bean
 	PasswordEncoder passwordEncoder() {
 		return new BCryptPasswordEncoder();

@@ -1,5 +1,9 @@
 package com.itting.auth.controller;
 
+import com.itting.global.ratelimit.ClientIp;
+import com.itting.global.ratelimit.RateLimitProperties;
+import com.itting.global.ratelimit.RateLimiter;
+import jakarta.servlet.http.HttpServletRequest;
 import com.itting.auth.dto.EmailVerificationCheckRequest;
 import com.itting.auth.dto.EmailVerificationRequest;
 import com.itting.auth.dto.VerificationCodeSentResponse;
@@ -32,8 +36,14 @@ public class EmailVerificationController {
 
 	private final SignupCookieService signupCookieService;
 
+	private final RateLimiter rateLimiter;
+
+	private final RateLimitProperties rateLimitProperties;
+
 	public EmailVerificationController(EmailVerificationService emailVerificationService,
-			SignupCookieService signupCookieService) {
+			SignupCookieService signupCookieService, RateLimiter rateLimiter, RateLimitProperties rateLimitProperties) {
+		this.rateLimiter = rateLimiter;
+		this.rateLimitProperties = rateLimitProperties;
 		this.emailVerificationService = emailVerificationService;
 		this.signupCookieService = signupCookieService;
 	}
@@ -42,7 +52,11 @@ public class EmailVerificationController {
 			description = "가입할 이메일로 숫자 6자리 코드를 보낸다. 다시 부르면 새 코드를 보내고 이전 코드는 쓸 수 없다. 재전송은 60초 뒤부터.")
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
-	public ApiResult<VerificationCodeSentResponse> send(@Valid @RequestBody EmailVerificationRequest body) {
+	public ApiResult<VerificationCodeSentResponse> send(@Valid @RequestBody EmailVerificationRequest body,
+			HttpServletRequest request) {
+		String ip = ClientIp.of(request);
+		rateLimiter.consume("email-verification", ip, rateLimitProperties.verificationSend());
+		rateLimiter.consume("email-verification-day", ip, rateLimitProperties.verificationSendDaily());
 		return ApiResult.ok(new VerificationCodeSentResponse(emailVerificationService.send(body.email())));
 	}
 

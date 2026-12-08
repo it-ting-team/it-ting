@@ -1,0 +1,5 @@
+# 테스트에서만 읽는 설정. main의 application.yml 위에 덮인다.
+itting:
+  rate-limit:
+    # 테스트는 모두 같은 주소(127.0.0.1)에서 같은 API를 수백 번 부른다. 요청 제한은 RateLimitApiTests만 켜고 본다.
+    enabled: false
