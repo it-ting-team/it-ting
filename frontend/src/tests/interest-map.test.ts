@@ -96,7 +96,7 @@ describe('명세 00 공통 5 관심사 표 → 앱 코드', () => {
 describe('받은 목록 → 앱 모양 · 요청 id', () => {
   // 실제 서버처럼 DB 숫자 id. 세부 관심사는 코드로 이으므로 id 가 처음 값 순서와 달라도 됨 (일부러 다르게)
   const dto = { items: [
-    { id: 1, name: '음악·댄스', interests: [{ id: 46, code: 'kpop', name: 'K-POP', userCount: 128 }, { id: 48, code: 'composing_midi', name: '작곡/미디', userCount: 4 }] },
+    { id: 1, name: '음악·댄스', interests: [{ id: 46, code: 'kpop', name: 'K-POP', userCount: 128 }, { id: 48, code: 'compose_dj', name: '작곡/미디', userCount: 4 }] },
     { id: 3, name: '스포츠', interests: [{ id: 12, code: 'running', name: '러닝', userCount: 57 }, { id: 99, code: 'not_shipped_yet', name: '새로 생긴 관심사', userCount: 0 }] },
   ] }
   const cat = toInterestCatalog(dto)
@@ -154,5 +154,44 @@ describe('서버의 관심사 코드 (KAN-99 마이그레이션) = 앱의 코드
     expect(app.length).toBe(199)
     expect(seeded.filter(([code]) => code !== 'other_language').sort()).toEqual([...app].sort())
     expect(seeded.filter(([code]) => code === 'other_language')).toEqual([['other_language', '기타언어']])
+  })
+})
+
+describe('이름이 다른 관심사로 옮겨 갔을 때 (KAN-99 리뷰)', () => {
+  it('앱에 없는 코드는 이름이 앱의 관심사와 같아도 잇지 않는다', () => {
+    // 관리자가 running 의 이름을 바꾸고, 앱에 가구가 없는 새 코드에 "러닝"을 줬다
+    const cat = toInterestCatalog({ items: [{ id: 3, name: '스포츠', interests: [
+      { id: 12, code: 'running', name: '달리기', userCount: 5 }, { id: 300, code: 'not_shipped_yet', name: '러닝', userCount: 0 },
+    ] }] })
+    expect(cat.categories[0].tags.map((t) => t.id)).toEqual(['running', 'interest-300'])
+    expect(cat.idOfCode.get('running')).toBe(12)
+    expect(cat.unmapped).toEqual(['스포츠 / 러닝'])
+    // "러닝"은 더는 러닝화의 관심사가 아니다 (가구 없이 이름만 보인다)
+    expect(subOf('러닝')).toBeUndefined()
+    expect(subOf('달리기')?.id).toBe('running')
+    expect(interestIdsOf(['러닝', '달리기'], cat)).toEqual([300, 12])
+    // 관심사 태그로 받아도 같다
+    expect(tagName({ code: 'not_shipped_yet', name: '러닝' })).toBe('러닝')
+    expect(subOf('러닝')).toBeUndefined()
+  })
+  it('전부터 골라 둔 관심사는 이름이 다른 관심사로 옮겨 가도 원래 id 로 저장한다', () => {
+    // 화면을 열 때는 running(12)이 "러닝"이었다. 그 뒤 running → "달리기", coffee → "러닝"
+    const saved = { 러닝: 12, 카페: 2 }
+    const cat = toInterestCatalog({ items: [
+      { id: 1, name: '음식·음료', interests: [{ id: 2, code: 'cafe_coffee', name: '카페', userCount: 1 }, { id: 4, code: 'coffee', name: '러닝', userCount: 1 }] },
+      { id: 3, name: '스포츠', interests: [{ id: 12, code: 'running', name: '달리기', userCount: 5 }] },
+    ] })
+    expect(interestIdsOf(['러닝', '카페'], cat, saved)).toEqual([12, 2])
+    // 저장돼 있던 것이 아니면 지금 목록의 관심사다
+    expect(interestIdsOf(['러닝'], cat)).toEqual([4])
+    expect(interestIdsOf(['러닝'], cat, {})).toEqual([4])
+  })
+  it('서버 이름이 처음 값으로 돌아오면 다시 잇는다', () => {
+    toInterestCatalog({ items: [
+      { id: 1, name: '음식·음료', interests: [{ id: 4, code: 'coffee', name: '커피', userCount: 1 }] },
+      { id: 3, name: '스포츠', interests: [{ id: 12, code: 'running', name: '러닝', userCount: 5 }] },
+    ] })
+    expect(subOf('러닝')?.id).toBe('running')
+    expect(subOf('커피')?.id).toBe('coffee')
   })
 })

@@ -72,21 +72,33 @@ const byName = new Map(INTEREST_SUBS.map((s) => [s.name_ko, s]))
  * 새로고침 뒤 목록을 다시 받기 전에도 저장된 이름을 알아보도록 sessionStorage 에도 둔다
  */
 const LEARNED_KEY = 'digul.interestNames'
+/** 이름 → 코드. '' 는 "이 이름은 앱에 없는 관심사의 것"이라는 표시다 */
 const learned = new Map<string, string>()
+function bind(name: string, code: string) {
+  const sub = code ? byId.get(code) : undefined
+  if (sub) byName.set(name, sub)
+  else byName.delete(name)
+  learned.set(name, sub ? code : '')
+}
 function restoreLearned() {
   try {
     const v = JSON.parse(sessionStorage.getItem(LEARNED_KEY) ?? 'null') as Record<string, string> | null
-    if (v && typeof v === 'object') for (const [name, code] of Object.entries(v)) if (typeof code === 'string' && byId.has(code) && !byName.has(name)) { learned.set(name, code); byName.set(name, byId.get(code)!) }
+    if (v && typeof v === 'object') for (const [name, code] of Object.entries(v)) if (typeof code === 'string') bind(name, code)
   } catch { /* 저장소를 못 쓰면 메모리만 */ }
 }
 if (typeof sessionStorage !== 'undefined') restoreLearned()
-/** 서버가 준 (코드, 이름) 한 쌍을 익힌다. 모르는 코드(앱에 가구가 없는 관심사)는 익히지 않는다 */
+/**
+ * 서버가 준 (코드, 이름) 한 쌍을 익힌다. 서버의 이름은 그 순간 하나의 관심사만 가리키므로 늘 서버가 이긴다.
+ * - 아는 코드: 그 이름이 이 코드의 관심사를 가리킨다
+ * - 모르는 코드(앱에 가구가 없는 관심사): 그 이름이 앱의 다른 관심사를 가리키고 있었다면 끊는다.
+ *   (관리자가 러닝의 이름을 바꾸고 새 관심사에 "러닝"을 주면, "러닝"은 더는 러닝화의 관심사가 아니다)
+ * - 코드가 없는 옛 응답(null · undefined): 아무것도 하지 않는다
+ */
 export function learnInterest(code: string | null | undefined, name: string) {
-  if (!code || byName.get(name)?.id === code) return
-  const sub = byId.get(code)
-  if (!sub) return
-  byName.set(name, sub)
-  learned.set(name, code)
+  if (!code) return
+  const known = byId.has(code)
+  if (known ? byName.get(name)?.id === code : !byName.has(name)) return
+  bind(name, known ? code : '')
   try { sessionStorage.setItem(LEARNED_KEY, JSON.stringify(Object.fromEntries(learned))) } catch { /* 무시 */ }
 }
 

@@ -23,7 +23,7 @@ import { INTRO_MAX, clampText, lengthOf, nicknameCharsMessage } from '../../lib/
 
 /** 내 땅굴 값 → 수정 화면 값 */
 const draftOf = (b: MyBurrowVM): ProfileDraft => ({
-  nickname: b.nickname, intro: b.intro, campus: b.campus, floor: b.floor, interests: [...b.interests],
+  nickname: b.nickname, intro: b.intro, campus: b.campus, floor: b.floor, interests: [...b.interests], savedInterestIds: { ...b.interestIds },
   qna: b.answers.map((a) => ({ qid: a.questionId, a: a.answer })),
 })
 
@@ -210,7 +210,12 @@ export default function MyInfoEdit({ initial, focusIntro, onCancel, onSaved, onD
       </aside>
 
       {picking && catalog.data && (
-        <InterestPickPage categories={catalog.data.categories} initial={d.interests} onCancel={() => setPicking(false)} onDone={(list) => { set({ interests: list }); setPicking(false) }} />
+        <InterestPickPage categories={catalog.data.categories} initial={d.interests} onCancel={() => setPicking(false)} onDone={(list) => {
+          // 전부터 골라 둔 것만 원래 id 를 지킨다. 새로 고른 이름은 지금 목록의 관심사다
+          const kept = new Set(d.interests)
+          set({ interests: list, savedInterestIds: Object.fromEntries(Object.entries(d.savedInterestIds ?? {}).filter(([n]) => kept.has(n) && list.includes(n))) })
+          setPicking(false)
+        }} />
       )}
 
       <Modal open={qSlot !== null} onClose={() => setQSlot(null)} width={560} labelledBy="q-swap-title">

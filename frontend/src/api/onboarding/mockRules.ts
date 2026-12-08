@@ -4,7 +4,8 @@
  * (burrow/mock.ts 도 이 파일을 쓴다. 두 영역 모두 온보딩 · 내 땅굴 작업자 몫)
  */
 import { MAX_PICK, subOf } from '../../data/interests'
-import { QUESTIONS, type Question } from '../../data/questions'
+import type { Question } from '../../data/questions'
+import { mockQuestionOf } from '../../data/adminCatalog'
 import { NICKNAME_CHARS, RULES } from '../../lib/validation'
 import { conflict, invalidInput, notFound } from '../mock/server'
 import { interestCodeOfSeed } from '../mock/seedIds'
@@ -78,7 +79,8 @@ export function interestNamesOf(ids: Id[]): string[] {
 /** introQuestionId(목 번호) → 목 질문 (없는 질문이면 404 INTRO_QUESTION_NOT_FOUND) */
 export function questionsOf(answers: AnswerRequest[]): Question[] {
   return answers.map((a) => {
-    const q = QUESTIONS.find((x) => x.id === toAppId(a.introQuestionId))
+    // 관리자가 더하거나 고친 질문도 같은 곳에서 찾는다 (질문 목록과 같은 값)
+    const q = mockQuestionOf(toAppId(a.introQuestionId))
     if (!q) throw notFound('INTRO_QUESTION', '질문을 찾을 수 없습니다.')
     return q
   })

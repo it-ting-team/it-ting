@@ -15,7 +15,7 @@ import { toIso } from '../../lib/time'
 import { adminCatalogStore } from '../../data/adminCatalog'
 import { CATEGORIES } from '../../data/mock'
 import { QUESTIONS } from '../../data/questions'
-import { categorySeedId, interestSeedId } from '../mock/seedIds'
+import { categoryCodeOfSeed, categorySeedId, interestSeedId } from '../mock/seedIds'
 import type { AdminApi } from './real'
 import type {
   AdminGenerationDto, AdminReportTargetDetailDto, AdminReportTargetDto, AdminSuspensionDto, AdminUserDto, MattermostWebhookDto, ReportAdminDto, ReportHandling,
@@ -133,7 +133,8 @@ function checkedQuestion(req: IntroQuestionSaveRequest) {
     if (req.interestCategoryId == null) throw invalidInput({ interestCategoryId: '관심사 질문은 대분류가 필요합니다.' })
     if (!categoryExists(req.interestCategoryId)) throw notFound('INTEREST_CATEGORY', '없거나 지운 관심사 대분류입니다.')
   }
-  return { type: req.type, interestCategoryId: req.type === 'TMI' ? null : req.interestCategoryId, content }
+  const interestCategoryId = req.type === 'TMI' ? null : req.interestCategoryId
+  return { type: req.type, interestCategoryId, category: interestCategoryId == null ? null : categoryCodeOfSeed(interestCategoryId), content }
 }
 
 const webhookRequired = () => conflict('GENERATION_WEBHOOK_REQUIRED', 'SSAFY 인증이 켜진 기수에는 웹후크가 하나 이상 있어야 합니다.')
@@ -283,16 +284,19 @@ export const mock: AdminApi = {
     return { id: interestId, interestCategoryId: target.categoryId, code: target.code, name, displayOrder: all.filter((i) => i.categoryId === target.categoryId).indexOf(target) + 1 }
   }),
   createIntroQuestion: (req) => mockWrite(() => {
-    const next = checkedQuestion(req)
-    const id = Math.max(1000, ...adminCatalogStore.get().questions.map((q) => q.id)) + 1
-    adminCatalogStore.set((s) => ({ ...s, questions: [...s.questions, { id, ...next }] }))
+    const { category, ...next } = checkedQuestion(req)
+    // id 는 다른 목 id 와 같은 곳(common/ids)에서 받는다. 처음 값 질문의 번호와 겹치지 않는다
+    const appId = `admin-question-${adminCatalogStore.get().questions.length + 1}-${Date.now().toString(36)}`
+    const id = toDtoId(appId)
+    adminCatalogStore.set((s) => ({ ...s, questions: [...s.questions, { id, appId, category, ...next }] }))
     return { id, ...next }
   }),
   updateIntroQuestion: (introQuestionId, req) => mockWrite(() => {
-    const known = QUESTIONS.some((q) => toDtoId(q.id) === introQuestionId) || adminCatalogStore.get().questions.some((q) => q.id === introQuestionId)
+    const appId = toAppId(introQuestionId)
+    const known = QUESTIONS.some((q) => q.id === appId) || adminCatalogStore.get().questions.some((q) => q.id === introQuestionId)
     if (!known) throw notFound('INTRO_QUESTION', '없는 자기소개 질문입니다.')
-    const next = checkedQuestion(req)
-    adminCatalogStore.set((s) => ({ ...s, questions: [...s.questions.filter((q) => q.id !== introQuestionId), { id: introQuestionId, ...next }] }))
+    const { category, ...next } = checkedQuestion(req)
+    adminCatalogStore.set((s) => ({ ...s, questions: [...s.questions.filter((q) => q.id !== introQuestionId), { id: introQuestionId, appId, category, ...next }] }))
     return { id: introQuestionId, ...next }
   }),
 }

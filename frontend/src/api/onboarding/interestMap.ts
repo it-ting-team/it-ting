@@ -32,9 +32,12 @@ const SUB_CODES = new Set(TAG_TREE.flatMap((c) => c.subs.map(([code]) => code)))
 export const categoryCodeOfName = (name: string): string | null => CAT_BY_NAME.get(normName(name))?.id ?? null
 /** 세부 관심사 이름 → 앱 관심사 코드 (없으면 null) */
 export const interestCodeOfName = (name: string): string | null => SUB_BY_NAME.get(normName(name))?.code ?? null
-/** 서버 관심사 → 앱 관심사 코드. 서버가 준 code 가 앱에 있으면 그 코드, 없으면(옛 응답) 이름으로 찾는다. 앱에 없으면 null */
+/**
+ * 서버 관심사 → 앱 관심사 코드. 서버가 code 를 줬으면 그 코드만 본다: 앱에 있으면 그 코드, 없으면 null (이름이 앱의 다른 관심사와 같아도 잇지 않는다).
+ * code 가 아예 없는 옛 응답만 이름으로 찾는다
+ */
 export const interestCodeOf = (i: { code?: string | null; name: string }): string | null =>
-  (i.code && SUB_CODES.has(i.code) ? i.code : interestCodeOfName(i.name))
+  (i.code ? (SUB_CODES.has(i.code) ? i.code : null) : interestCodeOfName(i.name))
 
 /** 받은 관심사 목록 (앱 모양) */
 export interface InterestCatalog {
@@ -66,8 +69,8 @@ export function toInterestCatalog(dto: ItemsDto<InterestCategoryDto>): InterestC
     else unmapped.push(c.name)
     const tags: Tag[] = c.interests.map((i) => {
       const subCode = interestCodeOf(i)
-      // 화면 이름은 서버 이름 그대로 (관리자가 고친 이름). 그 이름을 코드의 관심사로 익혀 둔다
-      learnInterest(subCode, i.name)
+      // 화면 이름은 서버 이름 그대로 (관리자가 고친 이름). 그 이름을 코드의 관심사로 익혀 둔다 (앱에 없는 코드면 그 이름을 끊는다)
+      learnInterest(i.code ?? subCode, i.name)
       if (!subCode) unmapped.push(`${c.name} / ${i.name}`)
       idOfName.set(i.name, i.id)
       if (subCode) idOfCode.set(subCode, i.id)
@@ -79,14 +82,16 @@ export function toInterestCatalog(dto: ItemsDto<InterestCategoryDto>): InterestC
 }
 
 /**
- * 앱 관심사 이름 목록 → 요청 본문 interestIds (고른 순서 그대로).
- * 목록에 없는 이름이 있으면 던진다 (서버에 없는 관심사를 조용히 빼면 대표 관심사가 바뀔 수 있어서)
+ * 관심사 이름 목록 → 요청 본문 interestIds (고른 순서 그대로).
+ * - saved: 이미 저장돼 있던 관심사의 (이름 → 서버 id). 화면을 연 뒤 관리자가 이름을 고치고 그 이름을 다른 관심사에 줬어도,
+ *   전부터 골라 둔 관심사는 원래 id 로 보낸다 (이름으로 다시 찾으면 다른 관심사가 저장된다)
+ * - 그 밖에는 받은 목록의 이름으로 찾고, 이름이 목록과 다르면(저장해 둔 옛 이름) 그 이름의 코드로 찾는다
+ * - 목록에 없는 이름이 있으면 던진다 (서버에 없는 관심사를 조용히 빼면 대표 관심사가 바뀔 수 있어서)
  */
-export function interestIdsOf(names: string[], catalog: InterestCatalog): Id[] {
+export function interestIdsOf(names: string[], catalog: InterestCatalog, saved?: Readonly<Record<string, Id>>): Id[] {
   return names.map((n) => {
-    // 이름이 목록과 다르면(목록을 받은 뒤 관리자가 이름을 고쳤거나, 저장해 둔 옛 이름) 그 이름의 코드로 찾는다
     const code = subOf(n)?.id
-    const id = catalog.idOfName.get(n) ?? (code ? catalog.idOfCode.get(code) : undefined)
+    const id = saved?.[n] ?? catalog.idOfName.get(n) ?? (code ? catalog.idOfCode.get(code) : undefined)
     if (id == null) throw new Error(`관심사 목록에 없는 관심사: ${n}`)
     return id
   })

@@ -59,9 +59,10 @@ export const mock: OnboardingApi = {
     }))
     // 관리자가 고친 질문 · 더한 질문을 덧입힌다 (data/adminCatalog.ts)
     const edits = adminCatalogStore.get().questions
+    const dto = (e: (typeof edits)[number]) => ({ id: e.id, type: e.type, interestCategoryId: e.interestCategoryId, content: e.content })
     const merged = [
-      ...all.map((q) => edits.find((e) => e.id === q.id) ?? q),
-      ...edits.filter((e) => !all.some((q) => q.id === e.id)),
+      ...all.map((q) => { const e = edits.find((x) => x.id === q.id); return e ? dto(e) : q }),
+      ...edits.filter((e) => !all.some((q) => q.id === e.id)).map(dto),
     ]
     return items(type ? merged.filter((q) => q.type === type) : merged)
   }, { signal }),

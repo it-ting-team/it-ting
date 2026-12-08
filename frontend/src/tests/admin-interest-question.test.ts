@@ -12,6 +12,8 @@ import InterestManage from '../screens/admin/InterestManage'
 import QuestionManage from '../screens/admin/QuestionManage'
 import { adminCatalogStore } from '../data/adminCatalog'
 import { onboardingApi } from '../api/onboarding/api'
+import { questionsOf } from '../api/onboarding/mockRules'
+import { adminApi } from '../api/admin/api'
 import { toInterestCatalog } from '../api/onboarding/interestMap'
 import { subOf } from '../data/interests'
 
@@ -115,3 +117,24 @@ describe('자기소개 질문', () => {
     expect(screen.queryByText('잠들기 전에 꼭 하는 일은?')).toBeNull()
   })
 })
+
+describe('목 서버의 질문 (KAN-99 리뷰)', () => {
+  it('있던 질문을 고친 뒤 더해도 다른 질문을 덮어쓰지 않고, 더한 질문에 답을 저장할 수 있다', async () => {
+    const before = (await onboardingApi.introQuestions()).items
+    const first = before[0]
+    await adminApi.updateIntroQuestion(first.id, { type: first.type, interestCategoryId: first.interestCategoryId, content: '고친 첫 질문' })
+    const added = await adminApi.createIntroQuestion({ type: 'TMI', interestCategoryId: null, content: '새로 더한 질문' })
+    const after = (await onboardingApi.introQuestions()).items
+    expect(after.length).toBe(before.length + 1)
+    expect(before.some((q) => q.id === added.id)).toBe(false)
+    expect(after.find((q) => q.id === first.id)?.content).toBe('고친 첫 질문')
+    // 나머지 질문은 그대로다
+    expect(after.filter((q) => q.id !== first.id && q.id !== added.id)).toEqual(before.slice(1))
+    // 답변 저장 검사가 같은 질문을 찾는다 (더한 질문, 고친 질문)
+    const found = questionsOf([{ introQuestionId: added.id, answer: '열 글자가 넘는 답변입니다' }, { introQuestionId: first.id, answer: '열 글자가 넘는 답변입니다' }])
+    expect(found.map((q) => q.text)).toEqual(['새로 더한 질문', '고친 첫 질문'])
+    expect(found[0].kind).toBe('tmi')
+    expect(() => questionsOf([{ introQuestionId: 987654321, answer: '없는 질문' }])).toThrow()
+  })
+})
+
