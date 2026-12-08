@@ -55,9 +55,21 @@ public class ActivityRecorder {
 	 * @param subjectId 무엇에 대한 일인지(글 id, 받은 사람의 계정 id). 종류마다 뜻이 다르다. 없으면 null
 	 */
 	public void record(ActivityEventName name, Long userId, String target, Long subjectId) {
+		save(name, userId, target, subjectId, VisitId.current());
+	}
+
+	/**
+	 * 방문 식별자를 직접 준다. 요청에 헤더가 없는 곳(Google에서 돌아오는 콜백)에서 쓴다.
+	 *
+	 * @param visitId 방문 식별자. 없으면 null
+	 */
+	public void recordForVisit(ActivityEventName name, Long userId, String target, String visitId) {
+		save(name, userId, target, null, visitId);
+	}
+
+	private void save(ActivityEventName name, Long userId, String target, Long subjectId, String visitId) {
 		try {
-			repository.save(name, ActivityEventRepository.SERVER, userId, VisitId.current(), target, subjectId,
-					clock.instant());
+			repository.save(name, ActivityEventRepository.SERVER, userId, visitId, target, subjectId, clock.instant());
 		}
 		catch (RuntimeException e) {
 			if (TransactionSynchronizationManager.isActualTransactionActive()) {

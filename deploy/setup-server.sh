@@ -16,6 +16,7 @@
 #   4. /opt/it-ting/<test|prod>/.env 를 만든다(없을 때만). 주소를 채우고 DB(테스트 서버는 메일 화면도)의
 #      비밀번호를 서버에서 무작위로 만든다. 만든 값은 화면에 찍지 않는다. 나머지 값은 사람이 넣는다
 #   5. 운영 서버만: DB 백업 타이머(it-ting-backup.timer)를 설치하고 켠다
+#   6. 운영 서버만: 서버 상태 감시 타이머(it-ting-monitor.timer)를 설치하고 켠다
 set -euo pipefail
 
 usage() {
@@ -127,6 +128,13 @@ if [ "$server_env" = "prod" ]; then
   systemctl daemon-reload
   systemctl enable --now it-ting-backup.timer
   systemctl list-timers it-ting-backup.timer --no-pager || true
+
+  echo "== 6. 서버 상태 감시 타이머"
+  install -m 644 /opt/it-ting/prod/it-ting-monitor.service /etc/systemd/system/it-ting-monitor.service
+  install -m 644 /opt/it-ting/prod/it-ting-monitor.timer /etc/systemd/system/it-ting-monitor.timer
+  systemctl daemon-reload
+  systemctl enable --now it-ting-monitor.timer
+  systemctl list-timers it-ting-monitor.timer --no-pager || true
 fi
 
 echo "== 디스크와 메모리"

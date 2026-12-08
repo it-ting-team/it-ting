@@ -12,8 +12,11 @@
 ## 영역 규칙
 
 - 화면은 탭을 열 때 방문 식별자(UUID)를 만들어 모든 API 요청의 헤더 `X-Itting-Visit`에 싣는다. 서버는 로그인, 가입 인증 단계 같은 결과를 이 값과 함께 남긴다([행동 기록 DB](../db/activity.md#방문-식별자)). 헤더가 없어도 API는 똑같이 동작한다.
+- Google 로그인은 브라우저 이동이라 헤더를 실을 수 없다. 화면은 시작 주소에 `?visit=<방문 식별자>`를 붙인다([`GET /api/v1/oauth/google`](02-auth.md#get-apiv1oauthgoogle)).
 - 이 API가 실패해도 화면은 사용자에게 알리지 않고 다시 보내지 않는다. 지표용 기록이라 몇 줄 빠져도 된다.
 - 목 모드의 화면은 보내지 않는다.
+- 화면의 경로 틀은 주소의 실제 id 자리를 `[이름]`으로 바꾼 것이다. 이름은 소문자로 쓴다(`/board/[postid]`). 관리자 화면(`/admin`)은 보내지 않는다.
+- 버튼 · 카드의 이름은 `화면.무엇` 모양이다(`landing.signup`, `recommend.draw`, `meetup.apply`). 지금 보내는 이름은 프론트엔드의 `data-track` 값이다.
 
 ## POST /api/v1/activity-events
 

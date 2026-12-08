@@ -50,8 +50,11 @@ public class GoogleOAuthController {
 	@AllowBeforeNewTerm
 	@GetMapping
 	@ResponseStatus(HttpStatus.FOUND)
-	public ResponseEntity<Void> login(HttpServletResponse response) {
-		return redirect(googleOAuthService.startLogin(response));
+	public ResponseEntity<Void> login(
+			@Parameter(description = "시작한 탭의 방문 식별자(UUID). 로그인 성공 기록을 그 방문 흐름에 잇는다. 없어도 된다")
+			@RequestParam(required = false) String visit,
+			HttpServletResponse response) {
+		return redirect(googleOAuthService.startLogin(visit, response));
 	}
 
 	@Operation(summary = "Google 로그인 콜백",

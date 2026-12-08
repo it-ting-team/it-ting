@@ -30,7 +30,11 @@ public final class VisitId {
 	}
 
 	public static String of(HttpServletRequest request) {
-		String value = request.getHeader(HEADER);
+		return orNull(request.getHeader(HEADER));
+	}
+
+	/** UUID 모양이면 그대로, 아니면 null. */
+	public static String orNull(String value) {
 		return value != null && FORMAT.matcher(value).matches() ? value : null;
 	}
 

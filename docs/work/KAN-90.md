@@ -107,8 +107,13 @@ erDiagram
 
 ### 확인한 것
 
-- `backend/`에서 `./gradlew build` 통과(결과는 PR 본문)
+- `backend/`에서 `./gradlew build` 통과: 테스트 965개, 실패 0
+- 로컬 코드 리뷰: P0 0건, P1 0건. 새 헤더 `X-Itting-Visit`은 CORS가 이미 모든 헤더를 허용하고, 프록시 접근 로그에는 헤더가 남지 않는 것을 확인
 - `ActivityEventApiTests` 7개
+
+### 리뷰에서 고친 것
+
+- Codex P1: Google 로그인 성공 기록에 방문 식별자가 없었다. 콜백은 Google에서 돌아오는 브라우저 이동이라 헤더가 없다. 시작 주소가 `?visit=`으로 받아 로그인 시도와 함께 Redis에 두고, 콜백에서 그 값으로 남긴다. `docs/api/02-auth.md`의 `GET /api/v1/oauth/google`에 쿼리를 더했다. 화면이 붙이는 일은 KAN-93이다.
 
 ### 계획과 달라진 점
 

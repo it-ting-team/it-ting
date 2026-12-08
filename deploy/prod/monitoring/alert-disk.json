@@ -1,0 +1,32 @@
+{
+  "displayName": "운영: 디스크 80% 넘음",
+  "documentation": {
+    "content": "VM 디스크(50GB)의 80%를 넘게 썼습니다. 차면 사진 올리기와 DB 쓰기가 실패합니다. 대응은 저장소의 docs/infra/prod-server.md \"알림이 왔을 때\"를 봅니다.",
+    "mimeType": "text/markdown"
+  },
+  "combiner": "OR",
+  "conditions": [
+    {
+      "displayName": "운영: 디스크 80% 넘음",
+      "conditionThreshold": {
+        "filter": "metric.type=\"custom.googleapis.com/itting/disk_used_ratio\" AND resource.type=\"gce_instance\"",
+        "aggregations": [
+          {
+            "alignmentPeriod": "300s",
+            "perSeriesAligner": "ALIGN_MAX"
+          }
+        ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 0.8,
+        "duration": "600s",
+        "trigger": {
+          "count": 1
+        }
+      }
+    }
+  ],
+  "alertStrategy": {
+    "autoClose": "3600s"
+  },
+  "enabled": true
+}

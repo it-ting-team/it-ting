@@ -2,6 +2,7 @@ package com.itting.auth.service;
 
 import com.itting.activity.domain.ActivityEventName;
 import com.itting.activity.service.ActivityRecorder;
+import com.itting.activity.service.VisitId;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -113,10 +114,11 @@ public class GoogleOAuthService {
 	/**
 	 * Google 로그인을 시작한다({@code GET /api/v1/oauth/google}).
 	 *
+	 * @param visit {@code visit} 쿼리. 시작한 탭의 방문 식별자. 없거나 UUID 모양이 아니면 버린다
 	 * @return 브라우저를 보낼 Google 로그인 화면 주소
 	 */
-	public URI startLogin(HttpServletResponse response) {
-		return begin(GoogleOAuthPurpose.LOGIN, null, null, response);
+	public URI startLogin(String visit, HttpServletResponse response) {
+		return begin(GoogleOAuthPurpose.LOGIN, null, null, VisitId.orNull(visit), response);
 	}
 
 	/**
@@ -139,7 +141,7 @@ public class GoogleOAuthService {
 		if (sessionId == null || findActiveUser(userId, request).isEmpty()) {
 			return redirects.login();
 		}
-		return begin(purpose.get(), userId, sessionId, response);
+		return begin(purpose.get(), userId, sessionId, null, response);
 	}
 
 	/**
@@ -190,7 +192,7 @@ public class GoogleOAuthService {
 		}
 
 		return switch (purpose) {
-			case LOGIN -> login(account, signupToken, request, response);
+			case LOGIN -> login(account, signupToken, record.visitId(), request, response);
 			case LINK -> verifyLink(account, userId, sessionId, request);
 			case WITHDRAW -> verifyWithdraw(account, userId, sessionId, request);
 		};
@@ -213,7 +215,7 @@ public class GoogleOAuthService {
 	}
 
 	/** 로그인이다. 이미 가입한 계정이면 세션을 만들고, 처음 쓰는 Google 계정이면 가입 진행 기록을 만든다. */
-	private URI login(GoogleAccount account, String previousSignupToken, HttpServletRequest request,
+	private URI login(GoogleAccount account, String previousSignupToken, String visitId, HttpServletRequest request,
 			HttpServletResponse response) {
 		Optional<User> found = userRepository.findByGoogleSub(account.sub()).filter(User::isActive);
 		if (found.isPresent()) {
@@ -223,7 +225,8 @@ public class GoogleOAuthService {
 				return redirects.suspended(suspension.get().reason(), suspension.get().endsAt());
 			}
 			sessionService.start(request, response, user.getId(), user.getRole());
-			activityRecorder.record(ActivityEventName.LOGIN_SUCCESS, user.getId(), "GOOGLE");
+			// 콜백은 Google에서 돌아오는 브라우저 이동이라 방문 식별자 헤더가 없다. 시작할 때 받아 둔 값을 쓴다.
+			activityRecorder.recordForVisit(ActivityEventName.LOGIN_SUCCESS, user.getId(), "GOOGLE", visitId);
 			return redirects.loggedIn();
 		}
 		// 처음 쓰는 Google 계정. 계정은 회원가입 3을 마칠 때 만든다. 이 브라우저의 이전 가입 진행 기록은 덮어쓴다.
@@ -273,11 +276,12 @@ public class GoogleOAuthService {
 	}
 
 	/** 시도를 만들어 기억해 두고, 같은 {@code state}를 쿠키로 주고, Google 로그인 화면 주소를 만든다. */
-	private URI begin(GoogleOAuthPurpose purpose, Long userId, String sessionId, HttpServletResponse response) {
+	private URI begin(GoogleOAuthPurpose purpose, Long userId, String sessionId, String visitId,
+			HttpServletResponse response) {
 		String state = randomToken();
 		String codeVerifier = randomToken();
 		Instant expiresAt = Instant.now(clock).plus(STATE_TTL);
-		stateRepository.save(state, new GoogleOAuthState(purpose, userId, sessionId, codeVerifier, expiresAt),
+		stateRepository.save(state, new GoogleOAuthState(purpose, userId, sessionId, codeVerifier, expiresAt, visitId),
 				STATE_TTL);
 		cookieService.write(response, state, STATE_TTL);
 		return UriComponentsBuilder.fromUriString(properties.authorizationUri())
