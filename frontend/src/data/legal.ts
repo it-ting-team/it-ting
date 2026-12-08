@@ -8,7 +8,7 @@
  */
 
 /** 시행일. 글을 바꾸면 함께 바꾼다 */
-export const LEGAL_EFFECTIVE = '2026년 12월 15일'
+export const LEGAL_EFFECTIVE = '2026년 12월 9일'
 /** 운영 주체 · 개인정보 보호책임자 (사용자 결정 2026-12-08: 개인 이름을 적지 않는다) */
 export const LEGAL_OPERATOR = '디굴디굴 운영팀'
 
