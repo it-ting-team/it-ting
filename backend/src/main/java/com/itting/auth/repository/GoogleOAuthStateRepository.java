@@ -34,7 +34,8 @@ public class GoogleOAuthStateRepository {
 				record.userId() == null ? "" : String.valueOf(record.userId()),
 				record.sessionId() == null ? "" : record.sessionId(),
 				record.codeVerifier(),
-				String.valueOf(record.expiresAt().toEpochMilli()));
+				String.valueOf(record.expiresAt().toEpochMilli()),
+				record.visitId() == null ? "" : record.visitId());
 		redis.opsForValue().set(KEY + state, value, ttl);
 	}
 
@@ -45,7 +46,8 @@ public class GoogleOAuthStateRepository {
 			return Optional.empty();
 		}
 		String[] parts = value.split("\\|", -1);
-		if (parts.length != 5) {
+		// 방문 식별자를 더하기 전에 시작한 시도(5칸)도 받는다.
+		if (parts.length != 5 && parts.length != 6) {
 			return Optional.empty();
 		}
 		try {
@@ -54,7 +56,8 @@ public class GoogleOAuthStateRepository {
 					parts[1].isEmpty() ? null : Long.valueOf(parts[1]),
 					parts[2].isEmpty() ? null : parts[2],
 					parts[3],
-					Instant.ofEpochMilli(Long.parseLong(parts[4]))));
+					Instant.ofEpochMilli(Long.parseLong(parts[4])),
+					parts.length < 6 || parts[5].isEmpty() ? null : parts[5]));
 		}
 		catch (IllegalArgumentException e) {
 			return Optional.empty();

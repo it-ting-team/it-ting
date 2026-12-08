@@ -1,5 +1,7 @@
 package com.itting.auth.controller;
 
+import com.itting.activity.domain.ActivityEventName;
+import com.itting.activity.service.ActivityRecorder;
 import com.itting.auth.domain.AuthErrorCode;
 import com.itting.auth.service.LoginAttemptLimiter;
 import com.itting.global.error.BusinessException;
@@ -38,8 +40,11 @@ public class SessionController {
 
 	private final LoginAttemptLimiter loginAttemptLimiter;
 
+	private final ActivityRecorder activityRecorder;
+
 	public SessionController(LoginService loginService, SessionService sessionService,
-			LoginAttemptLimiter loginAttemptLimiter) {
+			LoginAttemptLimiter loginAttemptLimiter, ActivityRecorder activityRecorder) {
+		this.activityRecorder = activityRecorder;
 		this.loginAttemptLimiter = loginAttemptLimiter;
 		this.loginService = loginService;
 		this.sessionService = sessionService;
@@ -61,11 +66,13 @@ public class SessionController {
 			// 비밀번호가 맞은 뒤의 실패(정지된 계정)는 세지 않는다.
 			if (e.getErrorCode() == AuthErrorCode.LOGIN_FAILED) {
 				loginAttemptLimiter.failed(ip, body.email());
+				activityRecorder.record(ActivityEventName.LOGIN_FAILURE, "EMAIL");
 			}
 			throw e;
 		}
 		loginAttemptLimiter.succeeded(body.email());
 		sessionService.start(request, response, result.userId(), result.role());
+		activityRecorder.record(ActivityEventName.LOGIN_SUCCESS, result.userId(), "EMAIL");
 		return ApiResult.ok(new LoginResponse(result.userId(), result.nextStep()));
 	}
 

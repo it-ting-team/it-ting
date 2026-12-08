@@ -77,6 +77,10 @@ class CommentLikeApiTests {
 
 		assertThat(likes(comment, me)).isEqualTo(1);
 		assertThat(likes(comment)).isEqualTo(2);
+		// 누른 때가 행동 기록에 남는다. 다시 눌러도 한 줄이다.
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM activity_event WHERE name = ? AND user_id = ? AND subject_id = ?", Integer.class,
+				"COMMENT_LIKED", me, comment)).isEqualTo(1);
 		// 시각은 UTC로 저장된다.
 		assertThat(jdbcTemplate.queryForObject("""
 				SELECT TIMESTAMPDIFF(SECOND, created_at, UTC_TIMESTAMP(6)) FROM comment_like

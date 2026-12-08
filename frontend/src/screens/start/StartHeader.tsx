@@ -22,9 +22,9 @@ export default function StartHeader({ tone = 'dark', right, look }: {
         <nav className={s.headerNav}>
           {right ?? (
             <>
-              {look && <Link to="/look" className={s.headerLink}>둘러보기</Link>}
-              <Link to="/login" className={s.headerLink}>로그인</Link>
-              <Link to="/signup" className={s.headerCta}>시작하기</Link>
+              {look && <Link to="/look" className={s.headerLink} data-track="start-header.look">둘러보기</Link>}
+              <Link to="/login" className={s.headerLink} data-track="start-header.login">로그인</Link>
+              <Link to="/signup" className={s.headerCta} data-track="start-header.signup">시작하기</Link>
             </>
           )}
         </nav>

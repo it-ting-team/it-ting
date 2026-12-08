@@ -1,5 +1,7 @@
 package com.itting.community.service;
 
+import com.itting.activity.domain.ActivityEventName;
+import com.itting.activity.service.ActivityRecorder;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -40,9 +42,12 @@ public class PostReactionService {
 
 	private final Clock clock;
 
+	private final ActivityRecorder activityRecorder;
+
 	public PostReactionService(PostAccess postAccess, PostLikeRepository postLikeRepository,
 			PostBookmarkRepository postBookmarkRepository, NotificationService notificationService, UserRepository users,
-			Clock clock) {
+			Clock clock, ActivityRecorder activityRecorder) {
+		this.activityRecorder = activityRecorder;
 		this.postAccess = postAccess;
 		this.postLikeRepository = postLikeRepository;
 		this.postBookmarkRepository = postBookmarkRepository;
@@ -62,6 +67,8 @@ public class PostReactionService {
 		if (created) {
 			notificationService.notifyOnce(post.getAuthorId(), NotificationType.POST_LIKED, userId, postId,
 					"POST_LIKED:" + postId + ":" + userId);
+			// 취소하면 줄이 사라지므로 누른 시각을 따로 남긴다.
+			activityRecorder.record(ActivityEventName.POST_LIKED, userId, null, postId);
 		}
 		return new PostLikeResponse(true, postLikeRepository.countByPostId(postId));
 	}

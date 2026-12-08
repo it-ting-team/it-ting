@@ -131,6 +131,24 @@ KAN-48에서 모임·신청·찜 테이블을 만든다. 신청·찜 API는 KAN-
 - 신청 행이 없거나 `WITHDRAWN`일 때만 신청할 수 있다. `REJECTED`, `CANCELED`, `KICKED`, `MEETUP_CANCELED`에서는 다시 신청할 수 없다.
 - 모집 마감 시각(없으면 시작 시각)에 남은 `PENDING`을 실제로 `REJECTED`로 바꾸고 알림을 보낸다. 예약 작업은 1분마다 중단 중 놓친 마감을 포함해 확인한다. 모임 행을 잠근 뒤 취소·삭제·마감과 대기 상태를 다시 확인하고, 상태 변경과 알림을 같은 트랜잭션으로 처리한다.
 
+### `meetup_application_history`
+
+신청의 상태가 바뀔 때마다 한 줄을 남긴다(KAN-91). `meetup_application`에는 마지막 상태와 그 시각만 남아, 수락됐다가 취소한 신청의 수락 시각이 사라진다. 지표의 신청 처리 시간과 확정 뒤 취소를 이 이력으로 센다([모니터링 지표](../infra/monitoring-metrics.md#지워지거나-덮어쓰이는-기록)).
+
+| 컬럼 이름 | 타입 | 외래키·기본키 | NULL 허용 여부·UNIQUE 여부·도메인 범위 | 설명 |
+| --- | --- | --- | --- | --- |
+| `id` | `BIGINT` | PK | NOT NULL, PK로 유일 | 자동 증가. 같은 신청의 줄은 `id` 순서가 바뀐 순서다 |
+| `application_id` | `BIGINT` | FK → `meetup_application.id`(`ON DELETE CASCADE`) | NOT NULL, 개별 UNIQUE 없음 | 어느 신청인지 |
+| `status` | `ENUM` | — | NOT NULL, `meetup_application.status`와 같은 값 | 바뀐 뒤의 상태 |
+| `changed_at` | `DATETIME(6)` | — | NOT NULL | 바뀐 시각. 그때의 `meetup_application.status_changed_at`과 같다 |
+
+인덱스: `(application_id, changed_at)`, `changed_at`.
+
+- 신청(`PENDING`), 철회, 다시 신청(`PENDING`), 수락, 거절, 참여 취소, 내보내기, 모집 마감, 모임 취소, 탈퇴로 상태가 바뀔 때 그 트랜잭션 안에서 함께 넣는다. 줄을 고치거나 지우지 않는다. `created_at` · `updated_at`은 두지 않는다(`changed_at`이 그 역할이다).
+- 같은 요청을 다시 보내 상태가 바뀌지 않으면 줄도 남지 않는다.
+- 이 테이블을 만들 때 이미 있던 신청은 신청한 시각의 `PENDING`과, 지금 상태가 `PENDING`이 아니면 마지막 변경 한 줄을 옮겼다. 그 사이의 변경은 남아 있지 않아 옮기지 못했다.
+- 화면과 API는 이 테이블을 읽지 않는다. 집계(KAN-94)만 읽는다.
+
 ### `meetup_like`
 
 찜한 모임과 사용자별 빈자리 알림 설정을 저장한다.

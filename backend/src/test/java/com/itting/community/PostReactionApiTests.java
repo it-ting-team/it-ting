@@ -79,6 +79,10 @@ class PostReactionApiTests {
 
 		assertThat(likes(postId, me)).isEqualTo(1);
 		assertThat(likes(postId)).isEqualTo(2);
+		// 누른 때가 행동 기록에 남는다. 다시 눌러도 한 줄이다.
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM activity_event WHERE name = ? AND user_id = ? AND subject_id = ?", Integer.class,
+				"POST_LIKED", me, postId)).isEqualTo(1);
 		// 시각은 UTC로 저장된다(인기 점수가 최근 7일의 UTC 시각으로 센다).
 		assertThat(secondsSince("post_like", "post_id", postId, me)).isBetween(-5L, 60L);
 	}

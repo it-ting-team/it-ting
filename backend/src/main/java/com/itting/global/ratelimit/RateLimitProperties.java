@@ -13,10 +13,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param passwordResetDaily 비밀번호 재설정 메일 요청의 하루 기준. IP마다
  * @param loginFailureByIp 로그인에서 틀린 횟수. IP마다
  * @param loginFailureByEmail 로그인에서 틀린 횟수. 이메일마다
+ * @param activityEvents 행동 기록 보내기. IP마다
  */
 @ConfigurationProperties("itting.rate-limit")
 public record RateLimitProperties(boolean enabled, Rule verificationSend, Rule verificationSendDaily,
-		Rule passwordReset, Rule passwordResetDaily, Rule loginFailureByIp, Rule loginFailureByEmail) {
+		Rule passwordReset, Rule passwordResetDaily, Rule loginFailureByIp, Rule loginFailureByEmail,
+		Rule activityEvents) {
 
 	/**
 	 * @param limit 기간 안에 받는 횟수

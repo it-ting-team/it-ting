@@ -104,6 +104,8 @@ class MeetupApplicationApiTests {
 		assertThat(applicationId(apply(room, applicant, "{}"))).isEqualTo(id);
 		assertThat(state(id)).isEqualTo("PENDING");
 		assertThat(notifications(room, "MEETUP_APPLICATION_RECEIVED")).isEqualTo(2);
+		// 신청 줄에는 마지막 상태만 남지만, 이력에는 바뀐 순서대로 남는다(같은 요청을 두 번 보내도 한 줄).
+		assertThat(history(id)).containsExactly("PENDING", "WITHDRAWN", "PENDING");
 	}
 
 	@Test
@@ -166,6 +168,8 @@ class MeetupApplicationApiTests {
 			action(MEETUP, "/cancel-participation", room.meetupId(), attendee).andExpect(status().isOk());
 		}
 		assertThat(state(id)).isEqualTo("CANCELED");
+		// 수락됐다가 취소한 신청도 수락한 때가 이력에 남는다.
+		assertThat(history(id)).containsExactly("PENDING", "CONFIRMED", "CANCELED");
 		assertThat(announcements(room, "LEFT", attendee)).isEqualTo(1);
 		assertThat(notifications(room, "MEETUP_PARTICIPATION_CANCELED")).isEqualTo(1);
 		assertThat(notifications(room, "MEETUP_VACANCY_OPENED")).isEqualTo(1);
@@ -227,6 +231,10 @@ class MeetupApplicationApiTests {
 		assertThat(notifications(expired, "MEETUP_APPLICATION_REJECTED")).isEqualTo(1);
 		assertThat(notifications(missed, "MEETUP_APPLICATION_REJECTED")).isEqualTo(1);
 		assertThat(List.of(state(openId), state(deletedId), state(canceledId))).containsOnly("PENDING");
+		// 마감 작업이 한꺼번에 닫은 신청도 한 줄씩 이력이 남고, 작업을 두 번 돌려도 한 번만 남는다.
+		assertThat(history(expiredId)).containsOnlyOnce("REJECTED").endsWith("REJECTED");
+		assertThat(history(missedId)).containsOnlyOnce("REJECTED");
+		assertThat(history(openId)).containsExactly("PENDING");
 	}
 
 	@Test
@@ -289,6 +297,7 @@ class MeetupApplicationApiTests {
 		doThrow(new DataIntegrityViolationException("test: joined message insert failed")).when(messages).save(any(ChatMessage.class));
 		action(APPLICATION, "/accept", id, host).andExpect(status().isInternalServerError());
 		assertThat(state(id)).isEqualTo("PENDING");
+		assertThat(history(id)).containsExactly("PENDING");
 		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM chat_room_member WHERE chat_room_id = ? AND user_id = ?",
 				Integer.class, room.roomId(), applicant.userId())).isZero();
 		assertThat(notifications(room, "MEETUP_APPLICATION_ACCEPTED")).isZero();
@@ -342,6 +351,13 @@ class MeetupApplicationApiTests {
 
 	private long seedPending(Room room, Member applicant) {
 		return applications.insertApplication(room.meetupId(), applicant.userId(), null, NOW.minusSeconds(120));
+	}
+
+	/** 그 신청의 상태 변경 이력. 바뀐 순서대로. */
+	private List<String> history(long applicationId) {
+		return jdbc.queryForList(
+				"SELECT status FROM meetup_application_history WHERE application_id = ? ORDER BY id", String.class,
+				applicationId);
 	}
 
 	private String state(long applicationId) {
