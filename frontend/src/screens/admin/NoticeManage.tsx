@@ -92,13 +92,14 @@ function EditModal({ editing, onClose, onDone }: { editing: Editing | null; onCl
       {editing && (
         noticeId === null ? <NoticeForm key="new" noticeId={null} initial={EMPTY} {...form} />
           : q.isPending ? <div className={s.form}><SkeletonRows count={3} avatar={false} label="공지를 불러오는 중" /></div>
-          : q.isError ? (
+          // 저장에 실패한 뒤 다시 불러오기까지 실패해도, 받아 둔 내용이 있으면 쓰던 글을 버리지 않는다 (KAN-98 리뷰 P2)
+          : q.isError && !q.data ? (
             <div className={s.form}>
               <ErrorState error={q.error} onRetry={() => void q.refetch()} retrying={q.isRefetching} />
               <div className={s.formActions}><button type="button" className={s.ghost} onClick={guard.close}>닫기</button></div>
             </div>
           )
-          : <NoticeForm key={noticeId} noticeId={noticeId} initial={toDraft(q.data)} {...form} />
+          : <NoticeForm key={noticeId} noticeId={noticeId} initial={toDraft(q.data!)} {...form} />
       )}
     </Modal>
   )

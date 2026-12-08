@@ -143,6 +143,13 @@ export function CalendarModal({ open, onClose }: { open: boolean; onClose: () =>
   // 요약이 늦게 오면 (팝업을 먼저 연 경우) 날을 고르기 전까지 가장 가까운 내 모임 날로
   useEffect(() => { if (open && !touched && firstMine) setDay(firstMine) }, [firstMine]) // eslint-disable-line react-hooks/exhaustive-deps
   const cal = useMeetupCalendar({ year: ym.y, month: ym.m, scope }, open)
+  // 달을 넘기면 고른 날도 그 달로 옮긴다: 이번 달이면 오늘, 아니면 1일 (지난달의 날이 남아 "모임 0개"로 보이던 것, KAN-73 P2)
+  const goMonth = (by: number) => {
+    const next = shiftMonth(ym.y, ym.m, by)
+    setYm(next)
+    setDay(next.y === TODAY_PARTS.y && next.m === TODAY_PARTS.m ? TODAY : `${next.y}-${String(next.m).padStart(2, '0')}-01`)
+    setTouched(true)
+  }
   const all = cal.data?.items ?? []
   const byDay = (ymd: string) => all.filter((x) => x.meetup.date === ymd)
   const picked = byDay(day).sort((a, b) => startMs(a.meetup) - startMs(b.meetup))
@@ -152,9 +159,9 @@ export function CalendarModal({ open, onClose }: { open: boolean; onClose: () =>
       <div className={s.calPop}>
         <header className={s.calHead}>
           <h2 id="cal-title" className="display">모임 캘린더</h2>
-          <button type="button" className={s.navBtn} onClick={() => setYm(shiftMonth(ym.y, ym.m, -1))} aria-label="이전 달"><ChevronLeft size={16} /></button>
+          <button type="button" className={s.navBtn} onClick={() => goMonth(-1)} aria-label="이전 달"><ChevronLeft size={16} /></button>
           <strong className={s.calYm}>{ym.y}년 {ym.m}월</strong>
-          <button type="button" className={s.navBtn} onClick={() => setYm(shiftMonth(ym.y, ym.m, 1))} aria-label="다음 달"><ChevronRight size={16} /></button>
+          <button type="button" className={s.navBtn} onClick={() => goMonth(1)} aria-label="다음 달"><ChevronRight size={16} /></button>
           <div className={s.seg} style={{ marginLeft: 'auto' }} role="tablist" aria-label="보기 전환">
             {(['MINE', 'ALL'] as const).map((v) => <button key={v} type="button" role="tab" aria-selected={scope === v} className={scope === v ? s.segOn : s.segBtn} onClick={() => setScope(v)}>{v === 'MINE' ? '내 모임' : '전체 모임'}</button>)}
           </div>

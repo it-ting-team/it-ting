@@ -151,7 +151,7 @@ export default function GuestbookModal({ open, onClose, entries, onDelete, onDel
           // 방문자가 자기 글을 지울 때의 문구는 명세에 없음(05 "아직 정하지 않은 것") → 주인 문구에 맞춰 방문자 쪽으로 바꿔 씀
           title={onDelete ? `${target ? authorOf(target).nickname : ''}님의 방명록을 삭제할까요?` : '내가 남긴 방명록을 삭제할까요?'}
           desc={onDelete ? '내 땅굴에서 사라지고 되돌릴 수 없어요. 작성자에게 따로 알림은 가지 않아요.' : '이 땅굴에서 사라지고 되돌릴 수 없어요.'} />
-        <ReportDialog open={!!reportId} target="방명록" onClose={() => setReportId(null)} onConfirm={(reason) => {
+        <ReportDialog open={!!reportId} target="방명록 글" onClose={() => setReportId(null)} onConfirm={(reason) => {
           // 완료 토스트는 신고가 접수된 뒤에만 (00 공통 16). 이미 신고한 글이면 "이미 신고했어요" (08 신고 팝업 1)
           if (reportId) onReport?.(reportId, reason, { onReported: () => setToast(TOAST.reported), onAlready: () => setToast(TOAST.alreadyReported) })
           setReportId(null)
