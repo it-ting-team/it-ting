@@ -34,7 +34,7 @@ export default function ActivityTracker() {
     document.addEventListener('click', onClick, true)
 
     // 노출: 지금 있는 것과 나중에 그려지는 것을 모두 지켜본다
-    const watched = new WeakSet<Element>()
+    const watched = new Set<Element>()
     const io = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((entries) => {
       for (const entry of entries) {
         // threshold 는 알림이 오는 경계일 뿐이다. 처음 알림은 조금만 보여도 오므로 비율을 직접 본다
@@ -45,6 +45,12 @@ export default function ActivityTracker() {
     }, { threshold: 0.5 })
     const watch = (root: ParentNode) => {
       if (!io) return
+      // 화면에서 사라진 것은 그만 지켜본다. 이 컴포넌트는 화면을 옮겨도 남아 있어, 두면 옛 화면의 요소가 계속 쌓인다
+      for (const el of watched) {
+        if (el.isConnected) continue
+        io.unobserve(el)
+        watched.delete(el)
+      }
       root.querySelectorAll('[data-track]').forEach((el) => {
         if (watched.has(el)) return
         watched.add(el)
@@ -69,6 +75,7 @@ export default function ActivityTracker() {
       document.removeEventListener('visibilitychange', onHide)
       window.removeEventListener('pagehide', onLeave)
       io?.disconnect()
+      watched.clear()
       mo?.disconnect()
     }
   }, [])

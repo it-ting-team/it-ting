@@ -110,6 +110,7 @@ flowchart TD
 
 - Codex P2: `/meetups/12`에서 `/meetups/13`으로 가면 경로 틀이 같아 두 번째 진입과 노출이 빠졌다. 같은 화면인지는 실제 주소로 가르고(메모리에서만 견준다), 보내는 것은 경로 틀뿐이다.
 - Codex P2: 조금만 보여도 노출로 셌다. `IntersectionObserver`의 첫 알림은 비율과 상관없이 오므로 `intersectionRatio >= 0.5`를 직접 본다.
+- Codex P2: 화면에서 사라진 버튼을 계속 지켜봤다. 새 요소를 찾을 때 DOM에서 빠진 것은 `unobserve`한다.
 - CI의 비밀값 검사가 테스트의 가짜 재설정 토큰(`AbC123_secret`)을 API 키로 잡아, `.gitleaksignore`에 그 줄을 더했다.
 
 ### 남은 일
