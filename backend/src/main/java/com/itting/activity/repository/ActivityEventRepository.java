@@ -21,8 +21,8 @@ public class ActivityEventRepository {
 	public static final String CLIENT = "CLIENT";
 
 	private static final String INSERT = """
-			INSERT INTO activity_event (name, source, user_id, visit_id, target, created_at)
-			VALUES (:name, :source, :userId, :visitId, :target, :now)
+			INSERT INTO activity_event (name, source, user_id, visit_id, target, subject_id, created_at)
+			VALUES (:name, :source, :userId, :visitId, :target, :subjectId, :now)
 			""";
 
 	private final NamedParameterJdbcTemplate jdbc;
@@ -32,14 +32,14 @@ public class ActivityEventRepository {
 	}
 
 	public void save(ActivityEventName name, String source, Long userId, String visitId, String target,
-			Instant now) {
-		jdbc.update(INSERT, params(name, source, userId, visitId, target, now));
+			Long subjectId, Instant now) {
+		jdbc.update(INSERT, params(name, source, userId, visitId, target, subjectId, now));
 	}
 
 	/** 한 번에 여러 줄을 넣는다. */
 	public void saveAll(List<Row> rows, String source, Long userId, String visitId, Instant now) {
 		MapSqlParameterSource[] batch = rows.stream()
-			.map(row -> params(row.name(), source, userId, visitId, row.target(), now))
+			.map(row -> params(row.name(), source, userId, visitId, row.target(), null, now))
 			.toArray(MapSqlParameterSource[]::new);
 		jdbc.batchUpdate(INSERT, batch);
 	}
@@ -59,11 +59,12 @@ public class ActivityEventRepository {
 	}
 
 	private static MapSqlParameterSource params(ActivityEventName name, String source, Long userId, String visitId,
-			String target, Instant now) {
+			String target, Long subjectId, Instant now) {
 		return new MapSqlParameterSource("name", name.name()).addValue("source", source)
 			.addValue("userId", userId)
 			.addValue("visitId", visitId)
 			.addValue("target", target)
+			.addValue("subjectId", subjectId)
 			.addValue("now", utc(now));
 	}
 

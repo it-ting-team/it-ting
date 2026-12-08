@@ -9,12 +9,12 @@
 | [계정 · 프로필 · 관심사 · 질문](account.md) | `user`, `user_withdrawal`, `user_profile`, `user_suspension`, `user_visit`, `interest_category`, `interest`, `user_interest`, `intro_question`, `user_answer`, `generation`, `mattermost_webhook` |
 | [들판 · 땅굴 입구 · 방명록 · 단골 · 추천](burrow.md) | `term`, `campus`, `campus_floor`, `burrow`, `burrow_entrance`, `guestbook_entry`, `regular_burrow`, `daily_recommendation`, `daily_recommendation_member` |
 | [채팅](chat.md) | `chat_request`, `chat_room`, `chat_room_member`, `chat_message`, `chat_message_image` |
-| [모임](meetup.md) | `meetup`, `meetup_application`, `meetup_like` |
+| [모임](meetup.md) | `meetup`, `meetup_application`, `meetup_application_history`, `meetup_like` |
 | [커뮤니티 · 신고](community.md) | `post`, `post_version`, `post_image`, `uploaded_image`, `post_interest`, `comment`, `comment_version`, `post_like`, `comment_like`, `post_bookmark`, `report`, `report_action` |
 | [알림 · 공지](notification.md) | `notification`, `notification_setting`, `push_subscription`, `notice` |
 | [행동 기록](activity.md) | `activity_event` |
 
-테이블은 모두 43개다. 인증 코드와 비밀번호 재설정 링크, 가입 진행 기록, 잠깐 맡아 둔 닉네임은 DB가 아니라 임시 저장소(Redis)에 둔다.
+테이블은 모두 44개다. 인증 코드와 비밀번호 재설정 링크, 가입 진행 기록, 잠깐 맡아 둔 닉네임은 DB가 아니라 임시 저장소(Redis)에 둔다.
 
 ## 설계 원칙: 저장하는 것과 화면에 그리는 것을 나눈다
 
@@ -86,6 +86,7 @@ erDiagram
     user ||--o{ meetup : ""
     meetup |o--|| chat_room : ""
     meetup ||--o{ meetup_application : ""
+    meetup_application ||--o{ meetup_application_history : ""
     user ||--o{ meetup_application : ""
     meetup ||--o{ meetup_like : ""
     user ||--o{ post : ""

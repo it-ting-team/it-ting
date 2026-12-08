@@ -37,7 +37,16 @@ public enum ActivityEventName {
 	/** 가입을 마쳐 계정이 생김. target은 방법({@code EMAIL}, {@code GOOGLE}). */
 	SIGNUP_COMPLETED(false),
 	/** 메일 한 통을 보냄. target은 종류({@code VERIFICATION}, {@code PASSWORD_RESET}). Gmail 하루 한도를 본다. */
-	MAIL_SENT(false);
+	MAIL_SENT(false),
+
+	/** 방명록을 씀. subject는 받은 사람(땅굴 주인)의 계정 id. 내용은 남기지 않는다. */
+	GUESTBOOK_WRITTEN(false),
+	/** 글에 좋아요를 누름(처음 누른 때만). subject는 글 id. */
+	POST_LIKED(false),
+	/** 댓글에 좋아요를 누름(처음 누른 때만). subject는 댓글 id. */
+	COMMENT_LIKED(false),
+	/** 단골로 등록함(처음 등록한 때만). subject는 땅굴 주인의 계정 id. */
+	REGULAR_ADDED(false);
 
 	private final boolean fromClient;
 

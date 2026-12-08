@@ -1,5 +1,7 @@
 package com.itting.burrow.service;
 
+import com.itting.activity.domain.ActivityEventName;
+import com.itting.activity.service.ActivityRecorder;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
@@ -25,8 +27,11 @@ public class RegularBurrowService {
 	private final UserDisplayService userDisplayService;
 	private final Clock clock;
 
+	private final ActivityRecorder activityRecorder;
+
 	public RegularBurrowService(RegularBurrowRepository repository, BurrowService burrowService,
-			UserDisplayService userDisplayService, Clock clock) {
+			UserDisplayService userDisplayService, Clock clock, ActivityRecorder activityRecorder) {
+		this.activityRecorder = activityRecorder;
 		this.repository = repository;
 		this.burrowService = burrowService;
 		this.userDisplayService = userDisplayService;
@@ -48,7 +53,11 @@ public class RegularBurrowService {
 		if (burrow.getUserId().equals(userId)) {
 			throw new BusinessException(BurrowErrorCode.OWN_BURROW_NOT_ALLOWED);
 		}
-		repository.insertIfAbsent(userId, burrowId, clock.instant());
+		boolean created = repository.insertIfAbsent(userId, burrowId, clock.instant()) == 1;
+		if (created) {
+			// 해제하면 줄이 사라지므로 등록한 시각을 따로 남긴다.
+			activityRecorder.record(ActivityEventName.REGULAR_ADDED, userId, null, burrow.getUserId());
+		}
 	}
 
 	@Transactional

@@ -14,6 +14,7 @@
 | `user_id` | `BIGINT` | FK → `user.id`(`ON DELETE CASCADE`) | `NULL` 허용 | 계정을 아는 일이면 그 계정. 로그인 전의 일이면 비운다 |
 | `visit_id` | `CHAR(36)` | — | `NULL` 허용, UUID 모양 | 방문 식별자. 아래 참고 |
 | `target` | `VARCHAR(80)` | — | `NULL` 허용 | 일마다 뜻이 다르다. 아래 표 |
+| `subject_id` | `BIGINT` | — (외래키 없음) | `NULL` 허용 | 무엇에 대한 일인지. 글 id나 받은 사람의 계정 id처럼 일마다 뜻이 다르다. 아래 표. 그 줄이 지워져도 기록은 남아야 해서 외래키를 걸지 않는다(KAN-91) |
 | `created_at` | `DATETIME(6)` | — | `NOT NULL` | 서버가 남긴 시각(UTC). 화면이 보낸 줄도 서버가 받은 시각이다 |
 
 인덱스: `created_at`(기간으로 세고 지운다), `(name, created_at)`(종류별로 센다), `visit_id`(한 흐름을 잇는다).
@@ -37,10 +38,24 @@
 | `SSAFY_CODE_EXPIRED` | 서버 | 만료됐거나 5번 틀려 지워진 코드를 넣음 | 없음 | 없음 |
 | `SIGNUP_COMPLETED` | 서버 | 가입을 마쳐 계정이 생김 | 있음 | 방법. `EMAIL`, `GOOGLE` |
 | `MAIL_SENT` | 서버 | 메일 한 통을 보내는 데 성공 | 없음 | 종류. `VERIFICATION`, `PASSWORD_RESET` |
+| `GUESTBOOK_WRITTEN` | 서버 | 방명록을 씀 | 쓴 사람 | 없음. `subject_id`는 받은 사람(땅굴 주인)의 계정 id |
+| `POST_LIKED` | 서버 | 글에 좋아요를 누름(처음 누른 때만) | 누른 사람 | 없음. `subject_id`는 글 id |
+| `COMMENT_LIKED` | 서버 | 댓글에 좋아요를 누름(처음 누른 때만) | 누른 사람 | 없음. `subject_id`는 댓글 id |
+| `REGULAR_ADDED` | 서버 | 단골로 등록함(처음 등록한 때만) | 등록한 사람 | 없음. `subject_id`는 땅굴 주인의 계정 id |
 
 - 지표 문서의 "재전송"은 한 방문 흐름의 `*_CODE_SENT`가 두 번째부터인 줄이다. "5회 초과"는 한 흐름의 `*_CODE_MISMATCH`가 5줄인 경우다. "만료"는 `*_CODE_EXPIRED`와, 보냈지만 맞히지 못하고 끝난 흐름으로 본다. 코드는 Redis에서 저절로 사라지므로 사라진 순간은 남지 않는다.
 - "하루 메일 발송 수"는 그 날(한국 시간)의 `MAIL_SENT` 줄 수다.
 - 로그인 "시도"는 `LOGIN_SUCCESS` + `LOGIN_FAILURE`다. 요청 제한(`429`)이나 정지된 계정으로 막힌 요청은 남기지 않는다.
+
+### 지워지는 줄의 이력
+
+방명록 글은 지우면 줄이 사라지고, 좋아요와 단골은 끄면 줄을 지운다. 그래서 지난 주의 작성 수 · 좋아요 수 · 단골 등록 수 · 답방률을 다시 셀 수 없다([모니터링 지표](../infra/monitoring-metrics.md#지워지거나-덮어쓰이는-기록)). 한 때를 `GUESTBOOK_WRITTEN`, `POST_LIKED`, `COMMENT_LIKED`, `REGULAR_ADDED`로 따로 남긴다(KAN-91).
+
+- 방명록 · 커뮤니티 · 땅굴 영역의 서비스가 자기 줄을 저장하는 트랜잭션 안에서 함께 남긴다. 원래 줄이 저장되지 않으면 기록도 남지 않는다. API가 자기 영역이 아닌 테이블에 쓰는 예외다. 알림(`notification`)을 다른 영역이 만드는 것과 같은 까닭으로, 일어난 일을 아는 쪽이 남긴다.
+- 껐다가 다시 켜면 한 줄이 더 남는다. 이미 켜진 것을 다시 누른 요청은 남기지 않는다.
+- 내용은 남기지 않는다. 방명록의 답방률은 "A가 B에게 쓴 뒤 B가 A에게 썼는가"를 `user_id`와 `subject_id`로 센다.
+- 이 기능 전에 쓴 방명록과 누른 좋아요는 옮기지 않았다. 수집을 시작한 뒤부터 센다.
+- 모임 신청의 상태 변경은 여기가 아니라 [`meetup_application_history`](meetup.md#meetup_application_history)에 남긴다.
 
 ### 방문 식별자
 

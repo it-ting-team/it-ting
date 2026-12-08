@@ -1,5 +1,7 @@
 package com.itting.guestbook.service;
 
+import com.itting.activity.domain.ActivityEventName;
+import com.itting.activity.service.ActivityRecorder;
 import java.util.List;
 import java.util.Map;
 
@@ -43,8 +45,12 @@ public class GuestbookService {
 	private final BurrowService burrowService;
 	private final NotificationService notificationService;
 
+	private final ActivityRecorder activityRecorder;
+
 	public GuestbookService(GuestbookEntryRepository guestbookEntryRepository, BurrowRepository burrowRepository,
-			UserDisplayService userDisplayService, BurrowService burrowService, NotificationService notificationService) {
+			UserDisplayService userDisplayService, BurrowService burrowService, NotificationService notificationService,
+			ActivityRecorder activityRecorder) {
+		this.activityRecorder = activityRecorder;
 		this.guestbookEntryRepository = guestbookEntryRepository;
 		this.burrowRepository = burrowRepository;
 		this.userDisplayService = userDisplayService;
@@ -60,6 +66,8 @@ public class GuestbookService {
 		}
 		GuestbookEntry entry = guestbookEntryRepository.save(GuestbookEntry.create(burrowId, userId, content));
 		notificationService.notify(burrow.getUserId(), NotificationType.GUESTBOOK_ENTRY_CREATED, userId, null);
+		// 지우면 줄이 사라지므로 쓴 시각을 따로 남긴다(누가 누구에게, 내용 없이). 방명록 작성 수와 답방률을 센다.
+		activityRecorder.record(ActivityEventName.GUESTBOOK_WRITTEN, userId, null, burrow.getUserId());
 		return new GuestbookEntryResponse(entry.getId(), userDisplayService.get(userId),
 				entry.getContent(), entry.getCreatedAt(), true, false);
 	}
