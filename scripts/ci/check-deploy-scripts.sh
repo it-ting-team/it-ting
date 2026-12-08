@@ -123,6 +123,8 @@ check "푸시 실패 건수" "push=2" "$(printf '%s
 ' "$monitor_out" | sed -n 6p)"
 check "접근 로그의 요청 수와 5xx 수" "requests=2 errors=1" "$(printf '%s
 ' "$monitor_out" | sed -n 7p)"
+check "멈춘 컨테이너도 꺼짐으로 보내고 메모리는 실행 중인 것만" "stopped=0 running=1 stats=aaa" "$(printf '%s
+' "$monitor_out" | sed -n 8p)"
 
 if [ "$failed" -ne 0 ]; then
   exit 1

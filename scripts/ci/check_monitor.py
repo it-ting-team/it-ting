@@ -29,3 +29,10 @@ access = {name: value for name, labels, value in m.access_values([
     '{"logger":"http.log.access.log0","request":{},"duration":0.1,"status":200}',
 ])}
 print('requests=%d errors=%d' % (access['requests_5m'], access['errors_5xx_5m']))
+
+# 멈춘 컨테이너는 container_running=0으로 나가고, 메모리를 잴 목록에서는 빠진다.
+states, running = m.container_states(
+    'aaa|/it-ting-prod-backend-1|2|true\nbbb|/it-ting-prod-frontend-1|0|false\n')
+stopped = {labels['container']: value for name, labels, value in states if name == 'container_running'}
+print('stopped=%d running=%d stats=%s' % (
+    stopped['it-ting-prod-frontend-1'], stopped['it-ting-prod-backend-1'], ','.join(running)))

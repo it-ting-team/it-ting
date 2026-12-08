@@ -173,6 +173,22 @@ def access_values(log_lines):
     return out
 
 
+def container_states(inspected):
+    """docker inspect의 'id|이름|재시작 수|실행 중' 줄을 지표와, 실행 중인 컨테이너의 id 목록으로 바꾼다."""
+    out, running = [], []
+    for line in inspected.splitlines():
+        if not line.strip():
+            continue
+        container_id, name, restarts, is_running = line.strip().split('|')
+        name = name.lstrip('/')
+        out.append(('container_restarts', {'container': name}, float(restarts)))
+        out.append(('container_running', {'container': name}, 1.0 if is_running == 'true' else 0.0))
+        if is_running == 'true':
+            running.append(container_id)
+    return out, running
+
+
+
 # ── 서버에서 모으는 부분 ──
 
 def collect():
@@ -195,18 +211,23 @@ def collect():
     attempt('Redis', redis)
 
     def containers():
-        ids = run(COMPOSE + ['ps', '-q']).split() + run(EDGE_COMPOSE + ['ps', '-q']).split()
+        # 멈춘 컨테이너도 읽는다(-a). 실행 중인 것만 읽으면 꺼진 컨테이너의 container_running=0이 나가지 않아
+        # "컨테이너가 꺼져 있음" 알림이 울리지 않는다.
+        ids = run(COMPOSE + ['ps', '-aq']).split() + run(EDGE_COMPOSE + ['ps', '-aq']).split()
         if not ids:
             raise RuntimeError('컨테이너가 없습니다')
-        stats = run(['docker', 'stats', '--no-stream', '--format',
-                     '{{.Name}}|{{.MemUsage}}'] + ids, timeout=60)
-        out = [('container_memory_ratio', {'container': name}, ratio)
-               for name, ratio in parse_stats(stats).items()]
-        inspected = run(['docker', 'inspect', '--format', '{{.Name}}|{{.RestartCount}}|{{.State.Running}}'] + ids)
-        for line in inspected.splitlines():
-            name, restarts, running = line.strip().lstrip('/').split('|')
-            out.append(('container_restarts', {'container': name}, float(restarts)))
-            out.append(('container_running', {'container': name}, 1.0 if running == 'true' else 0.0))
+        inspected = run(['docker', 'inspect', '--format',
+                         '{{.Id}}|{{.Name}}|{{.RestartCount}}|{{.State.Running}}'] + ids)
+        out, running = container_states(inspected)
+        if running:
+            # 메모리는 실행 중인 것만 잰다. 재지 못해도 위의 실행 상태는 보낸다.
+            try:
+                stats = run(['docker', 'stats', '--no-stream', '--format',
+                             '{{.Name}}|{{.MemUsage}}'] + running, timeout=60)
+                out += [('container_memory_ratio', {'container': name}, ratio)
+                        for name, ratio in parse_stats(stats).items()]
+            except Exception as error:  # noqa: BLE001
+                failures.append(f'컨테이너 메모리: {type(error).__name__}')
         return out
     attempt('컨테이너', containers)
 
