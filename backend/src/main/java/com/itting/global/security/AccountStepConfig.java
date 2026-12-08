@@ -12,8 +12,11 @@ public class AccountStepConfig implements WebMvcConfigurer {
 
 	private final AccountStepInterceptor accountStepInterceptor;
 
+	private final VisitInterceptor visitInterceptor;
+
 	public AccountStepConfig(SuspensionInterceptor suspensionInterceptor,
-			AccountStepInterceptor accountStepInterceptor) {
+			AccountStepInterceptor accountStepInterceptor, VisitInterceptor visitInterceptor) {
+		this.visitInterceptor = visitInterceptor;
 		this.suspensionInterceptor = suspensionInterceptor;
 		this.accountStepInterceptor = accountStepInterceptor;
 	}
@@ -22,6 +25,7 @@ public class AccountStepConfig implements WebMvcConfigurer {
 	public void addInterceptors(InterceptorRegistry registry) {
 		registry.addInterceptor(suspensionInterceptor).addPathPatterns("/api/**");
 		registry.addInterceptor(accountStepInterceptor).addPathPatterns("/api/**");
+		registry.addInterceptor(visitInterceptor).addPathPatterns("/api/**");
 	}
 
 }

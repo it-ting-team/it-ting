@@ -11,7 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /**
- * 학기({@code term}). 연도와 상 · 하반기로 나눈다. 운영자가 DB에서 직접 관리한다.
+ * 학기({@code term}). 연도와 상 · 하반기로 나눈다. 관리자가 관리자 화면에서 다음 학기를 연다.
  * 이번 학기는 열린 학기 가운데 {@code opened_at}이 가장 최근인 것이다.
  */
 @Entity
@@ -34,6 +34,15 @@ public class Term extends BaseTimeEntity {
 	private Instant openedAt;
 
 	protected Term() {
+	}
+
+	/** 새 학기. {@code openedAt}부터 이번 학기가 된다. */
+	public static Term open(int year, int half, Instant openedAt) {
+		Term term = new Term();
+		term.year = (short) year;
+		term.half = (byte) half;
+		term.openedAt = openedAt;
+		return term;
 	}
 
 	public Long getId() {

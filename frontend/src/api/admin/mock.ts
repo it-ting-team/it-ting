@@ -8,7 +8,9 @@ import { ME_ID } from '../../data/mock'
 import { toAppId, toDtoId } from '../common/ids'
 import { rawPerson } from '../common/mockPeople'
 import { reportTargetStore, type MockReportTarget } from '../../data/reportTargets'
-import { leaveLog } from '../../data/account'
+import { CAMPUS_FLOORS, CURRENT_TERM, startNewTermDemo } from '../../data/field'
+import { addOpenedTerm, shiftTerm } from '../../data/adminTerms'
+import { termDto } from '../explore/mock'
 import { generationStore, type MockGeneration, type MockWebhook } from '../../data/generations'
 import { addServiceNotice, removeServiceNotice, serviceNoticeOf, updateServiceNotice, type ServiceNotice } from '../../data/serviceNotices'
 import { toIso } from '../../lib/time'
@@ -140,10 +142,29 @@ function checkedQuestion(req: IntroQuestionSaveRequest) {
 const webhookRequired = () => conflict('GENERATION_WEBHOOK_REQUIRED', 'SSAFY 인증이 켜진 기수에는 웹후크가 하나 이상 있어야 합니다.')
 
 export const mock: AdminApi = {
-  withdrawStats: (signal) => mockRead(() => {
-    const cnt = new Map<string, number>()
-    for (const r of leaveLog.get().reasons) cnt.set(r.reason, (cnt.get(r.reason) ?? 0) + 1)
-    return [...cnt.entries()].map(([reason, count]) => ({ reason, count }))
+  /* ----- 새 학기 · 현황 (명세 11). 목 데이터의 학기는 data/adminTerms.ts 의 설명대로 이름만 민다 ----- */
+  openTerm: (req) => mockWrite(() => {
+    const fields: Record<string, string> = {}
+    if (!Number.isInteger(req.year) || req.year < 2026 || req.year > 2100) fields.year = '2026 ~ 2100 사이여야 합니다.'
+    if (req.half !== 1 && req.half !== 2) fields.half = '1 또는 2여야 합니다.'
+    if (Object.keys(fields).length) throw invalidInput(fields)
+    const now = termDto(CURRENT_TERM)
+    const next = shiftTerm(now.year, now.half, 1)
+    if (req.year !== next.year || req.half !== next.half) throw conflict('TERM_NOT_NEXT', '지금 학기의 다음 학기만 열 수 있습니다. 이미 열렸는지 확인해 주세요.')
+    addOpenedTerm()
+    // 내 땅굴은 지난 학기 들판에 남는다 → 새 학기 안내 (05)
+    startNewTermDemo()
+    return termDto(CURRENT_TERM)
+  }),
+  dashboard: (signal) => mockRead(() => {
+    // 목 데이터에는 가입일 · 접속 기록이 없어 숫자는 견본이다. 신고 수와 기수 · 캠퍼스 목록만 목 데이터에서 읽는다
+    const campuses = CAMPUS_FLOORS.map((c, i) => ({ campusId: i + 1, name: c.campus, userCount: [61, 24, 31, 25, 25][i] ?? 0 }))
+    const generations = [...generationStore.get().list].sort((a, b) => b.generation - a.generation)
+      .map((g, i) => ({ generation: g.generation, userCount: i === 0 ? 96 : i === 1 ? 70 : 0 }))
+    return {
+      totalUsers: campuses.reduce((a, c) => a + c.userCount, 0), newUsersToday: 3, visitorsToday: 41, visitorsThisWeek: 97,
+      openReportTargets: reportTargetStore.get().list.filter((t) => openReports(t).length > 0).length, campuses, generations,
+    }
   }, { signal }),
 
   generations: (signal) => mockRead(() => items([...generationStore.get().list].sort((a, b) => b.generation - a.generation).map(generationDto)), { signal }),

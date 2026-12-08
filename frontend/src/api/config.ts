@@ -23,7 +23,7 @@ export const API_BASE: string = ENV.apiBase
  * - auth: 02 로그인 · 회원가입 / settings: 10 설정 · 계정
  * - onboarding: 03 온보딩 (+ 00 관심사 · 질문 · 프로필 팝업) / burrow: 04 내 땅굴
  * - explore: 05 탐색 · 방문 (+ 00 학기) / chat: 06 / meetups: 07 / community: 08 (신고 · 사진 포함) / notifications: 09
- * - admin: 11 운영 · 관리자 (명세 보류, 그대로 둠)
+ * - admin: 11 운영 · 관리자 (명세 11-admin.md)
  */
 export const AREAS = ['common', 'auth', 'settings', 'onboarding', 'burrow', 'explore', 'chat', 'meetups', 'community', 'notifications', 'admin'] as const
 export type Area = (typeof AREAS)[number]
