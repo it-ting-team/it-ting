@@ -2,7 +2,7 @@
 import { ApiError } from '../client'
 import { conflict, invalidInput, items, mockRead, mockWrite, notFound, paginate } from '../mock/server'
 import { userDisplay } from '../common/mockPeople'
-import type { NoticeCategory } from '../settings/types'
+import type { NoticeCategory, NoticeDetailDto } from '../settings/types'
 import { suspensionStore, type MockSuspension } from '../../data/suspensions'
 import { ME_ID } from '../../data/mock'
 import { toAppId, toDtoId } from '../common/ids'
@@ -10,12 +10,12 @@ import { rawPerson } from '../common/mockPeople'
 import { reportTargetStore, type MockReportTarget } from '../../data/reportTargets'
 import { leaveLog } from '../../data/account'
 import { generationStore, type MockGeneration, type MockWebhook } from '../../data/generations'
-import { addServiceNotice } from '../../data/serviceNotices'
+import { addServiceNotice, removeServiceNotice, serviceNoticeOf, updateServiceNotice, type ServiceNotice } from '../../data/serviceNotices'
 import { toIso } from '../../lib/time'
 import type { AdminApi } from './real'
 import type {
   AdminGenerationDto, AdminReportTargetDetailDto, AdminReportTargetDto, AdminSuspensionDto, AdminUserDto, MattermostWebhookDto, ReportAdminDto, ReportHandling,
-  SuspensionReason,
+  NoticeSaveRequest, SuspensionReason,
 } from './types'
 import type { ReportTargetType } from '../community/types'
 
@@ -92,6 +92,17 @@ function adminUserDto(userId: number): AdminUserDto {
   return { user: userDisplay(appId), isAdmin: appId === ME_ID, currentSuspension: suspensions.find((x) => x.isActive) ?? null, suspensions }
 }
 
+/* ----- 공지 (data/serviceNotices.ts). 규칙은 명세 11 "공지" ----- */
+function checkedNotice(req: NoticeSaveRequest) {
+  const title = req.title.trim(), content = req.content.trim()
+  if (!(req.category in CAT_KO)) throw invalidInput({ category: '필수 값입니다.' })
+  if (!title || title.length > 100) throw invalidInput({ title: title ? '100자 이하로 써야 합니다.' : '필수 값입니다.' })
+  if (!content || content.length > 5000) throw invalidInput({ content: content ? '5000자 이하로 써야 합니다.' : '필수 값입니다.' })
+  return { cat: CAT_KO[req.category], title, body: content.split('\n') }
+}
+const noticeDto = (n: ServiceNotice, category: NoticeCategory): NoticeDetailDto =>
+  ({ id: toDtoId(n.id), category, title: n.title, content: n.body.join('\n'), createdAt: toIso(Date.parse(n.date.replace(/\./g, '-'))) })
+
 const webhookRequired = () => conflict('GENERATION_WEBHOOK_REQUIRED', 'SSAFY 인증이 켜진 기수에는 웹후크가 하나 이상 있어야 합니다.')
 
 export const mock: AdminApi = {
@@ -100,7 +111,6 @@ export const mock: AdminApi = {
     for (const r of leaveLog.get().reasons) cnt.set(r.reason, (cnt.get(r.reason) ?? 0) + 1)
     return [...cnt.entries()].map(([reason, count]) => ({ reason, count }))
   }, { signal }),
-  createNotice: (n) => mockWrite(() => ({ id: addServiceNotice({ cat: CAT_KO[n.category], title: n.title, body: n.content.split('\n') }).id })),
 
   generations: (signal) => mockRead(() => items([...generationStore.get().list].sort((a, b) => b.generation - a.generation).map(generationDto)), { signal }),
   createGeneration: (generation) => mockWrite(() => {
@@ -204,5 +214,20 @@ export const mock: AdminApi = {
     if (!isActive(found)) throw conflict('SUSPENSION_NOT_ACTIVE', '이미 끝났거나 해제한 정지입니다.')
     suspensionStore.set((st) => ({ list: st.list.map((x) => (x.id === suspensionId ? { ...x, liftedAt: toIso(Date.now()), liftReason: why } : x)) }))
     return adminUserDto(userId)
+  }),
+
+  createNotice: (req) => mockWrite(() => noticeDto(addServiceNotice(checkedNotice(req)), req.category)),
+  updateNotice: (noticeId, req) => mockWrite(() => {
+    const next = checkedNotice(req)
+    const id = toAppId(noticeId)
+    if (!serviceNoticeOf(id)) throw notFound('NOTICE', '공지를 찾을 수 없습니다.')
+    updateServiceNotice(id, next)
+    return noticeDto(serviceNoticeOf(id)!, req.category)
+  }),
+  deleteNotice: (noticeId) => mockWrite(() => {
+    const id = toAppId(noticeId)
+    if (!serviceNoticeOf(id)) throw notFound('NOTICE', '공지를 찾을 수 없습니다.')
+    removeServiceNotice(id)
+    return null
   }),
 }

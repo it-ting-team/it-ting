@@ -16,5 +16,6 @@ export const ADMIN_ERRORS: ErrorTable = {
   SUSPENSION_NOT_ALLOWED: '나와 다른 관리자는 정지할 수 없어요.',
   SUSPENSION_NOT_FOUND: '없는 정지 기록이에요. 화면을 새로 고쳐 주세요.',
   SUSPENSION_NOT_ACTIVE: '이미 끝났거나 해제한 정지예요.',
+  NOTICE_NOT_FOUND: '없거나 이미 지운 공지예요. 화면을 새로 고쳐 주세요.',
   VERIFICATION_SEND_FAILED: '보내지 못했어요. 웹후크가 지워졌거나, 내가 가입한 기수의 웹후크가 아닐 수 있어요.',
 }

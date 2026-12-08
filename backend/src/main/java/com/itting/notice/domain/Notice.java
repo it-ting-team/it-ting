@@ -14,7 +14,7 @@ import jakarta.persistence.Table;
 
 /**
  * 관리자가 올린 공지({@code notice}). 사용자는 읽기만 한다. 지우면 {@code deleted_at}을 채우고 행은 남긴다.
- * 올리고 고치는 API는 11 운영 · 관리자에서 만든다.
+ * 올리고 고치는 일은 {@code NoticeAdminService}가 한다.
  */
 @Entity
 @Table(name = "notice")
@@ -22,6 +22,9 @@ public class Notice extends BaseTimeEntity {
 
 	/** 제목의 최대 길이. 칼럼 {@code title}의 길이와 같다(KAN-58). */
 	public static final int TITLE_MAX_LENGTH = 100;
+
+	/** 본문의 최대 길이(KAN-98). 칼럼은 {@code TEXT}다. */
+	public static final int CONTENT_MAX_LENGTH = 5000;
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -44,13 +47,20 @@ public class Notice extends BaseTimeEntity {
 	protected Notice() {
 	}
 
-	/** 새 공지. 올리는 API는 11 운영 · 관리자에서 만든다. 그 전에는 테스트와 로컬 데이터가 쓴다. */
+	/** 새 공지. */
 	public static Notice create(NoticeCategory category, String title, String content) {
 		Notice notice = new Notice();
 		notice.category = category;
 		notice.title = title;
 		notice.content = content;
 		return notice;
+	}
+
+	/** 고친다. 올린 시각은 바뀌지 않는다. */
+	public void update(NoticeCategory category, String title, String content) {
+		this.category = category;
+		this.title = title;
+		this.content = content;
 	}
 
 	/** 지운다. 이 뒤로 목록에 나오지 않고 상세는 {@code NOTICE_NOT_FOUND}다. */

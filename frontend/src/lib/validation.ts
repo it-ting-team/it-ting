@@ -49,7 +49,8 @@ export const RULES = {
   comment: { label: '댓글', max: 300, required: true, db: 'comment.content VARCHAR(300)', spec: 'F8 상세 10: 댓글·답글 최대 300자, 빈 입력 불가' },
   reportDetail: { label: '신고 사유', max: 100, required: true, db: 'report.detail VARCHAR(100) NULL', spec: '신고 팝업: "기타"면 입력 필수·최대 100자' },
   /* 관리자 (F11) */
-  noticeTitle: { label: '공지 제목', max: 60, required: true, db: 'notice.title VARCHAR (길이 미정)', spec: 'F11: 길이 없음 → 60자' },
+  noticeTitle: { label: '공지 제목', max: 100, required: true, db: 'notice.title VARCHAR(100)', spec: '11 관리자 공지 (KAN-58 · 98): 100자' },
+  noticeContent: { label: '공지 본문', max: 5000, required: true, db: 'notice.content TEXT', spec: '11 관리자 공지 (KAN-98): 5000자' },
 } as const satisfies Record<string, TextRule>
 
 export type RuleName = keyof typeof RULES

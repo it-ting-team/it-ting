@@ -142,7 +142,7 @@ KAN-59에서 정했다. 푸시 주소는 영문 URL이라 ASCII로 두면 2,000�
 | `id` | `BIGINT` | PK | NOT NULL, PK로 유일 | 자동 증가 공지 ID |
 | `category` | `ENUM` | — | NOT NULL, 개별 UNIQUE 없음, `NOTICE`, `UPDATE`, `EVENT` | 일반 공지·업데이트·이벤트 구분 |
 | `title` | `VARCHAR(100)` | — | NOT NULL, 개별 UNIQUE 없음 | 공지 제목. 100자는 KAN-58에서 정했다. 관리자 API(11)가 입력을 이 길이에 맞춰 검사한다 |
-| `content` | `TEXT` | — | NOT NULL, 개별 UNIQUE 없음 | 공지 본문 |
+| `content` | `TEXT` | — | NOT NULL, 개별 UNIQUE 없음 | 공지 본문. 줄바꿈만 있는 글. 관리자 API(11)가 5000자까지 받는다(KAN-98) |
 | `created_at` | `DATETIME` | — | NOT NULL, 개별 UNIQUE 없음 | 공지 게시 시각. 최신순 정렬 기준 |
 | `updated_at` | `DATETIME` | — | NOT NULL, 개별 UNIQUE 없음 | 행이 마지막으로 바뀐 시각 |
 | `deleted_at` | `DATETIME` | — | NULL 허용, 개별 UNIQUE 없음 | 삭제한 시각. NULL이면 삭제되지 않음 |

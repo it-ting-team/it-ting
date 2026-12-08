@@ -2,33 +2,31 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from '@/lib/nav'
 import Modal from '../../components/Modal'
 import NotFound from '../../components/NotFound'
-import { Toast } from '../../components/Feedback'
 import { leaveLog, setAdmin, useAccount } from '../../data/account'
 import { questionStore, saveQuestion, type IntroQuestion, type QuestionType } from '../../data/admin'
 import { CATEGORIES } from '../../data/mock'
-import { addServiceNotice, SERVICE_NOTICE_CATS, type ServiceNoticeCat } from '../../data/serviceNotices'
 import { AUTH_IS_MOCK, useMe } from '../../api/auth'
 import { areaMode } from '../../api/config'
+import NoticeManage from './NoticeManage'
 import ReportHandling from './ReportHandling'
 import SsafyVerification from './SsafyVerification'
 import s from './Admin.module.css'
-import { RULES } from '../../lib/validation'
 
 type Menu = 'questions' | 'reports' | 'notice' | 'leave' | 'ssafy'
 const MENUS: { id: Menu; title: string; sub: string }[] = [
   { id: 'questions', title: '자기소개 질문 관리', sub: '추가 · 수정, 종류 지정, 대분류 연결' },
   { id: 'reports', title: '신고 처리', sub: '복구 · 삭제 · 문제없음, 사용자 정지 · 해제' },
-  { id: 'notice', title: '공지 작성', sub: '분류 · 제목 · 본문 작성' },
+  { id: 'notice', title: '공지', sub: '작성 · 수정 · 삭제' },
   { id: 'leave', title: '탈퇴 사유 확인', sub: '탈퇴할 때 고른 사유' },
   { id: 'ssafy', title: 'SSAFY 인증', sub: '기수 추가, 인증 켜고 끄기, 웹후크' },
 ]
 /**
- * 실제 서버에 붙은 빌드에서는 서버 API 가 있는 메뉴만 보여 준다 (지금은 신고 처리 · 사용자 조치와 SSAFY 인증, 명세 11-admin.md).
+ * 실제 서버에 붙은 빌드에서는 서버 API 가 있는 메뉴만 보여 준다 (지금은 신고 처리 · 사용자 조치, 공지, SSAFY 인증, 명세 11-admin.md).
  * 사용자 조치는 메뉴가 없다: 신고 처리에서 쓴 사람을 눌러 연다 (명세 사용자 조치 1).
  * 나머지 메뉴는 이 브라우저의 목 데이터만 고쳐서, 실제 서비스의 관리자에게 보이면 처리된 것처럼 보인다
  */
 const ADMIN_IS_REAL = areaMode('admin') === 'real'
-const REAL_MENUS: Menu[] = ['reports', 'ssafy']
+const REAL_MENUS: Menu[] = ['reports', 'notice', 'ssafy']
 const VISIBLE_MENUS = ADMIN_IS_REAL ? MENUS.filter((m) => REAL_MENUS.includes(m.id)) : MENUS
 
 /**
@@ -68,7 +66,7 @@ export default function Admin() {
       <main className={s.main}>
         {menu === 'questions' && <Questions />}
         {menu === 'reports' && <ReportHandling />}
-        {menu === 'notice' && <NoticeWrite />}
+        {menu === 'notice' && <NoticeManage />}
         {menu === 'leave' && <LeaveReasons />}
         {menu === 'ssafy' && <SsafyVerification />}
       </main>
@@ -132,36 +130,6 @@ function Questions() {
           </form>
         )}
       </Modal>
-    </>
-  )
-}
-
-/** 공지 작성: 분류 · 제목 · 본문 → 설정 › 공지사항 맨 위 + "공지" 알림 */
-function NoticeWrite() {
-  const [cat, setCat] = useState<ServiceNoticeCat>('공지')
-  const [title, setTitle] = useState('')
-  const [body, setBody] = useState('')
-  const [toast, setToast] = useState(false)
-  return (
-    <>
-      <div className={s.head}><h2 className="display">공지 작성</h2></div>
-      <form className={`${s.form} ${s.formCard}`} onSubmit={(e) => {
-        e.preventDefault()
-        if (!title.trim() || !body.trim()) return
-        addServiceNotice({ cat, title: title.trim(), body: body.split('\n') })
-        setTitle(''); setBody(''); setToast(true)
-      }}>
-        <label>분류
-          <select value={cat} onChange={(e) => setCat(e.target.value as ServiceNoticeCat)}>
-            {SERVICE_NOTICE_CATS.map((c) => <option key={c}>{c}</option>)}
-          </select>
-        </label>
-        <label>제목<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={RULES.noticeTitle.max} /></label>
-        <label>본문<textarea value={body} onChange={(e) => setBody(e.target.value)} rows={8} /></label>
-        <p className={s.caption}>서비스 버전이 바뀐 소식은 “업데이트” 분류로 올려요. 올리면 모든 사용자에게 공지 알림이 가요.</p>
-        <div className={s.formActions}><button type="submit" className={s.primary} disabled={!title.trim() || !body.trim()}>올리기</button></div>
-      </form>
-      <Toast open={toast} title="공지가 등록되었어요" desc="설정 › 공지사항에서 확인할 수 있어요" action={{ label: '공지 보기', to: '/settings/notices' }} onClose={() => setToast(false)} />
     </>
   )
 }
