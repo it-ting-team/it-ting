@@ -79,8 +79,12 @@ export interface Tracker {
   track(name: ActivityName, target: string): void
   /** 지금 모은 것을 보낸다. 탭을 떠날 때는 keepalive 로 */
   flush(leaving?: boolean): void
-  /** 같은 화면에서 같은 이름의 노출은 한 번만 센다. 화면이 바뀌면 다시 센다 */
-  screen(pattern: string): void
+  /**
+   * 화면 진입. 같은 화면에서 같은 이름의 노출은 한 번만 세고, 화면이 바뀌면 다시 센다.
+   * key 는 같은 화면인지 가르는 값(실제 주소). 보내지 않고 메모리에서만 견준다:
+   * '/meetups/12' → '/meetups/13' 은 경로 틀이 같아도 다른 화면이다
+   */
+  screen(pattern: string, key?: string): void
   impression(target: string): void
   /** 테스트용 */
   size(): number
@@ -117,9 +121,9 @@ export function createTracker(o: {
   return {
     track,
     flush,
-    screen(pattern) {
-      if (pattern === lastScreen) return
-      lastScreen = pattern
+    screen(pattern, key = pattern) {
+      if (key === lastScreen) return
+      lastScreen = key
       seen.clear()
       track('SCREEN_VIEW', pattern)
     },

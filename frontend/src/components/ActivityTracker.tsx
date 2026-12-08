@@ -19,7 +19,8 @@ export default function ActivityTracker() {
   useEffect(() => {
     if (!ACTIVITY_ENABLED || !pathname || pathname.startsWith('/admin')) return
     const pattern = routePattern(pathname, params ?? {})
-    if (pattern) activity.screen(pattern)
+    // 같은 화면인지는 실제 주소로 가른다(보내는 것은 경로 틀뿐이다)
+    if (pattern) activity.screen(pattern, pathname)
   }, [pathname, params])
 
   useEffect(() => {
@@ -36,7 +37,8 @@ export default function ActivityTracker() {
     const watched = new WeakSet<Element>()
     const io = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((entries) => {
       for (const entry of entries) {
-        if (!entry.isIntersecting) continue
+        // threshold 는 알림이 오는 경계일 뿐이다. 처음 알림은 조금만 보여도 오므로 비율을 직접 본다
+        if (!entry.isIntersecting || entry.intersectionRatio < 0.5) continue
         const name = entry.target.getAttribute('data-track')
         if (name) activity.impression(name)
       }

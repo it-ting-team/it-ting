@@ -81,6 +81,19 @@ describe('모아 보내기', () => {
       'SCREEN_VIEW:/meetups/[id]', 'IMPRESSION:meetup.apply', 'SCREEN_VIEW:/meetups', 'IMPRESSION:meetup.apply',
     ])
   })
+  it('경로 틀이 같아도 실제 주소가 다르면 다른 화면: 진입도 노출도 다시 셈. 보내는 것은 경로 틀뿐', () => {
+    const { tracker, sent } = setup()
+    tracker.screen('/meetups/[id]', '/meetups/12')
+    tracker.impression('meetup.apply')
+    tracker.screen('/meetups/[id]', '/meetups/12')
+    tracker.screen('/meetups/[id]', '/meetups/13')
+    tracker.impression('meetup.apply')
+    tracker.flush()
+    expect(sent[0].events.map((e) => `${e.name}:${e.target}`)).toEqual([
+      'SCREEN_VIEW:/meetups/[id]', 'IMPRESSION:meetup.apply', 'SCREEN_VIEW:/meetups/[id]', 'IMPRESSION:meetup.apply',
+    ])
+    expect(JSON.stringify(sent)).not.toMatch(/12|13/)
+  })
   it('서버가 받지 않는 글자의 이름은 버림', () => {
     const { tracker, sent } = setup()
     tracker.track('CLICK', '두더지@example.com')
