@@ -87,10 +87,14 @@ public class ReportAdminService {
 		this.clock = clock;
 	}
 
+	/**
+	 * @param ownerId null이 아니면 그 사람이 쓴 대상과 그 사람을 신고한 것만 준다(사용자 조치 화면)
+	 */
 	@Transactional(readOnly = true)
-	public AdminReportTargetListResponse getTargets(ReportTargetStatus status, int page, int size) {
-		long totalItems = queryRepository.countTargets(status);
-		List<AdminReportTargetResponse> items = queryRepository.findTargets(status, size, (long) (page - 1) * size)
+	public AdminReportTargetListResponse getTargets(ReportTargetStatus status, Long ownerId, int page, int size) {
+		long totalItems = queryRepository.countTargets(status, ownerId);
+		List<AdminReportTargetResponse> items = queryRepository
+				.findTargets(status, ownerId, size, (long) (page - 1) * size)
 				.stream()
 				.map(key -> describe(key, queryRepository.findReports(key), queryRepository.findRestores(key)))
 				.toList();

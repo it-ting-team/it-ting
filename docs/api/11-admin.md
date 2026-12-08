@@ -19,6 +19,9 @@
 | `GET` | `/api/v1/admin/report-targets` | 신고를 대상별로 묶어 준다 | 관리자 | 관리자 – 신고 처리 1 · 2 · 3 |
 | `GET` | `/api/v1/admin/report-targets/{targetType}/{targetId}` | 신고 대상 하나를 자세히 준다 | 관리자 | 관리자 – 신고 처리 2 · 3 · 6 |
 | `POST` | `/api/v1/admin/report-targets/{targetType}/{targetId}/actions` | 대상을 복구 · 삭제하거나 문제없음으로 닫는다 | 관리자 | 관리자 – 신고 처리 4 · 5 · 6 |
+| `GET` | `/api/v1/admin/users/{userId}` | 한 사용자의 지금 정지와 정지 이력을 준다 | 관리자 | 관리자 – 사용자 조치 1 |
+| `POST` | `/api/v1/admin/users/{userId}/suspensions` | 7일 동안 정지한다 | 관리자 | 관리자 – 사용자 조치 2 · 3 |
+| `PUT` | `/api/v1/admin/users/{userId}/suspensions/{suspensionId}/lift` | 끝나기 전의 정지를 해제한다 | 관리자 | 관리자 – 사용자 조치 4 |
 
 ## 영역 규칙
 
@@ -59,6 +62,25 @@
 - 처리는 복구(`RESTORE`), 삭제(`DELETE`), 문제없음(`DISMISS`) 세 가지다. 대상의 상태에 따라 할 수 있는 것이 다르고, 서버가 `allowedActions`로 알려 준다([표](#처리할-수-있는-것)).
 - 누가 언제 무엇을 왜 했는지는 `report_action`에 남고 지우지 않는다.
 - 이 API는 커뮤니티의 글 · 댓글뿐 아니라 **방명록 글(들판 · 땅굴 영역)의 상태도 바꾼다.** 신고가 네 종류의 대상을 한 테이블로 받고 가리는 것도 신고 API가 하므로([신고](08-community.md#post-apiv1reports)), 되돌리거나 지우는 것도 한 곳에서 한다. 방명록 글은 그 영역의 코드(`GuestbookReportService`)를 거쳐서만 바꾼다.
+
+### 사용자 조치
+
+- 사용자를 이름으로 찾는 API는 없다. 신고 처리의 `owner.id`로만 연다(명세 사용자 조치 1).
+- 정지는 늘 **7일**이다. 사유는 목록에서 고르고 한 줄을 덧붙일 수 있다. 서버는 둘을 `고른 사유` 또는 `고른 사유: 덧붙인 글`로 합쳐 `user_suspension.reason`에 저장하고, 정지된 사람이 로그인할 때 그대로 보여 준다([로그인](02-auth.md)의 `ACCOUNT_SUSPENDED`).
+
+  | `reason` | 저장하는 글 |
+  |---|---|
+  | `SPAM` | 스팸·홍보 |
+  | `ABUSE` | 욕설·비하·괴롭힘 |
+  | `OBSCENE` | 음란물 |
+  | `SERVICE_ABUSE` | 서비스 악용 |
+  | `PRIVACY_EXPOSURE` | 개인정보 노출 |
+  | `ETC` | 기타 |
+
+- 정지하면 그 사람의 세션을 모든 기기에서 지운다. 정지된 동안에는 로그인할 수 없고, 7일이 지나거나 관리자가 해제하면 다시 로그인할 수 있다.
+- 자기 자신과 다른 관리자는 정지할 수 없다. 관리자 역할은 DB에서 뺀다.
+- 정지 기록은 지우지 않는다. 해제하면 해제한 시각 · 관리자 · 사유가 같은 줄에 남는다.
+- 이메일, Mattermost ID 같은 계정 정보는 담지 않는다.
 
 ## GET /api/v1/admin/generations
 
@@ -402,6 +424,7 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
 | 이름 | 위치 | 타입 | 필수 | 설명 |
 |---|---|---|---|---|
 | `status` | 쿼리 | 문자열 | 선택 | `OPEN`(닫지 않은 신고가 있는 대상, 기본값), `CLOSED`(신고를 모두 닫은 대상) |
+| `ownerId` | 쿼리 | 정수 | 선택 | 주면 이 사람이 쓴 대상과 이 사람을 신고한 것만 준다. 사용자 조치 화면의 "받은 신고"가 쓴다. 없는 사람이면 빈 목록이다 |
 | `page` | 쿼리 | 정수 | 선택 | 1부터. 기본값 1 |
 | `size` | 쿼리 | 정수 | 선택 | 1 ~ 50. 기본값 20 |
 
@@ -614,6 +637,151 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
 | `409` | `REPORT_ALREADY_HANDLED` | 닫을 신고가 없음 |
 | `409` | `REPORT_ACTION_NOT_ALLOWED` | 지금 상태에서 할 수 없는 처리(가려지지 않은 대상의 복구, 가려진 대상의 문제없음, 사용자 · 지워진 대상의 삭제) |
 
+## GET /api/v1/admin/users/{userId}
+
+한 사용자의 지금 정지와 정지 이력을 준다. 그 사람이 받은 신고는 [신고 대상 목록](#get-apiv1adminreport-targets)의 `ownerId`로 읽는다.
+
+- 로그인: 관리자
+- 명세: 관리자 – 사용자 조치 1
+
+### 요청
+
+| 이름 | 위치 | 타입 | 필수 | 설명 |
+|---|---|---|---|---|
+| `userId` | 경로 | 정수 | 필수 | 사용자의 id |
+
+### 응답 `data`
+
+| 이름 | 타입 | 설명 | 출처 |
+|---|---|---|---|
+| `user` | [사용자 표시](00-common.md) | 그 사람. 탈퇴했으면 `id`와 `isWithdrawn`만 값이 있다 | 저장: `user`, `user_profile` |
+| `isAdmin` | 불리언 | 관리자인지. 관리자는 정지할 수 없다 | 저장: `user.role` |
+| `currentSuspension` | 객체 또는 null | 지금 정지 중이면 그 기록. 아니면 null | 계산: 시작과 끝 사이이고 해제하지 않은 것 |
+| `suspensions` | 배열 | 정지 기록. 최근 것부터. 지금 정지 중인 것도 들어 있다 | 저장: `user_suspension` |
+| `suspensions[].id` | 정수 | 정지 기록의 id | 저장 |
+| `suspensions[].reason` | 문자열 | 정지 사유(고른 사유와 덧붙인 글) | 저장: `reason` |
+| `suspensions[].startsAt` | 시각 | 시작한 시각 | 저장: `starts_at` |
+| `suspensions[].endsAt` | 시각 | 끝나는 시각 | 저장: `ends_at` |
+| `suspensions[].imposedBy` | 객체 | 정지한 관리자의 `id`와 `nickname`(탈퇴했으면 null) | 저장: `imposed_by` |
+| `suspensions[].isActive` | 불리언 | 지금 정지 중인지 | 계산 |
+| `suspensions[].liftedAt` | 시각 또는 null | 관리자가 해제한 시각. 해제하지 않았으면 null | 저장: `lifted_at` |
+| `suspensions[].liftedBy` | 객체 또는 null | 해제한 관리자의 `id`와 `nickname` | 저장: `lifted_by` |
+| `suspensions[].liftReason` | 문자열 또는 null | 해제 사유 | 저장: `lift_reason` |
+
+`currentSuspension`의 모양은 `suspensions`의 한 줄과 같다.
+
+### 응답 예시
+
+```json
+{
+  "success": true,
+  "data": {
+    "user": {
+      "id": 12, "nickname": "두더지왕", "profileImageUrl": null,
+      "mole": { "head": null, "face": null, "neck": null, "hand": null },
+      "campusName": "서울", "generation": 14, "floor": 2, "isWithdrawn": false
+    },
+    "isAdmin": false,
+    "currentSuspension": {
+      "id": 5, "reason": "스팸·홍보: 외부 판매 링크 반복",
+      "startsAt": "2026-12-08T03:00:00Z", "endsAt": "2026-12-15T03:00:00Z",
+      "imposedBy": { "id": 1, "nickname": "운영두더지" },
+      "isActive": true, "liftedAt": null, "liftedBy": null, "liftReason": null
+    },
+    "suspensions": [
+      {
+        "id": 5, "reason": "스팸·홍보: 외부 판매 링크 반복",
+        "startsAt": "2026-12-08T03:00:00Z", "endsAt": "2026-12-15T03:00:00Z",
+        "imposedBy": { "id": 1, "nickname": "운영두더지" },
+        "isActive": true, "liftedAt": null, "liftedBy": null, "liftReason": null
+      }
+    ]
+  },
+  "error": null
+}
+```
+
+### 에러
+
+| 상태 | `code` | 언제 |
+|---|---|---|
+| `404` | `USER_NOT_FOUND` | 없는 사용자. 탈퇴한 사용자는 준다 |
+
+## POST /api/v1/admin/users/{userId}/suspensions
+
+지금부터 7일 동안 정지한다.
+
+- 로그인: 관리자
+- 명세: 관리자 – 사용자 조치 2 · 3
+
+### 요청
+
+| 이름 | 위치 | 타입 | 필수 | 설명 |
+|---|---|---|---|---|
+| `userId` | 경로 | 정수 | 필수 | 정지할 사용자의 id |
+| `reason` | 본문 | 문자열 | 필수 | `SPAM`, `ABUSE`, `OBSCENE`, `SERVICE_ABUSE`, `PRIVACY_EXPOSURE`, `ETC` 가운데 하나([표](#사용자-조치)) |
+| `note` | 본문 | 문자열 또는 null | 선택 | 덧붙이는 글. 앞뒤 공백을 빼고 100자까지. 빈 글은 없는 것으로 본다 |
+
+```json
+{ "reason": "SPAM", "note": "외부 판매 링크 반복" }
+```
+
+### 서버가 하는 일
+
+한 트랜잭션에서 한다.
+
+1. 그 사람의 계정 줄을 잠근다. 같은 사람을 동시에 정지해도 기록은 하나만 생긴다.
+2. 정지할 수 있는 사람인지 본다(아래 에러).
+3. 지금부터 7일의 정지 기록을 만든다.
+4. 그 사람의 세션을 모든 기기에서 지운다.
+
+알림은 보내지 않는다. 정지된 사람은 로그인할 때 사유와 끝나는 시각을 본다.
+
+### 응답 `data`
+
+`201`. [사용자 조치 정보](#get-apiv1adminusersuserid)와 같은 모양으로, 정지한 뒤의 값이다.
+
+### 에러
+
+| 상태 | `code` | 언제 |
+|---|---|---|
+| `400` | `INVALID_INPUT` | `reason`이 없거나 목록에 없음, `note`가 100자를 넘음 |
+| `404` | `USER_NOT_FOUND` | 없거나 탈퇴한 사용자 |
+| `409` | `SUSPENSION_NOT_ALLOWED` | 자기 자신이나 다른 관리자 |
+| `409` | `USER_ALREADY_SUSPENDED` | 이미 정지 중 |
+
+## PUT /api/v1/admin/users/{userId}/suspensions/{suspensionId}/lift
+
+끝나기 전의 정지를 해제한다. 해제하면 바로 로그인할 수 있다.
+
+- 로그인: 관리자
+- 명세: 관리자 – 사용자 조치 4
+
+### 요청
+
+| 이름 | 위치 | 타입 | 필수 | 설명 |
+|---|---|---|---|---|
+| `userId` | 경로 | 정수 | 필수 | 사용자의 id |
+| `suspensionId` | 경로 | 정수 | 필수 | 해제할 정지 기록의 id |
+| `reason` | 본문 | 문자열 | 필수 | 해제 사유. 앞뒤 공백을 빼고 1 ~ 200자 |
+
+```json
+{ "reason": "신고 내용을 다시 확인함" }
+```
+
+### 응답 `data`
+
+[사용자 조치 정보](#get-apiv1adminusersuserid)와 같은 모양으로, 해제한 뒤의 값이다.
+
+### 에러
+
+| 상태 | `code` | 언제 |
+|---|---|---|
+| `400` | `INVALID_INPUT` | `reason`이 비었거나 200자를 넘음 |
+| `404` | `USER_NOT_FOUND` | 없는 사용자 |
+| `404` | `SUSPENSION_NOT_FOUND` | 그 사람에게 없는 정지 기록 |
+| `409` | `SUSPENSION_NOT_ACTIVE` | 이미 끝났거나 해제한 정지 |
+
 ## 명세에 없어 이 문서에서 정한 것
 
 - **관리자가 아닌 계정**(KAN-95): 명세는 관리자 화면이 "역할이 없는 계정에는 없는 주소처럼 보인다"고 했다. API는 공통 규칙대로 `403`과 `FORBIDDEN`으로 답하고, 없는 주소처럼 보이게 하는 것은 프론트엔드가 `GET /api/v1/me`의 `role`로 한다.
@@ -628,8 +796,14 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
 - **처리 사유**(KAN-96): 필수, 200자까지.
 - **이력 숫자**(KAN-96): "신고로 처리된 횟수"는 그 사람의 대상이 삭제로 닫힌 횟수다. 복구 · 문제없음은 세지 않는다.
 - **이미 지워진 대상**(KAN-96): 작성자가 먼저 지운 대상의 신고는 문제없음으로만 닫는다.
+- **정지하면 세션을 지운다**(KAN-97): 명세는 "정지된 사람은 로그인할 수 없다"고만 했다. 이미 로그인한 기기에서도 바로 나가게 한다.
+- **정지 사유를 저장하는 모양**(KAN-97): 고른 사유와 덧붙인 글을 한 글로 합쳐 저장한다. 덧붙인 글은 100자까지다.
+- **정지할 수 없는 사람**(KAN-97): 자기 자신, 다른 관리자, 탈퇴한 사람, 이미 정지 중인 사람.
+- **해제의 주소**(KAN-97): 해제는 사유를 받으므로 `DELETE`가 아니라 `PUT …/lift`와 본문으로 한다. 해제 사유는 필수이고 200자까지다.
+- **받은 신고**(KAN-97): 따로 API를 두지 않고 신고 대상 목록에 `ownerId`를 더했다.
+- **정지 알림**(KAN-97): 정지 · 해제를 그 사람에게 알리지 않는다. 로그인 팝업이 알린다.
 
 ## 구현 단계로 넘기는 것
 
-- 명세의 다른 관리자 화면(현황, 사용자 조치, 공지, 관심사, 자기소개 질문, 새 학기)의 API
+- 명세의 다른 관리자 화면(현황, 공지, 관심사, 자기소개 질문, 새 학기)의 API
 - 누가 언제 웹후크를 등록 · 삭제했는지를 DB에 남기는 것(지금은 서버 로그에만 남긴다)

@@ -15,6 +15,7 @@ import com.itting.community.domain.ReportStatus;
 import com.itting.community.domain.ReportTargetState;
 import com.itting.community.domain.ReportTargetStatus;
 import com.itting.community.domain.ReportTargetType;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -70,39 +71,45 @@ public class ReportAdminQueryRepository {
 	/**
 	 * 한 페이지의 대상. {@code OPEN}은 닫지 않은 신고가 있는 대상을 최근에 신고받은 것부터, {@code CLOSED}는 신고를 모두 닫은
 	 * 대상을 최근에 닫은 것부터 준다.
+	 *
+	 * @param ownerId null이 아니면 그 사람이 쓴 대상과 그 사람을 신고한 것만 준다
 	 */
-	public List<TargetKey> findTargets(ReportTargetStatus status, int size, long offset) {
-		String sql = status == ReportTargetStatus.OPEN ? """
-				SELECT target_type, target_id
-				FROM report
-				WHERE status = 'RECEIVED'
-				GROUP BY target_type, target_id
-				ORDER BY MAX(id) DESC
-				LIMIT :size OFFSET :offset
-				""" : """
-				SELECT target_type, target_id
-				FROM report
-				GROUP BY target_type, target_id
-				HAVING SUM(status = 'RECEIVED') = 0
-				ORDER BY MAX(updated_at) DESC, MAX(id) DESC
-				LIMIT :size OFFSET :offset
-				""";
-		return jdbc.query(sql, Map.of("size", size, "offset", offset),
+	public List<TargetKey> findTargets(ReportTargetStatus status, Long ownerId, int size, long offset) {
+		String sql = "SELECT r.target_type, r.target_id FROM report r WHERE " + ownedBy(ownerId)
+				+ " GROUP BY r.target_type, r.target_id " + (status == ReportTargetStatus.OPEN ? """
+						HAVING SUM(r.status = 'RECEIVED') > 0
+						ORDER BY MAX(CASE WHEN r.status = 'RECEIVED' THEN r.id END) DESC
+						""" : """
+						HAVING SUM(r.status = 'RECEIVED') = 0
+						ORDER BY MAX(r.updated_at) DESC, MAX(r.id) DESC
+						""") + " LIMIT :size OFFSET :offset";
+		MapSqlParameterSource params = new MapSqlParameterSource("size", size).addValue("offset", offset)
+				.addValue("ownerId", ownerId);
+		return jdbc.query(sql, params,
 				(rs, rowNum) -> new TargetKey(ReportTargetType.valueOf(rs.getString("target_type")),
 						rs.getLong("target_id")));
 	}
 
-	public long countTargets(ReportTargetStatus status) {
-		String sql = status == ReportTargetStatus.OPEN ? """
-				SELECT COUNT(*) FROM (
-				    SELECT 1 FROM report WHERE status = 'RECEIVED' GROUP BY target_type, target_id
-				) t
-				""" : """
-				SELECT COUNT(*) FROM (
-				    SELECT 1 FROM report GROUP BY target_type, target_id HAVING SUM(status = 'RECEIVED') = 0
-				) t
+	public long countTargets(ReportTargetStatus status, Long ownerId) {
+		String sql = "SELECT COUNT(*) FROM (SELECT 1 FROM report r WHERE " + ownedBy(ownerId)
+				+ " GROUP BY r.target_type, r.target_id HAVING SUM(r.status = 'RECEIVED') "
+				+ (status == ReportTargetStatus.OPEN ? "> 0" : "= 0") + ") t";
+		return jdbc.queryForObject(sql, new MapSqlParameterSource("ownerId", ownerId), Long.class);
+	}
+
+	/**
+	 * 그 사람이 쓴 대상이거나 그 사람을 신고한 것인지를 가리는 조건. 지운 방명록 글은 행이 없어 처리할 때 적어 둔 작성자로 찾는다.
+	 * 값은 모두 바인딩하고, 여기서는 정해진 SQL 조각만 고른다.
+	 */
+	private static String ownedBy(Long ownerId) {
+		return ownerId == null ? "1 = 1" : """
+				((r.target_type = 'MEMBER' AND r.target_id = :ownerId)
+				 OR (r.target_type = 'POST' AND r.target_id IN (SELECT id FROM post WHERE author_id = :ownerId))
+				 OR (r.target_type = 'COMMENT' AND r.target_id IN (SELECT id FROM comment WHERE author_id = :ownerId))
+				 OR (r.target_type = 'GUESTBOOK'
+				     AND (r.target_id IN (SELECT id FROM guestbook_entry WHERE author_id = :ownerId)
+				          OR r.id IN (SELECT report_id FROM report_action WHERE target_owner_id = :ownerId))))
 				""";
-		return jdbc.queryForObject(sql, Map.of(), Long.class);
 	}
 
 	/** 대상이 받은 신고를 접수한 순서로. 닫은 신고에는 닫은 기록이 붙는다. */

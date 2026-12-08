@@ -1,5 +1,5 @@
 /**
- * 11 운영 · 관리자 — 기수 · SSAFY 인증 웹후크와 신고 처리의 TanStack Query 훅 (명세 11-admin.md)
+ * 11 운영 · 관리자 — 기수 · SSAFY 인증 웹후크, 신고 처리, 사용자 조치의 TanStack Query 훅 (명세 11-admin.md)
  * 바꾼 뒤에는 관리자 목록과 공통 기수 목록(가입 화면 · 추천 친구 설정이 씀)을 함께 다시 받는다
  */
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -7,12 +7,13 @@ import { useSessionMutation } from '../sessionMutation'
 import { commonKeys } from '../common/queries'
 import { adminApi } from './api'
 import type { ReportTargetType } from '../community/types'
-import type { ReportActionRequest, ReportTargetStatus, WebhookCreateRequest } from './types'
+import type { AdminUserDto, ReportActionRequest, ReportTargetStatus, SuspensionCreateRequest, WebhookCreateRequest } from './types'
 
 export const adminKeys = {
   all: ['admin'] as const,
   generations: ['admin', 'generations'] as const,
   reportTargets: ['admin', 'report-targets'] as const,
+  users: ['admin', 'users'] as const,
 }
 
 /** 기수(큰 것부터)와 웹후크. enabled: 관리자일 때만 부른다 */
@@ -51,6 +52,14 @@ export function useAdminReportTargets(status: ReportTargetStatus, page: number) 
     placeholderData: keepPreviousData,
   })
 }
+/** 한 사람이 받은 신고(그 사람이 쓴 대상과 그 사람을 신고한 것)의 첫 페이지. ownerId 가 null 이면 부르지 않는다 */
+export function useAdminUserReportTargets(ownerId: number | null, status: ReportTargetStatus) {
+  return useQuery({
+    queryKey: [...adminKeys.reportTargets, 'owner', ownerId, status],
+    queryFn: ({ signal }) => adminApi.reportTargets({ status, ownerId: ownerId! }, signal),
+    enabled: ownerId !== null,
+  })
+}
 /** 신고 대상 상세. target 이 null 이면 부르지 않는다 */
 export function useAdminReportTarget(target: { targetType: ReportTargetType; targetId: number } | null) {
   return useQuery({
@@ -67,3 +76,24 @@ export function useHandleReportTarget() {
     onSettled: () => qc.invalidateQueries({ queryKey: adminKeys.reportTargets }),
   })
 }
+
+/* ----- 사용자 조치 ----- */
+/** 사용자 조치 정보. userId 가 null 이면 부르지 않는다 */
+export function useAdminUser(userId: number | null) {
+  return useQuery({ queryKey: [...adminKeys.users, userId], queryFn: ({ signal }) => adminApi.adminUser(userId!, signal), enabled: userId !== null })
+}
+/** 정지 · 해제: 응답이 바뀐 사용자 정보라 바로 담고, 신고 목록의 정지 횟수도 다시 받는다. 실패해도 다시 받는다 (다른 관리자가 먼저 했을 수 있다) */
+function useUserActionMutation<V extends { userId: number }>(run: (v: V) => Promise<AdminUserDto>) {
+  const qc = useQueryClient()
+  return useSessionMutation({
+    mutationFn: run,
+    onSuccess: (data, v) => qc.setQueryData([...adminKeys.users, v.userId], data),
+    onSettled: (_d, _e, v) => Promise.all([
+      qc.invalidateQueries({ queryKey: [...adminKeys.users, v.userId] }),
+      qc.invalidateQueries({ queryKey: adminKeys.reportTargets }),
+    ]),
+  })
+}
+export const useSuspendUser = () => useUserActionMutation((v: { userId: number; req: SuspensionCreateRequest }) => adminApi.suspendUser(v.userId, v.req))
+export const useLiftSuspension = () => useUserActionMutation((v: { userId: number; suspensionId: number; reason: string }) =>
+  adminApi.liftSuspension(v.userId, v.suspensionId, v.reason))

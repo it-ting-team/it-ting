@@ -1,17 +1,20 @@
 /**
- * 관리자 – 신고 처리 화면: 마지막 페이지의 대상을 모두 처리해 페이지 수가 줄어도 남은 대상으로 돌아오는지
+ * 관리자 – 신고 처리 화면: 마지막 페이지의 대상을 모두 처리해 페이지 수가 줄어도 남은 대상으로 돌아오는지,
+ * 쓴 사람을 눌러 사용자 조치(정지 · 해제)를 하는지
  * 목 서버를 그대로 써서 화면 → 훅 → 목 서버 → 응답 → 화면까지 한 번에 본다 (?api=fast)
  * (vitest 설정이 *.test.ts 만 읽어서 JSX 대신 createElement)
  */
-import { beforeAll, describe, expect, it } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from './memoryRouter'
 import { createElement as h } from 'react'
 import ReportHandling from '../screens/admin/ReportHandling'
 import { reportTargetStore, type MockReportTarget } from '../data/reportTargets'
+import { suspensionStore } from '../data/suspensions'
 
 beforeAll(() => { sessionStorage.setItem('digul.api.knobs', 'fast') })
+afterEach(cleanup)
 
 /** 신고가 한 건씩 달린 글 n개. 번호가 클수록 최근에 신고받았다 (1번이 목록의 맨 끝) */
 function targets(n: number): MockReportTarget[] {
@@ -49,5 +52,39 @@ describe('신고 처리', () => {
     expect(screen.queryByText('처리할 신고가 없어요.')).toBeNull()
     // 1페이지를 다시 받으면 페이지가 하나뿐이라 넘기는 버튼이 사라진다
     await waitFor(() => expect(screen.queryByRole('button', { name: '다음' })).toBeNull())
+  })
+
+  it('쓴 사람을 누르면 사용자 조치가 열리고, 7일 정지와 해제를 함', async () => {
+    reportTargetStore.set({ list: targets(2) })
+    suspensionStore.set({ seq: 1, list: [
+      { id: 1, userId: 'ha', reason: '스팸·홍보: 반복된 홍보 글', startsAt: '2026-10-01T02:00:00Z', endsAt: '2026-10-08T02:00:00Z', liftedAt: null, liftReason: null },
+    ] })
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(h(QueryClientProvider, { client: qc }, h(MemoryRouter, null, h(ReportHandling))))
+    await waitFor(() => expect(rows()).toBe(2))
+
+    fireEvent.click(screen.getAllByTitle('사용자 조치 열기')[0])
+    const dialog = await screen.findByRole('dialog')
+    // 지난 정지 이력과 받은 신고(이 사람의 글 2개)
+    await within(dialog).findByText('스팸·홍보: 반복된 홍보 글')
+    await within(dialog).findByText('신고받은 글 2')
+    expect(within(dialog).getByText('끝남')).toBeTruthy()
+
+    fireEvent.change(within(dialog).getByLabelText('정지 사유'), { target: { value: 'ABUSE' } })
+    fireEvent.change(within(dialog).getByPlaceholderText('예: 외부 판매 링크 반복'), { target: { value: '댓글 도배' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: '7일 정지' }))
+    await within(dialog).findByText('욕설·비하·괴롭힘: 댓글 도배')
+    expect(within(dialog).getByText(/^정지 중 · /)).toBeTruthy()
+    expect(within(dialog).queryByRole('button', { name: '7일 정지' })).toBeNull()
+    // 목록의 이력 숫자도 다시 받는다
+    await waitFor(() => expect(screen.getAllByText(/정지 2번/).length).toBeGreaterThan(0))
+
+    const liftButton = within(dialog).getByRole('button', { name: '정지 해제' }) as HTMLButtonElement
+    expect(liftButton.disabled).toBe(true)
+    fireEvent.change(within(dialog).getByPlaceholderText('예: 신고 내용을 다시 확인함'), { target: { value: '다시 확인함' } })
+    fireEvent.click(liftButton)
+    await within(dialog).findByText('다시 확인함')
+    expect(within(dialog).getByText('해제')).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: '7일 정지' })).toBeTruthy()
   })
 })

@@ -4,10 +4,7 @@ import Modal from '../../components/Modal'
 import NotFound from '../../components/NotFound'
 import { Toast } from '../../components/Feedback'
 import { leaveLog, setAdmin, useAccount } from '../../data/account'
-import {
-  liftSuspension, questionStore, sanctionStore, saveQuestion, suspend,
-  type IntroQuestion, type QuestionType,
-} from '../../data/admin'
+import { questionStore, saveQuestion, type IntroQuestion, type QuestionType } from '../../data/admin'
 import { CATEGORIES } from '../../data/mock'
 import { addServiceNotice, SERVICE_NOTICE_CATS, type ServiceNoticeCat } from '../../data/serviceNotices'
 import { AUTH_IS_MOCK, useMe } from '../../api/auth'
@@ -17,17 +14,17 @@ import SsafyVerification from './SsafyVerification'
 import s from './Admin.module.css'
 import { RULES } from '../../lib/validation'
 
-type Menu = 'questions' | 'reports' | 'users' | 'notice' | 'leave' | 'ssafy'
+type Menu = 'questions' | 'reports' | 'notice' | 'leave' | 'ssafy'
 const MENUS: { id: Menu; title: string; sub: string }[] = [
   { id: 'questions', title: '자기소개 질문 관리', sub: '추가 · 수정, 종류 지정, 대분류 연결' },
-  { id: 'reports', title: '신고 처리', sub: '대상별 신고 목록, 복구 · 삭제 · 문제없음' },
-  { id: 'users', title: '사용자 조치', sub: '계정 정지 · 해제' },
+  { id: 'reports', title: '신고 처리', sub: '복구 · 삭제 · 문제없음, 사용자 정지 · 해제' },
   { id: 'notice', title: '공지 작성', sub: '분류 · 제목 · 본문 작성' },
   { id: 'leave', title: '탈퇴 사유 확인', sub: '탈퇴할 때 고른 사유' },
   { id: 'ssafy', title: 'SSAFY 인증', sub: '기수 추가, 인증 켜고 끄기, 웹후크' },
 ]
 /**
- * 실제 서버에 붙은 빌드에서는 서버 API 가 있는 메뉴만 보여 준다 (지금은 신고 처리와 SSAFY 인증, 명세 11-admin.md).
+ * 실제 서버에 붙은 빌드에서는 서버 API 가 있는 메뉴만 보여 준다 (지금은 신고 처리 · 사용자 조치와 SSAFY 인증, 명세 11-admin.md).
+ * 사용자 조치는 메뉴가 없다: 신고 처리에서 쓴 사람을 눌러 연다 (명세 사용자 조치 1).
  * 나머지 메뉴는 이 브라우저의 목 데이터만 고쳐서, 실제 서비스의 관리자에게 보이면 처리된 것처럼 보인다
  */
 const ADMIN_IS_REAL = areaMode('admin') === 'real'
@@ -71,7 +68,6 @@ export default function Admin() {
       <main className={s.main}>
         {menu === 'questions' && <Questions />}
         {menu === 'reports' && <ReportHandling />}
-        {menu === 'users' && <Users />}
         {menu === 'notice' && <NoticeWrite />}
         {menu === 'leave' && <LeaveReasons />}
         {menu === 'ssafy' && <SsafyVerification />}
@@ -136,57 +132,6 @@ function Questions() {
           </form>
         )}
       </Modal>
-    </>
-  )
-}
-
-/** 사용자 조치: 계정 정지(기간을 정해서, 예 7일) · 해제. 정지된 계정은 로그인할 때 사유와 기간을 팝업으로 본다(F2 로그인 4) */
-function Users() {
-  const { list } = sanctionStore.use()
-  const [target, setTarget] = useState<string | null>(null)
-  const [days, setDays] = useState(7)
-  const [reason, setReason] = useState('')
-  const [toast, setToast] = useState<string | null>(null)
-  return (
-    <>
-      <div className={s.head}><h2 className="display">사용자 조치</h2></div>
-      <table className={s.table}>
-        <thead><tr><th>닉네임</th><th>상태</th><th>사유</th><th>작업</th></tr></thead>
-        <tbody>
-          {list.map((u) => (
-            <tr key={u.userId}>
-              <td>{u.nickname}</td>
-              <td>{u.until ? <span className={s.badgeWait}>{u.until}까지 정지</span> : <span className={s.badge}>정상</span>}</td>
-              <td>{u.reason || '—'}</td>
-              <td>{u.until
-                ? <button className={s.link} onClick={() => { liftSuspension(u.userId); setToast(`${u.nickname}님의 정지를 해제했어요`) }}>정지 해제</button>
-                : <button className={s.link} onClick={() => { setTarget(u.userId); setDays(7); setReason('') }}>계정 정지</button>}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <Modal open={!!target} onClose={() => setTarget(null)} width={420} labelledBy="ban-title">
-        <form className={s.form} onSubmit={(e) => {
-          e.preventDefault()
-          if (!target || !reason.trim()) return
-          const u = list.find((x) => x.userId === target)
-          suspend(target, days, reason.trim()); setTarget(null); setToast(`${u?.nickname}님을 ${days}일 정지했어요`)
-        }}>
-          <h3 id="ban-title" className="display">계정 정지</h3>
-          <label>기간
-            <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
-              {[1, 3, 7, 14, 30].map((d) => <option key={d} value={d}>{d}일</option>)}
-            </select>
-          </label>
-          <label>사유 (정지된 사람이 로그인할 때 보여요)<input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="예: 반복된 홍보 글" /></label>
-          <div className={s.formActions}>
-            <button type="button" className={s.ghost} onClick={() => setTarget(null)}>취소</button>
-            <button type="submit" className={s.primary} disabled={!reason.trim()}>정지하기</button>
-          </div>
-        </form>
-      </Modal>
-      <Toast open={!!toast} title={toast ?? ''} onClose={() => setToast(null)} />
     </>
   )
 }

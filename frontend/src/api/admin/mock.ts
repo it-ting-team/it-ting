@@ -1,29 +1,25 @@
-/** 11 운영 · 관리자 — 목 서버. 기수 · 신고 처리는 명세대로, 나머지는 옛 초안. data/admin.ts · data/reportTargets.ts · data/account.ts(탈퇴 사유) · data/serviceNotices.ts */
+/** 11 운영 · 관리자 — 목 서버. 기수 · 신고 처리 · 사용자 조치는 명세대로, 나머지는 옛 초안. data/reportTargets.ts · data/suspensions.ts · data/account.ts(탈퇴 사유) · data/serviceNotices.ts */
 import { ApiError } from '../client'
 import { conflict, invalidInput, items, mockRead, mockWrite, notFound, paginate } from '../mock/server'
 import { userDisplay } from '../common/mockPeople'
 import type { NoticeCategory } from '../settings/types'
-import { liftSuspension, sanctionStore, suspend } from '../../data/admin'
+import { suspensionStore, type MockSuspension } from '../../data/suspensions'
+import { ME_ID } from '../../data/mock'
+import { toAppId, toDtoId } from '../common/ids'
+import { rawPerson } from '../common/mockPeople'
 import { reportTargetStore, type MockReportTarget } from '../../data/reportTargets'
 import { leaveLog } from '../../data/account'
 import { generationStore, type MockGeneration, type MockWebhook } from '../../data/generations'
 import { addServiceNotice } from '../../data/serviceNotices'
-import { toIso, ymdMs } from '../../lib/time'
+import { toIso } from '../../lib/time'
 import type { AdminApi } from './real'
 import type {
-  AdminGenerationDto, AdminMemberDto, AdminReportTargetDetailDto, AdminReportTargetDto, MattermostWebhookDto, MemberSummaryDto, ReportAdminDto, ReportHandling,
+  AdminGenerationDto, AdminReportTargetDetailDto, AdminReportTargetDto, AdminSuspensionDto, AdminUserDto, MattermostWebhookDto, ReportAdminDto, ReportHandling,
+  SuspensionReason,
 } from './types'
 import type { ReportTargetType } from '../community/types'
 
 const CAT_KO: Record<NoticeCategory, '공지' | '업데이트' | '이벤트'> = { NOTICE: '공지', UPDATE: '업데이트', EVENT: '이벤트' }
-/** 초안 모양의 사람 (관리자 영역 전용. 명세 모양 userDisplay 에서 만듦) */
-function memberSummary(id: string): MemberSummaryDto {
-  const d = userDisplay(id)
-  return { id: id || 'gone', nickname: d.nickname, status: d.isWithdrawn ? 'WITHDRAWN' : 'ACTIVE', generation: d.generation, campus: d.campusName, floor: d.floor, mole: d.mole }
-}
-/** 목 데이터의 "2026.11.14" → ISO */
-const dotIso = (d: string) => toIso(ymdMs(d.replace(/\./g, '-')))
-
 /* ----- 기수 · SSAFY 인증 웹후크 (data/generations.ts). 규칙은 명세 11 "기수와 SSAFY 인증" ----- */
 const webhookDto = (w: MockWebhook): MattermostWebhookDto => ({ id: w.id, memo: w.memo, urlTail: w.url.slice(-4), createdAt: w.createdAt })
 const generationDto = (g: MockGeneration): AdminGenerationDto => ({ generation: g.generation, isVerificationEnabled: g.enabled, webhooks: g.webhooks.map(webhookDto) })
@@ -58,7 +54,7 @@ function reportTargetDto(t: MockReportTarget): AdminReportTargetDto {
     owner: userDisplay(t.ownerId),
     ownerHistory: {
       actionedCount: all.filter((x) => x.ownerId === t.ownerId && x.reports.some((r) => r.closing?.result === 'ACTIONED')).length,
-      suspensionCount: sanctionStore.get().list.some((u) => u.userId === t.ownerId && u.until) ? 1 : 0,
+      suspensionCount: suspensionStore.get().list.filter((x) => x.userId === t.ownerId).length,
     },
     reasons: [...new Set(counted.map((r) => r.reason))],
     reportCount: counted.length,
@@ -77,15 +73,28 @@ function findReportTarget(targetType: ReportTargetType, targetId: number): MockR
   return t
 }
 
+/* ----- 사용자 조치 (data/suspensions.ts). 규칙은 명세 11 "사용자 조치" ----- */
+const SUSPENSION_KO: Record<SuspensionReason, string> = {
+  SPAM: '스팸·홍보', ABUSE: '욕설·비하·괴롭힘', OBSCENE: '음란물', SERVICE_ABUSE: '서비스 악용', PRIVACY_EXPOSURE: '개인정보 노출', ETC: '기타',
+}
+const SUSPENSION_DAYS = 7
+const isActive = (x: MockSuspension, now = Date.now()) => !x.liftedAt && Date.parse(x.startsAt) <= now && now < Date.parse(x.endsAt)
+const suspensionDto = (x: MockSuspension): AdminSuspensionDto => ({
+  id: x.id, reason: x.reason, startsAt: x.startsAt, endsAt: x.endsAt, imposedBy: MOCK_ADMIN, isActive: isActive(x),
+  liftedAt: x.liftedAt, liftedBy: x.liftedAt ? MOCK_ADMIN : null, liftReason: x.liftReason,
+})
+/** 목에는 탈퇴한 사람의 줄이 없어, 모르는 id 는 없는 사람으로 답한다 */
+function adminUserDto(userId: number): AdminUserDto {
+  const appId = toAppId(userId)
+  if (!rawPerson(appId)) throw notFound('USER', '사용자를 찾을 수 없습니다.')
+  const suspensions = suspensionStore.get().list.filter((x) => x.userId === appId).sort((a, b) => b.id - a.id).map(suspensionDto)
+  // 목의 관리자는 나다
+  return { user: userDisplay(appId), isAdmin: appId === ME_ID, currentSuspension: suspensions.find((x) => x.isActive) ?? null, suspensions }
+}
+
 const webhookRequired = () => conflict('GENERATION_WEBHOOK_REQUIRED', 'SSAFY 인증이 켜진 기수에는 웹후크가 하나 이상 있어야 합니다.')
 
 export const mock: AdminApi = {
-  adminMembers: (q, signal) => mockRead(() => paginate(sanctionStore.get().list.filter((u) => !q.q || u.nickname.includes(q.q)).map((u): AdminMemberDto => ({
-    ...memberSummary(u.userId), id: u.userId, nickname: u.nickname, status: u.until ? 'SUSPENDED' : 'ACTIVE', email: null, role: 'USER',
-    createdAt: toIso(Date.UTC(2026, 8, 1)), suspendedUntil: u.until ? dotIso(u.until) : null,
-  })), q.page, q.size ?? 20), { signal }),
-  suspend: (memberId, req) => mockWrite(() => suspend(memberId, req.days, req.reason)),
-  liftSuspension: (memberId) => mockWrite(() => liftSuspension(memberId)),
   withdrawStats: (signal) => mockRead(() => {
     const cnt = new Map<string, number>()
     for (const r of leaveLog.get().reasons) cnt.set(r.reason, (cnt.get(r.reason) ?? 0) + 1)
@@ -134,7 +143,8 @@ export const mock: AdminApi = {
   }),
 
   reportTargets: (q, signal) => mockRead(() => {
-    const list = reportTargetStore.get().list.map(reportTargetDto).filter((t) => t.status === q.status)
+    const list = reportTargetStore.get().list.filter((t) => q.ownerId == null || toDtoId(t.ownerId) === q.ownerId)
+      .map(reportTargetDto).filter((t) => t.status === q.status)
     const at = (t: AdminReportTargetDto) => (q.status === 'OPEN' ? t.lastReportedAt : t.lastAction?.createdAt ?? '')
     return paginate(list.sort((a, b) => at(b).localeCompare(at(a))), q.page, q.size ?? 20)
   }, { signal }),
@@ -165,5 +175,34 @@ export const mock: AdminApi = {
       })),
     }))
     return null
+  }),
+
+  adminUser: (userId, signal) => mockRead(() => adminUserDto(userId), { signal }),
+  suspendUser: (userId, req) => mockWrite(() => {
+    const note = req.note?.trim() || null
+    if (!(req.reason in SUSPENSION_KO)) throw invalidInput({ reason: '필수 값입니다.' })
+    if (note && note.length > 100) throw invalidInput({ note: '100자 이하로 써야 합니다.' })
+    const before = adminUserDto(userId)
+    if (before.isAdmin) throw conflict('SUSPENSION_NOT_ALLOWED', '정지할 수 없는 사용자입니다.')
+    if (before.currentSuspension) throw conflict('USER_ALREADY_SUSPENDED', '이미 정지 중인 사용자입니다.')
+    const id = suspensionStore.get().seq + 1
+    const now = Date.now()
+    suspensionStore.set((st) => ({
+      seq: id,
+      list: [...st.list, {
+        id, userId: toAppId(userId), reason: note ? `${SUSPENSION_KO[req.reason]}: ${note}` : SUSPENSION_KO[req.reason],
+        startsAt: toIso(now), endsAt: toIso(now + SUSPENSION_DAYS * 86_400_000), liftedAt: null, liftReason: null,
+      }],
+    }))
+    return adminUserDto(userId)
+  }),
+  liftSuspension: (userId, suspensionId, reason) => mockWrite(() => {
+    const why = reason.trim()
+    if (!why || why.length > 200) throw invalidInput({ reason: '1자 이상 200자 이하여야 합니다.' })
+    const found = suspensionStore.get().list.find((x) => x.id === suspensionId && x.userId === toAppId(userId))
+    if (!found) throw notFound('SUSPENSION', '정지 기록을 찾을 수 없습니다.')
+    if (!isActive(found)) throw conflict('SUSPENSION_NOT_ACTIVE', '이미 끝났거나 해제한 정지입니다.')
+    suspensionStore.set((st) => ({ list: st.list.map((x) => (x.id === suspensionId ? { ...x, liftedAt: toIso(Date.now()), liftReason: why } : x)) }))
+    return adminUserDto(userId)
   }),
 }

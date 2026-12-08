@@ -20,21 +20,3 @@ export function saveQuestion(q: Omit<IntroQuestion, 'id'> & { id?: string }) {
     list: q.id ? s.list.map((x) => (x.id === q.id ? { ...x, ...q, id: x.id } : x)) : [...s.list, { ...q, id: `q${Date.now().toString(36)}` }],
   }))
 }
-
-export interface Sanction { userId: string; nickname: string; until: string | null; reason: string }
-export const sanctionStore = createStore<{ list: Sanction[] }>({
-  list: [
-    { userId: 'u-rabbit', nickname: '산책토끼', until: null, reason: '' },
-    { userId: 'u-potato', nickname: '책읽는감자', until: '2026.11.20', reason: '반복된 홍보 글' },
-    { userId: 'seobeok', nickname: '서벅이', until: null, reason: '' },
-    { userId: 'ha', nickname: '하늘', until: null, reason: '' },
-  ],
-})
-export function suspend(userId: string, days: number, reason: string) {
-  const d = new Date(Date.now() + days * 86_400_000)
-  const until = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`
-  sanctionStore.set((s) => ({ list: s.list.map((u) => (u.userId === userId ? { ...u, until, reason } : u)) }))
-}
-export function liftSuspension(userId: string) {
-  sanctionStore.set((s) => ({ list: s.list.map((u) => (u.userId === userId ? { ...u, until: null, reason: '' } : u)) }))
-}
