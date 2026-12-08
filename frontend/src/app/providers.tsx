@@ -7,6 +7,7 @@ import { setUnauthorizedHandler } from '@/api/client'
 import GpuNotice from '@/components/GpuNotice'
 import DeviceGate from '@/components/DeviceGate'
 import NetworkBanner from '@/components/NetworkBanner'
+import ActivityTracker from '@/components/ActivityTracker'
 import { handleOnboardingIncomplete, handleUnauthorized } from '@/lib/authFlow'
 import { NavBridge } from '@/lib/nav'
 import { LowLab } from '@/labs'
@@ -37,6 +38,8 @@ export default function Providers({ children }: { children: ReactNode }) {
         {/* 서버 데이터 캐시 (api/queryClient.ts). 목 모드에서도 같은 흐름 */}
         <QueryClientProvider client={queryClient}>
           <NavBridge />
+          {/* 행동 기록: 화면 진입 · 버튼 노출과 클릭 (실제 서버 빌드에서만 보냄, lib/activity.ts) */}
+          <ActivityTracker />
           {children}
         </QueryClientProvider>
         <GpuNotice />

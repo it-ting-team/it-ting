@@ -140,7 +140,7 @@ function RecommendSettingsView({ onDraw, pending }: { onDraw: (sel: { campusFloo
         </>
       )}
       <p className={x.recNotice}>추천은 하루 한 번 받을 수 있어요. 오늘 받은 추천은 내일까지 바뀌지 않아요.</p>
-      <button className={`btn btn-cta btn-block ${x.recDraw}`} disabled={!ready} onClick={() => ready && onDraw({ campusFloorId: floorId!, generation: gen! })}>추천 받기</button>
+      <button className={`btn btn-cta btn-block ${x.recDraw}`} data-track="recommend.draw" disabled={!ready} onClick={() => ready && onDraw({ campusFloorId: floorId!, generation: gen! })}>추천 받기</button>
     </div>
   )
 }
@@ -179,7 +179,7 @@ function RecommendResult({ friends, onGo }: { friends: FriendCardVM[]; onGo: () 
                     <dl className={x.backQna}>{f.qna.slice(0, 3).map((q) => <div key={q.q}><dt>{dotQ(q.q)}</dt><dd>{q.a}</dd></div>)}</dl>
                   </button>
                 ) : (
-                  <button className={x.cardFront} onClick={() => { setActive(f.burrowId); setFlipped(f.burrowId) }} aria-label={`${u.nickname} 답변 보기`}>
+                  <button className={x.cardFront} data-track="recommend.card" onClick={() => { setActive(f.burrowId); setFlipped(f.burrowId) }} aria-label={`${u.nickname} 답변 보기`}>
                     <span className={x.fold} aria-hidden />
                     <Avatar circle size={72} bg={bg} />
                     <strong>{u.nickname}</strong>
