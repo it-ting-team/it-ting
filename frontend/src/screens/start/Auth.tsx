@@ -627,8 +627,8 @@ export function SignupSsafy() {
             </div>
           </div>
           <div className={s.terms}>
-            <label><input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} /><span className={s.box} aria-hidden />이용약관 동의 <em>필수</em></label>
-            <label><input type="checkbox" checked={privacy} onChange={(e) => setPrivacy(e.target.checked)} /><span className={s.box} aria-hidden />개인정보 수집·이용 동의 <em>필수</em></label>
+            <label><input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} /><span className={s.box} aria-hidden />이용약관 동의 <em>필수</em><a className={s.termsView} href="/terms" target="_blank" rel="noreferrer">보기</a></label>
+            <label><input type="checkbox" checked={privacy} onChange={(e) => setPrivacy(e.target.checked)} /><span className={s.box} aria-hidden />개인정보 수집·이용 동의 <em>필수</em><a className={s.termsView} href="/privacy" target="_blank" rel="noreferrer">보기</a></label>
           </div>
           {formErr && <p className={s.formErr} role="alert">{formErr}</p>}
           <button className={`${s.primary} ${s.aBtn}`} disabled={!ready || busy === 'submit'} aria-busy={busy === 'submit'}>

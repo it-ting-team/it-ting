@@ -1,0 +1,24 @@
+/* 약관 전문 화면 (00 공통 23). 휴대폰에서도 읽을 수 있게 폭을 화면에 맞춘다 */
+.page { min-height: 100vh; background: var(--surface-page, #fbf3ea); color: var(--ink-900); padding: 0 20px 80px; }
+.top { max-width: 820px; margin: 0 auto; padding: 22px 0 18px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid #ead8c6; }
+.logo { font-size: 22px; color: #a9502f; }
+.tabs { display: flex; gap: 6px; }
+.tab, .tabOn { padding: 8px 14px; border-radius: 999px; font-size: 13px; color: var(--ink-700); }
+.tab:hover { background: #f3e2d1; }
+.tabOn { background: #f8dcbb; color: var(--ink-900); font-weight: 700; }
+.doc { max-width: 820px; margin: 0 auto; padding-top: 36px; font-size: 14px; line-height: 1.75; }
+.doc h1 { font-size: 30px; font-weight: 400; }
+.lead { margin-top: 10px; color: var(--ink-700); }
+.effective { margin-top: 4px; font-size: 13px; color: var(--ink-500); }
+.doc section { margin-top: 34px; }
+.doc h2 { font-size: 16px; font-weight: 700; margin-bottom: 10px; }
+.doc p { margin-top: 8px; }
+.doc ul { margin-top: 8px; padding-left: 20px; list-style: disc; }
+.doc li + li { margin-top: 6px; }
+.tableWrap { margin-top: 10px; overflow-x: auto; border: 1px solid #ead8c6; border-radius: 10px; background: #fffaf5; }
+.doc table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 13px; line-height: 1.6; }
+.doc th, .doc td { padding: 10px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid #f0e2d3; }
+.doc th { background: #f7ebde; font-weight: 700; white-space: nowrap; }
+.doc tr:last-child td { border-bottom: 0; }
+.doc td:first-child { white-space: nowrap; }
+@media (max-width: 640px) { .doc td:first-child { white-space: normal; } }
