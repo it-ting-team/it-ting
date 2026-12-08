@@ -107,7 +107,8 @@ erDiagram
 
 ### 확인한 것
 
-- `backend/`에서 `./gradlew build` 통과(결과는 PR 본문)
+- `backend/`에서 `./gradlew build` 통과: 테스트 965개, 실패 0
+- 로컬 코드 리뷰: P0 0건, P1 0건. 새 헤더 `X-Itting-Visit`은 CORS가 이미 모든 헤더를 허용하고, 프록시 접근 로그에는 헤더가 남지 않는 것을 확인
 - `ActivityEventApiTests` 7개
 
 ### 계획과 달라진 점
