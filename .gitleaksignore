@@ -7,3 +7,6 @@
 2c24eb68adf057ee071fdff8664820900aa1843c:backend/src/test/java/com/itting/notification/service/WebPushEncryptionTests.java:generic-api-key:37
 # KAN-53: 사진 메타데이터 테스트의 가짜 위치 글자(상수 이름 SECRET)
 db9202de19ef9ab3f23f972a731b097c2479d71e:backend/src/test/java/com/itting/support/TestImages.java:generic-api-key:21
+# KAN-81: 첫 test → main PR은 모든 커밋을 검사한다. 공개 예시 값 둘(푸시 구독 예시의 p256dh, 테스트의 VAPID 공개 키)
+135ce56dff8ca1549a6adbffbccbffff5d37da50:docs/api/10-settings.md:generic-api-key:585
+b25d9e8a266ec810e09428842344b9f5989470d0:backend/src/test/java/com/itting/notification/service/PushPublicKeyTests.java:generic-api-key:32
