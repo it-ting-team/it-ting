@@ -32,7 +32,7 @@ VM 한 대(GCP Compute Engine `e2-medium`, 서울, 프로젝트 `it-ting-server`
 
 - 화면과 API가 같은 주소라 CORS 설정 없이 세션 쿠키가 실린다.
 - Swagger(`/swagger-ui.html`, `/v3/api-docs`)는 열리지 않는다. 운영 프로필에서 꺼져 있고 프록시도 백엔드로 넘기지 않는다. API 문서는 테스트 서버에서 본다.
-- 올린 사진은 백엔드가 서버의 볼륨(`images-data`)에 두고 `https://<PROD_HOST>/images/...`로 준다. 외부 저장소로 옮기기 전까지 VM 디스크의 스냅샷 일정이 지킨다.
+- 올린 사진은 Cloud Storage 버킷(서버 `.env`의 `IMAGE_BUCKET`)에 두고 백엔드가 `https://<PROD_HOST>/images/...`로 준다. `IMAGE_BUCKET`을 비우면 서버의 볼륨(`images-data`)에 둔다. 아래 [올린 사진](#올린-사진).
 - 인증 코드 메일과 비밀번호 재설정 메일은 Gmail SMTP로 실제로 보낸다. 계정, 한도, 실패했을 때 보는 법은 아래 [메일 서비스](#메일-서비스).
 - 컨테이너 로그는 컨테이너마다 20MB 파일 5개까지만 남는다.
 - 컨테이너마다 메모리 상한이 있다(`deploy/prod/compose.yaml`의 `mem_limit`). 합은 약 3.3GB다.
@@ -115,7 +115,7 @@ DB 마이그레이션은 백엔드가 뜰 때 Flyway가 적용한다. 되돌릴 
 - 올릴 때는 VM에 붙인 서비스 계정 `it-ting-prod-vm`의 권한을 쓴다. 이 계정은 버킷에 파일을 새로 만들 수만 있고 읽거나 지우지 못한다. 서버가 뚫려도 이미 올라간 백업은 남는다.
 - 30일이 지난 파일은 버킷의 수명 규칙이 지운다.
 - 실패하면 서버 `.env`의 `BACKUP_ALERT_WEBHOOK_URL`(Discord 웹후크)로 알린다. 비워 두면 로그에만 남는다.
-- 백업에 들어가는 것은 DB뿐이다. 올린 사진은 VM 디스크의 스냅샷 일정(매일, 7일 보관)이 지킨다. 로그인 세션(Redis)은 백업하지 않는다. 잃으면 모두 다시 로그인한다.
+- 백업에 들어가는 것은 DB뿐이다. 올린 사진은 사진 버킷에 있어 VM을 잃어도 남는다(버킷을 쓰지 않을 때는 VM 디스크의 스냅샷 일정이 지킨다. 매일, 7일 보관). 로그인 세션(Redis)은 백업하지 않는다. 잃으면 모두 다시 로그인한다.
 - 백업 파일에는 사용자의 개인 정보가 들어 있다. 버킷은 공개하지 않고, 내려받은 파일은 쓰고 나서 지운다.
 
 손으로 한 번 돌리기(서버에서): `sudo systemctl start it-ting-backup` 후 `journalctl -u it-ting-backup -n 20 --no-pager`. 마지막 줄에 `백업 완료: gs://…`가 보여야 한다.
@@ -148,6 +148,44 @@ DB 마이그레이션은 백엔드가 뜰 때 Flyway가 적용한다. 되돌릴 
 - MUST NOT: 스크립트 없이 손으로 DB만 되돌리지 않는다. 같은 까닭이다.
 
 VM 자체를 잃었을 때: 디스크 스냅샷으로 새 디스크를 만들어 VM을 다시 세우는 것이 가장 빠르다(GCP 콘솔 → Compute Engine → 스냅샷 → 그 스냅샷으로 인스턴스 만들기, 고정 IP `it-ting-prod-ip`와 서비스 계정 `it-ting-prod-vm`, 태그 `it-ting-web`을 붙인다). 스냅샷이 없으면 아래 "처음 한 번"을 다시 하고 위 순서로 DB를 복구한다. 이때 사진은 되살리지 못한다.
+
+### 올린 사진
+
+사진은 Cloud Storage 버킷에 둔다. 서버를 다시 만들거나 디스크가 차도 사진을 잃지 않게 하려는 것이다.
+
+- 버킷은 공개하지 않는다. 사진 주소는 `https://<PROD_HOST>/images/<연>/<월>/<UUID>.<확장자>` 그대로이고, 백엔드가 버킷에서 읽어 준다. 브라우저는 한 번 받은 사진을 1년 동안 다시 받지 않는다.
+- 서버 `.env`의 `IMAGE_BUCKET`에 버킷 이름이 있으면 버킷을, 비어 있으면 서버의 볼륨(`images-data`)을 쓴다. 비워 둔 채로도 서버는 뜬다.
+- 인증은 VM에 붙인 서비스 계정 `it-ting-prod-vm`을 쓴다. 키 파일이나 `.env`의 비밀값이 없다.
+- 이 계정은 사진 버킷에서 파일을 만들고 읽고 지울 수 있다(`roles/storage.objectAdmin`, 이 버킷에만). 백업 버킷의 권한(만들기만)은 그대로다.
+- 지운 글의 사진은 정리 작업(`CommunityCleanupJob`)이 버킷에서 지운다. 버킷의 "소프트 삭제"(기본 7일) 동안은 GCP 콘솔에서 되살릴 수 있다.
+
+버킷 만들기(처음 한 번, 사람이 한다):
+
+```bash
+# 사진 버킷(서울). 공개를 막는다. 이름은 전 세계에서 하나뿐이어야 한다
+gcloud storage buckets create gs://<사진 버킷 이름> --project=it-ting-server --location=asia-northeast3 --uniform-bucket-level-access --public-access-prevention
+# VM의 서비스 계정이 이 버킷의 파일을 만들고 읽고 지울 수 있게 한다
+gcloud storage buckets add-iam-policy-binding gs://<사진 버킷 이름> --member="serviceAccount:it-ting-prod-vm@it-ting-server.iam.gserviceaccount.com" --role="roles/storage.objectAdmin"
+```
+
+서버에 버킷 이름 넣기(버킷 이름은 비밀값이 아니다):
+
+```bash
+echo 'IMAGE_BUCKET=<사진 버킷 이름>' | ssh -i ~/.ssh/it-ting-prod-deploy deploy@<도메인> "bash /opt/it-ting/set-env.sh"
+ssh -i ~/.ssh/it-ting-prod-deploy deploy@<도메인> "sudo -u deploy bash /opt/it-ting/deploy.sh"
+```
+
+확인: 사진을 한 장 올리고 그 주소가 열리는지 본다. 버킷에 파일이 생겼는지는 `gcloud storage ls -r gs://<사진 버킷 이름>/`으로 본다. 권한이 없으면 사진 올리기가 `500`이고 백엔드 로그에 `403`(`storage.objects.create`)이 남는다.
+
+볼륨에 이미 사진이 있을 때(버킷 없이 운영하다가 옮길 때): `IMAGE_BUCKET`을 넣기 전에 서버에서 볼륨의 파일을 버킷으로 복사한다. 폴더 구조(`<연>/<월>/<파일>`)를 그대로 올리면 사진 주소가 바뀌지 않는다.
+
+```bash
+# 볼륨 이름을 찾는다(…_images-data)
+docker volume ls | grep images-data
+sudo gcloud storage rsync --recursive "$(docker volume inspect -f '{{.Mountpoint}}' <볼륨 이름>)" gs://<사진 버킷 이름>
+```
+
+버킷을 쓰다가 `IMAGE_BUCKET`을 비우면 버킷에 있는 사진은 열리지 않는다. 되돌릴 때는 반대로 버킷의 파일을 볼륨으로 복사한다.
 
 ### 메일 서비스
 
@@ -317,6 +355,7 @@ grep -E '^(SPRING_MAIL_(USERNAME|PASSWORD)|ITTING_MAIL_FROM)=' <운영 값을 �
 | `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, `ITTING_MAIL_FROM` | **필수.** 서비스용 Gmail 주소, 그 계정의 앱 비밀번호, 보내는 주소(같은 Gmail 주소). 비면 배포가 "`.env`에 …가 필요합니다"로 멈춘다. 계정을 만드는 순서는 [메일 서비스](#계정-만들기와-값-넣기) |
 | `ITTING_PUSH_*` | 선택. 운영용으로 새로 만든다: `backend/`에서 `./gradlew -q vapidKeys`. 비우면 푸시만 보내지 않는다 |
 | `ITTING_GOOGLE_*` | 선택. Google Cloud 콘솔의 "승인된 리디렉션 URI"에 `https://<PROD_HOST>/api/v1/oauth/google/callback`을 더한다. 동의 화면의 게시 상태가 "테스트"면 등록한 계정만 로그인된다. 열 때 "프로덕션"으로 바꾼다 |
+| `IMAGE_BUCKET` | 선택. 올린 사진을 둘 버킷 이름(`gs://` 없이). 비우면 서버의 볼륨에 둔다. 버킷과 권한은 [올린 사진](#올린-사진)의 순서로 만든다 |
 | `BACKUP_ALERT_WEBHOOK_URL` | 선택. 백업 실패를 받을 Discord 웹후크. 배포 채널의 웹후크를 넣어도 된다 |
 
 메일의 암호화 · 로그인 설정은 `application-prod.yml`에 있다(포트 587, STARTTLS 필수). 값만 넣으면 된다.
@@ -355,6 +394,7 @@ PowerShell에서는 `<`를 쓸 수 없다. `Get-Content -Raw ~/.ssh/it-ting-prod
 ## 비용
 
 - VM `e2-medium`과 디스크 50GB, 고정 IP로 한 달 약 6만 원 안팎이다(테스트 서버와 같은 크기의 어림값). 만들기 전에 GCP 가격 계산기로 다시 확인한다. 테스트 서버와 합치면 약 12만 원이다.
+- 사진 버킷은 저장한 만큼 낸다(서울 Standard, 1GB에 한 달 30원 안팎). 서버가 같은 지역에서 읽어 전송 요금은 없다. 사진은 한 장에 5MB까지다.
 - 백업 버킷과 디스크 스냅샷은 저장한 만큼 낸다. 초기에는 DB가 수 MB이고 스냅샷은 바뀐 부분만 저장해 금액이 작다.
 - 지금 쓴 금액은 GCP 콘솔 → 결제 → 보고서에서 프로젝트 `it-ting-server`로 걸러 본다.
 - 메모리가 모자라면(`docker stats`, 백엔드가 메모리 부족으로 다시 뜸) VM을 멈추고 크기를 올린다. 멈춘 동안 서비스가 내려간다.

@@ -14,13 +14,15 @@ import java.util.UUID;
 
 import com.itting.global.config.ImageProperties;
 import com.itting.global.config.ImageResourceConfig;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 /**
- * 사진을 서버 디스크({@code itting.images.storage-dir})에 둔다. 파일은 {@code <연>/<월>/<UUID>.<확장자>}(UTC)에 두고,
+ * 사진을 서버 디스크({@code itting.images.storage-dir})에 둔다. 버킷 이름({@code itting.images.gcs-bucket})이 없을 때 쓴다. 파일은 {@code <연>/<월>/<UUID>.<확장자>}(UTC)에 두고,
  * {@link ImageResourceConfig}가 {@code /images/**}로 준다.
  */
 @Component
+@ConditionalOnExpression(ImageProperties.USES_LOCAL_DISK)
 public class LocalDiskImageStorage implements ImageStorage {
 
 	private final Path root;
@@ -30,6 +32,9 @@ public class LocalDiskImageStorage implements ImageStorage {
 	private final Clock clock;
 
 	public LocalDiskImageStorage(ImageProperties properties, Clock clock) {
+		if (properties.storageDir() == null || properties.storageDir().isBlank()) {
+			throw new IllegalStateException("itting.images.storage-dir(ITTING_IMAGES_STORAGE_DIR)이 비어 있습니다.");
+		}
 		this.root = Path.of(properties.storageDir()).toAbsolutePath().normalize();
 		this.publicBaseUrl = properties.publicBaseUrl();
 		this.clock = clock;

@@ -7,16 +7,24 @@ import java.util.Optional;
  */
 public enum ImageFormat {
 
-	JPEG("jpg"),
-	PNG("png"),
-	WEBP("webp");
+	JPEG("jpg", "image/jpeg"),
+	PNG("png", "image/png"),
+	WEBP("webp", "image/webp");
 
 	private static final byte[] PNG_SIGNATURE = { (byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n' };
 
 	private final String extension;
 
-	ImageFormat(String extension) {
+	private final String contentType;
+
+	ImageFormat(String extension, String contentType) {
 		this.extension = extension;
+		this.contentType = contentType;
+	}
+
+	/** 사진을 줄 때의 {@code Content-Type}. */
+	public String contentType() {
+		return contentType;
 	}
 
 	/** 저장할 파일의 확장자. */

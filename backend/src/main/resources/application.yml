@@ -104,12 +104,15 @@ itting:
     link-ttl: 30m
     # 같은 이메일로 이 간격 안에 다시 요청하면 메일을 보내지 않는다(응답은 같다).
     request-interval: 60s
-  # 올린 사진(POST /api/v1/images)을 두는 서버의 폴더와 사진 주소의 앞부분. 비어 있으면 서버가 뜨지 않는다.
+  # 올린 사진(POST /api/v1/images)을 두는 서버의 폴더와 사진 주소의 앞부분. 주소가 비어 있거나, 버킷을 쓰지 않는데 폴더가 비어 있으면 서버가 뜨지 않는다.
   # 사진은 <public-base-url>/images/2026/11/<UUID>.webp로 받는다(로그인 없이). 폴더는 서버를 다시 띄워도 남아 있어야 한다.
   # 이름에 하이픈이 있어 환경 변수가 자동으로 연결되지 않으므로 여기서 직접 잇는다(local은 기본값이 있다).
   images:
     storage-dir: ${ITTING_IMAGES_STORAGE_DIR:}
     public-base-url: ${ITTING_IMAGES_PUBLIC_BASE_URL:}
+    # 사진을 둘 Cloud Storage 버킷 이름(gs:// 없이). 있으면 버킷에, 비우면 위 폴더에 둔다. 주소는 어느 쪽이든 같다.
+    # 버킷은 공개하지 않고 백엔드가 읽어서 준다. 인증은 서버에 붙은 서비스 계정을 쓴다(docs/infra/prod-server.md).
+    gcs-bucket: ${ITTING_IMAGES_GCS_BUCKET:}
   # 실시간 소식 연결(docs/api/06-chat.md의 GET /api/v1/me/event-stream)
   event-stream:
     # 연결을 유지하려고 주석 줄(:ping)을 보내는 간격. 조용한 연결을 끊는 프록시보다 짧게 둔다.

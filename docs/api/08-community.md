@@ -1672,10 +1672,10 @@ Content-Type: multipart/form-data
 
 ### 사진을 두는 곳과 주소
 
-- 사진 파일은 서버 디스크의 폴더(`itting.images.storage-dir`)에 `<연>/<월>/<UUID>.<jpg · png · webp>`로 둔다. 연과 월은 올린 때의 UTC다.
+- 사진 파일은 서버 디스크의 폴더(`itting.images.storage-dir`)나 Cloud Storage 버킷(`itting.images.gcs-bucket`)에 `<연>/<월>/<UUID>.<jpg · png · webp>`로 둔다. 버킷 이름이 있으면 버킷을 쓴다(운영 서버). 연과 월은 올린 때의 UTC다.
 - 주소는 `<itting.images.public-base-url>/images/<연>/<월>/<UUID>.<확장자>`다. 예: `https://api.digguldiggul.example/images/2026/11/0b9f2c4e-3d1a-4f0e-9a51-6f1c2d7e8a90.webp`
 - 서버가 `GET /images/**`로 파일을 준다. 로그인 없이 받을 수 있고, 이름이 UUID라 주소를 모르면 찾을 수 없다. 한 번 올린 파일은 바뀌지 않으므로 1년 동안 캐시하게 한다(`Cache-Control: max-age=31536000, public, immutable`).
-- 외부 저장소(GCS 등)로 옮겨도 이 API와 `uploaded_image.image_url`의 모양은 그대로이고, 주소의 앞부분만 바뀐다.
+- 어디에 두든 이 API와 `uploaded_image.image_url`, 사진 주소는 같다. 버킷은 공개하지 않고 서버가 읽어서 같은 주소(`GET /images/**`)로 준다(KAN-101).
 
 ### 응답 `data`
 
@@ -1834,7 +1834,7 @@ API는 자기 영역의 데이터만 바꾸는 것이 원칙이다. 신고는 �
 - **내가 신고한 글과 댓글**: 서버는 `isReportedByMe`만 주고 내용은 그대로 준다. 접어서 보여 주는 것은 프론트엔드가 한다.
 - **태그를 눌렀을 때**: 프론트엔드가 커뮤니티 목록으로 가서 그 대분류나 카테고리로 거른다. 글 목록이 대분류 12개를 모두 받는다.
 - **수정됨**: 제목이나 본문을 고쳤을 때만 붙는다. 카테고리, 태그, 사진, 모임 연결만 바꾸면 붙지 않는다.
-- **사진을 두는 곳**: 서버 디스크에 두고 서버가 `GET /images/**`로 준다. 주소는 `<서버 주소>/images/<연>/<월>/<UUID>.<확장자>`이고 로그인 없이 받는다. 외부 저장소는 운영 서버를 열 때 붙인다(KAN-53 B, C).
+- **사진을 두는 곳**: 서버 디스크나 공개하지 않는 Cloud Storage 버킷(운영 서버, KAN-101)에 두고 서버가 `GET /images/**`로 준다. 주소는 `<서버 주소>/images/<연>/<월>/<UUID>.<확장자>`이고 로그인 없이 받는다. 외부 저장소는 운영 서버를 열 때 붙인다(KAN-53 B, C).
 - **사진의 메타데이터**: 촬영 위치가 나가지 않도록 EXIF · XMP와 글자 정보를 빼고 저장한다. 다시 인코딩하지 않고, JPEG의 회전 방향만 남긴다(KAN-53 D).
 - **가려진 글의 댓글 신고**: 댓글이 공개여도 그 글이 가려지거나 삭제됐으면 `REPORT_TARGET_NOT_FOUND`다(KAN-53 G).
 - **신고의 기타 사유**: `detail`은 `ETC`일 때만 받는다. 다른 사유에 보내면 `400`이다(KAN-53).
