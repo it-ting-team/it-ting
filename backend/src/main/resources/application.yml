@@ -71,6 +71,19 @@ itting:
     # 이만큼 틀리면 코드를 지운다. 그 뒤로는 VERIFICATION_CODE_EXPIRED다.
     max-attempts: 5
     signup-ttl: 1h
+  # 로그인 없이 부르는 API의 요청 제한(docs/api-convention.md의 요청 제한). 넘으면 429 TOO_MANY_REQUESTS다.
+  # Redis로 세고, 처음 센 때부터 window가 지나면 다시 0부터 센다. IP는 프록시가 알려 준 요청 주소다.
+  rate-limit:
+    enabled: true
+    # 인증 코드 발송(이메일, Mattermost 따로), IP마다. 캠퍼스는 한 반이 같은 IP로 한꺼번에 가입한다.
+    verification-send: { limit: 30, window: 10m }
+    verification-send-daily: { limit: 200, window: 24h }
+    # 비밀번호 재설정 메일 요청, IP마다
+    password-reset: { limit: 10, window: 10m }
+    password-reset-daily: { limit: 50, window: 24h }
+    # 로그인에서 틀린 횟수. 성공한 로그인은 세지 않는다.
+    login-failure-by-ip: { limit: 50, window: 10m }
+    login-failure-by-email: { limit: 10, window: 10m }
   mail:
     # 인증 메일의 보내는 사람 주소. 프로필마다 정한다.
     from: no-reply@itting.local

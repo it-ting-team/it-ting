@@ -204,6 +204,7 @@ export function Login() {
       setBusy(null)
       const code = codeOf(err)
       if (code === 'LOGIN_FAILED') setFailed(true)
+      else if (code === 'TOO_MANY_REQUESTS') setFormErr(AUTH_ERRORS.LOGIN_LIMITED)
       else if (code === 'ACCOUNT_SUSPENDED' && isApiError(err)) setSuspended(toSuspension(err.detail as Partial<SuspendedDetail> | null))
       else setFormErr(errorText(err, AUTH_ERRORS))
     }

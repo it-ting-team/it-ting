@@ -1,5 +1,9 @@
 package com.itting.auth.controller;
 
+import com.itting.global.ratelimit.ClientIp;
+import com.itting.global.ratelimit.RateLimitProperties;
+import com.itting.global.ratelimit.RateLimiter;
+import jakarta.servlet.http.HttpServletRequest;
 import com.itting.auth.dto.PasswordResetCompleteRequest;
 import com.itting.auth.dto.PasswordResetRequest;
 import com.itting.auth.service.PasswordResetService;
@@ -27,7 +31,14 @@ public class PasswordResetController {
 
 	private final PasswordResetService passwordResetService;
 
-	public PasswordResetController(PasswordResetService passwordResetService) {
+	private final RateLimiter rateLimiter;
+
+	private final RateLimitProperties rateLimitProperties;
+
+	public PasswordResetController(PasswordResetService passwordResetService, RateLimiter rateLimiter,
+			RateLimitProperties rateLimitProperties) {
+		this.rateLimiter = rateLimiter;
+		this.rateLimitProperties = rateLimitProperties;
 		this.passwordResetService = passwordResetService;
 	}
 
@@ -35,7 +46,10 @@ public class PasswordResetController {
 			description = "가입 여부가 드러나지 않도록 어떤 이메일이든 201로 답한다. 메일은 응답 뒤에 보내고, 같은 이메일로 60초 안에 다시 요청하면 보내지 않는다.")
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
-	public ApiResult<Void> request(@Valid @RequestBody PasswordResetRequest body) {
+	public ApiResult<Void> request(@Valid @RequestBody PasswordResetRequest body, HttpServletRequest request) {
+		String ip = ClientIp.of(request);
+		rateLimiter.consume("password-reset", ip, rateLimitProperties.passwordReset());
+		rateLimiter.consume("password-reset-day", ip, rateLimitProperties.passwordResetDaily());
 		passwordResetService.request(body.email());
 		return ApiResult.ok();
 	}
