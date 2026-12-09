@@ -122,6 +122,8 @@ SSAFY 인증 코드를 보내는 Mattermost 웹후크와 고를 수 있는 기�
    UPDATE `user` SET role = 'ADMIN' WHERE email = '<그 계정의 이메일>';
    ```
 
+   DB에서 지정하는 것은 첫 관리자 한 명뿐이다. 그다음 관리자는 `/admin`의 "운영자" 메뉴에서 이메일로 찾아 지정하고 뺀다(누가 했는지 기록이 남는다).
+
    Google로 가입한 계정은 `email`이 비어 있다. 그때는 `google_email`로 찾는다.
 
    ```sql

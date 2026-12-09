@@ -5,6 +5,7 @@
 ```mermaid
 erDiagram
     user ||--o{ user_suspension : "정지 기록"
+    user ||--o{ admin_role_history : "관리자 역할을 주고 뺀 기록"
     user ||--o| user_withdrawal : "탈퇴 기록"
     user ||--o| user_profile : "프로필"
     campus_floor ||--o{ user_profile : "프로필의 캠퍼스-층"
@@ -167,6 +168,22 @@ SSAFY 인증이 완료되면 기수와 캠퍼스·층을 저장한다. `profile_
 | `updated_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 행이 마지막으로 바뀐 시각 |
 
 정지 기간은 늘 7일이다(`ends_at` = `starts_at` + 7일). 수동 해제 시 `lifted_at`, `lifted_by`, `lift_reason`(200자까지)을 함께 채운다. 기간 만료 여부는 `ends_at`에서 판단한다. 관리자를 알 수 없는 기존 정지 기록을 이관하는 경우의 예외는 [커뮤니티 · 신고](community.md)의 조치 이력 설계를 따른다.
+
+### `admin_role_history`
+
+관리자 역할을 주고 뺀 기록이다. 관리자 화면의 "운영자" 메뉴에서 지정하거나 뺄 때 한 줄이 생긴다([관리자 API](../api/11-admin.md#운영자), KAN-112). 지우지 않는다.
+
+| 컬럼 이름 | 타입 | 외래키·기본키 | NULL 허용 여부·UNIQUE 여부·도메인 범위 | 설명 |
+| --- | --- | --- | --- | --- |
+| `id` | `BIGINT` | PK | `NOT NULL`, PK로 유일 | 자동 증가 |
+| `user_id` | `BIGINT` | FK → `user.id` | `NOT NULL`, 개별 UNIQUE 없음 | 역할이 바뀐 계정 |
+| `action` | `ENUM('GRANTED', 'REVOKED')` | — | `NOT NULL` | `GRANTED` 운영자로 지정, `REVOKED` 운영자에서 뺌 |
+| `actor_id` | `BIGINT` | FK → `user.id` | `NOT NULL`, 개별 UNIQUE 없음 | 바꾼 운영자 계정 |
+| `created_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 바꾼 시각 |
+
+- 인덱스 `(user_id, id)`: 한 계정의 가장 최근 기록을 찾는다.
+- 지금 운영자인지는 이 테이블이 아니라 `user.role`이 기준이다. DB에서 `user.role`을 직접 바꾼 것(첫 운영자)은 이 테이블에 남지 않는다. 목록의 "지정한 사람 · 지정한 날"은 그 계정의 가장 최근 기록이 `GRANTED`일 때만 보여 준다.
+- 사유는 저장하지 않는다.
 
 ### `user_visit`
 
