@@ -184,7 +184,7 @@ describe('10 매퍼', () => {
     expect(n).toMatchObject({ id: '12', cat: '업데이트', date: '2026.11.18', body: ['첫 줄', '', '셋째 줄'] })
   })
   it('알림 갈래 다섯 개 (명세 순서)', () => {
-    expect(S.NOTIF_KINDS.map((k) => k.key)).toEqual(['isMeetupOn', 'isChatOn', 'isCommunityOn', 'isBurrowOn', 'isNoticeOn'])
+    expect(S.NOTIF_KINDS.map((k) => k.key)).toEqual(['isBurrowOn', 'isCommunityOn', 'isMeetupOn', 'isChatOn', 'isNoticeOn'])
   })
 })
 

@@ -14,7 +14,8 @@ import { findMeetup, startMs } from './meetupStore'
  * - 알림 설정 스위치(noticePrefs)는 10 설정 영역이 쓴다 (api/settings/mock.ts). 여기 두는 까닭은 "만들 때의 규칙"이 읽기 때문
  */
 export type NoticeKind = '모임' | '채팅' | '게시판' | '땅굴' | '공지'
-export const NOTICE_KINDS: NoticeKind[] = ['모임', '채팅', '게시판', '땅굴', '공지']
+/** 위쪽 메뉴 순서(땅굴 · 게시판 · 모임 · 채팅) + 공지 (hotfix-v1 30) */
+export const NOTICE_KINDS: NoticeKind[] = ['땅굴', '게시판', '모임', '채팅', '공지']
 
 /** 갈래 ↔ 화면 이름 (탭 · 설정 스위치) */
 export const KIND_OF_CATEGORY: Record<NotificationCategory, NoticeKind> = { MEETUP: '모임', CHAT: '채팅', COMMUNITY: '게시판', BURROW: '땅굴', NOTICE: '공지' }

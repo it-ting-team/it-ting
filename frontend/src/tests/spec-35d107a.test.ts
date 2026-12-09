@@ -41,6 +41,6 @@ describe('INVALID_INPUT 의 fields 는 field 이름 순', () => {
 
 describe('화면 이름은 게시판 (알림 탭 · 알림 설정 종류)', () => {
   it('알림 종류에 커뮤니티 대신 게시판', () => {
-    expect(NOTICE_KINDS).toEqual(['모임', '채팅', '게시판', '땅굴', '공지'])
+    expect(NOTICE_KINDS).toEqual(['땅굴', '게시판', '모임', '채팅', '공지'])
   })
 })
