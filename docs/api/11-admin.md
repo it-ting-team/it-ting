@@ -1,9 +1,9 @@
 # 운영 · 관리자 API
 
-관리자가 기수와 SSAFY 인증 웹후크를 관리하고, 신고를 처리하고, 사용자를 정지하고, 공지를 올리고, 관심사와 자기소개 질문을 관리하고, 새 학기를 열고, 현황과 지표를 본다.
+관리자가 기수와 SSAFY 인증 웹후크를 관리하고, 신고를 처리하고, 사용자를 정지하고, 운영자를 지정하고 빼고, 공지를 올리고, 관심사와 자기소개 질문을 관리하고, 새 학기를 열고, 현황과 지표를 본다.
 
 - 명세: [11 운영 · 관리자](../spec/11-admin.md)
-- DB 설계: [계정 · 프로필 · 관심사 · 질문](../db/account.md)의 `generation`, `mattermost_webhook`, [커뮤니티 · 신고](../db/community.md)의 `report`, `report_action`, [계정 · 프로필 · 관심사 · 질문](../db/account.md)의 `interest`, `intro_question`, `user_visit`, [땅굴 · 방명록 · 단골 · 추천](../db/burrow.md)의 `term`
+- DB 설계: [계정 · 프로필 · 관심사 · 질문](../db/account.md)의 `generation`, `mattermost_webhook`, [커뮤니티 · 신고](../db/community.md)의 `report`, `report_action`, [계정 · 프로필 · 관심사 · 질문](../db/account.md)의 `admin_role_history`, [계정 · 프로필 · 관심사 · 질문](../db/account.md)의 `interest`, `intro_question`, `user_visit`, [땅굴 · 방명록 · 단골 · 추천](../db/burrow.md)의 `term`
 
 ## 목록
 
@@ -22,6 +22,10 @@
 | `GET` | `/api/v1/admin/users/{userId}` | 한 사용자의 지금 정지와 정지 이력을 준다 | 관리자 | 관리자 – 사용자 조치 1 |
 | `POST` | `/api/v1/admin/users/{userId}/suspensions` | 7일 동안 정지한다 | 관리자 | 관리자 – 사용자 조치 2 · 3 |
 | `PUT` | `/api/v1/admin/users/{userId}/suspensions/{suspensionId}/lift` | 끝나기 전의 정지를 해제한다 | 관리자 | 관리자 – 사용자 조치 4 |
+| `GET` | `/api/v1/admin/operators` | 운영자 목록을 준다 | 관리자 | 관리자 – 운영자 1 |
+| `POST` | `/api/v1/admin/operators/candidate` | 이메일로 계정 하나를 찾는다 | 관리자 | 관리자 – 운영자 2 |
+| `POST` | `/api/v1/admin/operators` | 운영자로 지정한다 | 관리자 | 관리자 – 운영자 2 · 3 |
+| `DELETE` | `/api/v1/admin/operators/{userId}` | 운영자에서 뺀다 | 관리자 | 관리자 – 운영자 4 |
 | `POST` | `/api/v1/admin/notices` | 공지를 올리고 모든 사용자에게 알린다 | 관리자 | 관리자 – 공지 2 · 4 |
 | `PUT` | `/api/v1/admin/notices/{noticeId}` | 공지를 고친다 | 관리자 | 관리자 – 공지 2 |
 | `DELETE` | `/api/v1/admin/notices/{noticeId}` | 공지를 지운다 | 관리자 | 관리자 – 공지 3 |
@@ -46,7 +50,8 @@
 | 로그인했지만 관리자가 아님 | `403`과 `FORBIDDEN`. 주소나 대상이 있는지 보기 전에 답한다 |
 | 관리자 | 아래 각 API |
 
-- 역할은 로그인할 때 세션에 담는다. DB에서 역할을 바꾼 뒤에는 다시 로그인해야 적용된다. 관리자 역할을 뺄 때도 같다(그 계정의 세션을 지우거나 다시 로그인할 때까지 관리자다).
+- 역할은 로그인할 때 세션에 담는다. 역할을 받은 뒤에는 다시 로그인해야 적용된다.
+- 역할을 빼는 것은 바로 적용된다. 관리자 API는 부를 때마다 그 계정이 지금도 관리자인지 DB에서 다시 본다. 세션에는 관리자 역할이 남아 있어도 DB에서 빠졌으면 `403`과 `FORBIDDEN`이다. [운영자에서 빼기](#delete-apiv1adminoperatorsuserid)는 그 계정의 세션도 지운다.
 - 프론트엔드는 [`GET /api/v1/me`](02-auth.md#get-apiv1me)의 `role`을 보고 관리자가 아니면 관리자 화면 대신 없는 주소 화면을 보여 준다(명세 기능 목록 1).
 - 관리자도 온보딩과 새 학기 선택을 마쳐야 부를 수 있다. 마치지 않았으면 `403`과 `ONBOARDING_INCOMPLETE` · `NEW_TERM_INCOMPLETE`다.
 
@@ -89,9 +94,21 @@
   | `ETC` | 기타 |
 
 - 정지하면 그 사람의 세션을 모든 기기에서 지운다. 그래도 남은 세션(정지와 같은 순간에 로그인한 경우)은 다음 요청에서 지워지고 `401 UNAUTHENTICATED`가 된다([공통 규칙의 로그인](../api-convention.md#로그인)). 정지된 동안에는 로그인할 수 없고, 7일이 지나거나 관리자가 해제하면 다시 로그인할 수 있다.
-- 자기 자신과 다른 관리자는 정지할 수 없다. 관리자 역할은 DB에서 뺀다.
+- 자기 자신과 다른 관리자는 정지할 수 없다. 관리자를 정지하려면 먼저 [운영자에서 뺀다](#운영자).
 - 정지 기록은 지우지 않는다. 해제하면 해제한 시각 · 관리자 · 사유가 같은 줄에 남는다.
 - 이메일, Mattermost ID 같은 계정 정보는 담지 않는다.
+
+### 운영자
+
+- 운영자는 관리자 역할(`user.role`이 `ADMIN`)이 있는 활동 중인 계정이다. 운영자는 한 종류이고, 운영자 누구나 다른 운영자를 지정하고 뺄 수 있다.
+- 첫 운영자는 DB에서 직접 지정한다([테스트 서버](../infra/test-server.md)). 그다음부터는 이 API로 한다.
+- 지정할 계정은 이메일로 찾는다. 가입 이메일(`user.email`)이나 Google 이메일(`user.google_email`)이 **전체가 같은** 계정 하나만 준다(대소문자는 가리지 않는다). 일부만 적어 여러 명을 찾는 검색은 없다. 이메일이 주소나 서버 로그에 남지 않게 `POST`의 본문으로 받는다.
+- 지정할 수 있는 계정은 온보딩을 마친 활동 중인 계정이다. 탈퇴한 계정, 정지 중인 계정, 온보딩을 마치지 않은 계정은 지정할 수 없다.
+- 지정은 그 사람의 세션을 건드리지 않는다. 그 사람이 다시 로그인하면 관리자다. 빼기는 그 사람의 세션을 모든 기기에서 지운다(커밋한 뒤에 한 번 더). 다시 로그인하면 일반 계정이다.
+- 자기 자신은 뺄 수 없다. 빼기는 활동 중인 관리자 계정을 모두 잠그고 하므로, 두 운영자가 동시에 서로를 빼도 하나만 성공하고 운영자가 0명이 되지 않는다.
+- 지정과 빼기는 계정을 잠근 뒤 부른 사람이 지금도 관리자인지 한 번 더 본다. 아니면 `403 FORBIDDEN`이다(두 운영자가 동시에 서로를 뺀 경우의 나중 것).
+- 지정과 빼기는 `admin_role_history`에 누가 누구를 언제 했는지 남기고 지우지 않는다. 사유는 받지 않는다. DB에서 직접 바꾼 것은 남지 않는다.
+- 응답의 이메일은 운영자와, 이메일 전체를 정확히 적어 찾은 그 한 계정의 것만 나간다.
 
 ### 공지
 
@@ -846,6 +863,188 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
 | `404` | `USER_NOT_FOUND` | 없는 사용자 |
 | `404` | `SUSPENSION_NOT_FOUND` | 그 사람에게 없는 정지 기록 |
 | `409` | `SUSPENSION_NOT_ACTIVE` | 이미 끝났거나 해제한 정지 |
+
+## GET /api/v1/admin/operators
+
+운영자 목록을 준다.
+
+- 로그인: 관리자
+- 명세: 관리자 – 운영자 1
+
+### 요청
+
+없음.
+
+### 응답 `data`
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `operators` | 배열 | 운영자. 계정을 만든 순서 |
+| `operators[].user` | 객체 | [사용자 표시](00-common.md#사용자-표시) |
+| `operators[].email` | 문자열 또는 `null` | 그 계정의 이메일. 가입 이메일, 없으면 Google 이메일 |
+| `operators[].isMe` | 불리언 | 부른 사람 자신인지. 자기 자신은 뺄 수 없다 |
+| `operators[].grantedBy` | 객체 또는 `null` | 지정한 운영자(`id`, `nickname`). DB에서 직접 지정한 운영자는 `null` |
+| `operators[].grantedAt` | 문자열 또는 `null` | 지정한 시각. DB에서 직접 지정한 운영자는 `null` |
+
+### 주는 방식
+
+- 탈퇴한 계정은 빠진다.
+- `grantedBy`, `grantedAt`은 그 계정의 가장 최근 기록이 "지정"일 때만 있다. 화면에서 뺀 뒤 DB에서 다시 켠 운영자는 `null`이다.
+
+### 응답 예시
+
+```json
+{
+  "success": true,
+  "data": {
+    "operators": [
+      {
+        "user": { "id": 1, "nickname": "운영두더지", "profileImageUrl": null, "mole": { "head": "CAP_RED", "face": null, "neck": null, "hand": null }, "campusName": "서울", "generation": 15, "floor": 2, "isWithdrawn": false },
+        "email": "admin@example.com",
+        "isMe": true,
+        "grantedBy": null,
+        "grantedAt": null
+      },
+      {
+        "user": { "id": 31, "nickname": "두더지왕", "profileImageUrl": null, "mole": { "head": null, "face": null, "neck": null, "hand": null }, "campusName": "서울", "generation": 15, "floor": 2, "isWithdrawn": false },
+        "email": "mole@example.com",
+        "isMe": false,
+        "grantedBy": { "id": 1, "nickname": "운영두더지" },
+        "grantedAt": "2026-12-09T01:00:00Z"
+      }
+    ]
+  },
+  "error": null
+}
+```
+
+### 에러
+
+공통 에러(`401`, `403`)뿐이다.
+
+## POST /api/v1/admin/operators/candidate
+
+운영자로 지정할 계정을 이메일로 찾는다. 바꾸는 것은 없다.
+
+- 로그인: 관리자
+- 명세: 관리자 – 운영자 2
+
+### 요청
+
+| 이름 | 위치 | 타입 | 필수 | 설명 |
+|---|---|---|---|---|
+| `email` | 본문 | 문자열 | 필수 | 찾을 계정의 가입 이메일 또는 Google 이메일. 앞뒤 공백을 빼고 이메일 모양, 254자까지 |
+
+```json
+{ "email": "mole@example.com" }
+```
+
+### 응답 `data`
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `userId` | 정수 | 계정의 id. 지정할 때 보낸다 |
+| `user` | 객체 또는 `null` | [사용자 표시](00-common.md#사용자-표시). 온보딩을 마치지 않은 계정도 프로필이 있으면 준다 |
+| `email` | 문자열 | 그 계정의 이메일. 가입 이메일, 없으면 Google 이메일 |
+| `isOperator` | 불리언 | 이미 운영자인지 |
+| `canGrant` | 불리언 | 지정할 수 있는지. 이미 운영자이거나, 온보딩을 마치지 않았거나, 정지 중이면 `false` |
+
+### 응답 예시
+
+```json
+{
+  "success": true,
+  "data": {
+    "userId": 31,
+    "user": { "id": 31, "nickname": "두더지왕", "profileImageUrl": null, "mole": { "head": null, "face": null, "neck": null, "hand": null }, "campusName": "서울", "generation": 15, "floor": 2, "isWithdrawn": false },
+    "email": "mole@example.com",
+    "isOperator": false,
+    "canGrant": true
+  },
+  "error": null
+}
+```
+
+### 에러
+
+| 상태 | `code` | 언제 |
+|---|---|---|
+| `400` | `INVALID_INPUT` | `email`이 비었거나 이메일 모양이 아님 |
+| `404` | `OPERATOR_CANDIDATE_NOT_FOUND` | 그 이메일로 가입한 활동 중인 계정이 없음. 일부만 적은 이메일, 탈퇴한 계정도 이 답이다 |
+
+## POST /api/v1/admin/operators
+
+계정을 운영자로 지정한다.
+
+- 로그인: 관리자
+- 명세: 관리자 – 운영자 2 · 3
+
+### 요청
+
+| 이름 | 위치 | 타입 | 필수 | 설명 |
+|---|---|---|---|---|
+| `userId` | 본문 | 정수 | 필수 | 지정할 계정의 id. [계정 찾기](#post-apiv1adminoperatorscandidate)가 준 `userId` |
+
+```json
+{ "userId": 31 }
+```
+
+### 서버가 하는 일
+
+1. 부른 사람과 대상 계정을 잠근다.
+2. 부른 사람이 지금도 관리자인지 본다.
+3. 대상이 지정할 수 있는 계정인지 본다.
+4. `user.role`을 `ADMIN`으로 바꾸고 `admin_role_history`에 `GRANTED` 한 줄을 남긴다.
+
+1 ~ 4는 한 트랜잭션이다. 그 사람의 세션은 건드리지 않는다.
+
+### 응답 `data`
+
+`201`. [운영자 목록](#get-apiv1adminoperators)의 `operators[]` 하나와 같은 모양으로, 방금 지정한 운영자다.
+
+### 에러
+
+| 상태 | `code` | 언제 |
+|---|---|---|
+| `400` | `INVALID_INPUT` | `userId`가 없음 |
+| `403` | `FORBIDDEN` | 부른 사람이 더는 관리자가 아님(세션만 남음) |
+| `404` | `USER_NOT_FOUND` | 없거나 탈퇴한 계정 |
+| `409` | `OPERATOR_ALREADY` | 이미 운영자 |
+| `409` | `OPERATOR_NOT_ALLOWED` | 온보딩을 마치지 않았거나 정지 중인 계정 |
+
+## DELETE /api/v1/admin/operators/{userId}
+
+운영자에서 뺀다. 그 사람은 모든 기기에서 로그아웃된다.
+
+- 로그인: 관리자
+- 명세: 관리자 – 운영자 4
+
+### 요청
+
+| 이름 | 위치 | 타입 | 필수 | 설명 |
+|---|---|---|---|---|
+| `userId` | 경로 | 정수 | 필수 | 뺄 운영자의 계정 id |
+
+### 서버가 하는 일
+
+1. 활동 중인 관리자 계정을 모두 잠근다.
+2. 부른 사람이 지금도 관리자인지, 대상이 자기 자신이 아닌지, 대상이 운영자인지 본다.
+3. `user.role`을 `USER`로 바꾸고 `admin_role_history`에 `REVOKED` 한 줄을 남긴다.
+4. 그 사람의 세션을 모든 기기에서 지운다. 커밋한 뒤에 한 번 더 지운다.
+
+1 ~ 3은 한 트랜잭션이다.
+
+### 응답 `data`
+
+`null`.
+
+### 에러
+
+| 상태 | `code` | 언제 |
+|---|---|---|
+| `403` | `FORBIDDEN` | 부른 사람이 더는 관리자가 아님(세션만 남음. 두 운영자가 동시에 서로를 뺀 경우의 나중 것) |
+| `404` | `OPERATOR_NOT_FOUND` | 운영자가 아니거나 없는 계정 |
+| `409` | `OPERATOR_SELF_REMOVE` | 자기 자신 |
 
 ## POST /api/v1/admin/notices
 
