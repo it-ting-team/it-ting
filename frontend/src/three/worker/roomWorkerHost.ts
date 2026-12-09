@@ -34,6 +34,8 @@ export function mountRoomWorker(container: HTMLElement, opts: RoomSceneOptions, 
   let tapCb: (() => void) | null = null
   let mbCb: ((r: ScreenRect | null) => void) | null = null
   let mbLast: ScreenRect | null = null
+  let introCb: (() => void) | null = null
+  let introOver = false
   const cleanupInputs: (() => void)[] = []
   const switchToFallback = (why: string) => {
     if (!alive || impl) return
@@ -46,6 +48,7 @@ export function mountRoomWorker(container: HTMLElement, opts: RoomSceneOptions, 
     if (moleCb) impl.onMoleScreen?.(moleCb)
     if (tapCb) impl.onMoleTap?.(tapCb)
     if (mbCb) impl.onMailboxScreen?.(mbCb)
+    if (introCb) impl.onIntroDone?.(introCb)
   }
   worker.onmessage = (e) => {
     const m = e.data
@@ -54,6 +57,7 @@ export function mountRoomWorker(container: HTMLElement, opts: RoomSceneOptions, 
     else if (m.type === 'mole') { moleLast = m.p; moleCb?.(m.p) }
     else if (m.type === 'moleTap') tapCb?.()
     else if (m.type === 'mailbox') { mbLast = m.r; mbCb?.(m.r) }
+    else if (m.type === 'introDone') { introOver = true; introCb?.() }
     else if (m.type === 'error') {
       console.warn('[3D worker]', m.message)
       if (!ready) switchToFallback(m.message)
@@ -103,8 +107,9 @@ export function mountRoomWorker(container: HTMLElement, opts: RoomSceneOptions, 
     onMoleScreen(cb) { moleCb = cb; if (impl) impl.onMoleScreen?.(cb); else cb?.(moleLast) },
     onMoleTap(cb) { tapCb = cb; if (impl) impl.onMoleTap?.(cb) },
     onMailboxScreen(cb) { mbCb = cb; if (impl) impl.onMailboxScreen?.(cb); else cb?.(mbLast) },
+    onIntroDone(cb) { introCb = cb; if (impl) impl.onIntroDone?.(cb); else if (introOver) cb?.() },
     dispose() {
-      hostCb = null; moleCb = null; tapCb = null; mbCb = null
+      hostCb = null; moleCb = null; tapCb = null; mbCb = null; introCb = null
       if (impl) { impl.dispose(); alive = false; return }
       post({ type: 'dispose' })
       alive = false

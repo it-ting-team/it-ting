@@ -458,6 +458,16 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     }
   }
   let markLoaded = () => {}
+  /*
+   * 입장 연출(천장 구멍 · 두더지 · 가구 낙하)이 끝남 → onIntroDone (둘러보기는 이 뒤에 시작, KAN-115).
+   * 연출을 하지 않으면(모션 줄이기 · 정지 그림 · 모델 실패) 모델을 다 불러온 때가 끝
+   */
+  let introCb: (() => void) | null = null, introOver = false, modelsIn = false
+  const checkIntro = () => {
+    if (introOver || !modelsIn || holeT >= 0 || seqT >= 0) return
+    introOver = true
+    introCb?.()
+  }
   const loaded = new Promise<void>((r) => { markLoaded = r })
 
   // 관심사 → 가구 배치 (data/roomPlan.ts). 진짜 모델이 있는 행의 glb 만 받음
@@ -774,7 +784,8 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     if (disposed) return
     loop.ready()
     markLoaded()
-  }).catch((err) => { console.warn('[3D] 땅굴 모델을 못 불러왔어요', err); markLoaded() })
+    modelsIn = true; checkIntro()
+  }).catch((err) => { console.warn('[3D] 땅굴 모델을 못 불러왔어요', err); markLoaded(); modelsIn = true; checkIntro() })
 
   /*
    * 가구 낙하 (furniture_drop_spec.md): FURN_T0 부터 계획의 start 순서대로. 시작 전에는 숨김.
@@ -1367,6 +1378,7 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
         if (holeT > HOLE_CLOSE + .7 && holeObj) { holeT = -1; holeMixer.stopAllAction(); holeObj.visible = false }
       }
       if (seqT >= 0 || popping > 0) { stepDrops(dt); styler?.update() }
+      checkIntro()
       mailboxDirty = !!mailbox && mailbox.update(dt, t)
       stepDust(dt)
       stepLook(dt)
@@ -1466,6 +1478,7 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     onMoleScreen(cb) { moleCb = cb; moleSent = false; reportMole() },
     onMoleTap(cb) { moleTapCb = cb },
     onMailboxScreen(cb) { mbCb = cb; mbSent = false; reportMailbox() },
+    onIntroDone(cb) { introCb = cb; if (introOver) cb?.() },
     react(kind) {
       if (!mole) return
       loop.wake()
@@ -1488,7 +1501,7 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     },
     dispose() {
       disposed = true
-      hostCb = null; moleCb = null; moleTapCb = null; mbCb = null
+      hostCb = null; moleCb = null; moleTapCb = null; mbCb = null; introCb = null
       loop.stop()
       controls.dispose()
       unbindKeys()

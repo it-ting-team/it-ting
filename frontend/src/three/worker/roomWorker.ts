@@ -52,6 +52,7 @@ self.onmessage = async (e: MessageEvent<Msg>) => {
       handle.onMoleTap?.(() => postMessage({ type: 'moleTap' }))
       // 우체통 화면 사각형 (둘러보기 강조용, KAN-115). 이것도 바뀔 때만
       handle.onMailboxScreen?.((r) => postMessage({ type: 'mailbox', r }))
+      handle.onIntroDone?.(() => postMessage({ type: 'introDone' }))
       postMessage({ type: 'ready' })
     } else if (m.type === 'resize') {
       size.w = m.w; size.h = m.h
