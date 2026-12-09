@@ -22,7 +22,6 @@ import UnsavedDialog from './UnsavedDialog'
 import MyInfoEdit, { INTRO_MAX } from './MyInfoEdit'
 import { lengthOf } from '../../lib/validation'
 import DecorPanel from './DecorPanel'
-import FxPanel from '../../components/FxPanel'
 import s from './Burrow.module.css'
 import m from './MyBurrow.module.css'
 
@@ -141,8 +140,6 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
           </div>
         )}
         {mode !== 'decor' && <RoomModeToggle style={{ left: `${(showPanel ? 0.408 : 0.515) * 100}%` }} />}
-        {/* 관심사 이펙트 켜고 끄기 (docs/interest-effects.md). 정보 패널 왼쪽 아래 */}
-        <FxPanel area="room" style={{ right: showPanel ? 388 : 33 }} />
       </RoomView>
 
       {mode === 'edit' && (

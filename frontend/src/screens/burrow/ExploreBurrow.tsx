@@ -296,7 +296,7 @@ function ExploreField({ field, home }: { field: FieldVM; home: FieldPlace | null
         </p>
         <RoomModeToggle style={{ left: `${focusX * 100}%` }} />
         {/* 관심사 이펙트 켜고 끄기 (docs/interest-effects.md). 정보 패널 왼쪽 아래 */}
-        <FxPanel area="field" style={{ right: panelOpen ? 388 : 33 }} />
+        <FxPanel style={{ right: panelOpen ? 388 : 33 }} />
         {!ready && !failed3d && <span className={x.loading} style={{ left: `${focusX * 100}%` }} role="status">들판으로 나가는 중…</span>}
       </div>
 
