@@ -139,10 +139,11 @@ export function Toast({ open, title, desc, action, onClose, duration = 4000, pla
 }
 
 /** 빈 상태 일러스트: 흙더미 속 두더지 (Illustration / 두더지 64×60) */
-export function EmptyMole({ message, children }: { message: string; children?: ReactNode }) {
+/** art: 기본 그림(mole-mound.png) 대신 넣을 그림 (채팅 "아직 고른 대화가 없어요"는 확정 두더지 MoundMole, KAN-117) */
+export function EmptyMole({ message, art, children }: { message: string; art?: ReactNode; children?: ReactNode }) {
   return (
     <div className={styles.empty}>
-      <img src={mound} alt="" width={72} height={72} />
+      {art ?? <img src={mound} alt="" width={72} height={72} />}
       <p>{message}</p>
       {children}
     </div>
