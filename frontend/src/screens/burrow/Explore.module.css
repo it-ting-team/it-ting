@@ -194,8 +194,6 @@ button.noteEnter { width: 100%; height: 47px; gap: 8px; margin-top: 16px; }
 .curWhere svg { flex: none; }
 .curWhere small { font-family: var(--font-display); font-size: 13px; line-height: 20px; }
 .curWhere strong { font-family: var(--font-display); font-weight: 400; font-size: 16px; line-height: 24px; }
-.curBack { font-family: var(--font-display); font-size: 13px; line-height: 20px; color: #6e5444; white-space: nowrap; }
-.curBack:hover { text-decoration: underline; }
 /* 학기 (Figma 에 없음. 지난 학기가 있을 때만) */
 .seg { align-self: flex-start; display: inline-flex; padding: 3px; border-radius: 9px; background: var(--toggle-bg); }
 .segBtn, .segOn { height: 32px; padding: 0 14px; border-radius: 7px; font-size: 13px; color: var(--ink-700); }
@@ -211,12 +209,6 @@ button.noteEnter { width: 100%; height: 47px; gap: 8px; margin-top: 16px; }
 .campusBtn:hover { background: rgba(194, 100, 58, .08); }
 .campusOn { background: var(--cta); border-color: var(--cta); color: #fff9f2; }
 /* 층 번호 검색 */
-.floorSearch { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 5px; border: 1px solid #ddc6b2; background: #fffcf8; color: #8a7466; cursor: text; }
-.floorSearch:focus-within { border-color: var(--cta); }
-.floorSearch svg { flex: none; }
-.floorSearch input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font-family: var(--font-display); font-size: 14px; color: #3a261a; }
-.floorSearch input::placeholder { color: #9b8575; }
-.floorSearch input::-webkit-search-cancel-button { appearance: none; }
 /* 층 목록: 높이 256 까지 보이고 넘으면 세로 스크롤 (레일 #ece1d5 · 손잡이 #c9ae95, 폭 4) */
 .floorScroll {
   max-height: 256px; overflow-y: auto; overflow-x: hidden; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px;
