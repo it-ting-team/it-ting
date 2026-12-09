@@ -19,10 +19,10 @@ export interface TeaGuest { id: string; name: string; worn: string[]; me?: boole
 const MAX = 5
 /** 3D 가 이만큼(ms) 지나도 안 뜨면 로딩을 거두고 2D 찻방 그림으로 (RoomView 와 같음) */
 const LOADER_GIVE_UP = 8000
-// 2D 대체 그림 자리: [x, y, 키, 방향, 깊이]. 0 = 나 (앞 왼쪽)
-const DUO: [number, number, number, number, number][] = [[0.22, 0.88, 0.22, 0.55, 0], [0.78, 0.88, 0.22, -0.55, 0]]
+// 2D 대체 그림 자리: [x, y, 키, 방향, 깊이]. 0 = 나 (앞 오른쪽, 3D 와 같이 내 두더지는 늘 오른쪽 — hotfix-v1 32)
+const DUO: [number, number, number, number, number][] = [[0.78, 0.88, 0.22, -0.55, 0], [0.22, 0.88, 0.22, 0.55, 0]]
 const GROUP: [number, number, number, number, number][] = [
-  [0.2, 0.9, 0.21, 0.5, 0], [0.8, 0.9, 0.21, -0.5, 0],
+  [0.8, 0.9, 0.21, -0.5, 0], [0.2, 0.9, 0.21, 0.5, 0],
   [0.3, 0.68, 0.17, 0.3, 1], [0.7, 0.68, 0.17, -0.3, 1], [0.5, 0.63, 0.15, 0, 2],
 ]
 
@@ -72,7 +72,7 @@ export default function TeaRoom({ guests: given, mode, greet, spoke, roomKey, on
       {/* 2D 대체 그림 (3D 를 못 쓸 때만) */}
       <div className={show2d ? s.box : s.boxHidden}>
         <RoomArt />
-        {mode === 'empty' && <span className={s.emptySeat} style={{ left: '78%', top: '88%' }} aria-hidden />}
+        {mode === 'empty' && <span className={s.emptySeat} style={{ left: '22%', top: '88%' }} aria-hidden />}
         {seats.map(({ g, st: [x, y, h] }) => (
           <span key={`ph-${g.id}`} className={s.placeholder} style={{ left: `${x * 100}%`, top: `${y * 100}%`, height: `${h * 100}%` }} aria-hidden>
             <Avatar size={64} />
