@@ -25,6 +25,7 @@ import DecorPanel from './DecorPanel'
 import FxPanel from '../../components/FxPanel'
 import BurrowTour from './BurrowTour'
 import { DECOR_HINT_MS, markTourSeen, shouldShowTour } from '../../lib/burrowTour'
+import { useGpuPopupOpen } from '../../lib/gpuNotice'
 import s from './Burrow.module.css'
 import m from './MyBurrow.module.css'
 
@@ -42,7 +43,7 @@ const MY_FX = {}
  * 8 우체통(방명록): 글이 하나라도 있으면(guestbookCount ≥ 1) 깃발 · 편지 · 빛, 없으면 꺼짐. 누르면 방명록 전체 보기
  *   (GET /burrows/{burrowId}/guestbook-entries 5개씩 페이지, DELETE /guestbook-entries/{id}, 신고 POST /reports GUESTBOOK). 내 땅굴에선 글을 못 씀
  * 9 "접기 ›" → 카드가 접혀 땅굴이 넓게, 접힌 동안 "방노트" 버튼으로 다시 펼침
- * 10 처음 들어왔을 때 둘러보기 (KAN-115, BurrowTour · lib/burrowTour.ts): 방이 자리 잡은 뒤 한 번만(이 브라우저, 사용자별). 끝나면 꾸미기 안내 말풍선을 4초
+ * 10 처음 들어왔을 때 둘러보기 (KAN-115, BurrowTour · lib/burrowTour.ts): 방이 자리 잡고 그래픽 가속 팝업이 닫힌 뒤 한 번만(이 브라우저, 사용자별). 끝나면 꾸미기 안내 말풍선을 4초
  * 데모용 쿼리: ?panel=closed, ?modal=guestbook, ?mode=edit, ?mode=decor, ?intro=0(자기소개 빈 상태), ?tour=1(둘러보기 다시 보기). 빈 방명록 · 실패는 ?api=empty · ?api=fail
  */
 export default function MyBurrow() {
@@ -70,6 +71,8 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
   // 둘러보기: 처음이면(또는 ?tour=1) 방이 자리 잡은 뒤, 정보 보기이고 팝업이 없을 때 띄움. 끝나면 "봤음" + 꾸미기 안내 말풍선 4초
   const tourUser = b.owner.id || b.burrowId
   const [tourWanted, setTourWanted] = useState(() => shouldShowTour(tourUser, params.get('tour')))
+  // 그래픽 가속 팝업(components/GpuNotice)이 떠 있으면 둘러보기는 닫힐 때까지 기다림
+  const gpuPopup = useGpuPopupOpen()
   const [sceneSettled, setSceneSettled] = useState(false)
   const [hintAuto, setHintAuto] = useState(false)
   const endTour = () => {
@@ -232,7 +235,7 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
         onReport={report}
       />
 
-      {tourWanted && sceneSettled && mode === 'info' && !allOpen && !askDecor && <BurrowTour onEnd={endTour} />}
+      {tourWanted && sceneSettled && !gpuPopup && mode === 'info' && !allOpen && !askDecor && <BurrowTour onEnd={endTour} />}
 
       <Toast open={!!toast} title={toast?.title ?? ''} desc={toast?.desc} onClose={() => setToast(null)} />
       <UnsavedDialog open={askDecor} onStay={() => setAskDecor(false)} onLeave={() => { setAskDecor(false); setEditDirty(false); goDecor() }} />
