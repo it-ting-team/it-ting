@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Navigate, useLocation } from '@/lib/nav'
 import { useMe } from '../../api/auth'
 import { ErrorState } from '../../components/AsyncState'
@@ -33,12 +33,19 @@ export function RequireLogin({ children, onboarding }: { children: ReactNode; on
 /**
  * 00 공통 11: 로그인한 사람이 랜딩을 열면 내 땅굴로 보낸다. 온보딩 중이면 온보딩으로 보낸다 (KAN-116).
  * 로그인 여부를 확인하는 동안에는 빈 화면, 확인하지 못했으면(서버 오류) 랜딩을 그대로 보여 준다.
+ * 받아 둔 값을 믿지 않고 들어올 때마다 GET /me 를 다시 부른다: 로그아웃 · 탈퇴 뒤 랜딩(/start)으로 올 때 캐시를 비우기 전의
+ * "로그인한 계정"을 보고 내 땅굴로 되돌려 보내면 안 된다 (lib/signOut 은 이동한 뒤에 캐시를 비운다).
  * LOGIN_FREE(팀 공유 빌드)면 검사하지 않는다 (GET /me 가 늘 로그인한 계정이라 랜딩을 볼 수 없게 된다).
  */
 export function GuestLanding({ children }: { children: ReactNode }) {
   const me = useMe(!LOGIN_FREE)
+  const { refetch } = me
+  useEffect(() => { if (!LOGIN_FREE) void refetch() }, [refetch])
   if (LOGIN_FREE) return <>{children}</>
-  if (me.isPending) return <div className={s.gateWait} role="status" aria-busy="true" aria-label="로그인 확인 중" />
+  if (me.isPending || me.isFetching || !me.isFetchedAfterMount) {
+    if (me.isError && !me.isFetching) return <>{children}</>
+    return <div className={s.gateWait} role="status" aria-busy="true" aria-label="로그인 확인 중" />
+  }
   if (me.data) return <Navigate to={me.data.nextStep === 'ONBOARDING' ? '/onboarding/name' : '/burrow'} replace />
   return <>{children}</>
 }
