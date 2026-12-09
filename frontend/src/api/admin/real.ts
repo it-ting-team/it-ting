@@ -27,6 +27,7 @@ export const ENDPOINTS: readonly string[] = [
   'GET /api/v1/admin/users/{userId}',
   'POST /api/v1/admin/users/{userId}/suspensions',
   'PUT /api/v1/admin/users/{userId}/suspensions/{suspensionId}/lift',
+  'POST /api/v1/admin/users/{userId}/profile-image-removals',
   'GET /api/v1/admin/operators',
   'POST /api/v1/admin/operators',
   'POST /api/v1/admin/operators/candidate',
@@ -83,6 +84,8 @@ export const real = {
     http.post<null>(`/admin/report-targets/${seg(targetType)}/${seg(targetId)}/actions`, req),
 
   /* ----- 사용자 조치 (명세 11) ----- */
+  /** POST …/profile-image-removals — 프로필 사진을 없애고 사유를 남긴다. 409 PROFILE_IMAGE_NOT_SET */
+  removeProfileImage: (userId: number, reason: string) => http.post<AdminUserDto>(`/admin/users/${seg(userId)}/profile-image-removals`, { reason }),
   /** GET /admin/users/{userId} — 사용자 표시, 지금 정지, 정지 이력. 404 USER_NOT_FOUND */
   adminUser: (userId: number, signal?: AbortSignal) => http.get<AdminUserDto>(`/admin/users/${seg(userId)}`, undefined, signal),
   /** POST …/suspensions — 지금부터 7일 정지. 409 USER_ALREADY_SUSPENDED · SUSPENSION_NOT_ALLOWED */

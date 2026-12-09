@@ -49,7 +49,11 @@ export default function ProfilePopup({ user, onClose }: { user: User | null; onC
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg>
               </button>
             )}
-            <span className={s.mole}><Avatar size={96} /></span>
+            <span className={s.mole} style={{ position: 'relative' }}>
+              <Avatar size={96} src={shown.photo} />
+              {/* 사진이 있으면 두더지를 옆에 작게 함께 (명세 00 공통 15) */}
+              {shown.photo && <span style={{ position: 'absolute', right: -10, bottom: -10 }}><Avatar circle size={40} /></span>}
+            </span>
             {gone ? (
               <>
                 <h2 id="profile-title" className="display">탈퇴한 사용자</h2>

@@ -172,7 +172,7 @@ export default function ExploreCards() {
                   return (
                     <li key={r.seat}>
                       <button onClick={() => go(idx + 1 + k, 1)}>
-                        <Avatar size={30} />
+                        <Avatar size={30} src={r.user.photo} />
                         <span><strong>{r.user.nickname}{r.user.online && <i className={c.on} aria-label="접속 중" />}</strong><small>{sh.length ? `같은 관심사 ${sh.length}개${isRare(sh[0]) ? ' · ✦ 드문 취미' : ''}` : `${r.seat}번 자리`}</small></span>
                       </button>
                     </li>
@@ -209,7 +209,7 @@ function CardFront({ base, r, worn, regular, onFlip }: { base: ExploreBase; r: R
       </div>
       <div className={c.info}>
         <div className={c.who}>
-          <Avatar size={52} />
+          <Avatar size={52} src={u.photo} />
           <div>
             <h2 className="display">{r.mine ? '내 땅굴' : `${u.nickname}님의 땅굴`}</h2>
             <p>{affOf(u)}{!r.mine && u.online && <b className={c.online}>● 접속 중</b>}{regular && <b className={c.reg}>★ 단골</b>}</p>
@@ -252,7 +252,7 @@ function CardBack({ r, onFlip }: { r: Resident; onFlip: () => void }) {
   return (
     <div className={c.backSide}>
       <div className={c.who}>
-        <Avatar size={44} />
+        <Avatar size={44} src={u.photo} />
         <div>
           <h2 className="display">{r.mine ? '내 땅굴' : `${u.nickname}님의 땅굴`}</h2>
           <p>{affOf(u)} · {r.seat}번 자리</p>
