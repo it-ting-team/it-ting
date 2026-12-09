@@ -913,7 +913,7 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     return null
   }
   /*
-   * 두더지 화면 자리 (KAN-118, 화면 좌표 판정): 발밑과 머리 꼭대기(headTop)를 화면에 투영해 위아래를, 몸 가운데 깊이에서
+   * 두더지 화면 자리 (KAN-118, 화면 좌표 판정): 발밑과 지금 자세의 머리 꼭대기(crown)를 화면에 투영해 위아래를, 몸 가운데 깊이에서
    * 카메라 오른쪽으로 MOLE_RADIUS 만큼을 투영해 좌우 폭을 정함. depth = 카메라에서 몸 가운데까지(m, 겹칠 때·가구가 앞일 때 비교용)
    */
   const scrV = new THREE.Vector3(), scrMid = new THREE.Vector3(), camRight = new THREE.Vector3()
@@ -926,7 +926,7 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     scrV.copy(p).project(camera)
     if (scrV.z > 1) return null // 카메라 뒤
     const foot = toScreen(scrV)
-    const head = toScreen(a.headTop(scrV).project(camera))
+    const head = toScreen(a.crown(scrV).project(camera))
     const mid = toScreen(scrV.copy(scrMid).project(camera))
     camRight.setFromMatrixColumn(camera.matrixWorld, 0)
     const half = Math.abs(toScreen(scrV.copy(scrMid).addScaledVector(camRight, MOLE_RADIUS * s).project(camera)).x - mid.x)

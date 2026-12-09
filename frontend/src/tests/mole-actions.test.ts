@@ -36,7 +36,19 @@ describe('두더지 행동 휠', () => {
     act(() => ref.current!.toggle())
     expect(items().map((b) => b.textContent)).toEqual(['인사', '두리번', '헛발질', '커피'])
     expect(moleKey().getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('마우스로 열면 버튼에 포커스(강조)가 없고 휠 자체에 포커스, 방향키는 → 첫 버튼 · ← 마지막 버튼 (KAN-118 후속)', () => {
+    const { ref } = show()
+    act(() => ref.current!.toggle())
+    expect(document.activeElement).toBe(menu())
+    expect(items().some((b) => b === document.activeElement)).toBe(false)
+    fireEvent.keyDown(menu()!, { key: 'ArrowRight' })
     expect(document.activeElement).toBe(items()[0])
+    act(() => ref.current!.toggle())
+    act(() => ref.current!.toggle())
+    fireEvent.keyDown(menu()!, { key: 'ArrowLeft' })
+    expect(document.activeElement).toBe(items()[3])
   })
 
   it('두더지를 다시 누르면 닫힘', () => {
@@ -112,5 +124,64 @@ describe('두더지 행동 휠', () => {
     expect(btn.style.width).not.toBe('0px')
     act(() => ref.current!.place(null))
     expect([btn.style.width, btn.style.height]).toEqual(['0px', '0px'])
+  })
+
+  describe('닫힐 때 애니메이션 (KAN-118 후속)', () => {
+    const media = (reduce: boolean) => vi.stubGlobal('matchMedia', (q: string) => ({ matches: reduce && q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} }))
+    const wheelEl = () => document.querySelector<HTMLElement>('[id][tabindex="-1"]')
+    afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
+
+    const CLOSERS: [string, (ref: { current: MoleActionsHandle | null }) => void][] = [
+      ['두더지 다시 누름', (ref) => act(() => ref.current!.toggle())],
+      ['바깥 누름', () => fireEvent.pointerDown(document.body)],
+      ['Esc', () => fireEvent.keyDown(menu()!, { key: 'Escape' })],
+      ['행동 실행', () => fireEvent.click(items()[1])],
+    ]
+    for (const [name, closeBy] of CLOSERS) {
+      it(`${name}: 버튼이 두더지 쪽으로 들어가는 동안만 남았다가 사라짐 (누를 수 없고 보조기기에서는 바로 빠짐)`, () => {
+        media(false)
+        vi.useFakeTimers()
+        const { ref } = show()
+        act(() => ref.current!.toggle())
+        closeBy(ref)
+        expect(menu()).toBeNull() // 보조기기 · 테스트에서는 이미 닫힘
+        const w = wheelEl()
+        expect(w).not.toBeNull()
+        expect(w!.dataset.closing).toBe('')
+        expect(w!.hasAttribute('inert')).toBe(true)
+        expect(moleKey().getAttribute('aria-expanded')).toBe('false')
+        act(() => { vi.advanceTimersByTime(400) })
+        expect(wheelEl()).toBeNull()
+      })
+    }
+
+    it('닫히는 중에 두더지를 다시 누르면 바로 다시 열림', () => {
+      media(false)
+      vi.useFakeTimers()
+      const { ref } = show()
+      act(() => ref.current!.toggle())
+      act(() => ref.current!.toggle())
+      act(() => ref.current!.toggle())
+      expect(menu()).not.toBeNull()
+      expect(wheelEl()!.dataset.closing).toBeUndefined()
+      act(() => { vi.advanceTimersByTime(400) })
+      expect(menu()).not.toBeNull()
+    })
+
+    it('움직임 줄이기면 바로 사라짐', () => {
+      media(true)
+      const { ref } = show()
+      act(() => ref.current!.toggle())
+      fireEvent.pointerDown(document.body)
+      expect(wheelEl()).toBeNull()
+    })
+
+    it('두더지가 숨으면 애니메이션 없이 바로 닫힘', () => {
+      media(false)
+      const { ref } = show()
+      act(() => ref.current!.toggle())
+      act(() => ref.current!.place(null))
+      expect(wheelEl()).toBeNull()
+    })
   })
 })
