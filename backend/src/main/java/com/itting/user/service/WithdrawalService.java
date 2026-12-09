@@ -13,6 +13,7 @@ import com.itting.auth.service.SessionService;
 import com.itting.burrow.service.BurrowWithdrawalCleaner;
 import com.itting.chat.service.ChatWithdrawalCleaner;
 import com.itting.community.service.CommunityWithdrawalCleaner;
+import com.itting.community.service.ImageService;
 import com.itting.global.error.BusinessException;
 import com.itting.global.error.CommonErrorCode;
 import com.itting.interest.service.InterestWithdrawalCleaner;
@@ -21,6 +22,7 @@ import com.itting.notification.service.NotificationWithdrawalCleaner;
 import com.itting.question.service.QuestionWithdrawalCleaner;
 import com.itting.user.domain.User;
 import com.itting.user.domain.UserErrorCode;
+import com.itting.user.domain.UserProfile;
 import com.itting.user.domain.UserWithdrawal;
 import com.itting.user.dto.WithdrawRequest;
 import com.itting.user.dto.WithdrawalCheckResponse;
@@ -83,13 +85,16 @@ public class WithdrawalService {
 
 	private final Clock clock;
 
+	private final ImageService imageService;
+
 	public WithdrawalService(UserRepository userRepository, UserProfileRepository userProfileRepository,
 			UserWithdrawalRepository withdrawalRepository, NicknameHoldRepository nicknameHolds,
 			SessionService sessionService, GoogleVerificationService googleVerificationService,
 			PasswordEncoder passwordEncoder, MeetupWithdrawalCleaner meetups, ChatWithdrawalCleaner chat,
 			CommunityWithdrawalCleaner community, BurrowWithdrawalCleaner burrow, InterestWithdrawalCleaner interests,
 			QuestionWithdrawalCleaner questions, NotificationWithdrawalCleaner notifications,
-			PlatformTransactionManager transactionManager, Clock clock) {
+			ImageService imageService, PlatformTransactionManager transactionManager, Clock clock) {
+		this.imageService = imageService;
 		this.userRepository = userRepository;
 		this.userProfileRepository = userProfileRepository;
 		this.withdrawalRepository = withdrawalRepository;
@@ -164,7 +169,12 @@ public class WithdrawalService {
 		burrow.clean(userId);
 		interests.clean(userId);
 		questions.clean(userId);
+		Long profileImageId = userProfileRepository.findById(userId).map(UserProfile::getProfileImageId).orElse(null);
 		userProfileRepository.deleteByUserIdNow(userId);
+		// 프로필 사진은 줄을 바로 지우고 파일은 커밋한 뒤에 지운다. 프로필 줄을 지운 뒤라 가리키는 곳이 없다.
+		if (profileImageId != null) {
+			imageService.discard(profileImageId);
+		}
 		// 다른 영역의 정리가 만든 알림(참여 취소 · 빈자리)이 내 받은 알림에 섞이지 않게 마지막에 지운다.
 		notifications.clean(userId);
 

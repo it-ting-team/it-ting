@@ -129,7 +129,7 @@ class MyProfileConcurrencyTests {
 			for (int i = 0; i < MOVERS; i++) {
 				Long id = ids.get(i);
 				ProfileUpdateRequest request = new ProfileUpdateRequest("이사" + i, floor5, steps.interestIds(3), answers,
-						Optional.of("같은 층으로 옮깁니다"));
+						Optional.of("같은 층으로 옮깁니다"), null);
 				results.add(executor.submit(() -> {
 					start.await();
 					return myProfileService.changeProfile(id, request);

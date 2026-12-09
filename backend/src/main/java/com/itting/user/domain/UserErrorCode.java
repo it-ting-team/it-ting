@@ -39,6 +39,9 @@ public enum UserErrorCode implements ErrorCode {
 	/** 이미 끝났거나 해제한 정지. 관리자의 정지 해제가 쓴다. */
 	SUSPENSION_NOT_ACTIVE(HttpStatus.CONFLICT, "이미 끝났거나 해제한 정지입니다."),
 
+	/** 프로필 사진이 없는 사람. 관리자의 프로필 사진 지우기가 쓴다. */
+	PROFILE_IMAGE_NOT_SET(HttpStatus.CONFLICT, "프로필 사진이 없는 사용자입니다."),
+
 	/** 그 이메일로 가입한 계정이 없음. 운영자 지정의 계정 찾기가 쓴다. */
 	OPERATOR_CANDIDATE_NOT_FOUND(HttpStatus.NOT_FOUND, "그 이메일로 가입한 계정이 없습니다."),
 
