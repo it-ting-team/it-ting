@@ -138,10 +138,6 @@ public class ChatMessageService {
 			}
 		}
 
-		// 앞의 검사와 여기 사이에 같은 사진이 글이나 프로필에 붙었을 수 있어, 사진 줄을 잠그고 다시 본다.
-		if (!imageUsageService.claim(userId, null, imageIds)) {
-			throw BusinessException.invalidInput("imageIds", UNUSABLE_IMAGE);
-		}
 		ChatMessage message = messageRepository.save(ChatMessage.text(chatRoomId, userId, content));
 		attach(message.getId(), imageIds);
 		// 받는 사람은 id 순서로 돈다. 같은 모임 대화방에 여러 사람이 동시에 보내도 알림 줄을 같은 순서로 잡아 교착하지 않는다.

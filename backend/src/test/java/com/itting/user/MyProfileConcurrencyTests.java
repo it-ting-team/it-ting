@@ -12,7 +12,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
-import com.itting.community.service.ImageUsageService;
 import com.itting.onboarding.dto.OnboardingCompleteRequest;
 import com.itting.onboarding.service.OnboardingService;
 import com.itting.support.OnboardingSteps;
@@ -50,9 +49,6 @@ class MyProfileConcurrencyTests {
 	OnboardingService onboardingService;
 
 	@Autowired
-	ImageUsageService imageUsageService;
-
-	@Autowired
 	JdbcTemplate jdbcTemplate;
 
 	@Autowired
@@ -76,7 +72,6 @@ class MyProfileConcurrencyTests {
 				jdbcTemplate.update("DELETE FROM " + table + " WHERE user_id = ?", userId);
 			}
 			jdbcTemplate.update("DELETE FROM user_profile WHERE user_id = ?", userId);
-			jdbcTemplate.update("DELETE FROM uploaded_image WHERE uploader_id = ?", userId);
 			jdbcTemplate.update("DELETE FROM `user` WHERE id = ?", userId);
 		}
 		steps.clearNicknameHolds();
@@ -161,49 +156,6 @@ class MyProfileConcurrencyTests {
 				.containsOnly(floor5);
 	}
 
-	/**
-	 * 채팅 메시지나 글에 사진을 붙이려는 트랜잭션이 이미 시작해 읽기 시점이 정해진 뒤에, 같은 사진이 프로필 사진으로 저장된다.
-	 * 붙이기 직전의 검사({@code claim})는 잠금 읽기라 방금 커밋된 프로필 사진을 보고 붙이지 못하게 해야 한다. 그냥 읽으면 옛
-	 * 시점을 보아 두 곳에 다 붙고, 그 뒤 프로필 사진을 지울 때 외래 키에 막힌다.
-	 */
-	@Test
-	void 사진을_붙이려는_사이_그_사진이_프로필_사진이_되면_붙일_수_없다() throws Exception {
-		long userId = onboard("concurrent-photo@example.com", "동시사진");
-		jdbcTemplate.update(
-				"INSERT INTO uploaded_image (uploader_id, image_url, created_at) VALUES (?, ?, UTC_TIMESTAMP(6))", userId,
-				"http://localhost/images/concurrent-photo.png");
-		Long imageId = jdbcTemplate.queryForObject("SELECT id FROM uploaded_image WHERE uploader_id = ?", Long.class,
-				userId);
-		List<ProfileUpdateRequest.Answer> answers = steps.questionIds(3).stream()
-				.map(id -> new ProfileUpdateRequest.Answer(id, "동시에 저장하는 사람의 답변"))
-				.toList();
-		ProfileUpdateRequest request = new ProfileUpdateRequest("동시사진", testUsers.seoulFloorId(2),
-				steps.interestIds(3), answers, Optional.empty(), Optional.of(imageId));
-
-		CountDownLatch started = new CountDownLatch(1);
-		CountDownLatch profileSaved = new CountDownLatch(1);
-		ExecutorService executor = Executors.newSingleThreadExecutor();
-		try {
-			Future<Boolean> claimed = executor.submit(() -> new TransactionTemplate(transactionManager).execute(status -> {
-				// 첫 읽기에서 이 트랜잭션의 읽기 시점이 정해진다. 이때는 사진이 어디에도 붙지 않았다.
-				assertThat(imageUsageService.usable(userId, null, List.of(imageId))).isTrue();
-				started.countDown();
-				await(profileSaved);
-				return imageUsageService.claim(userId, null, List.of(imageId));
-			}));
-			assertThat(started.await(30, TimeUnit.SECONDS)).isTrue();
-			myProfileService.changeProfile(userId, request);
-			profileSaved.countDown();
-
-			assertThat(claimed.get(30, TimeUnit.SECONDS)).isFalse();
-		}
-		finally {
-			executor.shutdownNow();
-		}
-		assertThat(jdbcTemplate.queryForObject("SELECT profile_image_id FROM user_profile WHERE user_id = ?", Long.class,
-				userId)).isEqualTo(imageId);
-	}
-
 	/** 15기 · 서울 2층으로 가입하고 온보딩을 마친 계정. 끝나면 지운다. */
 	private long onboard(String email, String nickname) {
 		long userId = testUsers.createEmailUser(email, "mole1234!");
@@ -214,18 +166,6 @@ class MyProfileConcurrencyTests {
 						.map(id -> new OnboardingCompleteRequest.Answer(id, "동시에 저장하는 사람의 답변"))
 						.toList()));
 		return userId;
-	}
-
-	private static void await(CountDownLatch latch) {
-		try {
-			if (!latch.await(30, TimeUnit.SECONDS)) {
-				throw new IllegalStateException("기다리던 일이 끝나지 않았습니다.");
-			}
-		}
-		catch (InterruptedException e) {
-			Thread.currentThread().interrupt();
-			throw new IllegalStateException(e);
-		}
 	}
 
 	private static void sleep(long millis) {

@@ -35,9 +35,13 @@ public class ImageService {
 
 	private final UploadedImageRepository uploadedImageRepository;
 
-	public ImageService(ImageStorage imageStorage, UploadedImageRepository uploadedImageRepository) {
+	private final ImageUsageService imageUsageService;
+
+	public ImageService(ImageStorage imageStorage, UploadedImageRepository uploadedImageRepository,
+			ImageUsageService imageUsageService) {
 		this.imageStorage = imageStorage;
 		this.uploadedImageRepository = uploadedImageRepository;
+		this.imageUsageService = imageUsageService;
 	}
 
 	/**
@@ -76,6 +80,11 @@ public class ImageService {
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void discard(Long imageId) {
 		uploadedImageRepository.findById(imageId).ifPresent(image -> {
+			// 같은 사진을 글이나 채팅 메시지에도 동시에 붙인 요청이 통과했으면 줄을 지울 수 없다(외래 키). 줄과 파일을 남긴다.
+			if (imageUsageService.attachedNow(imageId)) {
+				log.info("다른 곳에도 붙은 사진이라 지우지 않습니다(사진 id {}).", imageId);
+				return;
+			}
 			String imageUrl = image.getImageUrl();
 			uploadedImageRepository.delete(image);
 			uploadedImageRepository.flush();

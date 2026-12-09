@@ -64,28 +64,15 @@ public class ImageUsageService {
 	}
 
 	/**
-	 * 사진을 붙이는 트랜잭션 안에서 {@link #usable}을 다시 본다. 사진 줄을 쓰기 잠금으로 잡고, 붙은 곳은 잠금 읽기로 읽는다.
-	 * 글, 채팅 메시지, 프로필이 모두 붙이기 직전에 이것을 불러, 같은 사진을 동시에 두 곳에 붙이지 못하게 한다. 먼저 잡은 요청이
-	 * 커밋하면 기다리던 요청은 붙은 것을 보고 false를 받는다.
-	 *
-	 * @param postId 고치는 글. 이미 이 글에 붙은 사진은 다시 붙여도 된다. 새 글이거나 글이 아닌 곳에 붙이면 null
+	 * 이 사진이 지금 글이나 채팅 메시지(또는 프로필)에 붙어 있는지. 잠금 읽기라 이 트랜잭션이 시작한 뒤에 다른 요청이 커밋한 것도
+	 * 보인다. 프로필 사진을 지우기 전에 부른다({@link ImageService#discard}): 같은 사진을 동시에 두 곳에 붙인 요청이 둘 다
+	 * 통과했으면 사진 줄을 지울 수 없으므로, 붙어 있으면 지우지 않는다.
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
-	public boolean claim(Long userId, Long postId, Collection<Long> imageIds) {
-		if (imageIds.isEmpty()) {
-			return true;
-		}
-		Set<Long> ids = new HashSet<>(imageIds);
-		List<UploadedImage> images = uploadedImageRepository.findAllByIdForUpdate(ids);
-		if (images.size() != ids.size() || images.stream().anyMatch(image -> !image.getUploaderId().equals(userId))) {
-			return false;
-		}
-		boolean onOtherPost = postImageRepository.findPostIdsByImageIdInForShare(ids).stream()
-				.anyMatch(attachedPostId -> !Objects.equals(attachedPostId, postId));
-		if (onOtherPost) {
-			return false;
-		}
-		return otherAttachments.stream().allMatch(reader -> reader.findAttachedForShare(ids).isEmpty());
+	public boolean attachedNow(Long imageId) {
+		List<Long> ids = List.of(imageId);
+		return !postImageRepository.findPostIdsByImageIdInForShare(ids).isEmpty()
+				|| otherAttachments.stream().anyMatch(reader -> !reader.findAttachedForShare(ids).isEmpty());
 	}
 
 	/**

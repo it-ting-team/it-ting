@@ -164,6 +164,29 @@ class ProfileImageApiTests {
 				.andExpect(status().isBadRequest());
 	}
 
+	/**
+	 * 같은 사진을 프로필과 글에 동시에 붙이는 요청이 둘 다 통과한 뒤의 모습이다. 사진 줄을 지우면 글의 외래 키에 막히므로,
+	 * 프로필에서만 떼고 줄과 파일은 남긴다.
+	 */
+	@Test
+	void 글에도_붙은_프로필_사진은_없애도_줄과_파일이_남는다() throws Exception {
+		Image photo = storedImage(mole.userId());
+		save(mole, "\"profileImageId\": %d".formatted(photo.id())).andExpect(status().isOk());
+		long postId = community.insertPost(mole.userId(), "FREE", "사진이 붙은 글", "본문입니다", java.time.Instant.now());
+		community.attachImage(postId, 1, photo.id());
+
+		save(mole, "\"profileImageId\": null")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.profileImageId").doesNotExist())
+				.andExpect(jsonPath("$.data.owner.profileImageUrl").doesNotExist());
+		commit();
+
+		assertThat(imageExists(photo.id())).isTrue();
+		assertThat(Files.exists(photo.file())).isTrue();
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM post_image WHERE image_id = ?", Long.class,
+				photo.id())).isEqualTo(1L);
+	}
+
 	@Test
 	void 탈퇴하면_프로필_사진의_줄과_파일이_지워진다() throws Exception {
 		Image photo = storedImage(mole.userId());

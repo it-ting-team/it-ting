@@ -287,7 +287,7 @@ PATCH /api/v1/me/profile
 | `interestIds` | `user_interest`. 빠진 관심사의 줄은 지우고, 새 관심사는 줄을 만들고, 모든 줄의 `sort_order`를 보낸 순서(1부터)로 맞춘다 |
 | `answers`의 n번째 | `user_answer`에서 `slot`이 n인 줄의 `intro_question_id`와 `answer` |
 | `intro` | `user_profile.intro`. `null`이나 빈 문자열이면 비운다 |
-| `profileImageId` | `user_profile.profile_image_id`와 `profile_image_url`(그 사진의 주소). 사진을 바꾸거나 없애면 옛 사진의 `uploaded_image` 줄을 바로 지우고, 커밋한 뒤 파일을 지운다. 지금 사진의 id를 그대로 보내면 아무것도 바꾸지 않는다 |
+| `profileImageId` | `user_profile.profile_image_id`와 `profile_image_url`(그 사진의 주소). 사진을 바꾸거나 없애면 옛 사진의 `uploaded_image` 줄을 바로 지우고, 커밋한 뒤 파일을 지운다. 옛 사진이 글이나 채팅 메시지에도 붙어 있으면(같은 사진을 동시에 두 곳에 붙인 경우) 프로필에서만 떼고 줄과 파일은 남긴다. 지금 사진의 id를 그대로 보내면 아무것도 바꾸지 않는다 |
 
 관심사를 빼도 그 관심사의 분야에 딸린 질문과 답변은 그대로 둔다. 서버는 질문의 분야가 내 관심사의 분야인지 검사하지 않는다([온보딩 API](03-onboarding.md#명세에-없어-이-문서에서-정한-것)).
 

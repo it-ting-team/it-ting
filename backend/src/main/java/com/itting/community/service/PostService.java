@@ -232,7 +232,7 @@ public class PostService {
 
 	/** 모두 있는 사진이고, 내가 올렸고, 다른 글이나 채팅 메시지에 붙지 않았는지. */
 	private boolean imagesUsable(Long userId, Long postId, List<Long> ids) {
-		return imageUsageService.claim(userId, postId, ids);
+		return imageUsageService.usable(userId, postId, ids);
 	}
 
 }
