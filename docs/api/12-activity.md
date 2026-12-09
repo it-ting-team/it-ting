@@ -51,7 +51,7 @@ POST /api/v1/activity-events
 
 ### 서버가 하는 일
 
-1. 같은 IP에서 10분에 6000번을 넘었으면 `429 TOO_MANY_REQUESTS`.
+1. 같은 IP에서 10분에 6000번을 넘었으면 `429 TOO_MANY_REQUESTS`. `Retry-After` 헤더가 붙는다.
 2. 값을 검사한다. 화면이 보낼 수 없는 종류(`LOGIN_SUCCESS` 등)가 하나라도 있으면 `400 INVALID_INPUT`이고 아무것도 저장하지 않는다.
 3. `activity_event`에 `events`의 순서대로 한 줄씩 넣는다. `source`는 `CLIENT`, `user_id`는 로그인한 계정(없으면 비움), `visit_id`는 `visitId`, `created_at`은 서버가 받은 시각이다. 브라우저의 시각은 받지 않는다.
 
