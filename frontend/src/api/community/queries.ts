@@ -19,7 +19,7 @@ import {
   type CommentThreadVM, type CommentVM, type MyPostCardVM, type MySummaryVM, type PostCardVM, type PostDetailVM, type PostFormValue, type PostSortLabel,
 } from './mappers'
 import { reportBody } from './real'
-import type { CommentUpdatedDto, LikeStateDto, MyPostsTab, ReportTargetType } from './types'
+import type { BookmarkStateDto, CommentUpdatedDto, LikeStateDto, MyPostsTab, ReportTargetType } from './types'
 
 /* ===== 캐시 키 (첫 칸 'community') ===== */
 /** 목록 화면의 거르기 (앱 모양) */
@@ -285,6 +285,7 @@ export function usePostActions(postId: string) {
  * onFail: 화면이 먼저 띄운 완료 토스트를 거둘 때
  */
 export function useBookmark() {
+  const qc = useQueryClient()
   const run = useOptimistic()
   return (id: string, on: boolean, onFail?: () => void) => run.mutate({
     call: () => communityApi.setBookmark(toDtoId(id), on), errors: COMMUNITY_ERRORS, errorTitle: on ? '글을 저장하지 못했어요' : '저장을 취소하지 못했어요',
@@ -295,7 +296,14 @@ export function useBookmark() {
         on ? undefined : (x) => x.bookmarkedAt != null),
       patch<MySummaryVM>(communityKeys.summary, (o) => ({ ...o, saved: Math.max(0, o.saved + (on ? 1 : -1)) })),
     ],
-  }, { onError: () => onFail?.() })
+  }, {
+    // 먼저 ±1 한 저장 수를 서버가 준 수로 맞춤 (그 사이 다른 사람이 저장했을 수 있음, PR #123 Codex 리뷰)
+    onSuccess: (r) => {
+      const x = r as BookmarkStateDto
+      applyPatches(qc, postPatches(id, (c) => ({ ...c, bookmarked: x.isBookmarked, saves: x.bookmarkCount }), (d) => ({ ...d, bookmarked: x.isBookmarked, saves: x.bookmarkCount })))
+    },
+    onError: () => onFail?.(),
+  })
 }
 
 /**
@@ -312,6 +320,11 @@ export function useUnlikeFromList() {
       patch<MySummaryVM>(communityKeys.summary, (o) => ({ ...o, liked: Math.max(0, o.liked - 1) })),
     ],
   }, { onError: () => onFail?.() })
+}
+
+/** 캐시 patch 들을 지금 바로 적용 (서버 응답으로 낙관적 값을 맞출 때) */
+function applyPatches(qc: QueryClient, patches: CachePatch[]) {
+  for (const p of patches) for (const [k, v] of qc.getQueriesData({ queryKey: p.key, exact: p.exact })) if (v !== undefined) qc.setQueryData(k, p.update(v))
 }
 
 /** 내 글 지우기 (내가 쓴 글 목록에서): 지운 뒤 그 목록에 머묾 */

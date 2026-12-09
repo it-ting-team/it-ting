@@ -781,6 +781,9 @@ erDiagram
   - 18(사진 썸네일 · 뷰어)은 사진 올리기를 로컬에서 하지 않았다. 목 모드와 단위 테스트로 확인.
 - 로컬 코드 리뷰(`origin/dev` 대비, 백엔드 · 문서 · 프론트엔드): P0 0건, P1 0건. 리뷰 중 `vitest`가 한 번 1개 실패했다가 다시 돌리니 884개 모두 통과(부하에 흔들리는 테스트로 봄).
 - `git merge-tree --write-tree HEAD origin/dev`(`73a864b`) · `origin/main`(`2d77cb3`): 충돌 없음
+- PR #123을 연 뒤:
+  - CI `frontend-ci`의 실험실 빠짐 검사가 옛 탐색 이름(11번)을 찾아 실패 → 검사 글을 고침, 로컬 `npm run check:labs-off` 통과.
+  - Codex 리뷰 P1: 저장 뒤 저장 수를 낙관적 ±1 그대로 두고 서버의 `bookmarkCount`를 버림 → 성공하면 상세 · 목록 · 내 활동 캐시를 서버 값으로 맞춤. 고치기 전 코드에서 실패하는 테스트(`bookmark-count-sync.test.ts`)를 더함. `vitest` 885개 통과.
 
 ### 계획과 달라진 점
 
