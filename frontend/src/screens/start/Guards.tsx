@@ -31,6 +31,19 @@ export function RequireLogin({ children, onboarding }: { children: ReactNode; on
 }
 
 /**
+ * 00 공통 11: 로그인한 사람이 랜딩을 열면 내 땅굴로 보낸다. 온보딩 중이면 온보딩으로 보낸다 (KAN-116).
+ * 로그인 여부를 확인하는 동안에는 빈 화면, 확인하지 못했으면(서버 오류) 랜딩을 그대로 보여 준다.
+ * LOGIN_FREE(팀 공유 빌드)면 검사하지 않는다 (GET /me 가 늘 로그인한 계정이라 랜딩을 볼 수 없게 된다).
+ */
+export function GuestLanding({ children }: { children: ReactNode }) {
+  const me = useMe(!LOGIN_FREE)
+  if (LOGIN_FREE) return <>{children}</>
+  if (me.isPending) return <div className={s.gateWait} role="status" aria-busy="true" aria-label="로그인 확인 중" />
+  if (me.data) return <Navigate to={me.data.nextStep === 'ONBOARDING' ? '/onboarding/name' : '/burrow'} replace />
+  return <>{children}</>
+}
+
+/**
  * 00 공통 20 지원 기기: 이번 범위는 데스크톱 웹만. 휴대폰 · 태블릿으로 열면(비밀번호 재설정 링크, 공유 링크 포함)
  * 서비스 화면 대신 "PC에서 이용해 주세요" 안내만. 창 폭이 아니라 기기로 판단 (좁은 데스크톱 창은 그대로). 시연: ?device=mobile
  */
