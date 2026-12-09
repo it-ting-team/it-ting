@@ -146,7 +146,8 @@ function MeetupForm({ editing }: { editing?: MeetupDetailVM }) {
           <p className={s.newLead}>{editing ? '바꾼 내용은 신청자와 참여자 모두에게 알림으로 가요.' : '열고 싶은 모임을 알려주세요. 만든 뒤에도 고칠 수 있어요.'}</p>
         </div>
       </header>
-      {locked && <p className={s.lockBar}>모임 시작 12시간 전이 지나 수정할 수 없어요. 모임 취소만 할 수 있어요.</p>}
+      {/* 잠금 안내는 아래 버튼과 같은 말로: 참여 확정자가 없으면 삭제, 있으면 취소 (hotfix-v1 23) */}
+      {locked && <p className={s.lockBar}>모임 시작 12시간 전이 지나 수정할 수 없어요. {editing?.can.delete ? '모임 삭제만' : '모임 취소만'} 할 수 있어요.</p>}
 
       <div className={s.newCols}>
         <form className={s.newForm} onSubmit={(e) => { e.preventDefault(); submit() }}>
