@@ -122,7 +122,7 @@ export default function Chat({ requests }: { requests?: boolean }) {
 const meGuest = (id: string = ME_ID, name: string = USERS[ME_ID]?.nickname ?? '나'): TeaGuest => ({ id, name, worn: getMyWorn(), me: true })
 const guestOf = (p: Person, myId: string): TeaGuest => (p.id === myId ? meGuest(myId, p.nickname) : { id: p.id, name: p.nickname, worn: p.worn ?? [], gone: p.id === GONE_ID })
 
-/** 이름 첫 글자 타일 (03 Chat List Item) */
+/** 이름 첫 글자 타일 (03 Chat List Item). 모임 대화방만 — 사람은 Avatar (hotfix-v1 27) */
 function Initial({ text, tone, size = 44 }: { text: string; tone: string; size?: number }) {
   return <span className={s.initial} style={{ width: size, height: size, background: `var(--tone-${tone}-bg)`, color: `var(--tone-${tone}-fg)` }} aria-hidden>{text.slice(0, 1)}</span>
 }
@@ -131,7 +131,8 @@ function ListItem({ room, active, myId }: { room: ChatRoomItem; active: boolean;
   return (
     <li>
       <Link to={`/chat/${room.id}`} className={active ? s.convOn : s.conv} aria-current={active ? 'page' : undefined}>
-        <Initial text={room.title} tone={toneOf(room.title)} />
+        {/* 1:1 은 상대의 사진 · 두더지 (명세 00 4), 모임 대화방은 모임 이름 첫 글자 (hotfix-v1 27) */}
+        {room.kind === 'dm' ? <Avatar size={44} src={room.counterpart?.photo} empty={!room.counterpart || room.counterpart.id === GONE_ID} /> : <Initial text={room.title} tone={toneOf(room.title)} />}
         <span className={s.convBody}>
           <span className={s.convTop}>
             <strong>{room.title}</strong>
@@ -618,7 +619,7 @@ function Requests({ onProfile, onToast, count }: { onProfile: (p: Person) => voi
                 tabIndex={0} aria-current={focus?.id === r.id ? 'true' : undefined} aria-label={`${u.nickname}님 ${r.direction === 'received' ? '받은' : '보낸'} 요청 · ${agoChat(r.at)}`}
                 onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setPicked(r.id) } }}>
                 <div className={s.reqTop}>
-                  <Initial text={u.nickname} tone={toneOf(r.shared[0] ?? u.id)} size={42} />
+                  <Avatar size={42} src={u.photo} empty={u.id === GONE_ID} />
                   <div className={s.reqWho}>
                     <p><strong>{u.nickname}</strong><em>대화 요청</em></p>
                     <small>{shortAffOf(u)}</small>

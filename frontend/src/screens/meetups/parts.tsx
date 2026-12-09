@@ -7,7 +7,6 @@ import fb from '../../components/Feedback.module.css'
 import Modal from '../../components/Modal'
 import ProfilePopup from '../../components/ProfilePopup'
 import { ChevronLeft, ChevronRight } from '../../components/Icons'
-import { toneOf } from '../../data/mock'
 import { meetupToneOf } from '../../data/meetupCategory'
 import type { User } from '../../data/types'
 import { type MeetupX, TODAY, ddayOf, hourLabel, placeLine, startMs } from '../../data/meetupStore'
@@ -250,7 +249,7 @@ export function ManageModal({ id, onClose }: { id: string | null; onClose: () =>
   const row = (r: MeetupApplicationVM, sub: ReactNode, actions: ReactNode) => (
     <li key={r.id} className={s.mgRow}>
       <button type="button" className={s.mgWho} onClick={() => setProfile(r.person)} aria-label={`${r.person.nickname}님 프로필`}>
-        <span className={s.mgAva} style={{ background: `var(--tone-${toneOf(r.person.interests[0] ?? '')}-bg)` }}>{r.person.nickname.slice(0, 1)}</span>
+        <span className={s.mgAva}><Avatar size={44} src={r.person.photo} /></span>
       </button>
       <div className={s.mgBody}>
         <p><button type="button" className={s.mgName} onClick={() => setProfile(r.person)}>{r.person.nickname}</button><em>겹치는 관심사 {r.shared}개</em></p>
