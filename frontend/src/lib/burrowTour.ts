@@ -17,7 +17,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   { spots: [{ target: 'mode-toggle', text: '탐색에서 다른 두더지의 땅굴로 놀러 갈 수 있어요' }] },
   {
     spots: [
-      { target: 'mailbox', text: '친구들이 남긴 방명록을 보고 답할 수 있어요' },
+      { target: 'mailbox', text: '친구들이 남긴 방명록을 볼 수 있어요' },
       { target: 'regulars', text: '내 땅굴을 단골로 담은 친구가 몇 명인지 볼 수 있어요' },
       { target: 'roomnote', text: '방노트를 접었다 펼 수 있어요' },
     ],

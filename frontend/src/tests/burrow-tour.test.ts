@@ -144,7 +144,7 @@ describe('둘러보기 화면', () => {
     // 3단계: 우체통은 못 찾아서 빼고 단골 · 방노트
     expect(rings()).toEqual(['regulars', 'roomnote'])
     expect(screen.getByText('내 땅굴을 단골로 담은 친구가 몇 명인지 볼 수 있어요')).toBeTruthy()
-    expect(screen.queryByText('친구들이 남긴 방명록을 보고 답할 수 있어요')).toBeNull()
+    expect(screen.queryByText('친구들이 남긴 방명록을 볼 수 있어요')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: '둘러보기 마치기' }))
     expect(onEnd).toHaveBeenCalledTimes(1)
