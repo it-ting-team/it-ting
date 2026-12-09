@@ -242,10 +242,7 @@ export function Login() {
           {busy === 'pw' ? <><Spinner />로그인 중</> : '로그인'}
         </button>
       </form>
-      <p className={s.orText}>또는</p>
-      <button className={`${s.secondary} ${s.gBtn}`} onClick={google} disabled={!!busy} aria-busy={busy === 'google'}>
-        {busy === 'google' ? <><Spinner />Google로 이동 중</> : 'Google로 계속하기'}
-      </button>
+      <GoogleContinue busy={busy === 'google'} disabled={!!busy} onClick={google} />
       <div className={s.links}>
         <Link to="/password-reset" state={{ email: email.value }}>비밀번호 찾기</Link>
         <span className={s.linkPair}>처음이에요 <Link to="/signup" state={{ email: email.value }} className={s.accentLink}>회원가입</Link></span>
@@ -323,6 +320,21 @@ export function MockGoogle() {
 /* ================================================================ */
 
 /**
+ * "또는" + "Google로 계속하기" (로그인 5 · 회원가입 1). GET /oauth/google 로 이동하고, 이미 가입한 Google 계정이면 로그인,
+ * 처음 쓰는 계정이면 회원가입 3 으로 온다. 실패(취소 · 정지 등)는 로그인 화면(?error=)으로 돌아온다 (hotfix-v1 3: 회원가입 1 에도 둠)
+ */
+function GoogleContinue({ busy, disabled, onClick }: { busy: boolean; disabled: boolean; onClick: () => void }) {
+  return (
+    <>
+      <p className={s.orText}>또는</p>
+      <button type="button" className={`${s.secondary} ${s.gBtn}`} onClick={onClick} disabled={disabled} aria-busy={busy}>
+        {busy ? <><Spinner />Google로 이동 중</> : 'Google로 계속하기'}
+      </button>
+    </>
+  )
+}
+
+/**
  * 시작 v2 – 회원가입 1 · 이메일 (1/3)
  * 3 쓸 수 없는 문자는 바로 "이메일 형식을 확인해 주세요" · 4 입력란 오른쪽 칩(코드 받기 → 재전송: POST /email-verifications, 60초 간격)
  *   보내지 못하면(503 VERIFICATION_SEND_FAILED) 서버가 코드를 지우고 간격도 세지 않으므로 "코드 받기"로 돌아가 바로 다시 받게 함
@@ -339,7 +351,7 @@ export function SignupEmail() {
   const ttl = useCountdown()
   const gap = useCountdown()
   const [sentTo, setSentTo] = useState<string | null>(null)
-  const [busy, setBusy] = useState<'send' | 'check' | null>(null)
+  const [busy, setBusy] = useState<'send' | 'check' | 'google' | null>(null)
   const [emailErr, setEmailErr] = useState<string | null>(null)
   const [formErr, setFormErr] = useState<string | null>(null)
   const sent = sentTo != null && sentTo === email.value
@@ -417,6 +429,8 @@ export function SignupEmail() {
           {busy === 'check' ? <><Spinner />확인 중</> : '다음'}
         </button>
       </form>
+      <GoogleContinue busy={busy === 'google'} disabled={!!busy}
+        onClick={() => { if (busy) return; setFormErr(null); setBusy('google'); goGoogle(authApi.googleLoginUrl(), (to) => nav(to)) }} />
     </AuthFrame>
   )
 }
