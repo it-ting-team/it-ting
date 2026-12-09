@@ -141,7 +141,7 @@ export default function MyInfoEdit({ initial, focusIntro, onCancel, onSaved, onD
         </div>
         <div className={m.editScroll}>
           <div className={s.profile}>
-            <Avatar size={64} empty src={d.photoUrl} label={d.photoUrl ? '프로필 사진' : undefined} />
+            <Avatar size={64} circle src={d.photoUrl} label={d.photoUrl ? '프로필 사진' : undefined} />
             <div>
               <p className={s.aff}>SSAFY {initial.gen ?? ''}기 · {d.campus} · {d.floor ? `${d.floor}층` : '층 선택'}</p>
               <p style={{ display: 'flex', gap: 12, marginTop: 6, fontSize: 13 }}>
