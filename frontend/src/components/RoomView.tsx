@@ -42,6 +42,8 @@ interface Props {
   hostName?: string
   /** 집주인 두더지 액세서리 */
   hostWorn?: string[]
+  /** 방문 두더지(나) 없이 집주인 두더지만 (둘러보기 견본 방, hotfix-v1 5) */
+  noVisitor?: boolean
   /** 내 두더지 액세서리 (바뀌면 장면을 다시 만들지 않고 갈아 끼움) */
   worn?: string[]
   /** 방 위에 올리는 UI (버튼, 말풍선 등) */
@@ -112,7 +114,7 @@ function LoaderMole() {
   return <MoundMole width={132} height={86} headClass={styles.loaderHead} />
 }
 
-export default function RoomView({ ownerId, focusX = 0.5, interests, wallpaper, hostName, hostWorn, worn, children, label, still, loader = true, onLoaded, onSettled, markMailbox = false, mailbox = false, onMailbox, hostBubble, furniture, paused, loadingStill = false, fx, style: styleIn }: Props) {
+export default function RoomView({ ownerId, focusX = 0.5, interests, wallpaper, hostName, hostWorn, noVisitor, worn, children, label, still, loader = true, onLoaded, onSettled, markMailbox = false, mailbox = false, onMailbox, hostBubble, furniture, paused, loadingStill = false, fx, style: styleIn }: Props) {
   const diverse = lookDiverse()
   const style = diverse ? styleIn ?? null : null
   const [ready, setReady] = useState(false)
@@ -120,7 +122,8 @@ export default function RoomView({ ownerId, focusX = 0.5, interests, wallpaper, 
   // 3D 장면이 예전에 구운 같은 구도의 그림을 이미 깔았음 (SceneHandle.still) → 로딩 애니메이션 없이 장면을 바로 보임
   const [stillUp, setStillUp] = useState(false)
   // 3D 를 못 쓰거나(WebGL 없음·SceneBoundary 가 잡은 실패) 8초 넘게 안 뜨면 보일 고해상도 정지 그림 (three/stills.ts)
-  const fallbackStill = stillFor('room', { host: !!hostName })
+  // 방문자 두더지를 빼는 견본 방(noVisitor)은 집주인 혼자인 그림 (visit 그림에는 집주인 + 나 둘이 있음, hotfix-v1 5)
+  const fallbackStill = stillFor('room', { host: !!hostName && !noVisitor })
   // 움직임 줄이기 설정이면 입장 연출(천장 구멍 · 낙하 · 가구 떨어짐) 없이 다 차려진 방으로
   const calm = useReducedMotion()
   // loader: 3D 를 못 만드는 환경(WebGL 없음)이면 8초 뒤 자리표시 그림으로
@@ -228,6 +231,7 @@ export default function RoomView({ ownerId, focusX = 0.5, interests, wallpaper, 
           still={still || calm}
           hostName={hostName}
           hostWorn={hostWorn}
+          noVisitor={noVisitor}
           worn={worn}
           mailbox={mailboxRef.current}
           furniture={furnRef.current}

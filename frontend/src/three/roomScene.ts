@@ -59,6 +59,8 @@ export interface RoomSceneOptions {
   canvas?: OffscreenCanvas
   /** 연출 없이 다 차려진 방으로 시작 (시작 화면): 천장 구멍·두더지 낙하·가구 낙하 없음 */
   still?: boolean
+  /** 방문하는 두더지(나) 없이 집주인 두더지만 (둘러보기 견본 방, hotfix-v1 5). 천장 구멍 · 낙하 연출도 없고, 바닥을 눌러도 걷지 않음 */
+  noVisitor?: boolean
   /** 방명록 우체통: 새 방명록이 있음 (깃발 올림·편지·발광). 그 뒤 바뀌는 건 handle.setMailbox */
   mailbox?: boolean
   /** 우체통을 누름 → 방명록 전체 보기 (Worker 시험판에는 안 넘어감) */
@@ -708,7 +710,8 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
       const a = holeMixer.clipAction(c); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; return a
     }
     holeOpen = once(clip('ceiling_hole_open')); holeClose = once(clip('ceiling_hole_close'))
-    const drop = !reduce && !opts.still
+    // 방문하는 두더지가 없으면 들어오는 연출(천장 구멍 · 두더지 · 가구 낙하)도 없음
+    const drop = !reduce && !opts.still && !(opts.noVisitor && opts.hostName)
     holeS.visible = drop
     if (drop && holeOpen) { holeOpen.play(); holeT = 0 }
     // 가구 낙하: 두더지가 떨어지는 연출을 할 때만 (모션 줄이기·저사양 N 이면 처음부터 제자리)
@@ -730,6 +733,8 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     // 땅굴 비교 찍기용 (?nomole=1, tools/room-diversity, docs/room-diversity-2026-11-18.md): 두더지 두 마리를 숨기고 방만. 발밑 그림자는 루프가 따라 숨김.
     // 연출 없는 방(still)에서만 맞음 (떨어지는 연출은 두더지를 다시 보이게 함)
     if (testParam('nomole') === '1') for (const a of [host, mole]) if (a) a.object.visible = false
+    // 견본 방: 방문 두더지는 만들되 숨김 (카메라 · 이펙트가 기대는 자리라 없애지 않음). 그림자는 루프가 visible 을 따라 숨김
+    if (opts.noVisitor && host) mole.object.visible = false
     if (opts.fx && !opts.canvas) {
       fx = createRoomFx({
         container, after: renderer.domElement, camera, ownerId: opts.ownerId, interests: opts.interests ?? [], viewer: opts.fx.viewer,
@@ -1158,12 +1163,13 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     if (!mole) return
     const { g, onHost, onMine, onMailbox } = pick(e)
     // 내 두더지: 행동 휠을 엶 (걷지 않음). 집주인: 아무것도 안 함
-    if (onMine) { moleTapCb?.(); return }
+    if (onMine && mole.object.visible) { moleTapCb?.(); return }
     if (onHost) return
     if (g?.userData.topic) showTip(g.userData.topic as string, e)
     if (g) fx?.poke(g) // 관심사 이펙트: 누르면 그 관심사 입자가 한 움큼 (r_poke)
     // 우체통: 방명록 전체 보기 (두더지는 움직이지 않음)
     if (onMailbox) { opts.onMailbox?.(); return }
+    if (!mole.object.visible) return // 숨긴 방문 두더지(견본 방)는 걷거나 앉지 않음
     if (g && mole.interact(g)) return
     if (g) return // 동작 없는 가구는 interact 가 앞까지 걸어감
     const o = ray.ray.origin, dir = ray.ray.direction; if (dir.y >= 0) return

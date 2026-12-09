@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
+import { guestRoomTags } from '../../data/guestRoomTags'
 import { roomLookOf } from '../../data/roomLook'
 import { Link, useNavigate, useSearchParams } from '@/lib/nav'
 import FieldView from '../../components/FieldView'
 import RoomView from '../../components/RoomView'
 import InterestChip from '../../components/InterestChip'
-import MoleAvatar from '../../components/MoleAvatar'
+import MoleAvatar, { outfitOfWorn } from '../../components/MoleAvatar'
 import { GUEST_FREE, GUEST_ROOMS, getGuestSeen, setGuestSeen, type GuestRoom } from '../../data/guestRooms'
 import StartHeader, { GuestCounter, PeekMole } from './StartHeader'
 import s from './Start.module.css'
@@ -54,7 +55,7 @@ function Lock() {
 
 /**
  * 시작 v2 – 둘러보기 · 견본 방 (02 F1)
- * 1 견본 방: 방·가구·견본 주인 두더지 (가구를 누르면 이름표, 겹치는 관심사 표시는 없음)
+ * 1 견본 방: 방·가구·견본 주인 두더지만 (구경하는 두더지는 없음, hotfix-v1 5. 가구를 누르면 이름표, 겹치는 관심사 표시는 없음)
  * 2 상단: 로고 · 구경한 방 · 로그인 (GNB 없음) · 3 방노트: 방 이름 · 자기소개 · 관심사 · 질문 3개와 답변 (소속 · 신고 · "나와 같은 관심사" 없음), 펼쳐진 채로 시작, 접기
  * 4 잠긴 기능: 대화 요청하기 · 단골 추가 · 우체통(방명록) → 로그인 · 5 땅 위로 돌아가기 (구경한 방 수는 그대로)
  */
@@ -69,7 +70,7 @@ function SampleRoom({ room, seen, onBack }: { room: GuestRoom; seen: number; onB
       <div className={s.sampleBar} aria-hidden />
       <StartHeader right={<><GuestCounter seen={seen} max={GUEST_FREE} /><Link to="/login" className={s.headerLink}>로그인</Link></>} />
       <div className={s.sampleScene}>
-        <RoomView ownerId={room.id} interests={room.interests} wallpaper={look.wallpaper} style={look.style} hostName={room.owner} hostWorn={room.worn} focusX={noteOpen ? 0.4 : 0.5}
+        <RoomView ownerId={room.id} interests={room.interests} wallpaper={look.wallpaper} style={look.style} hostName={room.owner} hostWorn={room.worn} noVisitor focusX={noteOpen ? 0.4 : 0.5}
           label={`${room.name} (견본 방)`} onMailbox={toLogin}
           hostBubble={<button className={s.lockedBubble} onClick={toLogin}><span aria-hidden>💬</span> 대화 요청하기<Lock /></button>}>
           <button className={s.lockedBtn} style={{ left: 24, top: 24 }} onClick={toLogin}>단골 추가<Lock /></button>
@@ -83,7 +84,7 @@ function SampleRoom({ room, seen, onBack }: { room: GuestRoom; seen: number; onB
             <button className={s.noteFold} onClick={() => setNoteOpen(false)}>접기 ›</button>
           </div>
           <div className={s.noteOwner}>
-            <MoleAvatar size={56} radius={28} label={room.owner} />
+            <MoleAvatar size={56} radius={28} label={room.owner} outfit={outfitOfWorn(room.worn)} />
             <p><strong>{room.owner}</strong><small>둘러보기용 견본 방</small></p>
           </div>
           <div className={s.noteBox}>
@@ -165,7 +166,7 @@ export default function LookAround() {
                   className={`${s.hot} ${picked === x.id ? s.hotOn : ''}`}
                   style={{ left: p.left, top: p.top, width: rx * 2 * p.k, height: ry * 2 * p.k }}
                   onClick={() => setPicked(x.id)}
-                  aria-label={`${x.name} 방 카드 보기 (${x.tags})`}
+                  aria-label={`${x.name} 방 카드 보기 (${guestRoomTags(x)})`}
                   aria-expanded={picked === x.id}
                 />
                 <button className={s.signName} style={{ left: sg.left, top: sg.top, fontSize: SPOTS[x.id].size * sg.k }} onClick={() => setPicked(x.id)} tabIndex={-1} aria-hidden>
@@ -181,7 +182,7 @@ export default function LookAround() {
       {!gate && card && cardPos && (
         <div className={s.burrowTag} style={{ left: cardPos.left, top: cardPos.top }} role="dialog" aria-label={`${card.name} 방 카드`}>
           <strong>{card.name}</strong>
-          <span>{card.tags}</span>
+          <span>{guestRoomTags(card)}</span>
           <button onClick={() => enter(card.id)} autoFocus>들어가기</button>
         </div>
       )}
