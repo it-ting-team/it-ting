@@ -1,10 +1,22 @@
 /** 채팅방 3D (design/digul_3d_handoff_chat_v1 THREEJS_chat_room_v3.md): 자리표 · 카메라 프리셋 · 6명 초과 규칙 · 모션 스케줄 */
 import { describe, expect, it } from 'vitest'
 import {
-  CAM_PRESETS, LAYOUTS, MAX_SEATED, REF_ASPECT, SEAT_MIN_MS, ease, firstDrinkAt, fovFor, initialSeated, presetFor, seatToVacate, seatsFor, tagPoint, talkDelayAfterDrink,
+  CAM_PRESETS, EMPTY_MARK, LAYOUTS, MAX_SEATED, REF_ASPECT, SEAT_MIN_MS, ease, firstDrinkAt, fovFor, initialSeated, presetFor, seatOrder, seatToVacate, seatsFor, tagPoint, talkDelayAfterDrink,
 } from '../three/chatRoomLayout'
 
 describe('자리 (3번)', () => {
+  it('나는 늘 맨 오른쪽 자리, 혼자일 때도 오른쪽이고 빈 자리 표시는 왼쪽 (hotfix-v1 32)', () => {
+    expect(seatOrder(['me', 'a', 'b'], 'me')).toEqual(['a', 'b', 'me'])
+    expect(seatOrder(['a', 'b'], 'me')).toEqual(['a', 'b'])
+    for (const n of [1, 2, 3, 4, 5, 6]) {
+      const seats = seatsFor(n)
+      const mine = seats[seats.length - 1]
+      expect(seats.every((s) => s.x <= mine.x + 1e-9)).toBe(true)
+      expect(mine.x).toBeGreaterThan(0)
+    }
+    expect(EMPTY_MARK.x).toBeLessThan(0)
+    expect(seatsFor(1)[0]).toEqual(LAYOUTS[2][1]) // 혼자에서 둘이 돼도 내 자리는 그대로
+  })
   it('인원별 자리 수 1/2/3/4/6, 5명은 6자리 중 한 자리를 비움', () => {
     expect([1, 2, 3, 4, 6].map((n) => LAYOUTS[n as 1].length)).toEqual([1, 2, 3, 4, 6])
     expect(seatsFor(5)).toHaveLength(5)
@@ -29,8 +41,8 @@ describe('자리 (3번)', () => {
       for (const s of L) expect(Math.cos(s.yaw) + 0).toBeGreaterThan(0.05)
     }
   })
-  it('이름표 기준점: 1번 자리 → (-0.869, -0.136) (문서 7번)', () => {
-    const p = tagPoint(LAYOUTS[1][0])
+  it('이름표 기준점: 왼쪽 자리 → (-0.869, -0.136) (문서 7번)', () => {
+    const p = tagPoint(LAYOUTS[2][0]) // 왼쪽 자리 (문서의 1번 자리 값)
     expect(p.x).toBeCloseTo(-0.869, 2); expect(p.z).toBeCloseTo(-0.136, 2)
   })
 })

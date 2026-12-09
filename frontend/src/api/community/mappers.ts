@@ -65,6 +65,8 @@ export interface PostCardVM {
   likes: number
   /** 댓글 + 답글 */
   comments: number
+  /** 저장된 수 */
+  saves: number
   bookmarked: boolean
   /** 신고로 가려짐 (내가 쓴 글에서만) */
   hidden: boolean
@@ -74,7 +76,7 @@ export function toPostCard(d: PostCardDto): PostCardVM {
   return {
     id: toAppId(d.id), category: POST_CATEGORY[d.category], title: d.title, preview: d.contentPreview,
     thumb: d.thumbnailUrl ? toPhoto(d.thumbnailUrl) : null, author: toPersonFromDisplay(d.author), interests: catNames(d.interestCategories),
-    createdAt: parseIso(d.createdAt), views: d.viewCount, likes: d.likeCount, comments: d.commentCount, bookmarked: d.isBookmarked,
+    createdAt: parseIso(d.createdAt), views: d.viewCount, likes: d.likeCount, comments: d.commentCount, saves: d.bookmarkCount, bookmarked: d.isBookmarked,
     hidden: d.isHidden, reportedByMe: d.isReportedByMe,
   }
 }
@@ -83,6 +85,8 @@ export interface MyPostCardVM extends PostCardVM {
   canEdit: boolean
   /** 저장한 글: 저장한 시각 */
   bookmarkedAt: number | null
+  /** 좋아요한 글: 좋아요를 누른 시각 */
+  likedAt: number | null
   /** 댓글 단 글: 내 가장 최근 댓글 */
   myLatestComment: { id: string; content: string } | null
   /** 댓글 단 글: 내 댓글 수 ("외 N개" 는 이 값 - 1) */
@@ -91,6 +95,7 @@ export interface MyPostCardVM extends PostCardVM {
 export function toMyPostCard(d: MyPostCardDto): MyPostCardVM {
   return {
     ...toPostCard(d), canEdit: d.canEdit, bookmarkedAt: d.bookmarkedAt ? parseIso(d.bookmarkedAt) : null,
+    likedAt: d.likedAt ? parseIso(d.likedAt) : null,
     myLatestComment: d.myLatestComment ? { id: toAppId(d.myLatestComment.id), content: d.myLatestComment.content } : null, myCommentCount: d.myCommentCount,
   }
 }
@@ -105,8 +110,8 @@ export const toHighlights = (d: PostHighlightsDto): HighlightsVM => ({
   top: d.weeklyTopPosts.map((p) => ({ rank: p.rank, id: toAppId(p.id), category: POST_CATEGORY[p.category], title: p.title })),
   interests: catNames(d.trendingInterestCategories),
 })
-export interface MySummaryVM { mine: number; commented: number; saved: number }
-export const toMySummary = (d: MyPostsSummaryDto): MySummaryVM => ({ mine: d.writtenCount, commented: d.commentedCount, saved: d.bookmarkedCount })
+export interface MySummaryVM { mine: number; commented: number; saved: number; liked: number }
+export const toMySummary = (d: MyPostsSummaryDto): MySummaryVM => ({ mine: d.writtenCount, commented: d.commentedCount, saved: d.bookmarkedCount, liked: d.likedCount })
 
 /* ===== 글에 연결한 모임 (07 모임 카드) ===== */
 export type Recruit = 'open' | 'closed' | 'past' | 'cancelled'
@@ -146,6 +151,8 @@ export interface PostDetailVM {
   views: number
   likes: number
   comments: number
+  /** 저장된 수 */
+  saves: number
   liked: boolean
   bookmarked: boolean
   mine: boolean
@@ -159,7 +166,7 @@ export function toPostDetail(d: PostDetailDto): PostDetailVM {
     images: d.images.map((i) => toPhoto(i.url, toAppId(i.id))), author: toPersonFromDisplay(d.author),
     sharedInterests: d.authorSharedInterests.map(tagName), interests: catNames(d.interestCategories),
     meetup: d.meetup ? toLinkedMeetup(d.meetup) : null, createdAt: parseIso(d.createdAt), edited: d.isEdited,
-    views: d.viewCount, likes: d.likeCount, comments: d.commentCount, liked: d.isLiked, bookmarked: d.isBookmarked,
+    views: d.viewCount, likes: d.likeCount, comments: d.commentCount, saves: d.bookmarkCount, liked: d.isLiked, bookmarked: d.isBookmarked,
     mine: d.isMine, hidden: d.isHidden, reportedByMe: d.isReportedByMe, canEdit: d.canEdit,
   }
 }

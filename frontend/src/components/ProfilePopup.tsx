@@ -61,7 +61,7 @@ export default function ProfilePopup({ user, onClose }: { user: User | null; onC
               </>
             ) : (
               <>
-                <h2 id="profile-title" className="display">{shown.nickname}{isMe && <em className={s.me}>나</em>}</h2>
+                <h2 id="profile-title" className="display"><span className="nick-text">{shown.nickname}</span>{isMe && <em className={s.me}>나</em>}</h2>
                 <p className={s.aff}>{affOf(shown)}</p>
                 <p className={s.label}>관심사 <span>{interests.length}</span></p>
                 <div className={s.chips} aria-busy={q.isLoading}>

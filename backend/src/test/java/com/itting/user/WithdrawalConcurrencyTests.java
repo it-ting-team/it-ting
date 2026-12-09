@@ -22,6 +22,7 @@ import com.itting.support.ChatSteps;
 import com.itting.support.CommunitySteps;
 import com.itting.support.NotificationSteps;
 import com.itting.support.TestcontainersConfiguration;
+import com.itting.user.domain.WithdrawalReason;
 import com.itting.user.dto.WithdrawRequest;
 import com.itting.user.service.WithdrawalService;
 import org.junit.jupiter.api.AfterEach;
@@ -185,7 +186,7 @@ class WithdrawalConcurrencyTests {
 
 	/** 세션이 없는 요청으로 비밀번호 계정이 탈퇴한다. */
 	private Object withdraw(long userId) {
-		withdrawalService.withdraw(userId, new WithdrawRequest(PASSWORD, null), new MockHttpServletRequest());
+		withdrawalService.withdraw(userId, new WithdrawRequest(PASSWORD, WithdrawalReason.NOT_USING, null), new MockHttpServletRequest());
 		return "withdrawn";
 	}
 

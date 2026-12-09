@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useNavigate, useSearchParams } from '@/lib/nav'
-import { CONTACT_EMAIL } from '../../components/Contact'
+import { CONTACT_EMAIL, ContactCopy } from '../../components/Contact'
 import { ChevronRight } from '../../components/Icons'
 import { ConfirmDialog, Toast } from '../../components/Feedback'
 import { errorText } from '../../api/common'
@@ -63,7 +63,7 @@ export default function Settings() {
 
   return (
     <main className={s.page}>
-      <PageSign className={s.sign}>설정</PageSign>
+      <PageSign>설정</PageSign>
       <div className={s.wrap}>
         <nav className={s.menu} aria-label="설정 메뉴">
           <div className={s.menuGroup}>
@@ -82,7 +82,7 @@ export default function Settings() {
             {item('/settings/credits', '3D 모델 크레딧')}
             <Link to="/terms" className={s.menuItem}>이용약관<ChevronRight size={16} /></Link>
             <Link to="/privacy" className={s.menuItem}>개인정보처리방침<ChevronRight size={16} /></Link>
-            {CONTACT_EMAIL && <a className={`${s.menuStatic} ${s.menuContact}`} href={`mailto:${CONTACT_EMAIL}`}>문의하기<span>{CONTACT_EMAIL}</span></a>}
+            {CONTACT_EMAIL && <ContactCopy className={`${s.menuStatic} ${s.menuContact}`}>문의하기<span>{CONTACT_EMAIL}</span></ContactCopy>}
           </div>
           {isAdmin && (
             <div className={s.menuGroup}>

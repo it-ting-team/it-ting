@@ -10,9 +10,9 @@ export const SIT_Y = 0.13
 /** 방석은 두더지 위치에서 정면으로 0.05m 앞 */
 export const CUSHION_AHEAD = 0.05
 
-/** 자리표 (three.js 값). 1번 = "나". 1~3마리 반지름 1.16, 4마리 1.22, 6마리 1.30 */
+/** 자리표 (three.js 값). 왼쪽(x 음수)부터 오른쪽 순서이고, "나"는 늘 마지막(맨 오른쪽) 자리 (seatOrder, hotfix-v1 32). 1~3마리 반지름 1.16, 4마리 1.22, 6마리 1.30 */
 export const LAYOUTS: Record<1 | 2 | 3 | 4 | 6, Seat[]> = {
-  1: [seat(-1.120, -0.300, 0.9937, 'yellow')],
+  1: [seat(1.120, -0.300, -0.9937, 'sky')],
   2: [seat(-1.120, -0.300, 0.9937, 'yellow'), seat(1.120, -0.300, -0.9937, 'sky')],
   3: [seat(-1.120, -0.300, 0.9937, 'yellow'), seat(0, -1.160, 0, 'sky'), seat(1.120, -0.300, -0.9937, 'yellow')],
   4: [seat(-1.201, -0.212, 1.0120, 'yellow'), seat(-0.664, -1.023, 0.5760, 'sky'), seat(0.664, -1.023, -0.5760, 'yellow'), seat(1.201, -0.212, -1.0120, 'sky')],
@@ -56,7 +56,15 @@ export function fovFor(fov: number, aspect: number) {
 export const TAG_AHEAD = 0.3
 export const tagPoint = (s: Seat) => ({ x: s.x + Math.sin(s.yaw) * TAG_AHEAD, z: s.z + Math.cos(s.yaw) * TAG_AHEAD })
 /** 빈자리 표시 (1명일 때만): 2명 배치의 2번 자리, 반지름 0.36, 색 #9A5C40 */
-export const EMPTY_MARK = { x: 1.12, y: 0.032, z: -0.30, radius: 0.36, color: '#9A5C40' }
+export const EMPTY_MARK = { x: -1.12, y: 0.032, z: -0.30, radius: 0.36, color: '#9A5C40' }
+
+/**
+ * 앉은 사람 목록(seated, "나"가 맨 앞) → 자리표 순서. "나"를 맨 뒤로 보내 늘 맨 오른쪽 자리에 앉힌다 (hotfix-v1 32).
+ * 다른 사람끼리의 순서는 그대로
+ */
+export function seatOrder(seated: string[], meId: string): string[] {
+  return seated.includes(meId) ? [...seated.filter((id) => id !== meId), meId] : seated
+}
 
 /* ---------- 6명보다 많을 때 ---------- */
 /** 한 자리는 최소 이만큼(ms) 유지 */

@@ -38,6 +38,7 @@ import com.itting.support.TestcontainersConfiguration;
 import com.itting.user.domain.UserErrorCode;
 import com.itting.user.dto.MoleUpdateRequest;
 import com.itting.user.dto.ProfileUpdateRequest;
+import com.itting.user.domain.WithdrawalReason;
 import com.itting.user.dto.WithdrawRequest;
 import com.itting.user.service.MyProfileService;
 import com.itting.user.service.WithdrawalService;
@@ -345,7 +346,7 @@ class WithdrawalWriteRaceTests {
 
 	/** 세션이 없는 요청으로 비밀번호 계정이 탈퇴한다. */
 	private Object withdraw(long userId) {
-		withdrawalService.withdraw(userId, new WithdrawRequest(PASSWORD, null), new MockHttpServletRequest());
+		withdrawalService.withdraw(userId, new WithdrawRequest(PASSWORD, WithdrawalReason.NOT_USING, null), new MockHttpServletRequest());
 		return "withdrawn";
 	}
 

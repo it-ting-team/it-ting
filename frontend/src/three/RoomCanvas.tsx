@@ -10,7 +10,7 @@ import type { RoomStyle } from '../data/roomStyle'
 const wantWorker = () => { const q = quality(); return q.level === 'low' && !!q.lab?.D && workerRenderSupported() }
 
 /** 땅굴 방 3D (RoomView 가 React.lazy 로 불러옴 → three.js 는 별도 청크) */
-export default function RoomCanvas({ ownerId, interests, wallpaper, still, hostName, hostWorn, worn, mailbox, onMailbox, focusX, className, label, onReady, overlay, furniture, paused, fx, getStyle }: {
+export default function RoomCanvas({ ownerId, interests, wallpaper, still, hostName, hostWorn, noVisitor, worn, mailbox, onMailbox, focusX, className, label, onReady, overlay, furniture, paused, fx, getStyle }: {
   /** 처음 고른 가구 (그 뒤 바뀌는 건 handle.setFurniture) */
   furniture?: FurnChoice
   /** 장면을 만들 때 입힐 꾸미기 값 (data/roomLook.ts style, 그 뒤 바뀌는 건 handle.setStyle). 만드는 순간의 값을 읽으려고 함수로 받음 */
@@ -19,6 +19,8 @@ export default function RoomCanvas({ ownerId, interests, wallpaper, still, hostN
   /** 남의 땅굴이면 집주인 닉네임 (집주인 두더지가 나옴) */
   hostName?: string
   hostWorn?: string[]
+  /** 방문 두더지 없이 집주인만 (견본 방) */
+  noVisitor?: boolean
   /** 처음 착용 (그 뒤 바뀌는 건 handle.setWorn) */
   worn?: string[]
   interests?: string[]
@@ -39,7 +41,7 @@ export default function RoomCanvas({ ownerId, interests, wallpaper, still, hostN
   /** 안 보이는 동안 그리기 멈춤 (SceneCanvas paused) */
   paused?: boolean
   /** 관심사 이펙트 (roomScene fx, docs/interest-effects.md) */
-  fx?: { viewer?: string[]; talk?: 'open' | 'slow' | null }
+  fx?: { viewer?: string[] }
 }) {
   // 관심사가 바뀌어도 장면을 다시 만들지 않고 방 배치만 다시 계산 (새 관심사의 소품만 떨어짐). Worker 시험판은 손잡이가 없어 예전처럼 다시 만듦.
   // 벽지가 바뀌면(대표 관심사 대분류가 달라짐) 방 전체 모습이 바뀌므로 deps 의 wallpaper 로 다시 만듦
@@ -48,9 +50,9 @@ export default function RoomCanvas({ ownerId, interests, wallpaper, still, hostN
   useEffect(() => { handleRef.current?.setInterests?.(interests ?? []) }, [interests?.join(',')]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <SceneCanvas
-      deps={`${ownerId}|${hostName ?? ''}|${live ? '' : (interests ?? []).join(',')}|${wallpaper ?? ''}|${still ? 1 : 0}`}
+      deps={`${ownerId}|${hostName ?? ''}|${noVisitor ? 1 : 0}|${live ? '' : (interests ?? []).join(',')}|${wallpaper ?? ''}|${still ? 1 : 0}`}
       mount={(el, fx0) => {
-        const o = { ownerId, interests, wallpaper, hostName, hostWorn, worn, still, mailbox, onMailbox, focusX: fx0, furniture, fx, style: getStyle?.() ?? undefined }
+        const o = { ownerId, interests, wallpaper, hostName, hostWorn, noVisitor, worn, still, mailbox, onMailbox, focusX: fx0, furniture, fx, style: getStyle?.() ?? undefined }
         return wantWorker() ? mountRoomWorker(el, o, () => mountRoomScene(el, o)) : mountRoomScene(el, o)
       }}
       focusX={focusX}

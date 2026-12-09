@@ -149,7 +149,7 @@ class GoogleSignupApiTests {
 		mockMvc.perform(post("/api/v1/sessions").contentType(MediaType.APPLICATION_JSON)
 						.content("{ \"email\": \"" + EMAIL + "\", \"password\": \"mole1234!\" }"))
 				.andExpect(status().isUnauthorized())
-				.andExpect(jsonPath("$.error.code").value("LOGIN_FAILED"));
+				.andExpect(jsonPath("$.error.code").value("LOGIN_GOOGLE_ACCOUNT"));
 	}
 
 	@Test

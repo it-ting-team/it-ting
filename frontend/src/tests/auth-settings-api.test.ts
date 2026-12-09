@@ -51,6 +51,16 @@ describe('02 매퍼', () => {
 })
 
 describe('02 목 서버 (명세 code)', () => {
+  it('Google 계정과 이메일 계정 (hotfix-v1 2): Google 주소로 이메일 가입 · 로그인 안내, 이메일 주소의 새 Google 계정은 로그인 화면 error', async () => {
+    authStore.setAuthState('guest')
+    expect(await codeOf(A.authApi.sendEmailCode({ email: A.MOCK_GOOGLE.member }))).toBe('EMAIL_GOOGLE_ACCOUNT')
+    expect(await codeOf(A.authApi.login({ email: A.MOCK_GOOGLE.member, password: 'digul123!' }))).toBe('LOGIN_GOOGLE_ACCOUNT')
+    expect(A.mockGoogleCallback('LOGIN', 'taken@ssafy.com')).toBe('/login?error=GOOGLE_EMAIL_ACCOUNT_EXISTS')
+    expect(A.AUTH_ERRORS.EMAIL_GOOGLE_ACCOUNT).toBe('Google로 가입한 이메일이에요. Google로 계속하기로 로그인해 주세요')
+    expect(A.AUTH_ERRORS.LOGIN_GOOGLE_ACCOUNT).toBe('Google로 가입한 계정이에요. Google로 계속하기를 눌러 주세요')
+    expect(A.AUTH_ERRORS.GOOGLE_EMAIL_ACCOUNT_EXISTS).toBe('이 이메일로 가입한 계정이 있어요. 이메일로 로그인한 뒤 설정에서 Google을 연동해 주세요')
+    expect(A.AUTH_FIELD_OF.EMAIL_GOOGLE_ACCOUNT).toBe('email')
+  })
   it('비로그인이면 GET /me 가 401 UNAUTHENTICATED', async () => {
     authStore.setAuthState('guest')
     expect(await codeOf(A.authApi.me())).toBe('UNAUTHENTICATED')
@@ -174,7 +184,7 @@ describe('10 매퍼', () => {
     expect(n).toMatchObject({ id: '12', cat: '업데이트', date: '2026.11.18', body: ['첫 줄', '', '셋째 줄'] })
   })
   it('알림 갈래 다섯 개 (명세 순서)', () => {
-    expect(S.NOTIF_KINDS.map((k) => k.key)).toEqual(['isMeetupOn', 'isChatOn', 'isCommunityOn', 'isBurrowOn', 'isNoticeOn'])
+    expect(S.NOTIF_KINDS.map((k) => k.key)).toEqual(['isBurrowOn', 'isCommunityOn', 'isMeetupOn', 'isChatOn', 'isNoticeOn'])
   })
 })
 
@@ -226,14 +236,24 @@ describe('10 목 서버 (명세 code)', () => {
     expect(first.content.length).toBeGreaterThan(0)
     expect(await codeOf(S.settingsApi.notice(1))).toBe('NOTICE_NOT_FOUND')
   })
+  it('탈퇴 사유: 필수, 기타는 글 1 ~ 200자 (hotfix-v1 36)', async () => {
+    authStore.setAuthState('member')
+    account.createAccount({ method: 'email', password: 'digul123!' })
+    const fieldOf = async (p: Promise<unknown>) => { try { await p; return null } catch (e) { return (e as { fields?: { field: string }[] }).fields?.[0]?.field ?? null } }
+    expect(await fieldOf(S.settingsApi.withdraw({ password: 'digul123!', reason: null as never }))).toBe('reason')
+    expect(await fieldOf(S.settingsApi.withdraw({ password: 'digul123!', reason: 'ETC' }))).toBe('reasonDetail')
+    expect(await fieldOf(S.settingsApi.withdraw({ password: 'digul123!', reason: 'ETC', reasonDetail: '   ' }))).toBe('reasonDetail')
+    expect(await fieldOf(S.settingsApi.withdraw({ password: 'digul123!', reason: 'ETC', reasonDetail: '가'.repeat(201) }))).toBe('reasonDetail')
+    expect(S.WITHDRAW_DETAIL_MAX).toBe(200)
+  })
   it('탈퇴: 비밀번호 틀림 → CURRENT_PASSWORD_MISMATCH, Google 전용은 확인 필요 · 다른 Google 계정은 MISMATCH', async () => {
     authStore.setAuthState('member')
     account.createAccount({ method: 'email', password: 'digul123!' })
-    expect(await codeOf(S.settingsApi.withdraw({ password: 'wrong123!', reason: null }))).toBe('CURRENT_PASSWORD_MISMATCH')
-    expect(await codeOf(S.settingsApi.withdraw({ reason: null }))).toBe('INVALID_INPUT')
+    expect(await codeOf(S.settingsApi.withdraw({ password: 'wrong123!', reason: 'NOT_USING' }))).toBe('CURRENT_PASSWORD_MISMATCH')
+    expect(await codeOf(S.settingsApi.withdraw({ reason: 'NOT_USING' }))).toBe('INVALID_INPUT')
     account.createAccount({ method: 'google', googleEmail: 'me@gmail.com' })
     expect((await S.settingsApi.withdrawalCheck()).isGoogleVerified).toBe(false)
-    expect(await codeOf(S.settingsApi.withdraw({ reason: 'ETC' }))).toBe('GOOGLE_VERIFICATION_REQUIRED')
+    expect(await codeOf(S.settingsApi.withdraw({ reason: 'ETC', reasonDetail: '알림이 많아요' }))).toBe('GOOGLE_VERIFICATION_REQUIRED')
     expect(A.mockGoogleCallback('WITHDRAW', 'other@gmail.com')).toBe('/settings/leave?error=GOOGLE_ACCOUNT_MISMATCH')
     expect(A.mockGoogleCallback('WITHDRAW', 'me@gmail.com')).toBe('/settings/leave')
     const check = await S.settingsApi.withdrawalCheck()

@@ -150,7 +150,7 @@
 | `POST /api/v1/sessions` | 한 이메일로 틀린 횟수 | 10분에 10번 |
 
 - 발송 API는 입력값 검사(`400`)를 지난 요청을 모두 센다. 이미 가입한 이메일이라 `409`로 답한 요청도 센다.
-- 로그인은 `LOGIN_FAILED`만 센다. 성공한 로그인과 `ACCOUNT_SUSPENDED`는 세지 않는다. 기준만큼 틀리면 기간이 지날 때까지 맞는 비밀번호도 `429`다. 로그인에 성공하면 그 이메일의 횟수를 지운다(IP의 횟수는 그대로 둔다).
+- 로그인은 `LOGIN_FAILED`와 `LOGIN_GOOGLE_ACCOUNT`만 센다. 성공한 로그인과 `ACCOUNT_SUSPENDED`는 세지 않는다. 기준만큼 틀리면 기간이 지날 때까지 맞는 비밀번호도 `429`다. 로그인에 성공하면 그 이메일의 횟수를 지운다(IP의 횟수는 그대로 둔다).
 - 이메일 기준은 그 이메일의 계정이 있으면 **계정**으로 센다. DB는 이메일의 대소문자와 악센트를 가리지 않고 계정을 찾으므로(`mole@…`와 `molé@…`는 같은 계정) 어떻게 적어도 같이 세진다(KAN-109). 계정이 없는 이메일은 대소문자만 가리지 않고 적은 글자로 센다.
 - `429` 응답에는 `Retry-After` 헤더가 있다([API 규칙의 요청 제한](../api-convention.md#요청-제한)). 재전송 간격에 걸린 `429`는 남은 시간이 아니라 간격 전체(60)를 적는다.
 - 캠퍼스에서는 여러 사람이 같은 IP를 쓴다. 한 반이 한꺼번에 가입해도 걸리지 않게 IP 기준을 넉넉히 잡았다.
@@ -186,9 +186,10 @@ POST /api/v1/email-verifications
 
 1. `email`이 이메일 형식인지 본다. 아니면 `400`과 `INVALID_INPUT`.
 2. `user.email`에 같은 이메일이 있으면 `409`와 `EMAIL_DUPLICATED`. 탈퇴한 계정은 이메일을 비워 두므로 걸리지 않는다.
-3. 이 이메일로 마지막으로 보낸 뒤 재전송 간격이 지나지 않았으면 `429`와 `TOO_MANY_REQUESTS`.
-4. 숫자 6자리 코드를 만들어 Redis에 이메일, 코드, 보낸 시각을 저장한다. 이 이메일의 이전 코드는 덮어쓴다. 이메일은 대소문자를 가리지 않는다.
-5. 그 이메일로 코드를 담은 메일을 보낸다. 제목은 "[디굴디굴] 이메일 인증 코드"다. 보내지 못하면 4에서 저장한 것을 지우고 `503`과 `VERIFICATION_SEND_FAILED`.
+3. `user.google_email`에 같은 이메일이 있으면(Google로 가입했거나 설정에서 Google을 연동한 계정) `409`와 `EMAIL_GOOGLE_ACCOUNT`. 이메일 계정을 따로 만들지 않고 Google로 로그인하게 안내한다. 대소문자를 가리지 않고, 탈퇴한 계정은 Google 이메일을 비워 두므로 걸리지 않는다.
+4. 이 이메일로 마지막으로 보낸 뒤 재전송 간격이 지나지 않았으면 `429`와 `TOO_MANY_REQUESTS`.
+5. 숫자 6자리 코드를 만들어 Redis에 이메일, 코드, 보낸 시각을 저장한다. 이 이메일의 이전 코드는 덮어쓴다. 이메일은 대소문자를 가리지 않는다.
+6. 그 이메일로 코드를 담은 메일을 보낸다. 제목은 "[디굴디굴] 이메일 인증 코드"다. 보내지 못하면 5에서 저장한 것을 지우고 `503`과 `VERIFICATION_SEND_FAILED`.
 
 DB에는 아무것도 저장하지 않는다.
 
@@ -215,6 +216,7 @@ DB에는 아무것도 저장하지 않는다.
 | 상태 | `code` | 때 |
 |---|---|---|
 | `409` | `EMAIL_DUPLICATED` | 이미 가입한 이메일 |
+| `409` | `EMAIL_GOOGLE_ACCOUNT` | 같은 주소를 Google 이메일로 쓰는 계정이 있음. "Google로 가입한 이메일입니다. Google로 계속하기로 로그인해 주세요." |
 | `503` | `VERIFICATION_SEND_FAILED` | 메일 서버에 보내지 못함. 바로 다시 부를 수 있다 |
 | `429` | `TOO_MANY_REQUESTS` | 한 IP에서 너무 많이 요청함([요청 제한](#요청-제한)) |
 
@@ -414,10 +416,11 @@ Google 가입:
 2. 가입 쿠키로 [가입 진행 기록](#가입-진행)을 찾는다. 없거나 시간이 지났으면 `409`와 `SIGNUP_EXPIRED`. 이메일 가입인데 `password`가 없으면 `400`과 `INVALID_INPUT`.
 3. 가입 진행 기록의 SSAFY 인증 코드와 비교한다. 코드를 보낸 적이 없거나 만료됐으면 `VERIFICATION_CODE_EXPIRED`, 다르면 `VERIFICATION_CODE_MISMATCH`(5번 틀리면 코드를 지운다).
 4. `campusFloorId`가 지우지 않은 캠퍼스-층인지 본다. 아니면 `404`와 `CAMPUS_FLOOR_NOT_FOUND`.
-5. 아래 표의 값을 한 트랜잭션으로 저장한다.
-6. 저장하다 값이 겹치면 모두 되돌린다. 이메일이 겹치면 `409`와 `EMAIL_DUPLICATED`, Mattermost ID가 겹치면 `409`와 `MATTERMOST_ID_DUPLICATED`, Google 식별자가 겹치면 `409`와 `GOOGLE_ACCOUNT_DUPLICATED`.
-7. 가입 진행 기록과 가입 쿠키를 지운다.
-8. 세션을 만들고 세션 쿠키를 준다.
+5. 이메일 가입이면 그 사이 같은 주소를 Google 이메일로 쓰는 계정이 생겼는지 본다. 있으면 `409`와 `EMAIL_GOOGLE_ACCOUNT`이고 계정을 만들지 않는다.
+6. 아래 표의 값을 한 트랜잭션으로 저장한다.
+7. 저장하다 값이 겹치면 모두 되돌린다. 이메일이 겹치면 `409`와 `EMAIL_DUPLICATED`, Mattermost ID가 겹치면 `409`와 `MATTERMOST_ID_DUPLICATED`, Google 식별자가 겹치면 `409`와 `GOOGLE_ACCOUNT_DUPLICATED`.
+8. 가입 진행 기록과 가입 쿠키를 지운다.
+9. 세션을 만들고 세션 쿠키를 준다.
 
 | 값 | 저장하는 곳 |
 |---|---|
@@ -474,6 +477,7 @@ Google 가입:
 | `404` | `CAMPUS_FLOOR_NOT_FOUND` | 없는 캠퍼스-층 |
 | `409` | `SIGNUP_EXPIRED` | 가입 진행 기록이 없거나 시간이 지남 |
 | `409` | `EMAIL_DUPLICATED` | 그 사이 다른 사람이 같은 이메일로 가입함 |
+| `409` | `EMAIL_GOOGLE_ACCOUNT` | 이메일 가입인데 그 사이 같은 주소로 Google 가입(또는 연동)한 계정이 생김 |
 | `409` | `MATTERMOST_ID_DUPLICATED` | 그 사이 다른 계정이 같은 Mattermost ID로 가입함 |
 | `409` | `GOOGLE_ACCOUNT_DUPLICATED` | 그 사이 같은 Google 계정으로 가입을 마침 |
 
@@ -501,7 +505,8 @@ POST /api/v1/sessions
 
 ### 서버가 하는 일
 
-1. `user.email`로 계정을 찾고 `user.password_hash`와 비밀번호를 비교한다. 계정이 없거나, 비밀번호가 다르거나, 비밀번호가 없는 계정(Google로만 가입)이면 `401`과 `LOGIN_FAILED`. 탈퇴한 계정은 이메일이 비어 있어 찾지 못한다.
+1. `user.email`로 계정을 찾고 `user.password_hash`와 비밀번호를 비교한다. 계정이 없거나 비밀번호가 다르면 `401`과 `LOGIN_FAILED`. 탈퇴한 계정은 이메일이 비어 있어 찾지 못한다. 이메일로 가입한 계정은 늘 비밀번호가 있다.
+   - 단, `user.email`로 찾은 계정이 없는데 `user.google_email`에 같은 주소가 있으면(Google로 가입한 주소) `401`과 `LOGIN_GOOGLE_ACCOUNT`로 Google로 로그인하게 안내한다. 대소문자를 가리지 않는다. 요청 제한에서는 `LOGIN_FAILED`처럼 센다.
 2. 지금 정지 중인지 본다. `user_suspension`에 시작 시각과 끝 시각 사이이고 해제(`lifted_at`)되지 않은 줄이 있으면 `403`과 `ACCOUNT_SUSPENDED`. 비밀번호가 맞은 뒤에만 정지 사실을 알린다.
 3. 세션을 만들고 세션 쿠키를 준다.
 
@@ -531,6 +536,7 @@ POST /api/v1/sessions
 | 상태 | `code` | 때 |
 |---|---|---|
 | `401` | `LOGIN_FAILED` | 이메일이나 비밀번호가 맞지 않음. 어느 쪽이 틀렸는지는 알리지 않는다 |
+| `401` | `LOGIN_GOOGLE_ACCOUNT` | 이 주소의 이메일 계정은 없고 Google로 가입한 주소임. "Google로 가입한 계정입니다. Google로 계속하기를 눌러 주세요." |
 | `403` | `ACCOUNT_SUSPENDED` | 정지된 계정. `error.detail`에 사유와 끝나는 시각을 담는다 |
 | `429` | `TOO_MANY_REQUESTS` | 같은 이메일이나 같은 IP에서 너무 많이 틀림([요청 제한](#요청-제한)). 맞는 비밀번호도 이 응답이다 |
 
@@ -751,10 +757,11 @@ Google이 붙여 보내는 쿼리(`code`, `state`)를 받는다. 프론트엔드
 1. 시작할 때 기억해 둔 값과 `state`가 같은지 보고, `code`로 Google에서 그 사람의 Google 식별자와 이메일을 받아 온다.
 2. `user.google_sub`에 같은 식별자가 있는 계정을 찾는다.
 3. 계정이 있으면 이미 가입한 사람이다. 지금 정지 중이면 세션을 만들지 않는다. 아니면 세션을 만들고 세션 쿠키를 준다.
-4. 계정이 없으면 처음 쓰는 Google 계정이다. 계정을 만들지 않고 [가입 진행 기록](#가입-진행)을 만든 뒤 가입 쿠키를 준다. 이 브라우저에 이전 가입 진행 기록이 있으면 덮어쓴다.
-5. 브라우저를 프론트엔드의 정해진 주소로 보낸다(`302`).
+4. 계정이 없는데 받은 Google 이메일과 같은 `user.email`이 있으면(같은 주소로 이메일 가입한 계정) 가입을 시작하지 않고 `/login?error=GOOGLE_EMAIL_ACCOUNT_EXISTS`로 보낸다. 자동으로 묶지 않는다. 그 계정에 Google을 붙이려면 이메일로 로그인한 뒤 설정에서 연동한다. 대소문자를 가리지 않는다.
+5. 그것도 아니면 처음 쓰는 Google 계정이다. 계정을 만들지 않고 [가입 진행 기록](#가입-진행)을 만든 뒤 가입 쿠키를 준다. 이 브라우저에 이전 가입 진행 기록이 있으면 덮어쓴다.
+6. 브라우저를 프론트엔드의 정해진 주소로 보낸다(`302`).
 
-설정에서 시작한 Google 확인([`GET /api/v1/oauth/google/verify`](10-settings.md#get-apiv1oauthgoogleverify))이 돌아온 것이면 2 ~ 5를 하지 않는다. 받은 Google 계정을 검사해 확인 기록만 임시 저장소에 남기고 설정 화면으로 보낸다([설정 · 계정 API](10-settings.md#google-확인)). 이때도 DB에는 아무것도 저장하지 않는다.
+설정에서 시작한 Google 확인([`GET /api/v1/oauth/google/verify`](10-settings.md#get-apiv1oauthgoogleverify))이 돌아온 것이면 2 ~ 6을 하지 않는다. 받은 Google 계정을 검사해 확인 기록만 임시 저장소에 남기고 설정 화면으로 보낸다([설정 · 계정 API](10-settings.md#google-확인)). 이때도 DB에는 아무것도 저장하지 않는다.
 
 | 값 | 저장하는 곳 |
 |---|---|
@@ -770,7 +777,7 @@ DB에는 아무것도 저장하지 않는다. 처음 쓰는 Google 계정의 `us
 |---|---|---|
 | 로그인됨(이미 가입한 계정) | 프론트엔드의 정해진 주소 | `GET /api/v1/me`를 불러 `nextStep`으로 이동한다 |
 | 가입 진행을 시작함(처음 쓰는 Google 계정) | 프론트엔드의 회원가입 3 주소 | 회원가입 3을 진행 표시 없이 보여 준다. "땅굴 파기"에서 `POST /api/v1/users`를 부른다 |
-| 로그인하지 못함(정지된 계정, Google에서 취소) | 로그인 화면 주소에 `error=<code>`를 붙인 주소 | 로그인 화면에 머물고, `ACCOUNT_SUSPENDED`면 정지 팝업을 띄운다 |
+| 로그인하지 못함(정지된 계정, Google에서 취소, 같은 주소의 이메일 계정이 있음) | 로그인 화면 주소에 `error=<code>`를 붙인 주소 | 로그인 화면에 머물고, `ACCOUNT_SUSPENDED`면 정지 팝업을 띄운다. `GOOGLE_EMAIL_ACCOUNT_EXISTS`면 "이 이메일로 가입한 계정이 있어요. 이메일로 로그인한 뒤 설정에서 Google을 연동해 주세요"를 보여 준다 |
 
 ### 에러
 
@@ -921,6 +928,7 @@ POST /api/v1/password-resets/3fa9c1d27b4e4f0a9c51/complete
 ## 명세에 없어 이 문서에서 정한 것
 
 - **이미 가입한 이메일**: 인증 코드를 요청할 때 `EMAIL_DUPLICATED`로 알린다. 비밀번호 찾기와 달리 가입 여부가 드러난다.
+- **같은 이메일의 Google 계정과 이메일 계정**(hotfix-v1 2, 2026-12-09): 자동으로 묶지 않고 안내만 한다. 이메일 가입은 같은 주소의 Google 이메일이 있으면 `EMAIL_GOOGLE_ACCOUNT`로 막는다(코드 요청, 계정 생성). 이메일 로그인은 이메일 계정이 없고 Google로 가입한 주소면 `LOGIN_GOOGLE_ACCOUNT`로 알린다. 처음 쓰는 Google 계정의 이메일로 가입한 이메일 계정이 있으면 Google 콜백이 `/login?error=GOOGLE_EMAIL_ACCOUNT_EXISTS`로 보낸다. 묶으려면 이메일로 로그인한 뒤 설정에서 Google을 연동한다.
 - **계정이 만들어지는 때**: 회원가입 3의 "땅굴 파기"로 SSAFY 인증을 마칠 때 만들고 바로 로그인 상태가 된다. 그 전에는 DB에 아무것도 저장하지 않는다. 가입 도중에 나가면 처음부터 다시 가입한다.
 - **가입 진행 기록**: 가입하는 동안 필요한 값(인증한 이메일, Google 식별자, SSAFY 인증 코드)은 임시 저장소에 두고 가입 쿠키로 가리킨다. 비밀번호는 프론트엔드가 갖고 있다가 계정을 만들 때 보낸다.
 - **가입 방법을 알려 주는 값**: 두지 않는다. 가입 도중에 나가면 처음부터 다시 하므로, 회원가입 3의 진행 표시를 보여 줄지는 프론트엔드가 지금 진행 중인 경로로 안다.
@@ -959,7 +967,7 @@ POST /api/v1/password-resets/3fa9c1d27b4e4f0a9c51/complete
   - 처음 쓰는 Google 계정: `/signup/ssafy?via=google`
   - 로그인하지 못함: `/login?error=<code>`
 - **정지된 계정이 Google로 로그인했을 때**(KAN-60): 세션을 만들지 않고 `/login?error=ACCOUNT_SUSPENDED&reason=<사유>&endsAt=<ISO-8601 UTC>`로 보낸다. 이름은 이메일 로그인의 `error.detail`(`reason`, `endsAt`)과 같고, 값은 주소에 맞게 인코딩한다. 정지 기록이 겹치면 가장 늦게 끝나는 것이다. 로그인 전이라 프론트엔드가 다른 API로 물을 수 없고, 사유는 Google 로그인을 마친 본인의 브라우저로만 간다. 정지가 끝났거나 풀렸거나 아직 시작하지 않았으면 정지로 보지 않는다.
-- **로그인 실패 코드**(KAN-60): `GOOGLE_LOGIN_FAILED` 하나다. Google에서 취소했을 때(`error=access_denied`), 코드가 없을 때, `state`가 없거나 쿠키와 다르거나 이미 썼거나 10분이 지났을 때, Google과 통신하지 못했을 때, Google이 `sub`나 `email`을 주지 않았을 때다. 이 코드는 주소의 `error`로만 가고 JSON 응답으로는 나가지 않는다. `GOOGLE_VERIFICATION_FAILED` · `GOOGLE_ACCOUNT_MISMATCH`도 마찬가지다.
+- **로그인 실패 코드**(KAN-60): `GOOGLE_LOGIN_FAILED` 하나다. Google에서 취소했을 때(`error=access_denied`), 코드가 없을 때, `state`가 없거나 쿠키와 다르거나 이미 썼거나 10분이 지났을 때, Google과 통신하지 못했을 때, Google이 `sub`나 `email`을 주지 않았을 때다. 이 코드는 주소의 `error`로만 가고 JSON 응답으로는 나가지 않는다. `GOOGLE_VERIFICATION_FAILED` · `GOOGLE_ACCOUNT_MISMATCH` · `GOOGLE_EMAIL_ACCOUNT_EXISTS`(hotfix-v1 2, 같은 주소의 이메일 계정이 있음)도 마찬가지다.
 - **로그인 시도를 기억하는 모양**(KAN-60): 시작할 때 `state`와 PKCE 검증값(`S256`)을 만들어 Redis `itting:oauth:google:<state>`에 10분 둔다. 같은 `state`를 `HttpOnly` · `Secure` · `SameSite=Lax` 쿠키 `ITTING_OAUTH`(`Path=/api/v1/oauth/google`, 10분)로도 주고, 콜백에서 둘이 같은지 본다. 콜백은 시도를 읽으면서 지우므로 한 번만 쓸 수 있고, 쿠키는 결과와 상관없이 지운다. 쿠키가 없으면 남이 시작한 로그인 주소를 내 브라우저가 열었을 때 남의 계정으로 로그인될 수 있어서 쿠키로 브라우저에 묶는다. 10분이 지났는지는 서버 시계로 보고 Redis의 만료는 치우는 용도다.
 - **Google에서 받는 값**(KAN-60): 범위는 `openid email`이다. 토큰 주소에서 받은 액세스 토큰으로 사용자 정보 주소를 불러 `sub`(255자 이하)와 `email`(254자 이하)을 받는다. 둘 중 하나라도 비어 있으면 실패다. ID 토큰의 서명은 검사하지 않는다. 연결 시간 3초, 읽기 시간 5초를 넘으면 실패로 본다.
 - **Google 설정 키**(KAN-60): `itting.google.client-id` · `client-secret` · `redirect-uri`(콜백의 전체 주소. Google Cloud 콘솔의 "승인된 리디렉션 URI"와 같아야 한다)와 Google의 주소 셋 `authorization-uri` · `token-uri` · `userinfo-uri`(기본값은 Google의 주소이고 가짜 서버로 바꿔 볼 때만 덮어쓴다). 환경 변수는 `ITTING_GOOGLE_CLIENT_ID`, `ITTING_GOOGLE_CLIENT_SECRET`, `ITTING_GOOGLE_REDIRECT_URI`, `ITTING_GOOGLE_AUTHORIZATION_URI`, `ITTING_GOOGLE_TOKEN_URI`, `ITTING_GOOGLE_USERINFO_URI`이고 `.env`에 둔다. 클라이언트 값은 사람이 Google Cloud 콘솔에서 만들어 넣는다.

@@ -142,8 +142,8 @@ vi.mock('../components/RoomView', () => ({
 afterEach(cleanup)
 beforeEach(() => { shown.length = 0 })
 
-describe('꾸미기 화면: 두더지 탭만 (가구 탭 없음, 2026-11-23)', () => {
-  it('꾸미기 모드에 "가구" 탭이 없고, 방에 넘어가는 가구 값은 늘 빈 값(= 맨 앞 단어)', async () => {
+describe('꾸미기 화면: 탭 없이 두더지만 (가구 탭 2026-11-23, 두더지 탭 2026-12-09 지움)', () => {
+  it('꾸미기 모드에 "가구" · "두더지" 탭이 없고, 방에 넘어가는 가구 값은 늘 빈 값(= 맨 앞 단어)', async () => {
     sessionStorage.clear(); localStorage.clear(); sessionStorage.setItem('digul.api.knobs', 'fast')
     vi.resetModules()
     const I = await import('../data/interests')
@@ -151,9 +151,10 @@ describe('꾸미기 화면: 두더지 탭만 (가구 탭 없음, 2026-11-23)', (
     const MyBurrow = (await import('../screens/burrow/MyBurrow')).default
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(h(QueryClientProvider, { client: qc }, h(MemoryRouter, { initialEntries: ['/burrow?mode=decor'] }, h(MyBurrow))))
-    await waitFor(() => expect(screen.getByRole('tab', { name: '두더지' })).toBeTruthy(), { timeout: 4000 })
+    // hotfix-v1 10: 탭이 하나뿐이라 "두더지" 탭 줄도 지움 → 꾸미기 패널만, 가구 · 두더지 탭 없음
+    await waitFor(() => expect(screen.getByRole('complementary', { name: '두더지 꾸미기' })).toBeTruthy(), { timeout: 4000 })
     expect(screen.queryByRole('tab', { name: '가구' })).toBeNull()
-    expect(screen.getAllByRole('tab').filter((t) => t.textContent === '두더지')).toHaveLength(1)
+    expect(screen.queryByRole('tab', { name: '두더지' })).toBeNull()
     expect(shown.length).toBeGreaterThan(0)
     expect(shown.every((x) => Object.keys(x.furniture).length === 0)).toBe(true)
   })

@@ -276,6 +276,12 @@ public class PostQueryRepository {
 				postIds);
 	}
 
+	/** @return 글 id → 저장된 수. 저장한 사람이 없는 글은 담지 않는다 */
+	public Map<Long, Long> countBookmarks(Collection<Long> postIds) {
+		return countByPost("SELECT post_id, COUNT(*) AS cnt FROM post_bookmark WHERE post_id IN (:ids) GROUP BY post_id",
+				postIds);
+	}
+
 	/** @return 글 id → 삭제되지 않은 댓글과 답글의 수. 댓글이 없는 글은 담지 않는다 */
 	public Map<Long, Long> countComments(Collection<Long> postIds) {
 		return countByPost("""

@@ -63,8 +63,8 @@ public class SessionController {
 			result = loginService.login(body.email(), body.password());
 		}
 		catch (BusinessException e) {
-			// 비밀번호가 맞은 뒤의 실패(정지된 계정)는 세지 않는다.
-			if (e.getErrorCode() == AuthErrorCode.LOGIN_FAILED) {
+			// 비밀번호가 맞은 뒤의 실패(정지된 계정)는 세지 않는다. Google로 가입한 주소 안내도 실패로 센다.
+			if (e.getErrorCode() == AuthErrorCode.LOGIN_FAILED || e.getErrorCode() == AuthErrorCode.LOGIN_GOOGLE_ACCOUNT) {
 				loginAttemptLimiter.failed(ip, body.email());
 				activityRecorder.record(ActivityEventName.LOGIN_FAILURE, "EMAIL");
 			}

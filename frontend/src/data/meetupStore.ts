@@ -73,6 +73,17 @@ const REAL = areaMode('meetups') === 'real'
 export const TODAY = REAL ? seoulYmd(Date.now()) : MOCK_TODAY
 /** 모임 화면의 지금. 실제 모드는 페이지를 연 시각, 목 모드는 목 데이터의 오늘 정오 (서울) */
 export const NOW = REAL ? Date.now() : ymdMs(TODAY, 12)
+/** 검사하는 그 순간의 지금 (양식 검사용, hotfix-v1 22). 실제 모드는 Date.now() — 페이지를 오래 열어 둬도 기준이 늦어지지 않음. 목 모드는 NOW */
+export const nowMs = () => (REAL ? Date.now() : NOW)
+/** 고른 날짜 + 시작 시간이 지금보다 앞이거나 같은지 (명세 07 API startsAt: 지금보다 뒤여야 한다) */
+export function startNotFuture(ymd: string, start: string, now = nowMs()) {
+  if (!ymd || !start) return false
+  return ymdMs(ymd) + parseHour(start) * HOUR <= now
+}
+/** 모집 마감('YYYY-MM-DDTHH:mm')이 지금보다 앞이거나 같은지 (명세 07 API recruitDeadlineAt: 지금보다 뒤) */
+export function deadlineNotFuture(deadline: string, now = nowMs()) {
+  return !!deadline && wallToMs(deadline) <= now
+}
 /** '오후 2:00' → 14 (모임 시각은 만들기 양식의 값 그대로 들고 있음. 서버와는 ISO 로 주고받음 → api/mappers) */
 export function parseHour(t: string) {
   const m = /(오전|오후)\s*(\d+):(\d+)/.exec(t)

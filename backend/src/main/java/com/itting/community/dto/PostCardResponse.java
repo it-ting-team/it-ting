@@ -22,6 +22,7 @@ public record PostCardResponse(
 		@Schema(description = "조회수", example = "87") int viewCount,
 		@Schema(description = "좋아요 수", example = "12") long likeCount,
 		@Schema(description = "댓글 수. 댓글과 답글을 더한다", example = "5") long commentCount,
+		@Schema(description = "저장된 수. 이 글을 저장한 사람의 수", example = "3") long bookmarkCount,
 		@Schema(description = "내가 저장했는지", example = "false") boolean isBookmarked,
 		@Schema(description = "신고로 가려진 글인지. 내가 쓴 글 목록에서만 true가 온다", example = "false") boolean isHidden,
 		@Schema(description = "내가 신고한 글인지", example = "false") boolean isReportedByMe) {

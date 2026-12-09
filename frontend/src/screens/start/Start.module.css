@@ -146,7 +146,7 @@
 .links .linkWarm { color: #c8643a; }
 /* 문의 안내 (00 공통 22) */
 .contact { font-size: 12px; color: #8f7765; text-align: center; }
-.contact a, .help a, .dialogHelp a { color: inherit; text-decoration: underline; }
+.contact a, .help a, .dialogHelp a, .contact :global(.contact-copy), .help :global(.contact-copy), .dialogHelp :global(.contact-copy) { color: inherit; text-decoration: underline; }
 .dialogHelp { display: block; margin: -10px 0 18px; font-size: 13px; color: var(--ink-500); }
 .linkPair { display: inline-flex; gap: 6px; }
 

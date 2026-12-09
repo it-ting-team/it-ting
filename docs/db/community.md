@@ -254,7 +254,7 @@ A·B·C가 글을 신고해 가려진 뒤 관리자가 복구한다. D가 새로
 | `user_id` | `BIGINT` | 복합 PK, FK → `user.id` | NOT NULL, 개별 UNIQUE 없음 | 좋아요를 누른 사용자 |
 | `created_at` | `DATETIME` | — | NOT NULL, 개별 UNIQUE 없음 | 좋아요를 누른 시각. 최근 7일 집계에 사용 |
 
-복합 기본키는 `PK(post_id, user_id)`다. 좋아요를 취소하거나 사용자가 탈퇴하면 행을 삭제한다. 인기 점수(최근 7일에 받은 좋아요 수)를 세는 색인 `(created_at, post_id)`를 둔다.
+복합 기본키는 `PK(post_id, user_id)`다. 좋아요를 취소하거나 사용자가 탈퇴하면 행을 삭제한다. 인기 점수(최근 7일에 받은 좋아요 수)를 세는 색인 `(created_at, post_id)`와, 내 활동의 좋아요한 글을 누른 시각 순으로 찾는 색인 `idx_post_like_user_created (user_id, created_at)`(hotfix-v1 20, `V20261209_2344`)를 둔다.
 
 ### `comment_like`
 
@@ -337,7 +337,7 @@ A·B·C가 글을 신고해 가려진 뒤 관리자가 복구한다. D가 새로
 | 본문 미리보기와 썸네일 | `post_version.content`, `post_image.post_id`, `post_image.sort_order`, `post_image.image_id`, `uploaded_image.image_url` | 본문 앞부분을 잘라 미리보기로 쓴다. 글에 연결된 `sort_order = 1` 사진의 URL을 대표로 쓴다. 사진이 없으면 화면의 기본 그림을 사용한다. |
 | 수정 여부와 상대 시간 | `post_version.version`, `comment_version.version`, `post.created_at`, `comment.created_at` | 버전이 둘 이상이면 수정 표시를 붙인다. 상대 시간은 현재 시각과 작성 시각의 차이로 계산한다. |
 | 내가 좋아요·저장했는지 | `post_like.post_id`, `post_like.user_id`, `comment_like.comment_id`, `comment_like.user_id`, `post_bookmark.post_id`, `post_bookmark.user_id` | 현재 사용자와 해당 글·댓글 ID의 조합으로 각 관계 행이 존재하는지 확인한다. |
-| 내 활동 건수 | `post.author_id`, `post.status`, `comment.author_id`, `comment.post_id`, `comment.status`, `post_bookmark.user_id`, `post_bookmark.post_id` | 내가 쓴 글은 삭제되지 않은 내 글을 센다. 댓글 단 글은 내 삭제되지 않은 댓글·답글이 달린 공개 글 ID를 중복 없이 센다. 저장한 글은 내 저장 행과 연결된 공개 글을 센다. |
+| 내 활동 건수 | `post.author_id`, `post.status`, `comment.author_id`, `comment.post_id`, `comment.status`, `post_bookmark.user_id`, `post_bookmark.post_id`, `post_like.user_id`, `post_like.post_id` | 내가 쓴 글은 삭제되지 않은 내 글을 센다. 댓글 단 글은 내 삭제되지 않은 댓글·답글이 달린 공개 글 ID를 중복 없이 센다. 저장한 글은 내 저장 행과 연결된 공개 글을 센다. 좋아요한 글은 내 글 좋아요 행과 연결된 공개 글을 센다. |
 | 내 관심사만 보기 | `user_interest.user_id`, `user_interest.interest_id`, `interest.interest_category_id`, `post_interest.interest_category_id`, `post_interest.post_id` | 내 세부 관심사를 대분류 ID로 바꾸고, 글에 붙은 대분류와 하나 이상 겹치는 글을 조회한다. |
 | 작성자 표시 | `post.author_id`, `comment.author_id`, `user.status`, `user_profile.nickname`, `user_profile.mole_head`, `user_profile.mole_face`, `user_profile.mole_neck`, `user_profile.mole_hand` | 작성자의 계정이 탈퇴 상태면 기본 두더지와 ‘탈퇴한 사용자’를 표시한다. 활동 중이면 프로필의 닉네임과 두더지 아이템을 읽는다. |
 | 내 신고로 접힌 글·댓글과 자동 가림 집계 | `report.reporter_id`, `report.target_type`, `report.target_id`, `report.id`, `report_action.action_type`, `report_action.restored_through_report_id` | 내 신고 행이 존재하면 나에게 해당 글·댓글을 접어 보여준다. 전체 자동 가림에는 마지막 복구 기준 ID 이후에 접수된 서로 다른 신고자 수를 집계한다. 3명이 되는 전이에서만 `post.status` 또는 `comment.status`를 `HIDDEN`으로 기록한다. |

@@ -37,6 +37,8 @@ const HOUR = 3_600_000
 
 /** 목 사진은 대개 색 칸뿐이라 "tone:<색>" 주소로 (올린 사진은 object URL). 실제 서버는 이미지 URL */
 export const photoUrl = (ph: BoardPhoto) => ph.url ?? `tone:${ph.tone}`
+/** 저장된 수 = 다른 사람이 저장한 수 + 나 */
+const savesOf = (p: BoardPost) => p.saves + (p.savedAt ? 1 : 0)
 /** 관심사 대분류 이름 → { id, name } (id 는 백엔드 처음 값과 같은 번호, api/mock/seedIds) */
 const catRef = (name: string): InterestCategoryRefDto => ({ id: categorySeedId(CATEGORIES.find((c) => c.name === name)?.id ?? name), name })
 /** 받은 대분류 id → 이름 (없는 id 면 undefined) */
@@ -46,7 +48,7 @@ export function postCard(p: BoardPost, opts: { hiddenVisible?: boolean } = {}): 
   return {
     id: toDtoId(p.id), category: CAT_CODE[p.category], title: p.title, contentPreview: p.body.replace(/\n+/g, ' ').slice(0, 100),
     thumbnailUrl: p.photos[0] ? photoUrl(p.photos[0]) : null, author: userDisplay(p.authorId), interestCategories: p.interests.map(catRef),
-    createdAt: toIso(p.at), viewCount: p.views, likeCount: likesOf(p), commentCount: commentCount(p), isBookmarked: !!p.savedAt,
+    createdAt: toIso(p.at), viewCount: p.views, likeCount: likesOf(p), commentCount: commentCount(p), bookmarkCount: savesOf(p), isBookmarked: !!p.savedAt,
     isHidden: !!opts.hiddenVisible && p.status === 'hidden', isReportedByMe: !!p.reportedByMe,
   }
 }
@@ -77,7 +79,7 @@ export function postDetail(p: BoardPost): PostDetailDto {
     images: p.photos.map((ph, i) => ({ id: toDtoId(ph.id ?? `${p.id}-img${i + 1}`), url: photoUrl(ph) })),
     author: userDisplay(p.authorId), authorSharedInterests: mine ? [] : interestTags(p.authorId).filter((t) => t.isShared),
     interestCategories: p.interests.map(catRef), meetup: mt ? meetupCardOf(mt) : null, createdAt: toIso(p.at), isEdited: !!p.editedAt,
-    viewCount: p.views, likeCount: likesOf(p), commentCount: commentCount(p), isLiked: !!p.liked, isBookmarked: !!p.savedAt,
+    viewCount: p.views, likeCount: likesOf(p), commentCount: commentCount(p), bookmarkCount: savesOf(p), isLiked: !!p.liked, isBookmarked: !!p.savedAt,
     isMine: mine, isHidden: mine && p.status === 'hidden', isReportedByMe: !!p.reportedByMe, canEdit: mine && p.status === 'public',
   }
 }
@@ -228,11 +230,12 @@ function listPosts(q: PostListQuery) {
 }
 
 function myPosts(tab: MyPostsTab, category: PostCategoryCode | undefined, page = 1, size = 20) {
-  if (!['WRITTEN', 'COMMENTED', 'BOOKMARKED'].includes(tab)) throw invalidInput({ tab: '탭을 골라 주세요.' })
+  if (!['WRITTEN', 'COMMENTED', 'BOOKMARKED', 'LIKED'].includes(tab)) throw invalidInput({ tab: '탭을 골라 주세요.' })
   const all = getPosts()
   let l: BoardPost[]
   if (tab === 'WRITTEN') l = all.filter((p) => isMine(p) && p.status !== 'deleted').sort((a, b) => b.at - a.at)
   else if (tab === 'BOOKMARKED') l = all.filter((p) => isListed(p) && p.savedAt).sort((a, b) => b.savedAt! - a.savedAt!)
+  else if (tab === 'LIKED') l = all.filter((p) => isListed(p) && p.liked).sort((a, b) => (b.likedAt ?? 0) - (a.likedAt ?? 0))
   else l = all.filter((p) => isListed(p) && myCommentsOn(p).length).sort((a, b) => myCommentsOn(b)[0].at - myCommentsOn(a)[0].at)
   l = l.filter((p) => !category || p.category === CAT_NAME[category])
   const pg = paginate(l, page, size)
@@ -243,6 +246,7 @@ function myPosts(tab: MyPostsTab, category: PostCategoryCode | undefined, page =
       return {
         ...postCard(p, { hiddenVisible: tab === 'WRITTEN' }), canEdit: isMine(p) && p.status === 'public',
         bookmarkedAt: tab === 'BOOKMARKED' && p.savedAt ? toIso(p.savedAt) : null,
+        likedAt: tab === 'LIKED' && p.liked ? toIso(p.likedAt ?? p.at) : null,
         myLatestComment: mine[0] ? { id: toDtoId(mine[0].id), content: mine[0].text } : null, myCommentCount: mine.length,
       }
     }),
@@ -303,7 +307,8 @@ export const mock: CommunityApi = {
     const appId = toAppId(id)
     if (on) publicPost(id)
     if (getPost(appId)) setSave(appId, on)
-    return { isBookmarked: on }
+    const p = getPost(appId)
+    return { isBookmarked: on, bookmarkCount: p ? savesOf(p) : 0 }
   }),
 
   comments: (postId, q = {}, signal) => mockRead(() => {
@@ -358,7 +363,7 @@ export const mock: CommunityApi = {
   myPosts: (q, signal) => mockRead(() => myPosts(q.tab, q.category, q.page, q.size ?? 20), { signal, empty: () => emptyPage(q.size ?? 20) }),
   myPostsSummary: (signal) => mockRead(() => {
     const a = myActivity(getPosts())
-    return { writtenCount: a.mine, commentedCount: a.commented, bookmarkedCount: a.saved }
+    return { writtenCount: a.mine, commentedCount: a.commented, bookmarkedCount: a.saved, likedCount: a.liked }
   }, { signal }),
   linkableMeetups: (postCategory, signal) => mockRead(() => {
     if (!CAT_NAME[postCategory]) throw invalidInput({ postCategory: '글 카테고리를 골라 주세요.' })

@@ -54,6 +54,8 @@ export interface BoardPost {
   views: number
   likes: number
   liked?: boolean
+  /** 내가 좋아요를 누른 때 (좋아요한 글의 순서, hotfix-v1 20) */
+  likedAt?: number
   /** 다른 사람들이 저장한 수 (인기 점수에는 안 들어감) */
   saves: number
   /** 내가 저장한 때. 없으면 저장 안 함 */
@@ -111,7 +113,7 @@ function chatter(n: number, postMin: number, salt: number): BoardComment[] {
 interface Seed {
   id: string; cat: PostCategory; tags: string[]; title: string; body: string; author: string; min: number
   views: number; likes: number; saves: number; photos?: Tone[]; meetup?: string; comments?: BoardComment[]
-  savedMin?: number; status?: Visibility; reports?: number; edited?: number
+  savedMin?: number; likedMin?: number; status?: Visibility; reports?: number; edited?: number
 }
 
 const SEEDS: Seed[] = [
@@ -133,7 +135,7 @@ const SEEDS: Seed[] = [
     ],
   },
   {
-    id: 'p2', cat: '자유', tags: ['책·글'], author: 'seoyeon', min: 12, views: 171, likes: 14, saves: 6, savedMin: 10,
+    id: 'p2', cat: '자유', tags: ['책·글'], author: 'seoyeon', min: 12, views: 171, likes: 14, saves: 6, savedMin: 10, likedMin: 8,
     title: '성수동 근처에 조용히 책 읽기 좋은 카페 있을까요?',
     body: '독서 모임 끝나고 바로 혼자 더 읽다 가고 싶은데, 너무 시끄럽지 않은 곳 추천 부탁드려요.',
     comments: [
@@ -157,7 +159,7 @@ const SEEDS: Seed[] = [
     comments: chatter(6, 60 * 25, 3),
   },
   {
-    id: 'p5', cat: '자유', tags: ['게임'], author: 'mingu', min: 60 * 30, views: 128, likes: 41, saves: 9, photos: ['lilac'], savedMin: 60 * 24 * 11,
+    id: 'p5', cat: '자유', tags: ['게임'], author: 'mingu', min: 60 * 30, views: 128, likes: 41, saves: 9, photos: ['lilac'], savedMin: 60 * 24 * 11, likedMin: 60 * 24 * 3,
     title: '보드게임 처음 시작할 때 추천하는 다섯 가지',
     body: '룰이 간단하고 4명 이하로 하기 좋은 게임 위주로 골라봤어요. 모임에서 해본 후기도 같이 적었어요.',
     comments: [...chatter(3, 60 * 29, 6), c(ME_ID, '스플렌더 추천 감사해요. 바로 샀어요', 60 * 20, 2)],
@@ -180,7 +182,7 @@ const SEEDS: Seed[] = [
     comments: chatter(5, 60 * 59, 9),
   },
   {
-    id: 'p9', cat: '자유', tags: ['음식·음료'], author: 'yejin', min: 60 * 70, views: 301, likes: 44, saves: 12, photos: ['butter'],
+    id: 'p9', cat: '자유', tags: ['음식·음료'], author: 'yejin', min: 60 * 70, views: 301, likes: 44, saves: 12, photos: ['butter'], likedMin: 60 * 5,
     title: '자취방 오븐 없이 만드는 스콘', body: '에어프라이어로도 충분해요. 버터는 차갑게, 반죽은 덜 치대는 게 핵심이에요. 레시피 공유합니다.',
     comments: chatter(11, 60 * 69, 2),
   },
@@ -277,7 +279,7 @@ function fromSeed(s: Seed): BoardPost {
   return {
     id: s.id, category: s.cat, interests: s.tags, title: s.title, body: s.body, authorId: s.author, at: m(s.min),
     editedAt: s.edited ? m(s.edited) : undefined, views: s.views, likes: s.likes, saves: s.saves,
-    savedAt: s.savedMin ? m(s.savedMin) : undefined, photos: (s.photos ?? []).map((tone, i) => ({ id: `${s.id}-img${i + 1}`, tone })), meetupId: s.meetup,
+    savedAt: s.savedMin ? m(s.savedMin) : undefined, liked: s.likedMin ? true : undefined, likedAt: s.likedMin ? m(s.likedMin) : undefined, photos: (s.photos ?? []).map((tone, i) => ({ id: `${s.id}-img${i + 1}`, tone })), meetupId: s.meetup,
     status: s.status ?? 'public', reports: s.reports ?? 0, comments: s.comments ?? [],
   }
 }
@@ -372,7 +374,7 @@ export function viewPost(id: string): number {
   return getPost(id)?.views ?? 0
 }
 /** 좋아요 켜기 · 끄기 (같은 값이면 그대로) */
-export function setLike(id: string, on: boolean) { if (!!getPost(id)?.liked !== on) patch(id, (p) => ({ ...p, liked: on })) }
+export function setLike(id: string, on: boolean) { if (!!getPost(id)?.liked !== on) patch(id, (p) => ({ ...p, liked: on, likedAt: on ? Date.now() : undefined })) }
 /** 저장 켜기 · 끄기 (같은 값이면 그대로, 켤 때 저장한 시각) */
 export function setSave(id: string, on: boolean) { if (!!getPost(id)?.savedAt !== on) patch(id, (p) => ({ ...p, savedAt: on ? Date.now() : undefined })) }
 /** 신고: 내게는 접힘, 3명이 되면 가려짐. 이미 신고했으면 false */
@@ -474,5 +476,6 @@ export function myActivity(all: BoardPost[]) {
     mine: all.filter((p) => isMine(p) && p.status !== 'deleted').length,
     commented: all.filter((p) => isListed(p) && myCommentsOn(p).length > 0).length,
     saved: all.filter((p) => isListed(p) && p.savedAt).length,
+    liked: all.filter((p) => isListed(p) && p.liked).length,
   }
 }

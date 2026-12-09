@@ -1,26 +1,30 @@
 /**
- * 탐색 디자인 B·C·D 공통 (02 F5 명세 기능). 디자인 A(ExploreBurrow.tsx)와 같은 동작을 새 파일에 따로 둠
- * (ExploreBurrow.tsx 는 다른 작업과 겹쳐서 손대지 않으려고). 2026-11-16
- * - 들판·자리: 주소 ?floor=&seat= (뒤로 가기 하면 보던 자리). 들판이 바뀌면 화면을 새로 만듦(ExploreDesigns 의 key)
+ * 탐색 "마을지도" 보기(ExploreMap) 공통 (05 탐색 명세). "마을 탐험"(ExploreBurrow.tsx)과 같은 동작을 따로 둠. 2026-11-16
+ * - 들판·자리: 주소 ?floor=<학기 id>|<캠퍼스-층 id>&seat= (마을 탐험과 같은 뜻, 뒤로 가기 하면 보던 자리). 들판이 바뀌면 화면을 새로 만듦(key)
  * - 왼쪽 위 버튼 3개 · 오른쪽 주인 카드 · 안내판 · 팝업 3개(ExploreModals 그대로) · 토스트 · 들어갈 때 어두워짐 · 빈 들판
- * - 2026-11-22 API v1: 시안 B·C·D 의 들판은 목 데이터(data/field fieldOf)를 그대로 씀 (팀 비교용 시안이라 API 로 옮기지 않음, 목 모드 전용).
- *   팝업 3개 · 추천 빨간 점은 시안 A 와 같은 API 훅. "접속 중"은 명세에서 빠져서 들판 값에서 지움
+ * - 2026-12-09 (hotfix-v1 11): 목 들판(data/field fieldOf)을 걷어 내고 마을 탐험과 같은 API 로 들판을 받음
+ *   (GET /terms/{termId}/fields/{campusFloorId}, 주소에 들판이 없으면 내 땅굴의 들판). 겹치는 관심사는 서버의 isShared
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Link } from '@/lib/nav'
 import { useNavigate, useSearchParams } from '@/lib/nav'
 import Avatar from '../../../components/Avatar'
 import InterestChip from '../../../components/InterestChip'
 import SceneButton from '../../../components/SceneButton'
 import { EmptyMole, Toast } from '../../../components/Feedback'
+import { ErrorState } from '../../../components/AsyncState'
 import { HomeIcon } from '../../../components/Icons'
-import { MY_FLOOR, affOf, fieldOf, floorLabel, me, parseFloor, type FieldData, type Floor, type Resident } from '../../../data/field'
-import { exploreKeys, parsePlace, placeId, resetDailyRecommendationDemo, useDailyRecommendation } from '../../../api/explore'
+import { affOf, floorLabel, type Resident } from '../../../data/field'
+import {
+  exploreKeys, parsePlace, placeId, resetDailyRecommendationDemo, samePlace, useDailyRecommendation, useField, useHomePlace,
+  type FieldPlace, type FieldVM,
+} from '../../../api/explore'
 import { useQueryClient } from '@tanstack/react-query'
 import { FloorPickerModal, RecommendModal, RegularsModal } from '../ExploreModals'
-import { sharedWith } from './match'
 import { isActivatable, shortcutAllowed } from '../../../lib/a11y'
 import s from '../Burrow.module.css'
 import x from '../Explore.module.css'
+import rv from '../../../components/RoomView.module.css'
 
 /** 땅굴로 들어갈 때 화면이 어두워지는 시간 (ms, 디자인 A 와 같음) */
 export const ENTER_FADE = 450
@@ -29,17 +33,46 @@ export const PANEL_COVER = 372
 
 export type ModalKind = null | 'regulars' | 'recommend' | 'floor'
 
-export function useExploreBase() {
+/**
+ * 들판 받기 (마을 탐험 ExploreBurrow 와 같은 처리): 주소의 들판, 없으면 내 땅굴의 들판. 받는 중 · 실패는 여기서 그리고,
+ * 받으면 children 에 들판과 내 들판 위치를 넘김
+ */
+export function FieldGate({ children }: { children: (field: FieldVM, home: FieldPlace | null) => ReactNode }) {
+  const [params] = useSearchParams()
+  const home = useHomePlace()
+  const asked = parsePlace(params.get('floor'))
+  const place = asked ?? home.place
+  const q = useField(place)
+  const field = q.data
+  if (!field) {
+    const err = q.error ?? (!place ? home.error : null)
+    return (
+      <main className={s.page}>
+        <div className={`${rv.scene} ${x.sceneBg}`}>
+          {err ? (
+            <div className={x.emptyField} style={{ left: '50%' }}>
+              <ErrorState error={err} onRetry={() => void q.refetch()} retrying={q.isFetching} title="들판을 불러오지 못했어요" />
+              {asked && <Link className="btn btn-line" to="/burrow/explore">내 들판으로</Link>}
+            </div>
+          ) : <span className={x.loading} style={{ left: '50%' }} role="status">들판으로 나가는 중…</span>}
+        </div>
+      </main>
+    )
+  }
+  return <>{children(field, home.place)}</>
+}
+
+export function useExploreBase(field: FieldVM, home: FieldPlace | null) {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
-  const floor: Floor = parseFloor(params.get('floor') ?? '') ?? MY_FLOOR
-  const field = useMemo(() => withoutOnline(fieldOf(floor)), [floor.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const floor = field.floor
   const bySeat = useMemo(() => new Map(field.residents.map((r) => [r.seat, r])), [field])
   const others = field.residents.filter((r) => !r.mine).length
   const seatParam = Number(params.get('seat'))
   const urlSeat = bySeat.has(seatParam) ? seatParam : null
   const startSeat = urlSeat ?? field.mySeat ?? field.residents[0]?.seat ?? 0
-  const mine = useMemo(() => me(), [])
+  // 내 땅굴의 들판인지 (아니면 "내 땅굴로 돌아가기"가 내 들판으로 옮김)
+  const atHomeField = !home || samePlace(field.place, home)
 
   const [modal, setModal] = useState<ModalKind>(() => {
     const m = params.get('modal'); return m === 'regulars' || m === 'recommend' || m === 'floor' ? m : null
@@ -67,26 +100,24 @@ export function useExploreBase() {
     window.setTimeout(() => navigate(r.mine ? '/burrow' : `/burrow/${r.user.id}`, { state: { from: 'explore' } }), ENTER_FADE)
   }, [leaving, navigate])
 
-  const goFloor = (f: Floor, seatNo?: number) => {
+  const goFloor = (p: FieldPlace, seatNo?: number) => {
     setModal(null)
     const next = new URLSearchParams(params)
-    next.set('floor', f.id)
+    next.set('floor', placeId(p))
     if (seatNo) next.set('seat', String(seatNo)); else next.delete('seat')
     next.delete('modal')
     setParams(next)
   }
 
   return {
-    params, setParams, floor, field, bySeat, others, startSeat, mine,
+    params, setParams, floor, field, home, atHomeField, bySeat, others, startSeat,
     modal, setModal, toast, setToast, leaving, shown, enter, goFloor, rememberSeat,
     recDone, bumpRec: () => {},
-    shared: (r: Resident | undefined) => (r && !r.mine ? sharedWith(r.user, mine.interests) : []),
+    /** 나와 같은 관심사 (서버의 isShared) */
+    shared: (r: Resident | undefined) => (r && !r.mine ? r.shared ?? [] : []),
   }
 }
 export type ExploreBase = ReturnType<typeof useExploreBase>
-
-/** "접속 중"은 명세 범위 밖 (README "이번 범위에 없는 것") → 목 들판 값에서 지움 */
-const withoutOnline = (f: FieldData): FieldData => ({ ...f, residents: f.residents.map((r) => ({ ...r, user: { ...r.user, online: false } })) })
 
 /** 포인터 잡기·놓기 (이미 놓인 포인터 등으로 실패해도 끌기는 계속) */
 export function capture(el: Element | null | undefined, id: number, on: boolean) {
@@ -155,7 +186,7 @@ export function OwnerPanel({ base, r, open, setOpen, title }: { base: ExploreBas
   return (
     <aside className={s.roomInfo} aria-label="땅굴 주인 정보">
       <div className={s.panelHead}>
-        <h2 className="display">{title ?? (!owner ? '빈 들판' : r?.mine ? '내 땅굴' : `${owner.nickname}님의 땅굴`)}</h2>
+        <h2 className="display">{title ?? (!owner ? '빈 들판' : r?.mine ? '내 땅굴' : <><span className="nick-text">{owner.nickname}</span>님의 땅굴</>)}</h2>
         <button className="link-accent" onClick={() => setOpen(false)}>접기 ›</button>
       </div>
       {owner ? (
@@ -163,7 +194,7 @@ export function OwnerPanel({ base, r, open, setOpen, title }: { base: ExploreBas
           <div className={s.profile}>
             <Avatar size={64} src={owner.photo} />
             <div>
-              <p className={`display ${s.nick}`}>{owner.nickname} {owner.online && !r?.mine && <small className={s.online}>● 접속 중</small>}</p>
+              <p className={`nick-text ${s.nick}`}>{owner.nickname}</p>
               <p className={s.aff}>{affOf(owner)}</p>
             </div>
           </div>
@@ -191,8 +222,8 @@ export function OwnerPanel({ base, r, open, setOpen, title }: { base: ExploreBas
 
 /** 왼쪽 아래 "내 땅굴로 돌아가기" (다른 들판이면 내 들판의 내 자리로) */
 export function HomeButton({ base, atHome, onHome, disabled }: { base: ExploreBase; atHome: boolean; onHome: () => void; disabled?: boolean }) {
-  if (base.floor.id === MY_FLOOR.id && atHome) return null
-  const click = () => { if (base.floor.id !== MY_FLOOR.id) base.goFloor(MY_FLOOR, base.field.mySeat ?? undefined); else onHome() }
+  if (base.atHomeField && atHome) return null
+  const click = () => { if (!base.atHomeField && base.home) base.goFloor(base.home); else onHome() }
   return (
     <SceneButton tone="cream" className={x.homeBtn} onClick={click} disabled={disabled}>
       <HomeIcon size={16} /> 내 땅굴로 돌아가기
@@ -213,14 +244,11 @@ export function EmptyField({ base, left = 0.5, top }: { base: ExploreBase; left?
 
 /** 팝업 3개 + 토스트 + 어두워짐 (디자인 A 와 같은 팝업을 그대로 씀) */
 export function ExploreOverlays({ base }: { base: ExploreBase }) {
-  const { floor, field } = base
   return (
     <>
       <RegularsModal open={base.modal === 'regulars'} onClose={() => base.setModal(null)} onRemoved={(n) => base.setToast(`${n}님을 단골에서 뺐어요`)} />
       <RecommendModal open={base.modal === 'recommend'} onClose={() => { base.setModal(null); base.bumpRec() }} />
-      {/* 목 모드에서는 API 의 들판 위치(학기 id|캠퍼스-층 id)가 목 들판 id 와 같은 글자 */}
-      <FloorPickerModal open={base.modal === 'floor'} current={parsePlace(floor.id)!} onClose={() => base.setModal(null)}
-        onPick={(p) => { const f = parseFloor(placeId(p)); if (f) base.goFloor(f, f.id === MY_FLOOR.id ? field.mySeat ?? undefined : undefined) }} />
+      <FloorPickerModal open={base.modal === 'floor'} current={base.field.place} onClose={() => base.setModal(null)} onPick={(p) => base.goFloor(p)} />
       <Toast open={!!base.toast} onClose={() => base.setToast(null)} title={base.toast ?? ''} />
       <div className={`${x.fade} ${base.leaving ? x.fadeIn : base.shown ? x.fadeOut : x.fadeHold}`} aria-hidden />
     </>

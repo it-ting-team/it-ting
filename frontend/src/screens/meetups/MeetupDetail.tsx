@@ -62,7 +62,7 @@ function whenText(m: MeetupX) {
  * API: GET /meetups/{id} (내 상태 · can* · chatRoomId), 찜 PUT/DELETE …/like, 신청 POST …/applications,
  *      신청 취소 POST …/withdraw-application, 참여 취소 POST …/cancel-participation
  * 1 브레드크럼(모임 / 카테고리) · 카테고리 칩 · 모집 상태 (모집 중(남은 자리) / 모집 완료 / 지난 모임 / 취소됨)
- * 2 공유(링크 복사) · 찜  3 대표 이미지(표지판)  4 모집 현황(participants: 주최자가 첫 자리, 정원에 주최자 포함, 겹치는 관심사 수)
+ * 2 찜 · 공유(링크 복사), 하트가 왼쪽  3 대표 이미지(표지판)  4 모집 현황(participants: 주최자가 첫 자리, 정원에 주최자 포함, 겹치는 관심사 수)
  * 5 주최자에게 남길 말(isMessageEnabled 가 false 면 숨김)  6 참여 신청하기(canApply)  7 모임 소개  8 모임 정보(접속 링크는 joinUrl 이 올 때만)
  * 9 모임 대화 미리보기: chatRoomId 가 있을 때만 최근 3개 (없으면 가림)
  * 명세에서 뺀 것: 모임 신고(이번 범위 아님), 마감 임박 표시
@@ -166,9 +166,7 @@ function MeetupDetailView({ d: data }: { d: MeetupDetailVM }) {
           <h1 className="display">{m.title}</h1>
         </div>
         <div className={s.utility}>
-          <button className={s.util} aria-label="공유하기 (링크 복사)" onClick={() => { void navigator.clipboard?.writeText(location.href.split('?')[0]).catch(() => {}); setToast({ title: '모임 링크를 복사했어요', desc: '로그인하지 않은 사람은 로그인한 뒤 이 모임으로 와요' }) }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></svg>
-          </button>
+          {/* 찜(하트)이 왼쪽, 공유가 오른쪽 (hotfix-v1 24) */}
           <button className={data.liked ? s.utilOn : s.util} aria-pressed={data.liked} aria-label="찜하기" disabled={run.isPending}
             onClick={() => {
               const on = data.liked
@@ -177,6 +175,9 @@ function MeetupDetailView({ d: data }: { d: MeetupDetailVM }) {
               setToast(on ? { title: '찜을 해제했어요', undo: () => like(true, hadAlert) } : { title: '찜한 모임에 담았어요', desc: rec === 'closed' && data.my === 'NONE' ? '찜한 모임에서 빈자리 알림을 받을 수 있어요' : undefined, link: { label: '찜한 모임 보기', to: '/meetups/me?tab=wish' } })
             }}>
             <HeartIcon size={20} />
+          </button>
+          <button className={s.util} aria-label="공유하기 (링크 복사)" onClick={() => { void navigator.clipboard?.writeText(location.href.split('?')[0]).catch(() => {}); setToast({ title: '모임 링크를 복사했어요', desc: '로그인하지 않은 사람은 로그인한 뒤 이 모임으로 와요' }) }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></svg>
           </button>
         </div>
       </div>

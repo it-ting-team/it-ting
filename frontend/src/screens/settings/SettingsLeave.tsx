@@ -6,7 +6,7 @@ import { isApiError } from '../../api/client'
 import { errorText, fieldErrorText } from '../../api/common'
 import { goGoogle } from '../../api/auth'
 import {
-  SETTINGS_ERRORS, SETTINGS_IS_MOCK, WITHDRAW_REASONS, settingsApi, useAccount, useWithdraw, useWithdrawalCheck, type WithdrawReason,
+  SETTINGS_ERRORS, SETTINGS_IS_MOCK, WITHDRAW_DETAIL_MAX, WITHDRAW_REASONS, settingsApi, useAccount, useWithdraw, useWithdrawalCheck, type WithdrawReason,
 } from '../../api/settings'
 import { afterWithdraw } from '../../lib/signOut'
 import { dateLabel } from '../../lib/format'
@@ -18,7 +18,7 @@ const codeOf = (e: unknown) => (isApiError(e) ? e.code : '')
 
 /** Google 에 다녀오면 화면이 새로 열리므로, 고른 사유 · 동의를 이 탭에 잠깐 둔다 (10 "Google 확인": 프론트가 다시 보여 줌) */
 const DRAFT_KEY = 'digul.leaveDraft'
-type Draft = { reason: WithdrawReason | ''; agree: boolean }
+type Draft = { reason: WithdrawReason | ''; detail?: string; agree: boolean }
 function readDraft(): Draft | null {
   try { return JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? 'null') } catch { return null }
 }
@@ -29,7 +29,7 @@ function saveDraft(d: Draft) { try { sessionStorage.setItem(DRAFT_KEY, JSON.stri
  * 설정 – 회원 탈퇴 · Google 계정 · 탈퇴 확인 (10)
  * - 열 때 GET /me/account(본인 확인 방법 = hasPassword) · GET /me/withdrawal-check(탈퇴를 막는 내 예정 모임 · Google 인증 여부)
  * - 탈퇴 안내 (글은 프론트가 가짐) · 내가 연 예정 모임이 있으면 이름을 보여 주고(누르면 모임 상세) 버튼을 끔
- * - 탈퇴 사유: 선택, 여섯 가지 (서버에는 코드)
+ * - 탈퇴 사유: 필수, 여섯 가지 (서버에는 코드). "기타"면 이유 글 1 ~ 200자도 필수 (hotfix-v1 36)
  * - 본인 확인: 비밀번호 계정은 비밀번호(맞는지는 "탈퇴하기"에서), Google로만 가입한 계정은 "Google로 다시 인증"
  *   → GET /oauth/google/verify?purpose=WITHDRAW 로 이동 → 돌아오면 withdrawal-check 의 isGoogleVerified 로 "인증 완료" (10분)
  * - 동의 체크 + 본인 확인이 끝나야 "회원 탈퇴" → 확인 팝업 → 탈퇴하기(POST /me/withdraw) → 로그아웃된 상태로 랜딩(F1)
@@ -43,6 +43,8 @@ export function LeavePage() {
   const withdraw = useWithdraw()
   const [draft] = useState(readDraft) // 지우기는 효과에서 (개발 모드 StrictMode 가 초기값 함수를 두 번 부름)
   const [reason, setReason] = useState<WithdrawReason | ''>(draft?.reason ?? '')
+  const [detail, setDetail] = useState(draft?.detail ?? '')
+  const [detailErr, setDetailErr] = useState<string | null>(null)
   const [agree, setAgree] = useState(draft?.agree ?? false)
   const [pw, setPw] = useState('')
   const [pwErr, setPwErr] = useState<string | null>(null)
@@ -51,7 +53,7 @@ export function LeavePage() {
   const [confirm, setConfirm] = useState(false)
   /** 화면을 떠나는 중 (Google 로 · 탈퇴 뒤 랜딩으로). 저장 전 취소 확인을 끄고 다음 렌더에서 이동 */
   const [leaveTo, setLeaveTo] = useState<{ kind: 'google' | 'done'; to: string } | null>(null)
-  const guard = useUnsavedGuard(!leaveTo && !!(reason || pw || agree))
+  const guard = useUnsavedGuard(!leaveTo && !!(reason || detail || pw || agree))
   const handled = useRef(false)
 
   // Google 에서 돌아온 주소의 error (GOOGLE_ACCOUNT_MISMATCH · GOOGLE_VERIFICATION_FAILED)
@@ -83,16 +85,19 @@ export function LeavePage() {
   const hosting = check.data?.hosting ?? []
   const googleVerified = !!check.data?.googleVerified
   const authed = pwAccount ? !!pw : googleVerified
-  const ready = !!account.data && !!check.data && check.data.canWithdraw && authed && agree && !withdraw.isPending
+  const detailLen = [...detail].length
+  const reasonOk = !!reason && (reason !== 'ETC' || (!!detail.trim() && detailLen <= WITHDRAW_DETAIL_MAX))
+  const ready = !!account.data && !!check.data && check.data.canWithdraw && reasonOk && authed && agree && !withdraw.isPending
 
   const startGoogle = () => {
     setGErr(null)
-    saveDraft({ reason, agree })
+    saveDraft({ reason, detail, agree })
     setLeaveTo({ kind: 'google', to: settingsApi.googleVerifyUrl('WITHDRAW') })
   }
   const doWithdraw = () => {
     setFormErr(null)
-    withdraw.mutate({ ...(pwAccount ? { password: pw } : {}), reason: reason || null }, {
+    if (!reason) return
+    withdraw.mutate({ ...(pwAccount ? { password: pw } : {}), reason, ...(reason === 'ETC' ? { reasonDetail: detail.trim() } : {}) }, {
       onSuccess: () => setLeaveTo({ kind: 'done', to: '/start' }),
       onError: (e) => {
         const code = codeOf(e)
@@ -100,6 +105,7 @@ export function LeavePage() {
         else if (code === 'GOOGLE_VERIFICATION_REQUIRED') { setGErr(SETTINGS_ERRORS.GOOGLE_VERIFICATION_REQUIRED); void check.refetch() }
         else if (code === 'HOSTING_MEETUP_EXISTS') { setFormErr(SETTINGS_ERRORS.HOSTING_MEETUP_EXISTS); void check.refetch() }
         else if (code === 'INVALID_INPUT' && fieldErrorText(e, 'password')) setPwErr(fieldErrorText(e, 'password'))
+        else if (code === 'INVALID_INPUT' && fieldErrorText(e, 'reasonDetail')) setDetailErr(fieldErrorText(e, 'reasonDetail'))
         else setFormErr(errorText(e, SETTINGS_ERRORS))
       },
     })
@@ -137,11 +143,23 @@ export function LeavePage() {
         )}
         <div className={s.divider} />
         <div className={s.formRow}>
-          <label htmlFor="leave-reason" className={s.formLabel}>탈퇴 사유<small>(선택)</small></label>
-          <select id="leave-reason" className={s.select} value={reason} onChange={(e) => setReason(e.target.value as WithdrawReason | '')}>
-            <option value="">탈퇴 사유를 골라 주세요.</option>
-            {WITHDRAW_REASONS.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
-          </select>
+          <label htmlFor="leave-reason" className={s.formLabel}>탈퇴 사유</label>
+          <div>
+            <select id="leave-reason" className={s.select} value={reason} required aria-required
+              onChange={(e) => { setReason(e.target.value as WithdrawReason | ''); setDetailErr(null) }}>
+              <option value="">탈퇴 사유를 골라 주세요.</option>
+              {WITHDRAW_REASONS.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
+            </select>
+            {reason === 'ETC' && (
+              <div className={s.reasonDetail}>
+                <textarea id="leave-reason-detail" className={s.reasonDetailInput} value={detail} rows={3} maxLength={WITHDRAW_DETAIL_MAX}
+                  aria-label="기타 탈퇴 사유" aria-invalid={!!detailErr} placeholder="탈퇴하려는 이유를 적어 주세요."
+                  onChange={(e) => { setDetail(e.target.value); setDetailErr(null) }} />
+                <span className={s.reasonDetailCount} aria-live="polite">{detailLen} / {WITHDRAW_DETAIL_MAX}</span>
+              </div>
+            )}
+            {detailErr && <p className={s.fieldMsg}>{detailErr}</p>}
+          </div>
         </div>
         {pwAccount ? (
           <div className={s.formRow}>

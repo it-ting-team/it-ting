@@ -5,7 +5,8 @@ import Modal from '../../components/Modal'
 import { ChevronLeft, CloseIcon, PlusIcon } from '../../components/Icons'
 import { toneOf } from '../../data/mock'
 import { MAX_PICK } from '../../data/interests'
-import { ANSWER_MAX, ANSWER_MIN, answerOk, questionOf, questionTag, type Question } from '../../data/questions'
+import { keepLead, makeLead } from '../../data/leadInterest'
+import { ANSWER_HINT, ANSWER_MAX, ANSWER_MIN, answerOk, questionOf, questionTag, type Question } from '../../data/questions'
 import { MIN_PICK, NICK_MAX } from '../../data/myBurrow'
 import { errorText, isApiError, toastApiError } from '../../api'
 import { useCampuses } from '../../api/common'
@@ -191,10 +192,18 @@ export default function MyInfoEdit({ initial, focusIntro, onCancel, onSaved, onD
           <div className={m.field}>
             <span className={m.label}>관심사 <span className={d.interests.length >= MAX_PICK ? m.limitOn : undefined}>{d.interests.length} / {MAX_PICK} · 최대 {MAX_PICK}개</span></span>
             <div className={m.editChips}>
-              {d.interests.map((t) => (
-                <button key={t} style={{ background: `var(--tone-${toneOf(t)}-bg)`, color: `var(--tone-${toneOf(t)}-fg)` }} onClick={() => set({ interests: d.interests.filter((x) => x !== t) })} aria-label={`${t} 빼기`}>
-                  {t} <CloseIcon size={11} />
-                </button>
+              {/* 칩마다 별(대표 관심사) + ×(빼기). 맨 앞 칩이 대표(★ 대표), 빈 별을 누르면 그 관심사를 맨 앞으로. 무드는 저장해야 바뀜 (hotfix-v1 7) */}
+              {d.interests.map((t, i) => (
+                <span key={t} className={`${m.editChip} ${i === 0 ? m.editChipLead : ''}`} style={{ background: `var(--tone-${toneOf(t)}-bg)`, color: `var(--tone-${toneOf(t)}-fg)` }}>
+                  {i === 0
+                    ? <span className={m.leadStar} aria-hidden>★</span>
+                    : <button type="button" className={m.leadStar} onClick={() => set({ interests: makeLead(d.interests, t) })} aria-label={`${t}을(를) 대표 관심사로`} title="대표 관심사로">☆</button>}
+                  {t}
+                  {i === 0 && <span className={m.leadTag}>대표</span>}
+                  <button type="button" className={m.chipX} onClick={() => set({ interests: d.interests.filter((x) => x !== t) })} aria-label={`${t} 빼기`}>
+                    <CloseIcon size={11} />
+                  </button>
+                </span>
               ))}
             </div>
             <button className={s.dashedBtn} onClick={() => {
@@ -203,7 +212,7 @@ export default function MyInfoEdit({ initial, focusIntro, onCancel, onSaved, onD
               setPicking(true)
             }} disabled={!catalog.data}><PlusIcon size={14} /> 관심사 고르기</button>
             {d.interests.length < MIN_PICK && <small className={m.msgBad}>관심사는 {MIN_PICK}개 이상 골라 주세요</small>}
-            <small className={m.note}>관심사를 바꾸면 땅굴 가구도 함께 바뀌어요. 맨 앞 관심사가 땅굴 무드를 정해요.</small>
+            <small className={m.note}>관심사를 바꾸면 땅굴 가구도 함께 바뀌어요. 별(☆)을 눌러 대표 관심사를 고르면 저장할 때 땅굴 무드가 바뀌어요.</small>
           </div>
 
           <div className={m.field}>
@@ -215,10 +224,10 @@ export default function MyInfoEdit({ initial, focusIntro, onCancel, onSaved, onD
                 <div key={i} className={m.qaItem}>
                   <div className={m.qaQ}>
                     <Avatar size={24} empty />
-                    <p><small>{q && q.ex ? questionTag(q) : ''}</small>{q?.text}</p>
+                    <p><small>{q ? questionTag(q) : ''}</small>{q?.text}</p>
                     <button onClick={() => setQSlot(i)} disabled={!questions.data} aria-label={`Q${i + 1} 질문 바꾸기`} title="질문 바꾸기">↻</button>
                   </div>
-                  <textarea className={m.qaA} value={x.a} placeholder={q?.ex ? `예) ${q.ex}` : ''} aria-label={`Q${i + 1} 답변`}
+                  <textarea className={m.qaA} value={x.a} placeholder={ANSWER_HINT} aria-label={`Q${i + 1} 답변`}
                     onFocus={() => setFocusQ(i)} onBlur={() => setFocusQ(null)}
                     onChange={(e) => set({ qna: d.qna.map((y, j) => (j === i ? { ...y, a: clampText(e.target.value, ANSWER_MAX) } : y)) })} />
                   {focusQ === i && <span className={m.qaCount}>{lengthOf(x.a)} / {ANSWER_MAX}</span>}
@@ -240,7 +249,7 @@ export default function MyInfoEdit({ initial, focusIntro, onCancel, onSaved, onD
           // 전부터 골라 둔 것만 원래 id 를 지킨다. 새로 고른 이름은 지금 목록의 관심사다
           const kept = new Set(d.interests)
           const saved = d.savedInterestIds ?? {}
-          set({ interests: list, savedInterestIds: Object.fromEntries(list.filter((n) => kept.has(n) && Object.hasOwn(saved, n)).map((n) => [n, saved[n]])) })
+          set({ interests: keepLead(d.interests, list), savedInterestIds: Object.fromEntries(list.filter((n) => kept.has(n) && Object.hasOwn(saved, n)).map((n) => [n, saved[n]])) })
           setPicking(false)
         }} />
       )}

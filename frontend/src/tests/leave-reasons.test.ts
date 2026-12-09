@@ -1,4 +1,4 @@
-/** F10 회원 탈퇴 2 (팀 명세 11-20): 탈퇴 사유 여섯 가지, 기타에도 글 칸 없음 */
+/** F10 회원 탈퇴 2: 탈퇴 사유 여섯 가지 (필수, "기타"는 글 1 ~ 200자 — hotfix-v1 36, auth-settings-api.test 참고) */
 import { describe, expect, it } from 'vitest'
 import { LEAVE_REASONS, leaveLog } from '../data/account'
 
