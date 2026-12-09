@@ -1,30 +1,22 @@
 import * as THREE from 'three'
-import { fxOn, subscribeFx } from '../../lib/fxLab'
+import { fxOn } from '../../lib/fxLab'
 import {
-  FX_STYLE, RARITY_LABEL, SUB_TOTAL, TALK_LABEL, catName, fxColor, greetLine, greetTopicsOf, hasPet, leadOf, mainFurnitureOf, neighborsWith, peopleCount, rarestOf,
-  rarityOf, rarityRank, rollcallOf, rollcallText, sharedSubs, subName, subsOfCat, summaryOf, type Rarity, type TalkMood,
+  FX_STYLE, RARITY_LABEL, SUB_TOTAL, catName, catOfSub, fxColor, greetLine, greetTopicsOf, hasPet, mainFurnitureOf, neighborsWith, peopleCount,
+  rarityOf, rarityRank, rollcallOf, rollcallText, sharedSubs, subName, subsOfCat,
 } from '../../data/interestFx'
 import { createOverlay, type OverlayFrame } from './overlay'
 import { badge, glow, glyph, lighten, sticker, stickerSize, tag, toRgba } from './icons'
 
 /*
  * 땅굴 안 관심사 이펙트 (docs/interest-effects.md). roomScene 은 만들기·마우스 올림·누름·인사·정리만 부름
+ * 2026-12-09 (hotfix-v1 12): 아래 다섯만 늘 켬. 관심사 한 줄 요약 · 관심사 숨결 · 가장 드문 관심사 · 두더지가 알아챔 ·
+ * 대표 관심사 빛줄기 · 말 걸어도 돼요 반딧불(목 데이터였음)은 그리는 코드까지 지움
  *
- * r_summary 관심사 한 줄 요약 (2차): 장면 위 가운데 관심사 줄 (겹치는 것 ♥ → 가장 드문 것 ✦ → 고른 순서) + "나와 N개 겹쳐요".
- *   하나에 마우스를 올리면 그 가구에 불이 들어오고 줄에서 가구까지 점선, 제목에 올리면 입장 이름표를 다시
  * r_rollcall 입장 이름표 (2차): 입장 연출이 끝나면 카테고리 가구마다 "음악 · 시티팝, 피아노" 이름표가 차례로 퐁 → 몇 초 뒤 사라짐
- * r_particles 관심사 숨결: 대분류 주 가구(피아노·이젤 …)와 소분류 소품에서 그 관심사다운 입자 (2차: 흰 테두리 스티커라 밝은 벽 위에서도 읽힘)
- *   2026-11-18 확정본 12개: 음악·댄스 음표 · 사진·영상 플래시 반짝 · 반려동물·식물 잎(+ 동물 바닥 발자국) · 게임 픽셀(계단식으로 오름) ·
- *   미술·수공예 물감 방울 · 책·글 종이 · 음식·음료 김 · 아웃도어 모닥불 불티 · 문화생활 팝콘 ·
- *   스포츠 통통 튀는 공 · 외국어·자기계발 말풍선 · 덕질·수집 반짝 별 (data/interestFx.ts FX_STYLE)
  * r_card 관심사 카드: 가구에 마우스를 올리면 관심사·고른 사람 수·드문 정도·내 들판 이웃 수·(남의 땅굴) 같이 좋아함 + 말 걸기 한마디
- * r_shared 나와 같은 관심사 (남의 땅굴): 그 가구에 따뜻한 빛 + "♥ 나도 캠핑" 배지 + 하트
- * r_rare 가장 드문 관심사: 방에서 가장 드문 관심사 가구에 반짝이 + "✦ 다도 · 드문 취미" 배지 (아주 드물면 무지개)
- * r_poke 누르면 관심사 톡 (2차): 관심사 가구를 누르면 그 관심사 입자가 한 움큼 + 이름표
+ * r_shared 나와 같은 관심사 (남의 땅굴): 그 가구에 따뜻한 빛 + "♥ 나도 캠핑" 배지
+ * r_poke 누르면 관심사 톡 (2차): 관심사 가구를 누르면 그 관심사 입자가 한 움큼 + 가구 둘레 고리
  * r_greet 인사하면 겹치는 관심사 (2차, 남의 땅굴): 👋 인사가 시작되면 두 두더지 사이로 겹치는 관심사가 튀어 오르고 말 걸 한마디
- * r_talk 말 걸어도 돼요 반딧불 (2차, 남의 땅굴, 목 데이터): 집주인 곁에 반딧불 + "말 걸어도 돼요" / 작은 달 + "방명록부터 천천히"
- * r_notice 두더지가 알아챔 (2차): 내 두더지가 관심사 가구 곁을 지나가면 머리 위 "!" + 그 가구 위 이름표
- * r_beam 대표 관심사 빛줄기: 천장 구멍에서 내려오는 빛과 떠다니는 먼지를 대표 관심사 색으로
  *
  * 가림 (2차): 겹 캔버스는 늘 3D 위라 두더지 뒤에 있는 입자·반짝이도 앞에 그려졌음 → 두더지 둘레 타원 안이고 두더지보다 먼 것은 그리지 않음
  * (화면 타원 + 카메라 거리 비교라 싸다. 이름표·요약처럼 글자인 것은 늘 위)
@@ -44,14 +36,10 @@ export interface RoomFxOptions {
   interests: string[]
   /** 남의 땅굴이면 내 관심사 (나와 같은 관심사) */
   viewer?: string[]
-  /** 천장 구멍 가운데 (빛줄기 위쪽) */
-  hole: THREE.Vector3
   /** 입장 연출 중 (천장 구멍·가구 낙하) → 이펙트를 숨겼다가 끝나면 서서히 */
   intro: () => boolean
-  /** 내 두더지 · 집주인 두더지 (가림 · 알아챔 · 인사 · 반딧불) */
+  /** 내 두더지 · 집주인 두더지 (가림 · 인사) */
   actors?: () => { me: THREE.Object3D | null; host: THREE.Object3D | null }
-  /** 집주인 대화 의향 (남의 땅굴, 목 데이터 data/interestFx talkMoodOf) */
-  talk?: TalkMood | null
 }
 
 export interface RoomFx {
@@ -72,14 +60,7 @@ interface Em {
   top: THREE.Vector3
   center: THREE.Vector3
   half: number
-  acc: number
-  heartAcc: number
-  flashAt: number
-  step: number
   shared: boolean
-  rare: Rarity | null
-  /** 알아챔을 마지막으로 띄운 시각 (실제 초) */
-  noticeAt: number
   // 이번 프레임 화면 값
   sx: number; sy: number; ppm: number; on: boolean; depth: number
 }
@@ -98,10 +79,9 @@ interface P {
   burst?: boolean
 }
 
-/** 잠깐 뜨는 이름표 (누름 · 알아챔) */
-interface Pop { em: Em; t0: number; dur: number; text: string; bang: boolean }
+/** 누른 가구 둘레에 잠깐 퍼지는 고리 (r_poke) */
+interface Pop { em: Em; t0: number; dur: number }
 
-const RATE_MAIN = 1.7, RATE_PROP = 0.45, PET_STEP = 0.42, HEART_RATE = 0.8
 /** 입자 크기 배율 (첫 스크린샷에서 너무 작아 보였음) */
 const K = 1.45
 const pickOf = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
@@ -118,11 +98,6 @@ const PAL = {
   ball: ['#F28C38', '#F5D547', '#58C4F6', '#D23C54'],
   star5: ['#FF9EC7', '#FFD36E', '#9ED8FF', '#C7A6FF'],
 }
-/** 무지개 반짝이 색 (hsl 을 그때그때 만들면 글리프 캐시가 끝없이 늘어서 12단계로) */
-const RAINBOW = Array.from({ length: 12 }, (_, i) => {
-  const c = new THREE.Color().setHSL(i / 12, 0.85, 0.68)
-  return `#${c.getHexString()}`
-})
 const GOLD = '#F5C452', SHARE = '#FF8A7A', SPRITE = 24
 /** 입장 이름표: 하나씩 뜨는 간격 · 다 뜬 뒤 머무는 시간 (초) */
 const ROLL_GAP = 0.16, ROLL_HOLD = 4.2
@@ -134,8 +109,6 @@ const now = () => performance.now() / 1000
 export function createRoomFx(o: RoomFxOptions): RoomFx {
   const { camera } = o
   const shared = new Set(o.viewer ? sharedSubs(o.interests, o.viewer) : [])
-  const rarest = rarestOf(o.interests)
-  const lead = leadOf(o.interests)
   const ems: Em[] = []
   let measured = false
   let lastMeasure = -1e9
@@ -155,14 +128,9 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
         const kind: Em['kind'] = pet ? 'pet' : main ? 'main' : it.sub && !hasPet(it.sub) ? 'prop' : 'none'
         ems.push({
           item: it, cat: it.category, color: fxColor(it.category), kind, top: new THREE.Vector3(), center: new THREE.Vector3(), half: .3,
-          acc: Math.random(), heartAcc: Math.random(), flashAt: 1 + Math.random() * 3, step: 0,
-          shared: !!it.sub && shared.has(it.sub), rare: null, noticeAt: -1e9, sx: 0, sy: 0, ppm: 100, on: false, depth: 0,
+          shared: !!it.sub && shared.has(it.sub), sx: 0, sy: 0, ppm: 100, on: false, depth: 0,
         })
       }
-      // 가장 드문 관심사: 그 관심사의 가구 하나 (동물이 있으면 동물, 없으면 소품)
-      const r = rarest ? ems.filter((e) => e.item.sub === rarest.id) : []
-      const target = r.find((e) => e.kind === 'pet') ?? r[0]
-      if (target && rarest) target.rare = rarest.rarity
     }
     for (const e of ems) {
       e.item.g.updateMatrixWorld(true)
@@ -191,7 +159,7 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
   const camPos = new THREE.Vector3()
   const dist = (x: number, y: number, z: number) => Math.hypot(x - camPos.x, y - camPos.y, z - camPos.z)
 
-  /* ---------- 두더지 (가림 · 알아챔 · 인사 · 반딧불) ---------- */
+  /* ---------- 두더지 (가림 · 인사) ---------- */
   interface Actor { obj: THREE.Object3D; h: number; r: number; sx: number; sy: number; rx: number; ry: number; depth: number; headX: number; headY: number }
   const actorSize = new Map<THREE.Object3D, { h: number; r: number }>()
   const actorList: Actor[] = []
@@ -263,17 +231,6 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
     ps.push(p)
     return p
   }
-  /** 반려동물: 동물 둘레를 도는 발자국 (바닥에 찍히고 사라짐) */
-  const pawStep = (e: Em) => {
-    e.step++
-    const R = e.half + .35, a = e.step * .3 + e.center.x
-    const side = e.step % 2 ? 1 : -1
-    const hx = -Math.sin(a), hz = Math.cos(a) // 진행 방향 (원을 따라)
-    ps.push({
-      em: e, kind: 'paw', x: e.center.x + Math.cos(a) * R + hz * .06 * side, y: .025, z: e.center.z + Math.sin(a) * R * .8 - hx * .06 * side,
-      vx: hx, vy: 0, vz: hz, age: 0, life: 2.6, size: .12, rot: 0, vr: 0, color: e.color, seed: 0,
-    })
-  }
   /** 누르면 터짐: 그 카테고리 입자를 사방으로 (중력으로 떨어짐) */
   const burst = (e: Em, n: number) => {
     const r = Math.random
@@ -288,14 +245,15 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
     }
   }
 
-  /* ---------- 미리 그린 배지 (드문 취미·나도) ---------- */
+  /* ---------- 미리 그린 배지 (나도) ---------- */
   const pill = (text: string, bg: string, icon: string, iconColor: string, s: number) => tag({ text, bg, fg: '#ffffff', icon, iconColor, s, h: 22 })
 
   /* ---------- 카드 (DOM) ---------- */
   const card = document.createElement('div')
   card.setAttribute('role', 'tooltip')
   Object.assign(card.style, {
-    position: 'absolute', left: '0', top: '0', zIndex: '5', pointerEvents: 'none', width: 'max-content', maxWidth: '260px',
+    // 장면 위 UI 층(SceneCanvas overlay, z 5: 집주인 "대화 요청하기" 말풍선 등)보다 위 (hotfix-v1 17). 누르기는 받지 않아 아래 버튼을 막지 않음
+    position: 'absolute', left: '0', top: '0', zIndex: '6', pointerEvents: 'none', width: 'max-content', maxWidth: '260px',
     padding: '11px 13px 10px', borderRadius: '14px', background: 'rgba(251,248,244,.97)', color: '#3e2a1f',
     boxShadow: '0 6px 18px rgba(60,35,20,.22), 0 2px 0 rgba(116,74,50,.12)', font: '500 12px/1.45 Pretendard, system-ui, sans-serif',
     opacity: '0', transform: 'translate(-50%, -100%) translateY(-6px) scale(.96)', transformOrigin: '50% 100%',
@@ -315,7 +273,7 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
     ic.getContext('2d')!.drawImage(icon, 0, 0)
     return ic
   }
-  const fillCard = (e: Em, action: string | null) => {
+  const fillCard = (e: Em) => {
     card.replaceChildren()
     const head = el('div', { display: 'flex', alignItems: 'center', gap: '9px' })
     const ic = iconCanvas(e.cat, 26)
@@ -365,7 +323,6 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
         card.append(chips)
       }
     }
-    if (action && !/준비 중/.test(action)) line(`누르면 · ${action}`, { color: '#9a4a2c', fontWeight: '600', fontSize: '11px' })
   }
   const placeCard = () => {
     if (!cardEm) return
@@ -375,110 +332,34 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
     const y = Math.max(h + 12, p.y)
     card.style.left = `${Math.round(x)}px`; card.style.top = `${Math.round(y)}px`
   }
-  const showCard = (e: Em | null, action: string | null) => {
+  const showCard = (e: Em | null) => {
     if (!e) {
       if (cardEm) { cardEm = null; card.style.opacity = '0'; card.style.transform = 'translate(-50%, -100%) translateY(-6px) scale(.96)'; card.style.display = 'none' }
       return
     }
-    const key = `${e.item.rowId}|${e.item.sub}|${action}`
-    if (key !== cardKey) { cardKey = key; fillCard(e, action) }
+    const key = `${e.item.rowId}|${e.item.sub}`
+    if (key !== cardKey) { cardKey = key; fillCard(e) }
     cardEm = e
     card.style.display = 'block'
     placeCard()
     card.style.opacity = '1'; card.style.transform = 'translate(-50%, -100%) translateY(-10px) scale(1)'
   }
 
-  /* ---------- 관심사 한 줄 요약 (DOM, r_summary) ---------- */
-  const items = summaryOf(o.interests, o.viewer)
-  const nShared = items.filter((x) => x.shared).length
-  /** 지금 불을 켠 관심사 (요약 줄에 마우스를 올림) */
-  let focusSub: string | null = null
-  let focusEl: HTMLElement | null = null
-  let focusAt = 0
-  const strip = el('div', {
-    position: 'absolute', top: '12px', left: '50%', transform: 'translateX(-50%)', zIndex: '4', display: 'none', alignItems: 'center', gap: '4px',
-    padding: '4px 5px 4px 6px', borderRadius: '999px', background: 'rgba(251,248,244,.94)', color: '#3e2a1f',
-    boxShadow: '0 4px 14px rgba(60,35,20,.18), 0 1px 0 rgba(116,74,50,.12)', font: '600 12px/1 Pretendard, system-ui, sans-serif',
-    whiteSpace: 'nowrap', maxWidth: 'calc(100% - 24px)', overflow: 'hidden', pointerEvents: 'auto',
-  })
-  strip.dataset.fxSummary = ''
-  strip.setAttribute('role', 'group')
-  strip.setAttribute('aria-label', o.viewer ? `이 땅굴의 관심사 ${items.length}개, 나와 겹치는 것 ${nShared}개` : `내 관심사 ${items.length}개`)
-  const head = el('span', {
-    display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '5px 9px', borderRadius: '999px', cursor: 'default',
-    background: o.viewer && nShared ? '#FF8A7A' : '#7a5340', color: '#fffaf2', font: "400 13px/1 'Do Hyeon', Pretendard, sans-serif",
-  }, o.viewer ? (nShared ? `♥ 나와 ${nShared}개 겹쳐요` : '처음 보는 취미 구경') : `내 관심사 ${items.length}개`)
-  head.title = '이름표 다시 보기'
-  strip.append(head)
-  const MAX_ITEMS = 7
-  for (const it of items.slice(0, MAX_ITEMS)) {
-    const b = document.createElement('button')
-    b.type = 'button'
-    Object.assign(b.style, {
-      display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 8px 2px 2px', borderRadius: '999px', border: '0', cursor: 'pointer',
-      background: it.shared ? '#FFE3DD' : it.rarest ? '#FFF1C9' : toRgba(fxColor(it.cat), .12), color: it.shared ? '#a8352a' : '#4a3428',
-      font: 'inherit', transition: 'transform .12s',
-    } satisfies Partial<CSSStyleDeclaration>)
-    const ic = iconCanvas(it.cat, 18)
-    Object.assign(ic.style, { width: '20px', height: '20px' })
-    b.append(ic, document.createTextNode(`${it.shared ? '♥ ' : it.rarest ? '✦ ' : ''}${subName(it.sub)}`))
-    b.setAttribute('aria-label', `${subName(it.sub)}${it.shared ? ', 나도 좋아함' : ''}${it.rarest ? ', 이 방에서 가장 드묾' : ''}. 가구 위치 보기`)
-    const on = () => { focusSub = it.sub; focusEl = b; focusAt = now(); b.style.transform = 'translateY(-1px)'; overlay.invalidate() }
-    const off = () => { if (focusEl === b) { focusSub = null; focusEl = null; overlay.invalidate() } b.style.transform = '' }
-    b.addEventListener('pointerenter', on); b.addEventListener('focus', on)
-    b.addEventListener('pointerleave', off); b.addEventListener('blur', off)
-    strip.append(b)
-  }
-  if (items.length > MAX_ITEMS) {
-    const more = el('span', { padding: '0 6px 0 2px', color: '#8a7262', fontWeight: '700' }, `+${items.length - MAX_ITEMS}`)
-    more.title = items.slice(MAX_ITEMS).map((x) => subName(x.sub)).join(', ')
-    strip.append(more)
-  }
-  // 제목에 올리면 입장 이름표를 다시
-  head.addEventListener('pointerenter', () => { rollAgain(true) })
-  head.addEventListener('pointerleave', () => { rollAgain(false) })
-  // 요약 줄 위 마우스가 장면(땅굴 클릭·카드)에 닿지 않게
-  strip.addEventListener('pointerdown', (e) => e.stopPropagation())
-  o.container.append(strip)
-  let stripX = -1
-  const placeStrip = (show: boolean) => {
-    const want = show && fxOn('r_summary') && items.length > 0
-    if (strip.style.display !== (want ? 'flex' : 'none')) strip.style.display = want ? 'flex' : 'none'
-    if (!want) return
-    // 돔 가운데(천장 구멍 아래) 위에 → 오른쪽 정보 패널을 열고 닫아도 따라감
-    const cx = Math.round(proj(o.hole.x, o.hole.y, o.hole.z).x)
-    if (Math.abs(cx - stripX) > 1) { stripX = cx; strip.style.left = `${cx}px` }
-  }
-
   /* ---------- 입장 이름표 (r_rollcall) ---------- */
   const groups = rollcallOf(o.interests, o.viewer)
   /** 이름표가 뜨기 시작한 시각 · 사라지기 시작할 시각 (실제 초). start < 0 = 아직 */
   const roll = { start: -1, end: -1, done: false }
-  const rollAgain = (on: boolean) => {
-    if (!fxOn('r_rollcall') && !fxOn('r_summary')) return
-    const t = now()
-    if (on) {
-      // 이미 다 떠 있으면 그대로, 아니면 다시 차례로
-      const visible = roll.start >= 0 && t < roll.end
-      if (!visible) roll.start = t
-      roll.end = Infinity
-    } else roll.end = t + 1.2
-    overlay.invalidate()
-    if (!on) later(1800)
-  }
   const anchorOf = (cat: string) => ems.find((e) => e.cat === cat && e.kind === 'main') ?? ems.find((e) => e.cat === cat && e.kind !== 'none') ?? ems.find((e) => e.cat === cat)
   /** 정해진 시간 뒤 한 번 다시 그림 (움직임 없는 단계·쉬는 중에도 사라질 것이 사라지게) */
   const timers = new Set<number>()
   const later = (ms: number) => { const id = window.setTimeout(() => { timers.delete(id); overlay.refresh() }, ms); timers.add(id) }
 
-  /* ---------- 누름 · 알아챔 · 인사 ---------- */
+  /* ---------- 누름 · 인사 ---------- */
   const pops: Pop[] = []
-  const popText = (e: Em) => (e.item.sub ? `${catName(e.cat)} · ${subName(e.item.sub)}` : rollcallText(groups.find((g) => g.cat === e.cat) ?? { cat: e.cat, subs: [], shared: 0 }).replace(/ · $/, ''))
   let greetFx: { t0: number; subs: string[]; line: string; shared: boolean } | null = null
   /** 누른 가구의 카드를 잠깐 물림 (r_poke) */
   let cardMute: { em: Em; until: number } | null = null
   let disposedFx = false
-  let lastMe: THREE.Vector3 | null = null
 
   /* ---------- 그리기 ---------- */
   /** 움직임 없는 단계 (아주 느린 PC·움직임 줄이기, overlay.ts) — 겹 캔버스를 만든 뒤 정함 */
@@ -521,7 +402,7 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
     quiet = still || calm
     const rt = now()
     camera.getWorldPosition(camPos)
-    if (o.intro()) { introEnd = -1; placeStrip(false); return }
+    if (o.intro()) { introEnd = -1; return }
     if (introEnd < 0) {
       introEnd = t
       // 입장 이름표: 입장 연출이 끝나고 조금 뒤
@@ -531,7 +412,6 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
     if (!measured || performance.now() - lastMeasure > 1000) measure()
     const fade = still ? 1 : Math.min(1, (t - introEnd) / .6)
     const s = overlay.mode.dpr
-    placeStrip(true)
     // 화면 값
     camRight.setFromMatrixColumn(camera.matrixWorld, 0)
     for (const e of ems) {
@@ -543,80 +423,26 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
     }
     updateActors()
     ctx.globalAlpha = fade
-    if (fxOn('r_beam') && lead) drawBeam(ctx, t, dt)
     if (fxOn('r_shared') && o.viewer) for (const e of ems) if (e.shared && e.on) drawShareGlow(ctx, e, t)
-    if (focusSub) drawFocusGlow(ctx, t, rt)
-    if (fxOn('r_talk') && o.talk && hostA) drawTalk(ctx, t, s, true)
-    if (fxOn('r_particles') || fxOn('r_poke') || fxOn('r_greet')) stepParticles(ctx, dt, t, fade)
-    else ps.length = 0
+    // 누르면 · 인사하면 터지는 입자
+    stepParticles(ctx, dt, t, fade)
     ctx.globalAlpha = fade
-    // 이름표·배지 자리 잡기 순서: 불 켠 관심사(직접 고른 것) → 입장 이름표 → 배지. 겹치면 나중 것이 위로 비켜남
+    // 이름표·배지 자리 잡기 순서: 입장 이름표 → 배지. 겹치면 나중 것이 위로 비켜남
     taken.length = 0
     ctx.globalAlpha = 1
-    if (focusSub) drawFocusTag(ctx, rt, s)
     const rv = rollVis(rt)
-    if (rv > 0 && (fxOn('r_rollcall') || roll.end === Infinity)) drawRollcall(ctx, rt, s)
-    // 입장 이름표가 떠 있는 동안 "나도 ○○"·"드문 취미" 배지는 물러남 (같은 말을 두 번 하지 않게, 2차)
+    if (rv > 0 && fxOn('r_rollcall')) drawRollcall(ctx, rt, s)
+    // 입장 이름표 · 인사가 떠 있는 동안 "나도 ○○" 배지는 물러남 (같은 말을 두 번 하지 않게, 2차)
     const gv = greetVis(rt)
     const ba = (1 - rv) * (1 - gv)
     ctx.globalAlpha = fade
-    if (fxOn('r_rare')) for (const e of ems) if (e.rare && e.on) drawRare(ctx, e, t, s, ba)
     if (fxOn('r_shared') && o.viewer && ba > .02) for (const e of ems) if (e.shared && e.on) drawShareBadge(ctx, e, s, ba)
     ctx.globalAlpha = 1
-    // 글자인 것 (늘 위): 알아챔 · 인사 · 대화 의향 이름표
-    if (fxOn('r_notice') && !still && meA) checkNotice(rt)
-    drawPops(ctx, rt, s)
+    // 늘 위: 누른 가구 고리 · 인사
+    drawPops(ctx, rt)
     if (greetFx) drawGreet(ctx, rt, s)
-    if (fxOn('r_talk') && o.talk && hostA && gv < .98) { ctx.globalAlpha = 1 - gv; drawTalk(ctx, t, s, false) }
     ctx.globalAlpha = 1
     if (cardEm) placeCard()
-  }
-
-  const drawBeam = (ctx: CanvasRenderingContext2D, t: number, dt: number) => {
-    const col = fxColor(lead!.cat)
-    const hx = o.hole.x, hy = o.hole.y, hz = o.hole.z
-    const rt = .34, rb = 1.45
-    const a = proj(hx - camRight.x * rt, hy, hz - camRight.z * rt), ax = a.x, ay = a.y
-    const b = proj(hx + camRight.x * rt, hy, hz + camRight.z * rt), bx = b.x, by = b.y
-    const c = proj(hx + camRight.x * rb, .02, hz + camRight.z * rb), cx = c.x, cy = c.y
-    const d = proj(hx - camRight.x * rb, .02, hz - camRight.z * rb), dxp = d.x, dyp = d.y
-    const top = (ay + by) / 2, bot = (cy + dyp) / 2
-    ctx.save()
-    // 밝은 땅굴 벽 위라 screen 으로 섞으면 거의 안 보임 → 대표 색을 얇게 그대로 (위가 진하고 아래로 사라짐)
-    const g = ctx.createLinearGradient(0, top, 0, bot)
-    g.addColorStop(0, toRgba(lighten(col, .2), .34)); g.addColorStop(.6, toRgba(col, .12)); g.addColorStop(1, toRgba(col, 0))
-    ctx.fillStyle = g
-    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo(cx, cy); ctx.lineTo(dxp, dyp); ctx.closePath(); ctx.fill()
-    // 바닥에 닿는 빛 웅덩이
-    const f = proj(hx, .02, hz), fx = f.x, fy = f.y
-    const rx = Math.abs(cx - dxp) / 2
-    const fz = proj(hx, .02, hz + rb).y
-    const ry = Math.max(6, Math.abs(fz - fy))
-    ctx.translate(fx, fy); ctx.scale(1, ry / rx)
-    const pg = ctx.createRadialGradient(0, 0, 0, 0, 0, rx)
-    pg.addColorStop(0, toRgba(col, .26)); pg.addColorStop(1, toRgba(col, 0))
-    ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill()
-    ctx.restore()
-    // 떠다니는 먼지 (움직일 때만)
-    if (quiet) return
-    const n = overlay.mode.level === 'full' ? 16 : 7
-    const dot = glow(lighten(col, .6), 16, .2)
-    for (let i = 0; i < n; i++) {
-      const ph = i * 2.399
-      const u = ((t * .045 + i / n) % 1)
-      const yy = hy - .2 - u * (hy - .4)
-      const rr = (rt + (rb - rt) * ((hy - yy) / hy)) * (.25 + .6 * ((Math.sin(ph * 3.1) + 1) / 2))
-      const ang = ph + t * .15
-      const wx = hx + Math.cos(ang) * rr, wy = yy + Math.sin(t * .8 + ph) * .05, wz = hz + Math.sin(ang) * rr * .6
-      const pp = proj(wx, wy, wz), px = pp.x, py = pp.y
-      if (hidden(px, py, dist(wx, wy, wz))) continue
-      const tw = .45 + .55 * Math.sin(t * 2.2 + ph * 5)
-      ctx.globalAlpha = Math.max(0, tw) * .8 * Math.sin(u * Math.PI)
-      const sz = 5 + (i % 3) * 2
-      ctx.drawImage(dot, px - sz / 2, py - sz / 2, sz, sz)
-    }
-    ctx.globalAlpha = 1
-    void dt
   }
 
   const drawShareGlow = (ctx: CanvasRenderingContext2D, e: Em, t: number) => {
@@ -647,90 +473,10 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
   const drawShareBadge = (ctx: CanvasRenderingContext2D, e: Em, s: number, ba: number) => {
     placeBadge(ctx, pill(`나도 ${subName(e.item.sub!)}`, SHARE, 'heart', '#ffffff', s), s, e.sx, e.sy - 8, ba * (hidden(e.sx, e.sy - 18, e.depth) ? .35 : 1))
   }
-  const drawRare = (ctx: CanvasRenderingContext2D, e: Em, t: number, s: number, ba: number) => {
-    const legend = e.rare === 'legend'
-    const cx = e.center.x, cz = e.center.z
-    const R = e.half + .16
-    for (let i = 0; i < 6; i++) {
-      const a = (quiet ? 0 : t * .7) + i * Math.PI / 3
-      const yy = e.center.y + (i % 2 ? .12 : -.05) + (quiet ? 0 : Math.sin(t * 1.6 + i) * .05)
-      const wx = cx + Math.cos(a) * R, wz = cz + Math.sin(a) * R * .7
-      const p = proj(wx, yy, wz), px = p.x, py = p.y
-      if (hidden(px, py, dist(wx, yy, wz))) continue
-      const tw = quiet ? .8 : .45 + .55 * Math.max(0, Math.sin(t * 3.4 + i * 1.9))
-      const col = legend ? RAINBOW[(i * 2 + (quiet ? 0 : Math.floor(t * 4))) % 12] : i % 3 ? GOLD : '#FFF1B8'
-      const sz = (10 + (i % 3) * 3) * tw
-      if (sz < 1) continue
-      const gl = sticker('star4', SPRITE, col, s)
-      const zz = stickerSize(sz, SPRITE)
-      ctx.drawImage(gl, px - zz / 2, py - zz / 2, zz, zz)
-    }
-    if (ba <= .02) return
-    placeBadge(ctx, rarePill(e.item.sub ?? '', e.rare!, s), s, e.sx, e.sy - 8, ba * (hidden(e.sx, e.sy - 18, e.depth) ? .35 : 1))
-  }
-  const rarePill = (sub: string, r: Rarity, s: number) => {
-    const name = subName(sub)
-    const text = r === 'legend' ? `${name} · 아주 드문 취미` : r === 'rare' ? `${name} · 드문 취미` : `${name} · 이 방에서 제일 드묾`
-    return pill(text, r === 'legend' ? '#A86FDB' : '#D49A1F', 'gem', '#ffffff', s)
-  }
   const rollTag = (g: (typeof groups)[number], s: number) => tag({
     text: `${g.shared ? '♥ ' : ''}${rollcallText(g)}`, cat: g.cat, catColor: fxColor(g.cat), s, h: 24,
     bg: g.shared ? '#FFF0EC' : '#fffaf2', fg: g.shared ? '#a8352a' : '#3e2a1f', border: g.shared ? SHARE : undefined,
   })
-
-  /* ---------- 요약 줄에서 불 켜기 ---------- */
-  const focusTargets = () => {
-    if (!focusSub) return []
-    const exact = ems.filter((e) => e.item.sub === focusSub && e.kind !== 'none')
-    if (exact.length) return exact
-    const any = ems.filter((e) => e.item.sub === focusSub)
-    if (any.length) return any
-    const cat = items.find((x) => x.sub === focusSub)?.cat
-    const m = cat ? anchorOf(cat) : undefined
-    return m ? [m] : []
-  }
-  const drawFocusGlow = (ctx: CanvasRenderingContext2D, t: number, rt: number) => {
-    for (const e of focusTargets()) {
-      if (!e.on) continue
-      const c = proj(e.center.x, e.center.y, e.center.z), cx = c.x, cy = c.y
-      const r = Math.max(40, e.half * e.ppm * 1.9)
-      const k = quiet ? 1 : .75 + .25 * Math.sin(t * 5)
-      const u = clamp01((rt - focusAt) / .25)
-      ctx.save()
-      ctx.globalAlpha = .55 * k * u
-      ctx.drawImage(glow('#FFE7A0', 64, .25), cx - r, cy - r * .85, r * 2, r * 1.7)
-      ctx.globalAlpha = .9 * u
-      ctx.strokeStyle = fxColor(e.cat); ctx.lineWidth = 2.5; ctx.setLineDash([6, 5]); ctx.lineDashOffset = quiet ? 0 : -t * 20
-      ctx.beginPath(); ctx.ellipse(cx, cy, r * .78, r * .62, 0, 0, Math.PI * 2); ctx.stroke()
-      ctx.restore()
-    }
-  }
-  const drawFocusTag = (ctx: CanvasRenderingContext2D, rt: number, s: number) => {
-    const targets = focusTargets()
-    if (!targets.length || !focusEl) return
-    const it = items.find((x) => x.sub === focusSub)
-    if (!it) return
-    const u = clamp01((rt - focusAt) / .22)
-    const cr = o.container.getBoundingClientRect(), br = focusEl.getBoundingClientRect()
-    const fromX = br.left + br.width / 2 - cr.left, fromY = br.bottom - cr.top + 2
-    const e = targets[0]
-    const n = peopleCount(it.sub)
-    const text = `${it.shared ? '♥ ' : it.rarest ? '✦ ' : ''}${subName(it.sub)}${n != null ? ` · ${n.toLocaleString()}명` : ''}`
-    const cv = tag({ text, cat: it.cat, catColor: fxColor(it.cat), s, h: 26, bg: '#fffaf2', border: fxColor(it.cat) })
-    const w = cv.width / s, h = cv.height / s
-    const p = place(w, h, e.sx, e.sy - 14)
-    // 요약 줄 → 이름표 점선 (어디 있는지 이어 줌)
-    ctx.save()
-    ctx.globalAlpha = .75 * u
-    ctx.strokeStyle = fxColor(it.cat); ctx.lineWidth = 2; ctx.setLineDash([2, 5]); ctx.lineCap = 'round'
-    const tx = p.x0 + w / 2, ty = p.y0 + 2
-    ctx.beginPath(); ctx.moveTo(fromX, fromY); ctx.bezierCurveTo(fromX, fromY + 60, tx, ty - 60, tx, ty); ctx.stroke()
-    ctx.restore()
-    const sc = still ? 1 : .7 + .3 * easeBack(u)
-    ctx.globalAlpha = u
-    ctx.drawImage(cv, p.x0 + w / 2 - (w * sc) / 2, p.y0 + h - h * sc, w * sc, h * sc)
-    ctx.globalAlpha = 1
-  }
 
   /* ---------- 입장 이름표 ---------- */
   /** 입장 이름표가 얼마나 보이는지 (0~1, 배지를 물리는 데 씀) */
@@ -757,53 +503,24 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
     })
   }
 
-  /* ---------- 누름 · 알아챔 ---------- */
-  const checkNotice = (rt: number) => {
-    const me = meA!.obj.position
-    const moved = !lastMe || Math.hypot(me.x - lastMe.x, me.z - lastMe.z) > .004
-    lastMe = (lastMe ?? new THREE.Vector3()).copy(me)
-    if (!moved) return
-    for (const e of ems) {
-      if (e.kind === 'none' || !e.on || rt - e.noticeAt < 12) continue
-      if (Math.hypot(me.x - e.center.x, me.z - e.center.z) > e.half + .7) continue
-      e.noticeAt = rt
-      pops.push({ em: e, t0: rt, dur: 1.9, text: popText(e), bang: true })
-      if (pops.length > 4) pops.shift()
-    }
-  }
-  const drawPops = (ctx: CanvasRenderingContext2D, rt: number, s: number) => {
+  /* ---------- 누름: 가구 둘레로 퍼지는 고리 두 겹 (이름은 장면이 이미 말풍선으로 보여 줌) ---------- */
+  const drawPops = (ctx: CanvasRenderingContext2D, rt: number) => {
     for (let i = pops.length - 1; i >= 0; i--) {
       const p = pops[i]
       const u = (rt - p.t0) / p.dur
       if (u >= 1) { pops.splice(i, 1); continue }
-      const tIn = still ? 1 : clamp01(u * p.dur / .22), tOut = clamp01((1 - u) * p.dur / .4)
-      const a = Math.min(tIn, tOut)
       const e = p.em
       if (!e.on) continue
-      if (!p.text) {
-        // 누름: 가구 둘레로 퍼지는 고리 두 겹 (이름은 장면이 이미 말풍선으로 보여 줌)
-        const c = proj(e.center.x, e.center.y, e.center.z), cx = c.x, cy = c.y
-        const r0 = Math.max(26, e.half * e.ppm * 1.3)
-        ctx.save(); ctx.strokeStyle = e.color
-        for (let k = 0; k < 2; k++) {
-          const uu = still ? .5 : clamp01(u * 1.6 - k * .25)
-          if (uu <= 0 || uu >= 1) continue
-          ctx.globalAlpha = (1 - uu) * .9; ctx.lineWidth = 3.5 * (1 - uu) + 1
-          ctx.beginPath(); ctx.ellipse(cx, cy, r0 * (.7 + uu * .9), r0 * (.5 + uu * .6), 0, 0, Math.PI * 2); ctx.stroke()
-        }
-        ctx.restore()
-        continue
+      const c = proj(e.center.x, e.center.y, e.center.z), cx = c.x, cy = c.y
+      const r0 = Math.max(26, e.half * e.ppm * 1.3)
+      ctx.save(); ctx.strokeStyle = e.color
+      for (let k = 0; k < 2; k++) {
+        const uu = still ? .5 : clamp01(u * 1.6 - k * .25)
+        if (uu <= 0 || uu >= 1) continue
+        ctx.globalAlpha = (1 - uu) * .9; ctx.lineWidth = 3.5 * (1 - uu) + 1
+        ctx.beginPath(); ctx.ellipse(cx, cy, r0 * (.7 + uu * .9), r0 * (.5 + uu * .6), 0, 0, Math.PI * 2); ctx.stroke()
       }
-      const cv = tag({ text: p.text, cat: e.cat, catColor: e.color, s, h: 24, bg: '#fffaf2', border: e.color })
-      placeBadge(ctx, cv, s, e.sx, e.sy - 10 - (still ? 0 : 8 * tIn), a, still ? 1 : .6 + .4 * easeBack(tIn))
-      // 알아챔: 내 두더지 머리 위 "!"
-      if (p.bang && meA) {
-        const z = 26 * (still ? 1 : .5 + .5 * easeBack(tIn))
-        const g = sticker('bang', 24, '#F2A93B', s), zz = stickerSize(z, 24)
-        ctx.globalAlpha = a
-        ctx.drawImage(g, meA.headX - zz / 2, meA.headY - 22 - zz / 2 - (still ? 0 : Math.sin(Math.min(1, u * 3) * Math.PI) * 6), zz, zz)
-        ctx.globalAlpha = 1
-      }
+      ctx.restore()
     }
   }
 
@@ -818,7 +535,7 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
     const line = g.line ? tag({ text: g.line, bg: '#5a3a2a', fg: '#fff8ee', icon: g.shared ? 'heart' : 'star4', iconColor: g.shared ? '#FF9C8C' : GOLD, s, h: 26 }) : null
     const lh = line ? line.height / s : 0
     const cvs = g.subs.map((sub) => {
-      const cat = items.find((x) => x.sub === sub)?.cat ?? ''
+      const cat = catOfSub(sub) ?? ''
       return tag({ text: `${g.shared ? '♥ ' : '✦ '}${subName(sub)}`, cat, catColor: fxColor(cat), s, h: 28, bg: g.shared ? '#FFF0EC' : '#FFF6DA', fg: g.shared ? '#a8352a' : '#6b4a0e', border: g.shared ? SHARE : GOLD })
     })
     const gap = 6, total = cvs.reduce((a, c) => a + c.width / s, 0) + gap * (cvs.length - 1)
@@ -844,102 +561,18 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
     }
     ctx.globalAlpha = 1
   }
-  /** 인사 이펙트가 얼마나 보이는지 (0~1, 그동안 배지·대화 의향 이름표를 물림) */
+  /** 인사 이펙트가 얼마나 보이는지 (0~1, 그동안 배지를 물림) */
   const greetVis = (rt: number) => {
     if (!greetFx) return 0
     const u = rt - greetFx.t0
     return Math.min(clamp01(u / .3), clamp01((3.6 - u) / .5))
   }
 
-  /* ---------- 집주인 대화 의향 (반딧불 · 달) ---------- */
-  const drawTalk = (ctx: CanvasRenderingContext2D, t: number, s: number, under: boolean) => {
-    const a = hostA!
-    const p = a.obj.position
-    const open = o.talk === 'open'
-    if (under) {
-      if (!open) return
-      // 반딧불: 집주인 둘레를 천천히 도는 작은 빛 (뒤쪽 반은 두더지에 가려짐)
-      const n = quiet ? 4 : 7
-      for (let i = 0; i < n; i++) {
-        const ang = (quiet ? i * 1.6 : t * .45 + i * .9) + i
-        const r = .62 + .18 * Math.sin((quiet ? 0 : t * .7) + i * 2.1)
-        const y = .35 + ((i * .37 + (quiet ? 0 : t * .06)) % 1) * (a.h * .95)
-        const wx = p.x + Math.cos(ang) * r, wz = p.z + Math.sin(ang) * r * .7
-        const sp = proj(wx, p.y + y, wz), x = sp.x, yy = sp.y
-        if (hidden(x, yy, dist(wx, p.y + y, wz))) continue
-        const fl = quiet ? .8 : .45 + .55 * Math.max(0, Math.sin(t * 2.4 + i * 1.7))
-        const z = 14 + 8 * fl
-        ctx.globalAlpha = .9 * fl
-        ctx.drawImage(glow('#E9FF7A', 32, .3), x - z / 2, yy - z / 2, z, z)
-        ctx.globalAlpha = 1
-        ctx.fillStyle = '#FBFFD8'; ctx.beginPath(); ctx.arc(x, yy, 1.8, 0, Math.PI * 2); ctx.fill()
-      }
-      return
-    }
-    // 이름표: 집주인 머리 오른쪽 (머리 위는 장면의 "대화 요청하기" 말풍선 자리)
-    const cv = tag({ text: TALK_LABEL[o.talk!], icon: open ? 'star4' : 'moon', iconColor: open ? '#FBFFC4' : '#FFF3C4', bg: open ? '#4E9A3A' : '#7E6CB8', fg: '#ffffff', s, h: 22 })
-    const w = cv.width / s, h = cv.height / s
-    const x = Math.min(W - w - 6, a.headX + a.rx * .55 + 4), y = a.headY + a.ry * .35
-    const a0 = ctx.globalAlpha
-    ctx.globalAlpha = .96 * a0
-    ctx.drawImage(cv, x, y - h / 2, w, h)
-    ctx.globalAlpha = a0
-  }
-
   /* ---------- 입자 ---------- */
   const stepParticles = (ctx: CanvasRenderingContext2D, dt: number, t: number, fade: number) => {
     const s = overlay.mode.dpr
-    if (still) {
-      // 움직임 없이: 주 가구 위에 작은 관심사 배지, 동물 곁에 발자국 하나
-      if (!fxOn('r_particles')) return
-      for (const e of ems) {
-        if (!e.on) continue
-        if (e.kind === 'main') {
-          const b = badge(e.cat, 20, e.color, s)
-          ctx.drawImage(b, e.sx - b.width / s / 2, e.sy - 8 - b.height / s, b.width / s, b.height / s)
-        } else if (e.kind === 'pet') {
-          const p = proj(e.center.x + e.half + .25, .02, e.center.z + .1)
-          const g = glyph('pet', SPRITE, e.color, s)
-          ctx.save(); ctx.globalAlpha = .55 * fade; ctx.translate(p.x, p.y); ctx.scale(1, .55); ctx.drawImage(g, -8, -8, 16, 16); ctx.restore()
-        }
-      }
-      return
-    }
-    const lite = overlay.mode.level === 'lite'
-    const cap = overlay.mode.maxParticles
-    if (fxOn('r_particles')) {
-      for (const e of ems) {
-        if (!e.on || quiet) continue // 쉬는 중엔 새 입자 없음 (남은 것은 아래에서 마저 움직이고 사라짐)
-        if (e.kind === 'pet') {
-          e.acc += dt
-          if (e.acc > PET_STEP && ps.length < cap) { e.acc = 0; pawStep(e) }
-          continue
-        }
-        if (e.kind === 'none' || (lite && e.kind === 'prop')) continue
-        const rate = e.kind === 'main' ? RATE_MAIN : RATE_PROP
-        e.acc += dt * rate
-        while (e.acc >= 1) { e.acc -= 1; if (ps.length < cap) spawn(e, e.kind === 'prop') }
-        // 사진: 가끔 큰 플래시
-        if (styleOf(e.cat) === 'flash' && e.kind === 'main') {
-          e.flashAt -= dt
-          if (e.flashAt <= 0 && ps.length < cap) {
-            e.flashAt = 3 + Math.random() * 3
-            ps.push({ em: e, kind: 'bigflash', x: e.center.x, y: e.top.y - .15, z: e.center.z + .1, vx: 0, vy: 0, vz: 0, age: 0, life: .4, size: .9, rot: 0, vr: 0, color: '#ffffff', seed: 0 })
-          }
-        }
-      }
-    }
-    // 나와 같은 관심사: 하트
-    if (fxOn('r_particles') && fxOn('r_shared') && o.viewer && !lite && !quiet) {
-      for (const e of ems) {
-        if (!e.shared || !e.on) continue
-        e.heartAcc += dt * HEART_RATE
-        if (e.heartAcc >= 1 && ps.length < cap) {
-          e.heartAcc = 0
-          ps.push({ em: e, kind: 'heart', x: e.top.x + (Math.random() - .5) * e.half, y: e.top.y, z: e.top.z, vx: (Math.random() - .5) * .08, vy: .3, vz: 0, age: 0, life: 1.8, size: .11, rot: 0, vr: 0, color: SHARE, seed: Math.random() * 6 })
-        }
-      }
-    }
+    // 움직임 없는 단계는 터지는 입자를 만들지 않음 (poke · greet)
+    if (still) { ps.length = 0; return }
     for (let i = ps.length - 1; i >= 0; i--) {
       const p = ps[i]
       p.age += dt
@@ -966,7 +599,7 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
     const sp = proj(wx, y, p.z)
     if (!sp.ok) return
     const x = sp.x, yy = sp.y
-    // 두더지 뒤에 있으면 그리지 않음 (발자국은 바닥이라 두더지 발밑만)
+    // 두더지 뒤에 있으면 그리지 않음
     if (actorList.length && hidden(x, yy, dist(wx, y, p.z))) return
     const px = p.size * p.em.ppm
     ctx.globalAlpha = a * fade
@@ -990,16 +623,6 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
         const z = px * tw
         const g = glyph('star4', SPRITE, p.color, s)
         ctx.drawImage(g, x - z / 2, yy - z / 2, z, z)
-        break
-      }
-      case 'bigflash': {
-        const k = Math.sin(u * Math.PI)
-        ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = k * .85 * fade
-        const r = px * (.6 + u * .6)
-        ctx.drawImage(glow('#ffffff', 64, .15), x - r, yy - r, r * 2, r * 2)
-        const g = glyph('star4', SPRITE, '#ffffff', s)
-        ctx.drawImage(g, x - r * .45, yy - r * .45, r * .9, r * .9)
-        ctx.restore()
         break
       }
       case 'pixel': {
@@ -1051,24 +674,13 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
         ctx.save(); ctx.translate(x, yy); ctx.rotate(p.rot); ctx.drawImage(g, -z / 2, -z / 2, z, z); ctx.restore()
         break
       }
-      case 'paw': {
-        // 바닥에 찍힘: 진행 방향으로 돌리고 원근만큼 납작하게
-        const ahead = proj(p.x + p.vx * .1, p.y, p.z + p.vz * .1)
-        const ang = Math.atan2(ahead.y - yy, ahead.x - x) + Math.PI / 2
-        a = u < .1 ? u / .1 : 1 - Math.max(0, (u - .45) / .55)
-        ctx.globalAlpha = a * .75 * fade
-        const g = glyph('pet', SPRITE, p.color, s)
-        ctx.save(); ctx.translate(x, yy); ctx.scale(1, .55); ctx.rotate(ang); ctx.drawImage(g, -px / 2, -px / 2, px, px); ctx.restore()
-        break
-      }
     }
     void t
   }
 
-  const anyTimed = () => roll.start >= 0 && now() < roll.end + .6 && (fxOn('r_rollcall') || roll.end === Infinity)
+  const anyTimed = () => roll.start >= 0 && now() < roll.end + .6 && fxOn('r_rollcall')
   const overlay = createOverlay(o.container, o.after, camera, draw, (calm) =>
-    !o.intro() && (ps.length > 0 || pops.length > 0 || !!greetFx || anyTimed() || (!!focusSub && !calm)
-      || (!calm && (fxOn('r_particles') || fxOn('r_rare') || (fxOn('r_shared') && !!o.viewer) || fxOn('r_beam') || (fxOn('r_talk') && !!o.talk) || fxOn('r_notice')))))
+    !o.intro() && (ps.length > 0 || pops.length > 0 || !!greetFx || anyTimed() || (!calm && fxOn('r_shared') && !!o.viewer)))
   still = overlay.mode.level === 'still'
   /*
    * 그림 미리 만들기 (2차): 이름표·배지·스티커는 처음 쓸 때 캔버스에 그려 두는데, 입장 이름표가 뜨는 순간 한꺼번에 만들면
@@ -1079,8 +691,6 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
     const warm: (() => void)[] = []
     for (const g of groups) warm.push(() => rollTag(g, s0))
     if (o.viewer) for (const id of shared) warm.push(() => pill(`나도 ${subName(id)}`, SHARE, 'heart', '#ffffff', s0))
-    if (rarest) warm.push(() => rarePill(rarest.id, rarest.rarity, s0))
-    if (o.talk) warm.push(() => tag({ text: TALK_LABEL[o.talk!], icon: o.talk === 'open' ? 'star4' : 'moon', iconColor: o.talk === 'open' ? '#FBFFC4' : '#FFF3C4', bg: o.talk === 'open' ? '#4E9A3A' : '#7E6CB8', fg: '#ffffff', s: s0, h: 22 }), () => glow('#E9FF7A', 32, .3))
     if (o.viewer) warm.push(() => glow('#FF8A6A', 64, .2))
     const cats = new Set(groups.map((g) => g.cat))
     if (!still) {
@@ -1097,7 +707,6 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
         }
       }
       if (o.viewer) warm.push(() => sticker('heart', SPRITE, SHARE, s0))
-      if (rarest) for (const c of rarest.rarity === 'legend' ? RAINBOW : [GOLD, '#FFF1B8']) warm.push(() => sticker('star4', SPRITE, c, s0))
     }
     const idle = (f: () => void) => (window.requestIdleCallback ? window.requestIdleCallback(f, { timeout: 600 }) : window.setTimeout(f, 30))
     const step = () => { if (disposedFx) return; const f = warm.shift(); if (!f) return; const t0 = performance.now(); f(); cost('warm', performance.now() - t0); idle(step) }
@@ -1111,7 +720,6 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
     introWas = n
     if (!n) clearInterval(introPoll)
   }, 150)
-  const unsub = subscribeFx(() => { overlay.invalidate(); if (!fxOn('r_card')) showCard(null, null); placeStrip(!o.intro()) })
 
   const emOf = (g: THREE.Object3D | null) => {
     if (!g) return undefined
@@ -1119,13 +727,13 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
     return ems.find((x) => x.item.g === g)
   }
   return {
-    hover(g, action) {
-      if (!g || !fxOn('r_card') || o.intro()) { showCard(null, null); return false }
+    hover(g) {
+      if (!g || !fxOn('r_card') || o.intro()) { showCard(null); return false }
       const e = emOf(g)
-      if (!e) { showCard(null, null); return false }
+      if (!e) { showCard(null); return false }
       if (cardMute && cardMute.em === e && now() < cardMute.until) return false
       cardMute = null
-      showCard(e, action)
+      showCard(e)
       overlay.invalidate()
       return true
     },
@@ -1137,11 +745,11 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
       if (lv !== 'still') burst(e, lv === 'full' ? 14 : 7)
       const rt = now()
       // 같은 가구 고리는 하나만. 이름은 장면이 누른 자리에 말풍선으로 이미 보여 줘서 여기선 고리만
-      for (let i = pops.length - 1; i >= 0; i--) if (pops[i].em === e && !pops[i].text) pops.splice(i, 1)
-      pops.push({ em: e, t0: rt, dur: 1.1, text: '', bang: false })
+      for (let i = pops.length - 1; i >= 0; i--) if (pops[i].em === e) pops.splice(i, 1)
+      pops.push({ em: e, t0: rt, dur: 1.1 })
       // 카드가 터지는 입자를 가리지 않게 잠깐 물림 (마우스를 다른 가구로 옮기면 바로 다시)
       cardMute = { em: e, until: rt + 1.6 }
-      showCard(null, null)
+      showCard(null)
       overlay.invalidate()
       later(1300)
     },
@@ -1166,12 +774,10 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
     },
     dispose() {
       disposedFx = true
-      unsub()
       clearInterval(introPoll)
       timers.forEach((id) => clearTimeout(id)); timers.clear()
       overlay.dispose()
       card.remove()
-      strip.remove()
       ps.length = 0; pops.length = 0
     },
   }

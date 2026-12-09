@@ -90,7 +90,7 @@ interface Props {
    */
   loadingStill?: boolean
   /** 관심사 이펙트를 켬 (내 땅굴·남의 땅굴만. 시작 화면·온보딩 미리 보기는 안 씀). viewer = 남의 땅굴에서 내 관심사 (docs/interest-effects.md) */
-  fx?: { viewer?: string[]; talk?: 'open' | 'slow' | null }
+  fx?: { viewer?: string[] }
   /**
    * 꾸미기 값 (data/roomLook.ts roomLookOf 의 style: 색 테마 · 껍데기 색 · 무늬 · 모양). 없으면 디자이너 원래 모습.
    * 🎨 땅굴 색 다양하게를 끄면(lib/roomLookLab.ts, 지금은 늘 켬 · 주소 ?look=designer 로만 끔) 넘겨도 원래 모습. 바뀌면 장면을 다시 만들지 않고 갈아 입힘

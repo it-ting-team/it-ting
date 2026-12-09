@@ -20,8 +20,6 @@ import { FloorPickerModal, RecommendModal, RegularsModal } from './ExploreModals
 import Minimap, { type MinimapHandle } from './Minimap'
 import { NotePanel, RoomNoteBody, useNotePanel } from './RoomNote'
 import SceneBoundary from '../../components/SceneBoundary'
-import FxPanel from '../../components/FxPanel'
-import LanternPicker from '../../components/LanternPicker'
 import { closeSeatsOf, holeFxOf, type HoleFx } from '../../data/interestFx'
 import { stillFor, stillStyle } from '../../three/stills'
 import { isActivatable, shortcutAllowed } from '../../lib/a11y'
@@ -251,8 +249,6 @@ function ExploreField({ field, home }: { field: FieldVM; home: FieldPlace | null
           <SceneButton tone="paper" onClick={() => setModal('floor')} aria-label={`지금 들판 ${floorLabel(floor)}. 캠퍼스-층 고르기`}>
             {floorLabel(floor)} <span aria-hidden className={x.caret}>▾</span>
           </SceneButton>
-          {/* 관심사 등불 (관심사 이펙트 f_lantern, docs/interest-effects.md 2차): 켜 둔 때만 보임 */}
-          <LanternPicker residents={field.residents} myInterests={myInterests} />
         </div>
 
         {others === 0 && ready && (
@@ -287,8 +283,6 @@ function ExploreField({ field, home }: { field: FieldVM; home: FieldPlace | null
           <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> 옆 구멍으로 · 구멍을 누르면 바로 이동 · <kbd>+</kbd><kbd>−</kbd> 휠 멀리·가까이 · <kbd>Enter</kbd> 땅굴에 들어가기
         </p>
         <RoomModeToggle style={{ left: `${focusX * 100}%` }} />
-        {/* 관심사 이펙트 켜고 끄기 (docs/interest-effects.md). 정보 패널 왼쪽 아래 */}
-        <FxPanel style={{ right: panelOpen ? 388 : 33 }} />
         {!ready && !failed3d && <span className={x.loading} style={{ left: `${focusX * 100}%` }} role="status">들판으로 나가는 중…</span>}
       </div>
 

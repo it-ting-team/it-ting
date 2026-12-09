@@ -24,7 +24,6 @@ import { BURROW_ERRORS, burrowKeys, useDeleteGuestbookEntry, useGuestbookEntries
 import { ErrorState, QueryGate, Skeleton, SkeletonLines } from '../../components/AsyncState'
 import s from './Burrow.module.css'
 import { CHAT_REQUEST_MAX, GUESTBOOK_MAX } from '../../lib/validation'
-import { talkMoodOf } from '../../data/interestFx'
 
 // 방명록 50자 · 대화 요청 인사 50자 (lib/validation.ts, 05 명세)
 const GB_MAX = GUESTBOOK_MAX
@@ -100,9 +99,9 @@ function VisitBurrowView({ b }: { b: BurrowVM }) {
 
   // 나와 겹치는 관심사 (서버의 isShared)
   const shared = b.shared
-  // 관심사 이펙트: 나와 같은 관심사 가구가 빛남 · 집주인 대화 의향(목 데이터) 반딧불 (docs/interest-effects.md)
+  // 관심사 이펙트: 나와 같은 관심사 가구가 빛남 (docs/interest-effects.md)
   // viewer 는 이펙트가 주인 관심사와 겹치는 것만 골라 쓰므로, 서버가 겹친다고 한 것(isShared)을 그대로 넘긴다
-  const [fx] = useState(() => ({ viewer: shared, talk: talkMoodOf(owner.id) }))
+  const [fx] = useState(() => ({ viewer: shared }))
   // 방 모습: 관심사로 계산 (명세: 가구는 세부 관심사마다 하나로 정해져 있고 고르지 않음, 무드는 대표 관심사). 내 땅굴과 같은 함수 (data/roomLook.ts)
   const look = useMemo(() => roomLookOf(owner.id, owner.interests), [owner.id, owner.interests])
 

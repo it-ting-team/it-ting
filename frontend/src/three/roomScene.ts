@@ -67,8 +67,8 @@ export interface RoomSceneOptions {
   furniture?: FurnChoice
   /** 가구 칠하기·무늬·마감·모양 (data/roomStyle.ts, 2026-11-16 실험). 없으면 디자이너 원래 모습 */
   style?: RoomStyle
-  /** 관심사 이펙트 (three/interestFx/roomFx.ts, docs/interest-effects.md). 있으면 켬. viewer = 남의 땅굴에서 내 관심사, talk = 집주인 대화 의향(목) */
-  fx?: { viewer?: string[]; talk?: 'open' | 'slow' | null }
+  /** 관심사 이펙트 (three/interestFx/roomFx.ts, docs/interest-effects.md). 있으면 켬. viewer = 남의 땅굴에서 내 관심사 */
+  fx?: { viewer?: string[] }
 }
 
 /** 땅굴 장면 손잡이: 공통 + 우체통 상태 바꾸기 + 고른 가구 바꾸기 */
@@ -733,13 +733,10 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     if (opts.fx && !opts.canvas) {
       fx = createRoomFx({
         container, after: renderer.domElement, camera, ownerId: opts.ownerId, interests: opts.interests ?? [], viewer: opts.fx.viewer,
-        // 천장 구멍은 두더지가 떨어지는 자리(원점) 바로 위. glb 경계 상자 가운데는 뚜껑 조각 때문에 옆으로 치우쳐 있어서 x·z 는 0
-        hole: new THREE.Vector3(0, Math.min(3.3, new THREE.Box3().setFromObject(holeS).max.y || 3.2), 0),
         items: () => drops.map((d) => ({ g: d.g, sub: d.it.sub, category: d.it.category, rowId: d.it.row.id, type: d.it.row.type })),
         intro: () => holeT >= 0 || seqT >= 0,
-        // 2차: 두더지 뒤 이펙트 가리기 · 알아챔 · 인사 · 반딧불
+        // 2차: 두더지 뒤 이펙트 가리기 · 인사
         actors: () => ({ me: mole?.object ?? null, host: host?.object ?? null }),
-        talk: opts.hostName ? opts.fx.talk ?? null : null,
       })
     }
     fullNext = true

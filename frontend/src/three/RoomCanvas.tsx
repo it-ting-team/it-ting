@@ -39,7 +39,7 @@ export default function RoomCanvas({ ownerId, interests, wallpaper, still, hostN
   /** 안 보이는 동안 그리기 멈춤 (SceneCanvas paused) */
   paused?: boolean
   /** 관심사 이펙트 (roomScene fx, docs/interest-effects.md) */
-  fx?: { viewer?: string[]; talk?: 'open' | 'slow' | null }
+  fx?: { viewer?: string[] }
 }) {
   // 관심사가 바뀌어도 장면을 다시 만들지 않고 방 배치만 다시 계산 (새 관심사의 소품만 떨어짐). Worker 시험판은 손잡이가 없어 예전처럼 다시 만듦.
   // 벽지가 바뀌면(대표 관심사 대분류가 달라짐) 방 전체 모습이 바뀌므로 deps 의 wallpaper 로 다시 만듦
