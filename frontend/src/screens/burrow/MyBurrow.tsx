@@ -34,7 +34,7 @@ const MY_FX = {}
 
 /**
  * 땅굴 메인 – 내 땅굴 (명세 04, 2026-11-22 API v1 맞춤). 값은 모두 GET /me/burrow (api/burrow useMyBurrow)
- * 1 "땅굴 꾸미기" → 꾸미기 모드(두더지 탭만, 명세 dev 9ea6698. 가구 탭은 2026-11-23 다시 뺌). 마우스를 올리면 아래에 안내 말풍선(닫기 버튼 없음, 벗어나면 사라짐)
+ * 1 "두더지 꾸미기" → 꾸미기 모드(두더지 탭만, 명세 dev 9ea6698. 가구 탭은 2026-11-23 다시 뺌). 마우스를 올리면 아래에 안내 말풍선(닫기 버튼 없음, 벗어나면 사라짐)
  * 2 상태 배지 "단골 N명" (regularCount, 숫자만)
  * 3 땅굴을 화면 전체에. 가구 · 무드는 API 없이 관심사로 정함 (가구는 세부 관심사마다 정해진 하나 = 맨 앞 단어, 무드는 대표 관심사의 대분류). 가구를 누르면 관심사 이름 말풍선
  * 4 내 정보 카드: 닉네임, 캠퍼스 · 기수 · 층, 자기소개, 관심사 태그 / 7 관심사 아래 질문 3개와 답변(펼친 채로)
@@ -153,7 +153,7 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
         ) : (
           <div className={s.sceneTools}>
             <span className={m.decorWrap} onMouseEnter={() => setHintOn(true)} onMouseLeave={() => setHintOn(false)}>
-              <SceneButton tone="cream" onClick={startDecor} onFocus={() => setHintOn(true)} onBlur={() => { setHintOn(false); setHintAuto(false) }} aria-describedby={hintOn ? 'decor-hint' : undefined}>땅굴 꾸미기</SceneButton>
+              <SceneButton tone="cream" onClick={startDecor} onFocus={() => setHintOn(true)} onBlur={() => { setHintOn(false); setHintAuto(false) }} aria-describedby={hintOn ? 'decor-hint' : undefined}>두더지 꾸미기</SceneButton>
               {hintOn && (
                 <p id="decor-hint" className={`${s.decorHint} ${m.decorHint}`} role="tooltip">
                   내 두더지를 꾸밀 수 있어요.<br />가구는 고른 관심사로 정해져요!
