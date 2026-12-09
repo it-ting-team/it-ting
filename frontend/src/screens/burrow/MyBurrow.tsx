@@ -22,7 +22,6 @@ import UnsavedDialog from './UnsavedDialog'
 import MyInfoEdit, { INTRO_MAX } from './MyInfoEdit'
 import { lengthOf } from '../../lib/validation'
 import DecorPanel from './DecorPanel'
-import FxPanel from '../../components/FxPanel'
 import BurrowTour from './BurrowTour'
 import { DECOR_HINT_MS, markTourSeen, shouldShowTour } from '../../lib/burrowTour'
 import { useGpuPopupOpen } from '../../lib/gpuNotice'
@@ -165,8 +164,6 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
           </div>
         )}
         {mode !== 'decor' && <RoomModeToggle style={{ left: `${(showPanel ? 0.408 : 0.515) * 100}%` }} />}
-        {/* 관심사 이펙트 켜고 끄기 (docs/interest-effects.md). 정보 패널 왼쪽 아래 */}
-        <FxPanel area="room" style={{ right: showPanel ? 388 : 33 }} />
       </RoomView>
 
       {mode === 'edit' && (
@@ -187,7 +184,7 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
           </div>
 
           <div className={s.profile}>
-            <Avatar size={64} empty />
+            <Avatar size={64} empty src={b.owner.photo} />
             <div>
               <p className={`display ${s.nick}`}>{b.nickname}</p>
               <p className={s.aff}>{affiliationOf(b.campus, b.gen ?? null, b.floor)}</p>
@@ -220,7 +217,7 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
       ) : (
         <button className={s.reopen} onClick={() => setPanelOpen(true)} aria-expanded="false" data-tour="roomnote">
           <span className="display">방노트</span>
-          <Avatar size={22} />
+          <Avatar size={22} src={b.owner.photo} />
         </button>
       ))}
 

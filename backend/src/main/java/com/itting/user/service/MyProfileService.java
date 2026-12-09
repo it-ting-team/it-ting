@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import com.itting.burrow.domain.Burrow;
 import com.itting.burrow.dto.MyBurrowResponse;
@@ -14,6 +15,8 @@ import com.itting.burrow.service.BurrowService;
 import com.itting.burrow.service.MyBurrowService;
 import com.itting.campus.domain.CampusErrorCode;
 import com.itting.campus.repository.CampusFloorRepository;
+import com.itting.community.service.ImageService;
+import com.itting.community.service.ImageUsageService;
 import com.itting.global.error.BusinessException;
 import com.itting.global.error.CommonErrorCode;
 import com.itting.global.response.ApiError;
@@ -77,6 +80,10 @@ public class MyProfileService {
 
 	private final NicknameService nicknameService;
 
+	private final ImageUsageService imageUsageService;
+
+	private final ImageService imageService;
+
 	private final SpringValidatorAdapter validator;
 
 	private final TransactionTemplate transaction;
@@ -85,7 +92,8 @@ public class MyProfileService {
 			CampusFloorRepository campusFloorRepository, InterestRepository interestRepository,
 			UserInterestRepository userInterestRepository, IntroQuestionRepository introQuestionRepository,
 			UserAnswerRepository userAnswerRepository, BurrowRepository burrowRepository, BurrowService burrowService, MyBurrowService myBurrowService,
-			TermService termService, NicknameService nicknameService, Validator validator,
+			TermService termService, NicknameService nicknameService,
+			ImageUsageService imageUsageService, ImageService imageService, Validator validator,
 			PlatformTransactionManager transactionManager) {
 		this.userRepository = userRepository;
 		this.userProfileRepository = userProfileRepository;
@@ -99,6 +107,8 @@ public class MyProfileService {
 		this.myBurrowService = myBurrowService;
 		this.termService = termService;
 		this.nicknameService = nicknameService;
+		this.imageUsageService = imageUsageService;
+		this.imageService = imageService;
 		this.validator = new SpringValidatorAdapter(validator);
 		this.transaction = new TransactionTemplate(transactionManager);
 	}
@@ -152,6 +162,8 @@ public class MyProfileService {
 		assertInterestsExist(request.interestIds());
 		assertQuestionsExist(request.answers());
 
+		changeProfileImage(userId, profile, request);
+
 		String nickname = request.nickname();
 		boolean nicknameChanged = !nickname.equals(profile.getNickname());
 		if (nicknameChanged) {
@@ -177,6 +189,37 @@ public class MyProfileService {
 		// 영속성 컨텍스트를 비우므로 프로필 · 관심사 · 입구를 모두 고친 뒤에 부른다.
 		saveAnswers(userId, request.answers());
 		return nicknameChanged;
+	}
+
+	/**
+	 * 프로필 사진을 바꾸거나 없앤다. 키를 보내지 않았거나 지금 사진의 id를 그대로 보냈으면 아무것도 하지 않는다. 옛 사진은 줄을
+	 * 바로 지우고 파일은 커밋한 뒤에 지운다({@link ImageService#discard}).
+	 *
+	 * @throws BusinessException 없는 사진, 다른 사람이 올린 사진, 이미 글 · 채팅 메시지 · 프로필에 붙은 사진이면
+	 *         {@code INVALID_INPUT}과 {@code profileImageId}
+	 */
+	private void changeProfileImage(Long userId, UserProfile profile, ProfileUpdateRequest request) {
+		if (request.profileImageId() == null) {
+			return;
+		}
+		Long next = request.profileImageId().orElse(null);
+		Long current = profile.getProfileImageId();
+		if (Objects.equals(next, current)) {
+			return;
+		}
+		String url = null;
+		if (next != null) {
+			if (!imageUsageService.usable(userId, null, List.of(next))) {
+				throw BusinessException.invalidInput("profileImageId", "프로필 사진으로 쓸 수 없는 사진입니다.");
+			}
+			url = imageUsageService.urlsOf(List.of(next)).get(next);
+		}
+		profile.changeProfileImage(next, url);
+		// 옛 사진의 줄을 지우기 전에 프로필이 그 줄을 가리키지 않게 먼저 쓴다(외래 키).
+		userProfileRepository.flush();
+		if (current != null) {
+			imageService.discard(current);
+		}
 	}
 
 	/** 땅굴 입구를 이번 학기의 그 캠퍼스-층 들판의 다음 자리로 옮긴다. 그 캠퍼스-층 행은 트랜잭션이 끝날 때까지 잠긴다. */

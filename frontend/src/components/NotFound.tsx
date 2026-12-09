@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Link, useNavigate, useParams } from '@/lib/nav'
 import { isChunkLoadError, reloadOnce } from '../lib/chunkReload'
 import { ENV } from '../lib/env'
-import mound from '../assets/mole-mound.png'
+import MoundMole from './MoundMole'
 import styles from './NotFound.module.css'
 
 /** 안내 문구 (00 공통 21 예: "삭제된 글이에요", "삭제된 모임이에요", "없는 땅굴이에요") */
@@ -29,7 +29,7 @@ export default function NotFound({ what = 'page', error, onRetry, inline }: { wh
   return (
     <main className={inline ? `${styles.page} ${styles.inline}` : styles.page}>
       <div className={styles.card} role={error ? 'alert' : undefined}>
-        <img src={mound} alt="" width={132} height={132} />
+        <MoundMole width={152} height={99} />
         <h1 className="display">{t.title}</h1>
         <p>{t.desc}</p>
         <div className={styles.actions}>

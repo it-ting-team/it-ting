@@ -4,6 +4,7 @@ import { conflict, invalidInput, items, mockRead, mockWrite, notFound, paginate 
 import { userDisplay } from '../common/mockPeople'
 import type { NoticeCategory, NoticeDetailDto } from '../settings/types'
 import { suspensionStore, type MockSuspension } from '../../data/suspensions'
+import { setMyPhoto } from '../../data/myBurrow'
 import { ME_ID } from '../../data/mock'
 import { toAppId, toDtoId } from '../common/ids'
 import { rawPerson } from '../common/mockPeople'
@@ -97,8 +98,11 @@ function adminUserDto(userId: number): AdminUserDto {
   if (!rawPerson(appId)) throw notFound('USER', '사용자를 찾을 수 없습니다.')
   const suspensions = suspensionStore.get().list.filter((x) => x.userId === appId).sort((a, b) => b.id - a.id).map(suspensionDto)
   // 목의 관리자는 처음에는 나뿐이고, 운영자 메뉴에서 지정하면 늘어난다
-  return { user: userDisplay(appId), isAdmin: isOperator(appId), currentSuspension: suspensions.find((x) => x.isActive) ?? null, suspensions }
+  const profileImageRemovals = photoRemovals.filter((x) => x.userId === appId).map((x) => ({ id: x.id, reason: x.reason, removedBy: MOCK_ADMIN, removedAt: x.removedAt })).reverse()
+  return { user: userDisplay(appId), isAdmin: isOperator(appId), currentSuspension: suspensions.find((x) => x.isActive) ?? null, suspensions, profileImageRemovals }
 }
+/** 관리자가 프로필 사진을 지운 기록 (목, 새로 고치면 비워진다) */
+const photoRemovals: { id: number; userId: string; reason: string; removedAt: string }[] = []
 
 /* ----- 운영자 (data/operators.ts). 규칙은 명세 11 "운영자" ----- */
 const operatorDto = (o: MockOperator): OperatorDto => ({
@@ -294,6 +298,16 @@ export const mock: AdminApi = {
   }),
 
   adminUser: (userId, signal) => mockRead(() => adminUserDto(userId), { signal }),
+  removeProfileImage: (userId, reason) => mockWrite(() => {
+    const why = reason.trim()
+    if (!why || why.length > 200) throw invalidInput({ reason: '1자 이상 200자 이하여야 합니다.' })
+    const before = adminUserDto(userId)
+    if (!before.user.profileImageUrl) throw conflict('PROFILE_IMAGE_NOT_SET', '프로필 사진이 없는 사용자입니다.')
+    // 목에서 사진이 있는 사람은 나뿐이다
+    if (toAppId(userId) === ME_ID) setMyPhoto(null)
+    photoRemovals.push({ id: photoRemovals.length + 1, userId: toAppId(userId), reason: why, removedAt: toIso(Date.now()) })
+    return adminUserDto(userId)
+  }),
   suspendUser: (userId, req) => mockWrite(() => {
     const note = req.note?.trim() || null
     if (!(req.reason in SUSPENSION_KO)) throw invalidInput({ reason: '필수 값입니다.' })

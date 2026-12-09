@@ -77,6 +77,15 @@ export interface AdminUserDto {
   currentSuspension: AdminSuspensionDto | null
   /** 최근 것부터. 지금 정지 중인 것도 들어 있다 */
   suspensions: AdminSuspensionDto[]
+  /** 관리자가 프로필 사진을 지운 기록. 최근 것부터 */
+  profileImageRemovals: ProfileImageRemovalDto[]
+}
+/** 관리자가 프로필 사진을 지운 기록 하나 */
+export interface ProfileImageRemovalDto {
+  id: Id
+  reason: string
+  removedBy: ReportAdminDto
+  removedAt: UtcInstant
 }
 /** POST /admin/users/{userId}/suspensions 요청. 기간은 늘 7일 */
 export interface SuspensionCreateRequest { reason: SuspensionReason; note: string | null }

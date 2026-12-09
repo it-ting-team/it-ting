@@ -1,8 +1,13 @@
 import moleAvatar from '../assets/mole-avatar.png'
 import moleFace from '../assets/mole-face.png'
 
-/** 두더지 프로필 사진. 지금은 모두 같은 그림 (스크린샷에서 잘라 씀) */
-export default function Avatar({ size = 40, empty, label, circle, bg = '#e7c9ae' }: {
+/**
+ * 사람의 얼굴 자리. 프로필 사진(src)이 있으면 그 사진을 동그랗게 잘라 보여 주고, 없으면 두더지 그림이다 (명세 00 공통 4, KAN-113).
+ * 두더지 그림은 모두 같은 그림 (스크린샷에서 잘라 씀)
+ */
+export default function Avatar({ size = 40, empty, label, circle, bg = '#e7c9ae', src }: {
+  /** 프로필 사진의 주소. 있으면 empty · circle 보다 먼저다 */
+  src?: string | null
   size?: number
   empty?: boolean
   label?: string
@@ -11,6 +16,12 @@ export default function Avatar({ size = 40, empty, label, circle, bg = '#e7c9ae'
   /** circle 일 때 원 배경색 (기본 베이지. 추천 친구 카드는 파스텔 색을 돌려 씀) */
   bg?: string
 }) {
+  if (src) {
+    return (
+      <img src={src} alt={label ?? ''} width={size} height={size} draggable={false}
+        style={{ display: 'block', width: size, height: size, borderRadius: '50%', flex: 'none', objectFit: 'cover', background: bg }} />
+    )
+  }
   if (circle) {
     const mole = Math.round(size * 0.625) // 64 원 안에 40
     return (

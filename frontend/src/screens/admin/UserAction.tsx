@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import Modal from '../../components/Modal'
 import { ErrorState, SkeletonRows } from '../../components/AsyncState'
 import {
-  ADMIN_ERRORS, useAdminUser, useAdminUserReportTargets, useLiftSuspension, useSuspendUser,
+  ADMIN_ERRORS, useAdminUser, useAdminUserReportTargets, useLiftSuspension, useRemoveProfileImage, useSuspendUser,
   type AdminReportTargetDto, type AdminSuspensionDto, type AdminUserDto, type ReportAdminDto, type ReportHandling, type SuspensionReason,
 } from '../../api/admin'
 import { errorText, fieldErrorText } from '../../api/common'
@@ -12,6 +12,7 @@ import s from './Admin.module.css'
 
 const NOTE_MAX = 100
 const LIFT_REASON_MAX = 200
+const PHOTO_REASON_MAX = 200
 /** 정지할 때 고르는 사유 (명세 사용자 조치 2) */
 const SUSPENSION_REASONS: { id: SuspensionReason; label: string }[] = [
   { id: 'SPAM', label: '스팸·홍보' },
@@ -33,6 +34,7 @@ const userName = (u: AdminUserDto) => (u.user.isWithdrawn ? '탈퇴한 사용자
  * 관리자 – 사용자 조치 (명세 11): 한 사람의 지금 정지, 받은 신고와 처리 결과, 지난 정지 이력을 보고 7일 정지 · 해제를 한다.
  * - 신고 처리에서 쓴 사람을 눌러서만 연다. 이름으로 찾는 길은 없다. 받은 신고 한 건을 누르면 그 신고의 자세히 보기로 간다
  * - 기간은 늘 7일이다. 사유는 목록에서 고르고 한 줄을 덧붙일 수 있고, 정지된 사람이 로그인할 때 그대로 보인다
+ * - 프로필 사진이 있으면 보여 주고, 사유를 적어 지울 수 있다. 정지와는 따로다 (KAN-113)
  * - 계정 정보(이메일 …)는 서버가 주지 않는다
  */
 export default function UserAction({ userId, onClose, onDone, onOpenReport }: {
@@ -73,6 +75,19 @@ function Body({ user, onDone, onOpenReport }: { user: AdminUserDto; onDone: (mes
         : u.isWithdrawn ? <p className={s.caption}>탈퇴한 사용자는 정지할 수 없어요.</p>
         : user.isAdmin ? <p className={s.caption}>관리자는 정지할 수 없어요. 관리자 역할은 DB에서 빼요.</p>
         : <SuspendForm user={user} onDone={onDone} />}
+
+      <h4 className="display">프로필 사진</h4>
+      {u.profileImageUrl ? <PhotoRemoveForm user={user} onDone={onDone} /> : <p className={s.caption}>프로필 사진이 없어요.</p>}
+      {user.profileImageRemovals.length > 0 && (
+        <table className={s.table}>
+          <thead><tr><th>지운 사유</th><th>지운 관리자</th><th>지운 때</th></tr></thead>
+          <tbody>
+            {user.profileImageRemovals.map((x) => (
+              <tr key={x.id}><td>{x.reason}</td><td>{adminName(x.removedBy)}</td><td>{when(x.removedAt)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      )}
 
       <h4 className="display">정지 이력</h4>
       {!user.suspensions.length ? <p className={s.caption}>정지된 적이 없어요.</p> : (
@@ -136,6 +151,33 @@ function SuspendForm({ user, onDone }: { user: AdminUserDto; onDone: (message: s
       <p className={s.caption}>지금부터 7일 동안 정지해요. 모든 기기에서 바로 로그아웃되고, 로그인하려고 하면 사유와 끝나는 때가 보여요.</p>
       {err && <p className={s.formError} role="alert">{err}</p>}
       <div className={s.formActions}><button type="submit" className={s.primary} disabled={suspend.isPending}>7일 정지</button></div>
+    </form>
+  )
+}
+
+/** 프로필 사진 지우기: 사진을 보고 사유를 남겨 지운다 (1 ~ 200자). 그 사람은 두더지로만 보이고, 다시 올릴 수 있다 */
+function PhotoRemoveForm({ user, onDone }: { user: AdminUserDto; onDone: (message: string) => void }) {
+  const remove = useRemoveProfileImage()
+  const [reason, setReason] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!reason.trim() || remove.isPending) return
+    remove.mutate({ userId: user.user.id, reason: reason.trim() }, {
+      onSuccess: () => { setReason(''); onDone(`${userName(user)}님의 프로필 사진을 지웠어요`) },
+      onError: (x) => setErr(fieldErrorText(x, 'reason') ?? errorText(x, ADMIN_ERRORS)),
+    })
+  }
+  return (
+    <form className={`${s.form} ${s.formCard}`} onSubmit={submit}>
+      <img src={user.user.profileImageUrl ?? undefined} alt={`${userName(user)}님의 프로필 사진`} width={96} height={96}
+        style={{ width: 96, height: 96, borderRadius: '50%', objectFit: 'cover' }} />
+      <label>지우는 사유 ({PHOTO_REASON_MAX}자까지)
+        <input value={reason} maxLength={PHOTO_REASON_MAX} placeholder="예: 다른 사람의 사진을 올림" onChange={(e) => { setReason(e.target.value); setErr(null) }} />
+      </label>
+      <p className={s.caption}>지우면 바로 두더지로만 보여요. 사진은 되돌릴 수 없고, 그 사람은 다시 올릴 수 있어요.</p>
+      {err && <p className={s.formError} role="alert">{err}</p>}
+      <div className={s.formActions}><button type="submit" className={s.primary} disabled={!reason.trim() || remove.isPending}>프로필 사진 지우기</button></div>
     </form>
   )
 }

@@ -5,6 +5,8 @@
 .nav, .navOn { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 8px; text-align: left; color: #fbf4ec; }
 .nav:hover { background: rgba(255, 255, 255, .06); }
 .navOn { background: #a5532f; }
+.back { margin-top: auto; padding: 12px 14px; border-radius: 8px; color: #fbf4ec; font-size: 13px; opacity: .85; }
+.back:hover { background: rgba(255, 255, 255, .06); opacity: 1; }
 .nav strong, .navOn strong { font-family: var(--font-display); font-weight: 400; font-size: 15px; }
 .nav small, .navOn small { font-size: 10px; opacity: .8; }
 .main { padding: 40px 40px 60px; min-width: 0; }

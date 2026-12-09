@@ -32,4 +32,12 @@ class ChatAttachedImageReader implements AttachedImageReader {
 				.collect(Collectors.toSet());
 	}
 
+	@Override
+	public Set<Long> findAttachedForShare(Collection<Long> imageIds) {
+		if (imageIds.isEmpty()) {
+			return Set.of();
+		}
+		return Set.copyOf(imageRepository.findImageIdsInForShare(imageIds));
+	}
+
 }

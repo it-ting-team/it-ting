@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useMyPhoto } from '../../api/burrow'
 import NotFound from '../../components/NotFound'
 import { Link, Navigate, useConsumeArrivalToast, useParams, useSearchParams } from '@/lib/nav'
 import Avatar from '../../components/Avatar'
@@ -82,6 +83,7 @@ export default function MeetupDetail() {
 
 function MeetupDetailView({ d: data }: { d: MeetupDetailVM }) {
   const [params] = useSearchParams()
+  const myPhoto = useMyPhoto()
   const m = data.meetup
   const run = useOptimistic()
   const asParam = params.get('as') as View | null
@@ -214,9 +216,9 @@ function MeetupDetailView({ d: data }: { d: MeetupDetailVM }) {
                   <li key={i} className={x.kind === 'meWait' ? s.seatWait : x.kind === 'empty' ? s.seatEmpty : ''}>
                     {filled ? (
                       <button type="button" className={s.seatAva} onClick={() => x.user && setProfile(x.user)} aria-label={x.user ? `${x.user.nickname}님 프로필` : '나'}>
-                        <Avatar size={40} /><i className={s.seatCheck} aria-hidden>✓</i>
+                        <Avatar size={40} src={x.user ? x.user.photo : myPhoto} /><i className={s.seatCheck} aria-hidden>✓</i>
                       </button>
-                    ) : <span className={s.seatHole}>{x.kind === 'meWait' && <Avatar size={34} />}</span>}
+                    ) : <span className={s.seatHole}>{x.kind === 'meWait' && <Avatar size={34} src={myPhoto} />}</span>}
                     <span>{name}</span>
                   </li>
                 )
@@ -276,7 +278,7 @@ function MeetupDetailView({ d: data }: { d: MeetupDetailVM }) {
           {/* 주최자 카드 (명세에 항목은 없지만 Figma 에 있어 둠 — open-issues). 신고는 이번 범위가 아니라 뺌 */}
           <div className={s.hostBox}>
             <div className={s.hostTop}>
-              <button type="button" className={s.hostAva} onClick={() => setProfile(host)} aria-label={`${host.nickname}님 프로필`}><Avatar size={48} /></button>
+              <button type="button" className={s.hostAva} onClick={() => setProfile(host)} aria-label={`${host.nickname}님 프로필`}><Avatar size={48} src={host.photo} /></button>
               <div>
                 <button type="button" className={s.hostName} onClick={() => setProfile(host)}>{mine ? '내가 열었어요' : `${host.nickname}님이 열었어요`}</button>
                 <span>{host.affiliation || affOf(USERS[host.id] ?? host)}</span>

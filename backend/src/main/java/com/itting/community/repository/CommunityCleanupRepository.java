@@ -22,6 +22,7 @@ public class CommunityCleanupRepository {
 	private static final String UNATTACHED = """
 			NOT EXISTS (SELECT 1 FROM post_image p WHERE p.image_id = u.id)
 			AND NOT EXISTS (SELECT 1 FROM chat_message_image c WHERE c.image_id = u.id)
+			AND NOT EXISTS (SELECT 1 FROM user_profile f WHERE f.profile_image_id = u.id)
 			""";
 
 	private final NamedParameterJdbcTemplate jdbc;

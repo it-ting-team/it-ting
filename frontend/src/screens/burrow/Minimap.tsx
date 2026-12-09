@@ -481,7 +481,7 @@ function VillageModal({ open, onClose, field, floor, v, bySeat, regulars, myInte
                 const sh = sharedOf(r, myInterests)
                 return (
                   <li key={r.seat} onMouseEnter={() => setHover(r.seat)} onMouseLeave={() => setHover(null)}>
-                    <Avatar size={30} />
+                    <Avatar size={30} src={r.user.photo} />
                     <span className={m.who}>
                       <strong>{r.user.nickname}{regulars.includes(r.user.id) && <b className={m.star}>★</b>}</strong>
                       <small>{r.seat}번 자리{sh.length ? ` · 같은 관심사 ${sh.length}개` : ''}</small>

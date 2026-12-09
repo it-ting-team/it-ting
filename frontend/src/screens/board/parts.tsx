@@ -166,7 +166,7 @@ export function PostCard({ p, savedAt, right, below, onOpenUser }: {
           )}
           <span className={s.cardMeta}>
             <Who user={p.author} onOpen={onOpenUser} className={s.cardWho}>
-              <Avatar size={20} empty={isGone(p.author)} /><span>{p.author.nickname}</span>
+              <Avatar size={20} empty={isGone(p.author)} src={p.author.photo} /><span>{p.author.nickname}</span>
             </Who>
             {p.interests.map((t) => <InterestChip key={t} label={t} tone={bigOf(t)?.tone} />)}
             <span className={s.time}>{ago(p.createdAt)}</span>

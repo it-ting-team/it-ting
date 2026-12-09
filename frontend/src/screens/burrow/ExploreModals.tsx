@@ -48,7 +48,7 @@ export function RegularsModal({ open, onClose, onRemoved }: { open: boolean; onC
             <ul className={x.regGrid}>
               {list.map((r, n) => (
                 <li key={r.burrowId} className={x.regCard}>
-                  <Avatar circle size={64} bg={REG_BG[n % REG_BG.length]} />
+                  <Avatar circle size={64} bg={REG_BG[n % REG_BG.length]} src={r.owner.photo} />
                   <span className={x.regWho}><strong>{r.owner.nickname}</strong><small>{shortAffOf(r.owner)}</small></span>
                   <Link to={`/burrow/${r.owner.id}`} className={x.regGo} onClick={onClose}>놀러가기</Link>
                   <button type="button" className={x.regOff} onClick={() => remove(r, { onSuccess: () => onRemoved(r.owner.nickname) })}>해제</button>
@@ -175,13 +175,13 @@ function RecommendResult({ friends, onGo }: { friends: FriendCardVM[]; onGo: () 
                 {back ? (
                   <button className={x.backFace} onClick={() => setFlipped(null)} aria-label={`${u.nickname} 프로필로 돌아가기`}>
                     <span className={x.fold} aria-hidden />
-                    <span className={x.backHead}><Avatar circle size={40} bg={bg} /><strong>{u.nickname}</strong></span>
+                    <span className={x.backHead}><Avatar circle size={40} bg={bg} src={u.photo} /><strong>{u.nickname}</strong></span>
                     <dl className={x.backQna}>{f.qna.slice(0, 3).map((q) => <div key={q.q}><dt>{dotQ(q.q)}</dt><dd>{q.a}</dd></div>)}</dl>
                   </button>
                 ) : (
                   <button className={x.cardFront} data-track="recommend.card" onClick={() => { setActive(f.burrowId); setFlipped(f.burrowId) }} aria-label={`${u.nickname} 답변 보기`}>
                     <span className={x.fold} aria-hidden />
-                    <Avatar circle size={72} bg={bg} />
+                    <Avatar circle size={72} bg={bg} src={u.photo} />
                     <strong>{u.nickname}</strong>
                     <small>{u.affiliation}</small>
                     <span className={x.cardChips}>

@@ -61,7 +61,7 @@ export function RoomNoteBody({ owner, shared, mine = false, onReport, intro = tr
   return (
     <>
       <div className={s.profile}>
-        <Avatar size={64} circle />
+        <Avatar size={64} circle src={owner.photo} />
         <div>
           <p className={`display ${s.nick}`}>{owner.nickname}</p>
           <p className={s.aff}>{affOf(owner)}</p>

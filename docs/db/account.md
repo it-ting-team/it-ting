@@ -5,6 +5,7 @@
 ```mermaid
 erDiagram
     user ||--o{ user_suspension : "정지 기록"
+    user ||--o{ profile_image_removal : "프로필 사진 지운 기록"
     user ||--o{ admin_role_history : "관리자 역할을 주고 뺀 기록"
     user ||--o| user_withdrawal : "탈퇴 기록"
     user ||--o| user_profile : "프로필"
@@ -136,7 +137,8 @@ Mattermost 인증 정보와 콘텐츠가 참조하는 서비스 내부 계정 ID
 | `generation` | `SMALLINT` | — | `NOT NULL`, 개별 UNIQUE 없음 | SSAFY 인증에 사용한 기수(`generation.number`와 같은 값). FK는 걸지 않는다. 내 정보 수정에서 변경할 수 없음 |
 | `campus_floor_id` | `BIGINT` | FK → `campus_floor.id` | `NOT NULL`, 개별 UNIQUE 없음 | 프로필 소속의 기준이 되는 캠퍼스·층 |
 | `intro` | `VARCHAR(150)` | — | `NULL` 허용, 개별 UNIQUE 없음, 최대 150자 | 선택 자기소개 |
-| `profile_image_url` | `VARCHAR(500)` | — | `NULL` 허용, 개별 UNIQUE 없음 | 선택 프로필 사진의 주소. 올리지 않으면 비움 |
+| `profile_image_url` | `VARCHAR(500)` | — | `NULL` 허용, 개별 UNIQUE 없음 | 선택 프로필 사진의 주소. 올리지 않으면 비움. `profile_image_id`가 가리키는 사진의 주소와 늘 같다(사용자 표시가 조인 없이 읽는다) |
+| `profile_image_id` | `BIGINT` | FK → [`uploaded_image.id`](community.md#uploaded_image) | `NULL` 허용, UNIQUE | 프로필 사진으로 쓰는 올린 사진. 사진 하나는 프로필 하나에만 쓴다(KAN-113) |
 | `mole_head` | `VARCHAR(30)` | — | `NULL` 허용, 개별 UNIQUE 없음, 머리 부위 아이템 코드 | 두더지 머리 아이템. NULL은 미착용 |
 | `mole_face` | `VARCHAR(30)` | — | `NULL` 허용, 개별 UNIQUE 없음, 얼굴 부위 아이템 코드 | 두더지 얼굴 아이템. NULL은 미착용 |
 | `mole_neck` | `VARCHAR(30)` | — | `NULL` 허용, 개별 UNIQUE 없음, 목 부위 아이템 코드 | 두더지 목 아이템. NULL은 미착용 |
@@ -144,7 +146,7 @@ Mattermost 인증 정보와 콘텐츠가 참조하는 서비스 내부 계정 ID
 | `created_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 행이 만들어진 시각 |
 | `updated_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 프로필 정보가 마지막으로 갱신된 시각 |
 
-SSAFY 인증이 완료되면 기수와 캠퍼스·층을 저장한다. `profile_image_url`의 길이는 파일 저장소를 정할 때(04) 더 길어야 하면 새 마이그레이션으로 늘린다. 닉네임은 온보딩 미완료 단계에서 NULL을 허용하며, 온보딩 완료에는 닉네임이 필요하다. 닉네임은 앞뒤 공백을 지운 뒤 한글 · 영어 · 숫자로 1 ~ 12자이고, UNIQUE는 DB 정렬 규칙대로 영어 대소문자를 가리지 않는다([온보딩 API](../api/03-onboarding.md#닉네임-규칙), KAN-44). 두더지 선택도 온보딩 최종 확정 시 반영한다.
+SSAFY 인증이 완료되면 기수와 캠퍼스·층을 저장한다. 프로필 사진은 내 정보 수정에서 올린 사진(`uploaded_image`)을 `profile_image_id`로 가리키고, 그 주소를 `profile_image_url`에 함께 둔다. 사진을 바꾸거나 없애면, 탈퇴하면, 관리자가 지우면 옛 사진의 `uploaded_image` 줄과 파일을 바로 지운다(KAN-113). 닉네임은 온보딩 미완료 단계에서 NULL을 허용하며, 온보딩 완료에는 닉네임이 필요하다. 닉네임은 앞뒤 공백을 지운 뒤 한글 · 영어 · 숫자로 1 ~ 12자이고, UNIQUE는 DB 정렬 규칙대로 영어 대소문자를 가리지 않는다([온보딩 API](../api/03-onboarding.md#닉네임-규칙), KAN-44). 두더지 선택도 온보딩 최종 확정 시 반영한다.
 
 - 남의 땅굴, 글 작성자, 프로필 팝업처럼 다른 사람을 보여줄 때 로그인 값은 노출하지 않고 프로필을 읽는다.
 - 실명과 반은 받지 않는다. 프로필 사진은 선택이고, 올리지 않아도 두더지로 표시한다. 땅굴은 `burrow`([들판 · 땅굴](burrow.md))에 따로 있다.
@@ -168,6 +170,20 @@ SSAFY 인증이 완료되면 기수와 캠퍼스·층을 저장한다. `profile_
 | `updated_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 행이 마지막으로 바뀐 시각 |
 
 정지 기간은 늘 7일이다(`ends_at` = `starts_at` + 7일). 수동 해제 시 `lifted_at`, `lifted_by`, `lift_reason`(200자까지)을 함께 채운다. 기간 만료 여부는 `ends_at`에서 판단한다. 관리자를 알 수 없는 기존 정지 기록을 이관하는 경우의 예외는 [커뮤니티 · 신고](community.md)의 조치 이력 설계를 따른다.
+
+### `profile_image_removal`
+
+관리자가 프로필 사진을 지운 기록이다(KAN-113). 지우지 않는다. 사진 파일과 주소는 남기지 않는다.
+
+| 컬럼 이름 | 타입 | 외래키·기본키 | NULL 허용 여부·UNIQUE 여부·도메인 범위 | 설명 |
+| --- | --- | --- | --- | --- |
+| `id` | `BIGINT` | PK | `NOT NULL`, PK로 유일 | 자동 증가 |
+| `user_id` | `BIGINT` | FK → `user.id` | `NOT NULL`, 개별 UNIQUE 없음 | 사진이 지워진 계정 |
+| `reason` | `VARCHAR(200)` | — | `NOT NULL`, 개별 UNIQUE 없음 | 지운 사유. 1 ~ 200자 |
+| `removed_by` | `BIGINT` | FK → `user.id` | `NOT NULL`, 개별 UNIQUE 없음 | 지운 관리자 계정 |
+| `created_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 지운 시각 |
+
+인덱스는 `(user_id, id)`다. 사용자 조치 화면이 그 사람의 기록을 최근 것부터 읽는다.
 
 ### `admin_role_history`
 

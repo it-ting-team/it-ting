@@ -11,16 +11,21 @@ import java.util.Objects;
 import java.util.Set;
 
 import com.itting.auth.service.SessionService;
+import com.itting.community.service.ImageService;
 import com.itting.global.error.BusinessException;
+import com.itting.user.domain.ProfileImageRemoval;
 import com.itting.user.domain.SuspensionReason;
 import com.itting.user.domain.User;
 import com.itting.user.domain.UserErrorCode;
+import com.itting.user.domain.UserProfile;
 import com.itting.user.domain.UserRole;
 import com.itting.user.domain.UserSuspension;
 import com.itting.user.dto.AdminUserResponse;
 import com.itting.user.dto.AdminUserResponse.AdminName;
 import com.itting.user.dto.AdminUserResponse.Suspension;
 import com.itting.user.dto.UserDisplayResponse;
+import com.itting.user.repository.ProfileImageRemovalRepository;
+import com.itting.user.repository.UserProfileRepository;
 import com.itting.user.repository.UserRepository;
 import com.itting.user.repository.UserSuspensionRepository;
 import org.slf4j.Logger;
@@ -48,8 +53,19 @@ public class UserAdminService {
 
 	private final Clock clock;
 
+	private final UserProfileRepository userProfileRepository;
+
+	private final ProfileImageRemovalRepository profileImageRemovalRepository;
+
+	private final ImageService imageService;
+
 	public UserAdminService(UserRepository userRepository, UserSuspensionRepository userSuspensionRepository,
-			UserDisplayService userDisplayService, SessionService sessionService, Clock clock) {
+			UserDisplayService userDisplayService, SessionService sessionService, Clock clock,
+			UserProfileRepository userProfileRepository, ProfileImageRemovalRepository profileImageRemovalRepository,
+			ImageService imageService) {
+		this.userProfileRepository = userProfileRepository;
+		this.profileImageRemovalRepository = profileImageRemovalRepository;
+		this.imageService = imageService;
 		this.userRepository = userRepository;
 		this.userSuspensionRepository = userSuspensionRepository;
 		this.userDisplayService = userDisplayService;
@@ -127,6 +143,33 @@ public class UserAdminService {
 		return describe(user);
 	}
 
+	/**
+	 * 그 사람의 프로필 사진을 없애고 사유를 남긴다. 그 사람은 두더지로만 보인다. 사진의 줄은 바로 지우고 파일은 커밋한 뒤에 지운다.
+	 * 계정 줄(공유), 프로필 줄 순서로 잠가 그 사람의 내 정보 저장과 차례로 처리한다.
+	 *
+	 * @throws BusinessException 없거나 탈퇴한 계정이면 {@code USER_NOT_FOUND}, 프로필 사진이 없으면
+	 *         {@code PROFILE_IMAGE_NOT_SET}
+	 */
+	@Transactional
+	public AdminUserResponse removeProfileImage(Long adminId, Long userId, String reason) {
+		User user = userRepository.findByIdForShare(userId)
+				.filter(User::isActive)
+				.orElseThrow(() -> new BusinessException(UserErrorCode.USER_NOT_FOUND));
+		UserProfile profile = userProfileRepository.findByIdForUpdate(userId)
+				.orElseThrow(() -> new BusinessException(UserErrorCode.USER_NOT_FOUND));
+		Long imageId = profile.getProfileImageId();
+		if (imageId == null) {
+			throw new BusinessException(UserErrorCode.PROFILE_IMAGE_NOT_SET);
+		}
+		profile.changeProfileImage(null, null);
+		userProfileRepository.flush();
+		imageService.discard(imageId);
+		ProfileImageRemoval removal = profileImageRemovalRepository
+				.saveAndFlush(ProfileImageRemoval.of(userId, reason, adminId));
+		log.info("프로필 사진을 지웠습니다. adminId={}, userId={}, removalId={}", adminId, userId, removal.getId());
+		return describe(user);
+	}
+
 	private AdminUserResponse describe(User user) {
 		Instant now = now();
 		List<UserSuspension> suspensions = userSuspensionRepository.findByUserIdOrderByIdDesc(user.getId());
@@ -135,6 +178,8 @@ public class UserAdminService {
 			adminIds.add(suspension.getImposedBy());
 			adminIds.add(suspension.getLiftedBy());
 		});
+		List<ProfileImageRemoval> removals = profileImageRemovalRepository.findByUserIdOrderByIdDesc(user.getId());
+		removals.forEach(removal -> adminIds.add(removal.getRemovedBy()));
 		adminIds.remove(null);
 		Map<Long, UserDisplayResponse> admins = userDisplayService.getAll(adminIds);
 		List<Suspension> items = suspensions.stream()
@@ -150,7 +195,11 @@ public class UserAdminService {
 				.orElse(null);
 		UserDisplayResponse display = Objects.requireNonNullElseGet(userDisplayService.get(user.getId()),
 				() -> UserDisplayResponse.withdrawn(user.getId()));
-		return new AdminUserResponse(display, user.getRole() == UserRole.ADMIN, current, items);
+		List<AdminUserResponse.ProfileImageRemoval> removed = removals.stream()
+				.map(removal -> new AdminUserResponse.ProfileImageRemoval(removal.getId(), removal.getReason(),
+						admin(admins, removal.getRemovedBy()), removal.getCreatedAt()))
+				.toList();
+		return new AdminUserResponse(display, user.getRole() == UserRole.ADMIN, current, items, removed);
 	}
 
 	private static AdminName admin(Map<Long, UserDisplayResponse> admins, Long adminId) {

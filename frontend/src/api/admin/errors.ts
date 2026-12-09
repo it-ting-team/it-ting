@@ -12,6 +12,7 @@ export const ADMIN_ERRORS: ErrorTable = {
   REPORT_ALREADY_HANDLED: '다른 관리자가 이미 처리했어요.',
   REPORT_ACTION_NOT_ALLOWED: '대상의 상태가 바뀌어 이 처리를 할 수 없어요. 화면을 새로 고쳐 주세요.',
   USER_NOT_FOUND: '없거나 탈퇴한 사용자예요.',
+  PROFILE_IMAGE_NOT_SET: '프로필 사진이 없는 사용자예요. 화면을 새로 고쳐 주세요.',
   USER_ALREADY_SUSPENDED: '이미 정지 중인 사용자예요. 화면을 새로 고쳐 주세요.',
   SUSPENSION_NOT_ALLOWED: '나와 다른 관리자는 정지할 수 없어요.',
   SUSPENSION_NOT_FOUND: '없는 정지 기록이에요. 화면을 새로 고쳐 주세요.',

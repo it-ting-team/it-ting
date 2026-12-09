@@ -4,7 +4,7 @@ import { Link } from '@/lib/nav'
 import Modal from './Modal'
 import styles from './Feedback.module.css'
 import { REPORT_DETAIL_MAX } from '../lib/validation'
-import mound from '../assets/mole-mound.png'   // Figma 빈 상태 그림 (알림 페이지 569:7860 에서 잘라 씀)
+import MoundMole from './MoundMole'
 
 /**
  * 확인 팝업 621:3238 (Type=기본 400×183 · Type=신고 400×361)
@@ -138,11 +138,14 @@ export function Toast({ open, title, desc, action, onClose, duration = 4000, pla
   )
 }
 
-/** 빈 상태 일러스트: 흙더미 속 두더지 (Illustration / 두더지 64×60) */
+/**
+ * 빈 상태 안내: 흙더미 구멍에서 고개를 내민 확정 두더지(MoundMole, 83×54) + 한 줄 (KAN-117.
+ * 예전엔 Figma 알림 페이지 569:7860 에서 잘라 쓴 mole-mound.png 72×72)
+ */
 export function EmptyMole({ message, children }: { message: string; children?: ReactNode }) {
   return (
     <div className={styles.empty}>
-      <img src={mound} alt="" width={72} height={72} />
+      <MoundMole />
       <p>{message}</p>
       {children}
     </div>

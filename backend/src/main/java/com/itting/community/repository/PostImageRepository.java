@@ -23,4 +23,8 @@ public interface PostImageRepository extends JpaRepository<PostImage, Long> {
 	/** 이 사진들 가운데 글에 붙은 것. */
 	List<PostImage> findAllByImageIdIn(Collection<Long> imageIds);
 
+	/** 이 사진들 가운데 글에 붙은 것이 있는 글의 id. 잠금 읽기라 방금 커밋된 것도 보인다. */
+	@Query(value = "SELECT post_id FROM post_image WHERE image_id IN (:imageIds) FOR SHARE", nativeQuery = true)
+	List<Long> findPostIdsByImageIdInForShare(@Param("imageIds") Collection<Long> imageIds);
+
 }

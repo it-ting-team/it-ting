@@ -69,6 +69,8 @@ export default function Admin() {
             <strong>{m.title}</strong><small>{m.sub}</small>
           </button>
         ))}
+        {/* 서비스로 돌아가는 길 (KAN-116): 주소를 치지 않고 내 땅굴로 */}
+        <Link to="/burrow" className={s.back}>← 서비스로 돌아가기</Link>
       </nav>
       <main className={s.main}>
         {mustChooseTerm && (

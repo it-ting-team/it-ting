@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { RoomSceneHandle } from '../three/roomScene'
 import type { HostScreen } from '../three/engine'
 import type { ScreenRect } from '../three/screenRect'
@@ -6,7 +6,7 @@ import { ROOM_FRAME } from '../three/roomFrame'
 import { stillFor } from '../three/stills'
 import type { FurnChoice } from '../data/myBurrow'
 import type { RoomStyle } from '../data/roomStyle'
-import { lookDiverse, subscribeLook } from '../lib/roomLookLab'
+import { lookDiverse } from '../lib/roomLookLab'
 import styles from './RoomView.module.css'
 import MoundMole from './MoundMole'
 import SceneBoundary from './SceneBoundary'
@@ -87,7 +87,7 @@ interface Props {
   fx?: { viewer?: string[]; talk?: 'open' | 'slow' | null }
   /**
    * 꾸미기 값 (data/roomLook.ts roomLookOf 의 style: 색 테마 · 껍데기 색 · 무늬 · 모양). 없으면 디자이너 원래 모습.
-   * 🎨 땅굴 색 다양하게를 끄면(lib/roomLookLab.ts) 넘겨도 원래 모습. 바뀌면 장면을 다시 만들지 않고 갈아 입힘
+   * 🎨 땅굴 색 다양하게를 끄면(lib/roomLookLab.ts, 지금은 늘 켬 · 주소 ?look=designer 로만 끔) 넘겨도 원래 모습. 바뀌면 장면을 다시 만들지 않고 갈아 입힘
    */
   style?: RoomStyle | null
 }
@@ -99,15 +99,15 @@ interface Props {
  * 구도는 roomScene 과 같음 (three/roomFrame.ts ROOM_FRAME): 4:3 그림, 가로 가운데 = focusX.
  */
 /**
- * 로딩 그림: 흙더미에서 고개를 내민 두더지 (벡터로 그림. 예전 mole-mound.png 는 흰 배경에서 잘라 낸 작은 그림이라
+ * 로딩 그림: 흙더미 구멍에서 고개를 내민 확정 두더지 (MoundMole, KAN-117. 예전 mole-mound.png 는 흰 배경에서 잘라 낸 작은 그림이라
  * 어두운 배경에서 가장자리에 흰 테두리가 보였음, 2026-11-12 사용자 제보). 머리만 통통 움직임 (.loaderHead)
  */
 function LoaderMole() {
-  return <MoundMole width={132} height={106} headClass={styles.loaderHead} />
+  return <MoundMole width={132} height={86} headClass={styles.loaderHead} />
 }
 
 export default function RoomView({ ownerId, focusX = 0.5, interests, wallpaper, hostName, hostWorn, worn, children, label, still, loader = true, onLoaded, onSettled, markMailbox = false, mailbox = false, onMailbox, hostBubble, furniture, paused, loadingStill = false, fx, style: styleIn }: Props) {
-  const diverse = useSyncExternalStore(subscribeLook, lookDiverse)
+  const diverse = lookDiverse()
   const style = diverse ? styleIn ?? null : null
   const [ready, setReady] = useState(false)
   const [loaded, setLoaded] = useState(false)

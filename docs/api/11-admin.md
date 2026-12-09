@@ -22,6 +22,7 @@
 | `GET` | `/api/v1/admin/users/{userId}` | 한 사용자의 지금 정지와 정지 이력을 준다 | 관리자 | 관리자 – 사용자 조치 1 |
 | `POST` | `/api/v1/admin/users/{userId}/suspensions` | 7일 동안 정지한다 | 관리자 | 관리자 – 사용자 조치 2 · 3 |
 | `PUT` | `/api/v1/admin/users/{userId}/suspensions/{suspensionId}/lift` | 끝나기 전의 정지를 해제한다 | 관리자 | 관리자 – 사용자 조치 4 |
+| `POST` | `/api/v1/admin/users/{userId}/profile-image-removals` | 프로필 사진을 지우고 사유를 남긴다 | 관리자 | 관리자 – 사용자 조치 5 |
 | `GET` | `/api/v1/admin/operators` | 운영자 목록을 준다 | 관리자 | 관리자 – 운영자 1 |
 | `POST` | `/api/v1/admin/operators/candidate` | 이메일로 계정 하나를 찾는다 | 관리자 | 관리자 – 운영자 2 |
 | `POST` | `/api/v1/admin/operators` | 운영자로 지정한다 | 관리자 | 관리자 – 운영자 2 · 3 |
@@ -749,8 +750,13 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
 | `suspensions[].liftedAt` | 시각 또는 null | 관리자가 해제한 시각. 해제하지 않았으면 null | 저장: `lifted_at` |
 | `suspensions[].liftedBy` | 객체 또는 null | 해제한 관리자의 `id`와 `nickname` | 저장: `lifted_by` |
 | `suspensions[].liftReason` | 문자열 또는 null | 해제 사유 | 저장: `lift_reason` |
+| `profileImageRemovals` | 배열 | 관리자가 이 사람의 프로필 사진을 지운 기록. 최근 것부터 | 저장: `profile_image_removal` |
+| `profileImageRemovals[].id` | 정수 | 기록의 id | 저장 |
+| `profileImageRemovals[].reason` | 문자열 | 지운 사유 | 저장: `reason` |
+| `profileImageRemovals[].removedBy` | 객체 | 지운 관리자의 `id`와 `nickname`(탈퇴했으면 null) | 저장: `removed_by` |
+| `profileImageRemovals[].removedAt` | 시각 | 지운 시각 | 저장: `created_at` |
 
-`currentSuspension`의 모양은 `suspensions`의 한 줄과 같다.
+`currentSuspension`의 모양은 `suspensions`의 한 줄과 같다. 지금 프로필 사진은 `user.profileImageUrl`이다.
 
 ### 응답 예시
 
@@ -777,6 +783,9 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
         "imposedBy": { "id": 1, "nickname": "운영두더지" },
         "isActive": true, "liftedAt": null, "liftedBy": null, "liftReason": null
       }
+    ],
+    "profileImageRemovals": [
+      { "id": 3, "reason": "다른 사람의 사진을 올림", "removedBy": { "id": 1, "nickname": "운영두더지" }, "removedAt": "2026-12-09T03:00:00Z" }
     ]
   },
   "error": null
@@ -863,6 +872,47 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
 | `404` | `USER_NOT_FOUND` | 없는 사용자 |
 | `404` | `SUSPENSION_NOT_FOUND` | 그 사람에게 없는 정지 기록 |
 | `409` | `SUSPENSION_NOT_ACTIVE` | 이미 끝났거나 해제한 정지 |
+
+## POST /api/v1/admin/users/{userId}/profile-image-removals
+
+그 사람의 프로필 사진을 지우고 사유를 남긴다. 그 사람은 두더지로만 보인다. 정지와는 따로이고, 그 사람은 사진을 다시 올릴 수 있다.
+
+- 로그인: 관리자
+- 명세: 관리자 – 사용자 조치 5
+
+### 요청
+
+| 이름 | 위치 | 타입 | 필수 | 설명 |
+|---|---|---|---|---|
+| `userId` | 경로 | 정수 | 필수 | 사용자의 id |
+| `reason` | 본문 | 문자열 | 필수 | 지우는 사유. 앞뒤 공백을 빼고 1 ~ 200자 |
+
+```json
+{ "reason": "다른 사람의 사진을 올림" }
+```
+
+### 서버가 하는 일
+
+한 트랜잭션에서 한다.
+
+1. 그 사람의 계정 줄과 프로필 줄을 잠근다. 그 사람의 내 정보 저장과 겹치면 차례로 처리한다.
+2. 프로필의 `profile_image_id`와 `profile_image_url`을 비우고, 그 사진의 `uploaded_image` 줄을 지운다.
+3. 지운 기록(`profile_image_removal`)을 남긴다. 사진 파일과 주소는 기록에 남기지 않는다.
+4. 커밋한 뒤 사진 파일을 지운다.
+
+알림은 보내지 않는다.
+
+### 응답 `data`
+
+`201`. [사용자 조치 정보](#get-apiv1adminusersuserid)와 같은 모양으로, 지운 뒤의 값이다.
+
+### 에러
+
+| 상태 | `code` | 언제 |
+|---|---|---|
+| `400` | `INVALID_INPUT` | `reason`이 비었거나 200자를 넘음 |
+| `404` | `USER_NOT_FOUND` | 없거나 탈퇴한 사용자 |
+| `409` | `PROFILE_IMAGE_NOT_SET` | 프로필 사진이 없는 사용자 |
 
 ## GET /api/v1/admin/operators
 

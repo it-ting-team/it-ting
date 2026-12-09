@@ -32,8 +32,13 @@ public class UserProfile extends BaseTimeEntity {
 	@Column(length = 150)
 	private String intro;
 
+	/** 프로필 사진의 주소. 사용자 표시가 읽는다. {@link #profileImageId}가 가리키는 사진의 주소와 늘 같다. */
 	@Column(name = "profile_image_url", length = 500)
 	private String profileImageUrl;
+
+	/** 프로필 사진으로 쓰는 올린 사진({@code uploaded_image})의 id. 사진이 없으면 비어 있다. */
+	@Column(name = "profile_image_id")
+	private Long profileImageId;
 
 	@Column(name = "mole_head", length = 30)
 	private String moleHead;
@@ -90,6 +95,17 @@ public class UserProfile extends BaseTimeEntity {
 		this.intro = intro;
 	}
 
+	/**
+	 * 프로필 사진을 바꾼다. 둘 다 null이면 사진을 없앤다(두더지로만 보인다).
+	 *
+	 * @param imageId 올린 사진의 id
+	 * @param imageUrl 그 사진의 주소
+	 */
+	public void changeProfileImage(Long imageId, String imageUrl) {
+		this.profileImageId = imageId;
+		this.profileImageUrl = imageUrl;
+	}
+
 	/** 새 학기를 고를 때 프로필의 캠퍼스-층을 입구와 맞춘다. */
 	public void moveToCampusFloor(Long campusFloorId) {
 		this.campusFloorId = campusFloorId;
@@ -117,6 +133,10 @@ public class UserProfile extends BaseTimeEntity {
 
 	public String getProfileImageUrl() {
 		return profileImageUrl;
+	}
+
+	public Long getProfileImageId() {
+		return profileImageId;
 	}
 
 	public String getMoleHead() {

@@ -117,6 +117,7 @@ function useUserActionMutation<V extends { userId: number }>(run: (v: V) => Prom
   })
 }
 export const useSuspendUser = () => useUserActionMutation((v: { userId: number; req: SuspensionCreateRequest }) => adminApi.suspendUser(v.userId, v.req))
+export const useRemoveProfileImage = () => useUserActionMutation((v: { userId: number; reason: string }) => adminApi.removeProfileImage(v.userId, v.reason))
 export const useLiftSuspension = () => useUserActionMutation((v: { userId: number; suspensionId: number; reason: string }) =>
   adminApi.liftSuspension(v.userId, v.suspensionId, v.reason))
 

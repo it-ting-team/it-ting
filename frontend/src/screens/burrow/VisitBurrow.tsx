@@ -24,7 +24,6 @@ import { BURROW_ERRORS, burrowKeys, useDeleteGuestbookEntry, useGuestbookEntries
 import { ErrorState, QueryGate, Skeleton, SkeletonLines } from '../../components/AsyncState'
 import s from './Burrow.module.css'
 import { CHAT_REQUEST_MAX, GUESTBOOK_MAX } from '../../lib/validation'
-import FxPanel from '../../components/FxPanel'
 import { talkMoodOf } from '../../data/interestFx'
 
 // 방명록 50자 · 대화 요청 인사 50자 (lib/validation.ts, 05 명세)
@@ -189,7 +188,6 @@ function VisitBurrowView({ b }: { b: BurrowVM }) {
         </div>
         {/* Figma 1246:13381: 방문 중엔 "○○님 땅굴 | 탐색" (지금 보는 땅굴이 켜진 칸) */}
         <RoomModeToggle style={{ left: `${(panelOpen ? 0.408 : 0.515) * 100}%` }} homeLabel={`${owner.nickname}님 땅굴`} homeTo={`/burrow/${owner.id}`} exploreTo={exploreHrefOf(b.entrance.place, b.entrance.seat)} />
-        <FxPanel area="room" style={{ right: panelOpen ? 388 : 33 }} />
       </RoomView>
 
       {/* 방노트 (탐색과 같은 부품: RoomNote). 땅굴 놀러가기 버튼은 없음(이미 이 땅굴 안), 방명록은 우체통 창 안으로 */}
@@ -206,7 +204,7 @@ function VisitBurrowView({ b }: { b: BurrowVM }) {
       {/* 대화 요청 팝업 (Figma 495:13898): 두더지 · 제목 · 50자 입력칸(글자 수) · 빠른 멘트 3개 · 주황 "요청 보내기" */}
       <Modal open={reqOpen} onClose={() => setReqOpen(false)} width={460} labelledBy="req-title">
         <div className={s.requestModal}>
-          <MoundMole className={s.reqMole} width={84} height={67} />
+          <MoundMole className={s.reqMole} />
           <h2 id="req-title" className="display">대화 요청하기</h2>
           <div className={s.reqField}>
             <textarea value={reqMsg} maxLength={CHAT_REQUEST_MAX} onChange={(e) => setReqMsg(e.target.value)} aria-label="첫 인사" aria-describedby="req-count"
