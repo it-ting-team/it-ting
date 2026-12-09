@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { LOOP_CLIPS, MOLE_NODE_Y, restoreCoffeeCup, trimLoopSeams } from '../three/moleModel'
+import { LOOP_CLIPS, MOLE_NODE_Y, restoreCoffeeCup, smoothIdleSway, trimLoopSeams } from '../three/moleModel'
 import { SIT_Y } from '../three/chatRoomLayout'
 
 const FS = 'node:fs' // @types/node 가 없어서 문자열로 불러 타입 검사를 피함 (vitest 는 app/ 에서 실행)
@@ -97,8 +97,52 @@ describe('반복 동작 이음매 (시작 시간 0.0417초)', () => {
     expect(trimLoopSeams([once, loop])).toBe(0)
     expect(loop.duration).toBeCloseTo(1, 6)
   })
+  it('트랙끼리 같이 쓰는 시간 배열도 한 번만 당김 (glb 로더가 accessor 를 같이 씀, hotfix-v1 33)', () => {
+    const shared = new Float32Array([T0, 1 + T0, 2.5 + T0])
+    const track = (name: string) => new THREE.VectorKeyframeTrack(name, [0, 0, 0], [0, 0, 0, 0, 1, 0, 0, 0, 0])
+    const a = track('a.position'), b = track('b.position'), c = track('c.position')
+    for (const t of [a, b, c]) t.times = shared
+    const loop = new THREE.AnimationClip('mole_sit_idle', -1, [a, b, c])
+    const once = new THREE.AnimationClip('mole_sit_cushion', -1, [track('d.position')])
+    once.tracks[0].times = shared
+    trimLoopSeams([loop, once])
+    for (const t of loop.tracks) { expect(t.times[0]).toBeCloseTo(0, 6); expect(t.times[2]).toBeCloseTo(2.5, 6) }
+    expect(loop.duration).toBeCloseTo(2.5, 6)
+    expect(once.tracks[0].times[0]).toBeCloseTo(T0, 6) // 한 번만 하는 동작이 같이 쓰던 배열은 그대로
+  })
   it('반복 동작 목록은 핸드오프 표의 "반복 O" 8개', () => {
     expect([...LOOP_CLIPS].sort()).toEqual(['mole_butt_wiggle', 'mole_idle', 'mole_look_around', 'mole_showcase', 'mole_sit_idle', 'mole_sit_idle_beanbag', 'mole_sit_idle_chair', 'mole_walk'])
+  })
+})
+
+describe('서 있는 숨쉬기 상체 흔들림 (hotfix-v1 33)', () => {
+  const deg = (a: THREE.Quaternion, b: THREE.Quaternion) => THREE.MathUtils.radToDeg(a.angleTo(b))
+  const sway = () => {
+    // 앞쪽 절반: 작은 원(2°)의 반, 뒤쪽 절반: glb 처럼 8° 로 홱 트는 값
+    const n = 49, times: number[] = [], values: number[] = []
+    for (let k = 0; k < n; k++) {
+      times.push(k / 24)
+      const u = k / (n - 1)
+      const q = k <= 24
+        ? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(-Math.cos(Math.PI * u), 0, Math.sin(Math.PI * u)).normalize(), THREE.MathUtils.degToRad(2 * Math.sin(Math.PI * u)))
+        : new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0.18, 0, -0.98).normalize(), THREE.MathUtils.degToRad(k > 26 && k < 40 ? 8 : 1))
+      values.push(q.x, q.y, q.z, q.w)
+    }
+    return new THREE.AnimationClip('mole_idle', -1, [new THREE.QuaternionKeyframeTrack('upper_body.quaternion', times, values)])
+  }
+  const quats = (c: THREE.AnimationClip) => { const v = c.tracks[0].values; return Array.from({ length: v.length / 4 }, (_, k) => new THREE.Quaternion(v[k * 4], v[k * 4 + 1], v[k * 4 + 2], v[k * 4 + 3])) }
+  it('뒤쪽 절반을 앞쪽의 거울로: 키 사이가 크게 튀지 않고, 2° 를 넘지 않고, 끝 = 처음', () => {
+    const c = sway()
+    expect(smoothIdleSway([c])).toBe(true)
+    const q = quats(c)
+    for (let k = 1; k < q.length; k++) expect(deg(q[k - 1], q[k])).toBeLessThan(0.6)
+    for (const x of q) expect(deg(q[0], x)).toBeLessThanOrEqual(2.001)
+    expect(deg(q[0], q[q.length - 1])).toBeLessThan(1e-3)
+  })
+  it('두 번 불러도 같음, mole_idle 이 없으면 안 건드림', () => {
+    const c = sway(); smoothIdleSway([c]); const once = Array.from(c.tracks[0].values)
+    smoothIdleSway([c]); expect(Array.from(c.tracks[0].values)).toEqual(once)
+    expect(smoothIdleSway([new THREE.AnimationClip('mole_walk', 1, [])])).toBe(false)
   })
 })
 
