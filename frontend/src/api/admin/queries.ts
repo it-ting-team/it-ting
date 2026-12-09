@@ -18,6 +18,7 @@ export const adminKeys = {
   generations: ['admin', 'generations'] as const,
   reportTargets: ['admin', 'report-targets'] as const,
   users: ['admin', 'users'] as const,
+  operators: ['admin', 'operators'] as const,
 }
 
 /** 기수(큰 것부터)와 웹후크. enabled: 관리자일 때만 부른다 */
@@ -46,6 +47,23 @@ export const useDeleteWebhook = () => useGenerationMutation((v: { generation: nu
 export function useSendTestMessage() {
   return useSessionMutation({ mutationFn: (v: { generation: number; webhookId: number }) => adminApi.sendTestMessage(v.generation, v.webhookId) })
 }
+
+/* ----- 운영자 ----- */
+/** 운영자 목록 */
+export function useOperators() {
+  return useQuery({ queryKey: adminKeys.operators, queryFn: async ({ signal }) => (await adminApi.operators(signal)).operators })
+}
+/** 이메일로 계정 찾기. 바뀌는 것이 없어 다시 받지 않는다 */
+export function useFindOperatorCandidate() {
+  return useSessionMutation({ mutationFn: (email: string) => adminApi.operatorCandidate(email) })
+}
+function useOperatorMutation<V>(run: (v: V) => Promise<unknown>) {
+  const qc = useQueryClient()
+  // 실패해도 다시 받는다: 다른 운영자가 먼저 바꿔서 실패한 것일 수 있다
+  return useSessionMutation({ mutationFn: run, onSettled: () => qc.invalidateQueries({ queryKey: adminKeys.operators }) })
+}
+export const useGrantOperator = () => useOperatorMutation((userId: number) => adminApi.grantOperator(userId))
+export const useRevokeOperator = () => useOperatorMutation((userId: number) => adminApi.revokeOperator(userId))
 
 /* ----- 신고 처리 ----- */
 /** 신고 대상 한 페이지. 페이지를 넘기는 동안 앞 페이지를 그대로 보여 준다 */
