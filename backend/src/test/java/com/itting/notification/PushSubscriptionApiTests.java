@@ -10,6 +10,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
+import java.math.BigInteger;
+import java.security.GeneralSecurityException;
+import java.security.KeyPairGenerator;
+import java.security.interfaces.ECPublicKey;
+import java.security.spec.ECGenParameterSpec;
+import java.security.spec.ECPoint;
+import java.util.Arrays;
+import java.util.Base64;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -109,22 +117,23 @@ class PushSubscriptionApiTests {
 	void 같은_브라우저를_다시_등록하면_200과_같은_id를_주고_키만_바꾼다() throws Exception {
 		long first = idOf(register(session, ENDPOINT, P256DH, AUTH).andExpect(status().isCreated()));
 
-		long second = idOf(register(session, ENDPOINT, "BNewKeyNewKeyNewKey", "newAuthValue")
-				.andExpect(status().isOk()));
+		String newKey = newPublicKey();
+		String newAuth = base64Url(new byte[16]);
+		long second = idOf(register(session, ENDPOINT, newKey, newAuth).andExpect(status().isOk()));
 
 		assertThat(second).isEqualTo(first);
 		assertThat(rows()).isEqualTo(1);
 		Map<String, Object> row = row(ENDPOINT);
 		assertThat(row.get("user_id")).isEqualTo(me);
-		assertThat(row.get("p256dh")).isEqualTo("BNewKeyNewKeyNewKey");
-		assertThat(row.get("auth")).isEqualTo("newAuthValue");
+		assertThat(row.get("p256dh")).isEqualTo(newKey);
+		assertThat(row.get("auth")).isEqualTo(newAuth);
 	}
 
 	@Test
 	void 다른_계정이_등록해_둔_브라우저를_등록하면_같은_id로_내_것이_된다() throws Exception {
 		long other = steps.createMember("other@example.com", PASSWORD, "새벽산책");
 		Cookie otherSession = login("other@example.com");
-		long id = idOf(register(otherSession, ENDPOINT, "BOtherKeyOtherKey", "otherAuth")
+		long id = idOf(register(otherSession, ENDPOINT, newPublicKey(), base64Url(new byte[16]))
 				.andExpect(status().isCreated()));
 		assertThat(row(ENDPOINT).get("user_id")).isEqualTo(other);
 
@@ -247,6 +256,43 @@ class PushSubscriptionApiTests {
 		register(session, ENDPOINT, "A".repeat(256), AUTH)
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.error.fields[*].field").value(hasItem("keys.p256dh")));
+
+		assertThat(rows()).isZero();
+	}
+
+	@Test
+	void 공개_키가_곡선_위의_점_65바이트가_아니면_400이다() throws Exception {
+		// 글자는 base64url이지만 3바이트다.
+		register(session, ENDPOINT, "AAAA", AUTH)
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.error.fields[*].field").value(hasItem("keys.p256dh")));
+		// 65바이트이고 0x04로 시작하지만 곡선 위의 점이 아니다.
+		byte[] offCurve = new byte[65];
+		offCurve[0] = 0x04;
+		offCurve[64] = 0x01;
+		register(session, ENDPOINT, base64Url(offCurve), AUTH)
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.fields[*].field").value(hasItem("keys.p256dh")));
+		// 곡선 위의 점이지만 압축한 모양(33바이트)이다.
+		byte[] compressed = Arrays.copyOf(Base64.getUrlDecoder().decode(P256DH), 33);
+		compressed[0] = 0x02;
+		register(session, ENDPOINT, base64Url(compressed), AUTH)
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.fields[*].field").value(hasItem("keys.p256dh")));
+
+		assertThat(rows()).isZero();
+	}
+
+	@Test
+	void 인증_값이_16바이트가_아니면_400이다() throws Exception {
+		register(session, ENDPOINT, P256DH, base64Url(new byte[15]))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.error.fields[*].field").value(hasItem("keys.auth")));
+		register(session, ENDPOINT, P256DH, base64Url(new byte[17]))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.fields[*].field").value(hasItem("keys.auth")));
 
 		assertThat(rows()).isZero();
 	}
@@ -380,6 +426,28 @@ class PushSubscriptionApiTests {
 				.andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
 
 		assertThat(rows()).isEqualTo(1);
+	}
+
+	private static String base64Url(byte[] bytes) {
+		return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+	}
+
+	/** 새로 만든 P-256 공개 키를 브라우저가 주는 모양(비압축 점 65바이트의 base64url)으로. */
+	private static String newPublicKey() throws GeneralSecurityException {
+		KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
+		generator.initialize(new ECGenParameterSpec("secp256r1"));
+		ECPoint point = ((ECPublicKey) generator.generateKeyPair().getPublic()).getW();
+		byte[] encoded = new byte[65];
+		encoded[0] = 0x04;
+		copyCoordinate(point.getAffineX(), encoded, 1);
+		copyCoordinate(point.getAffineY(), encoded, 33);
+		return base64Url(encoded);
+	}
+
+	private static void copyCoordinate(BigInteger value, byte[] target, int offset) {
+		byte[] raw = value.toByteArray();
+		int length = Math.min(raw.length, 32);
+		System.arraycopy(raw, raw.length - length, target, offset + 32 - length, length);
 	}
 
 	private ResultActions register(Cookie cookie, String endpoint, String p256dh, String auth) throws Exception {
