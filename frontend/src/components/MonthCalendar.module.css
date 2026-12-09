@@ -6,7 +6,8 @@
   font-size: 13px; color: var(--ink-800);
 }
 .day:not(:disabled):hover { background: var(--surface-item); }
-.day:disabled { cursor: default; }
+/* 고를 수 없는 지난 날은 회색 — 일요일 빨강보다 앞섬 (hotfix-v1 25) */
+.day:disabled { cursor: default; color: var(--ink-300); }
 .day em {
   font-style: normal; font-size: 10px; line-height: 1.2; padding: 1px 4px; border-radius: 4px;
   background: var(--tone-sage-bg); color: var(--tone-sage-fg); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;

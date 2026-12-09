@@ -168,6 +168,22 @@ export type Outfit = Partial<Record<Slot, string>>
 
 export const findAcc = (slot: Slot, id?: string) => (id ? ACCESSORIES[slot].items.find((a) => a.id === id) : undefined)
 
+/** 3D 액세서리 id → 2D 아바타 그림 (없는 건 안 그림) */
+const TO_2D: Record<string, [Slot, string]> = {
+  hat_beret: ['hat', 'beret'], hat_beanie: ['hat', 'beanie'], hat_straw: ['hat', 'straw'], hat_party: ['hat', 'party'],
+  hat_flower_pin: ['hat', 'flower'], hat_crown: ['hat', 'crown'], hat_tiara: ['hat', 'crown'], hat_chef: ['hat', 'beanie'],
+  hat_sprout: ['prop', 'sprout'],
+  glasses_round: ['glasses', 'round'], glasses_sun: ['glasses', 'sun'], glasses_star: ['glasses', 'star'], glasses_heart: ['glasses', 'round'], glasses_3d: ['glasses', 'square'],
+  scarf_knit: ['scarf', 'red'], scarf_stripe: ['scarf', 'stripe'], bowtie: ['scarf', 'bow'], bandana: ['scarf', 'bandana'],
+  prop_cup: ['prop', 'coffee'], prop_book: ['prop', 'book'], prop_balloon: ['prop', 'balloon'], prop_balloon_heart: ['prop', 'balloon'],
+}
+/** 3D 착용 목록(worn) → 2D 아바타 옷차림. 2D 그림이 없는 것은 빼고, 부위마다 처음 것 하나 */
+export function outfitOfWorn(worn: readonly string[]): Outfit {
+  const outfit: Outfit = {}
+  for (const id of worn) { const m = TO_2D[id]; if (m && !outfit[m[0]]) outfit[m[0]] = m[1] }
+  return outfit
+}
+
 /** 액세서리 하나를 타일 아이콘으로 */
 export function AccessoryIcon({ slot, id, size = 32 }: { slot: Slot; id: string; size?: number }) {
   const a = findAcc(slot, id)

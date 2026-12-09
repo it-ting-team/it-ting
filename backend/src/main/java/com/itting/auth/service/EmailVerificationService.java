@@ -10,7 +10,6 @@ import com.itting.auth.domain.AuthErrorCode;
 import com.itting.auth.repository.EmailVerificationRepository;
 import com.itting.auth.repository.SignupRepository;
 import com.itting.global.error.BusinessException;
-import com.itting.global.error.CommonErrorCode;
 import com.itting.user.repository.UserRepository;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Service;
@@ -62,10 +61,15 @@ public class EmailVerificationService {
 		if (userRepository.existsByEmail(email)) {
 			throw new BusinessException(AuthErrorCode.EMAIL_DUPLICATED);
 		}
+		// 같은 주소로 Google 가입(또는 연동)한 계정이 있으면 이메일 계정을 따로 만들지 않고 Google로 로그인하게 안내한다.
+		if (userRepository.existsByGoogleEmail(email)) {
+			throw new BusinessException(AuthErrorCode.EMAIL_GOOGLE_ACCOUNT);
+		}
 		String key = key(email);
 		Instant now = Instant.now(clock);
 		if (!emailVerificationRepository.reserveSend(key, now, properties.resendInterval())) {
-			throw new BusinessException(CommonErrorCode.TOO_MANY_REQUESTS);
+			// 남은 시간을 따로 읽지 않고 간격 전체를 알린다. 실제로는 그보다 일찍 다시 받을 수 있다.
+			throw BusinessException.tooManyRequests(properties.resendInterval());
 		}
 
 		String code = codeGenerator.generate();

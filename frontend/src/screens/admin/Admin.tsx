@@ -7,13 +7,14 @@ import Dashboard from './Dashboard'
 import InterestManage from './InterestManage'
 import Metrics from './Metrics'
 import NoticeManage from './NoticeManage'
+import OperatorManage from './OperatorManage'
 import QuestionManage from './QuestionManage'
 import ReportHandling from './ReportHandling'
 import SsafyVerification from './SsafyVerification'
 import TermManage from './TermManage'
 import s from './Admin.module.css'
 
-type Menu = 'dashboard' | 'metrics' | 'reports' | 'notice' | 'interests' | 'questions' | 'term' | 'ssafy'
+type Menu = 'dashboard' | 'metrics' | 'reports' | 'notice' | 'interests' | 'questions' | 'term' | 'ssafy' | 'operators'
 /**
  * 메뉴는 명세 11 기능 목록의 순서다. 들어오면 현황이 먼저 보인다. 모두 실제 서버 API 에 붙어 있다 (명세 11-admin.md).
  * 사용자 조치는 메뉴가 없다: 신고 처리에서 쓴 사람을 눌러 연다 (명세 사용자 조치 1).
@@ -28,13 +29,14 @@ const MENUS: { id: Menu; title: string; sub: string }[] = [
   { id: 'questions', title: '자기소개 질문 관리', sub: '추가 · 수정, 종류 지정, 대분류 연결' },
   { id: 'term', title: '새 학기', sub: '지금 학기, 다음 학기 열기' },
   { id: 'ssafy', title: 'SSAFY 인증', sub: '기수 추가, 인증 켜고 끄기, 웹후크' },
+  { id: 'operators', title: '운영자', sub: '운영자 추가 · 빼기' },
 ]
 
 /**
  * 관리자 – 기능 목록 (Desktop · 저충실도) F11
- * 관리자는 일반 계정에 관리자 역할을 DB에서 직접 준 사람. 서비스 메뉴에 드러나지 않는 별도 주소(/admin)로 들어오고,
+ * 관리자(운영자)는 관리자 역할이 있는 계정. 첫 운영자만 DB에서 직접 주고, 그다음은 '운영자' 메뉴에서 지정한다 (KAN-112). 서비스 메뉴에 드러나지 않는 별도 주소(/admin)로 들어오고,
  * 역할이 없는 계정에는 없는 주소처럼 보인다(00 공통 21 화면). 프로토타입은 /admin?as=admin 으로 역할을 켬(?as=user 로 끔).
- * 실제 로그인(auth 영역이 real)에서는 GET /me 의 role 이 ADMIN 인 계정만 본다. 역할을 DB에서 방금 받았으면 다시 로그인해야 한다.
+ * 실제 로그인(auth 영역이 real)에서는 GET /me 의 role 이 ADMIN 인 계정만 본다. 역할을 방금 받았으면 다시 로그인해야 한다.
  * 세부 화면은 "추후 정한다"라 기능이 동작하는 최소 화면만 둔다. 캠퍼스-층 목록 관리는 넣지 않음(00 공통 19: 관리 화면 없음)
  */
 export default function Admin() {
@@ -67,6 +69,8 @@ export default function Admin() {
             <strong>{m.title}</strong><small>{m.sub}</small>
           </button>
         ))}
+        {/* 서비스로 돌아가는 길 (KAN-116): 주소를 치지 않고 내 땅굴로 */}
+        <Link to="/burrow" className={s.back}>← 서비스로 돌아가기</Link>
       </nav>
       <main className={s.main}>
         {mustChooseTerm && (
@@ -82,6 +86,7 @@ export default function Admin() {
         {menu === 'reports' && <ReportHandling />}
         {menu === 'notice' && <NoticeManage />}
         {menu === 'ssafy' && <SsafyVerification />}
+        {menu === 'operators' && <OperatorManage />}
       </main>
     </div>
   )

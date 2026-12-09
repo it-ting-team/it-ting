@@ -4,13 +4,8 @@
   height: calc(100vh - var(--header-h)); min-height: 680px;
   display: flex; flex-direction: column; gap: 16px;
 }
-/* 나무 팻말 제목 */
-.sign {
-  align-self: flex-start; padding: 10px 46px 12px; margin-left: 2px;
-  background: linear-gradient(#f9dcb6, #f3cda1); border: 2px solid #e2b585; border-radius: 26px;
-  box-shadow: 0 3px 0 #d9a874, 0 6px 14px rgba(120, 70, 30, .12);
-  font-size: 24px; font-weight: 400; color: var(--ink-900);
-}
+/* 나무 팻말 제목 (components/PageSign) */
+.sign { margin-left: 2px; }
 .grid, .gridReq { flex: 1; min-height: 0; display: grid; gap: 20px; }
 .grid { grid-template-columns: 300px minmax(300px, .95fr) minmax(400px, 1.15fr); }
 .gridReq { grid-template-columns: 300px minmax(440px, 1.5fr) minmax(280px, .9fr); }
@@ -67,6 +62,7 @@
 .headBtn { flex: none; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-strong); font-size: 12px; color: var(--ink-700); background: var(--surface); }
 .headBtn:hover { background: #fbefe3; }
 
+.noticeZone { flex: none; display: flow-root; background: #f8efe6; }
 .notice {
   flex: none; margin: 12px 16px 0; padding: 12px 14px; border-radius: 10px; border: 1px solid #ecd2bc; background: #fff8f1;
   display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.5; color: var(--ink-900);
@@ -137,7 +133,8 @@
 .plus:disabled { opacity: .45; cursor: default; }
 /* 보낸 사진 (메시지 하나에 3장까지) */
 .pics { display: flex; gap: 6px; flex-wrap: wrap; max-width: 300px; }
-.pics a { display: block; width: 96px; height: 96px; border-radius: 12px; overflow: hidden; background: #efdfcf; border: 1px solid #efdccb; }
+.pics button { display: block; width: 96px; height: 96px; padding: 0; border-radius: 12px; overflow: hidden; background: #efdfcf; border: 1px solid #efdccb; cursor: zoom-in; }
+.pics button:focus-visible { outline: 2px solid var(--cta); outline-offset: 2px; }
 .pics img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pics[data-status='sending'] { opacity: .62; }
 .msgMine .pics { justify-content: flex-end; }

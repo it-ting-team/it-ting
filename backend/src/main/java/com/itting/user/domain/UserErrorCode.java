@@ -37,7 +37,25 @@ public enum UserErrorCode implements ErrorCode {
 	SUSPENSION_NOT_FOUND(HttpStatus.NOT_FOUND, "정지 기록을 찾을 수 없습니다."),
 
 	/** 이미 끝났거나 해제한 정지. 관리자의 정지 해제가 쓴다. */
-	SUSPENSION_NOT_ACTIVE(HttpStatus.CONFLICT, "이미 끝났거나 해제한 정지입니다.");
+	SUSPENSION_NOT_ACTIVE(HttpStatus.CONFLICT, "이미 끝났거나 해제한 정지입니다."),
+
+	/** 프로필 사진이 없는 사람. 관리자의 프로필 사진 지우기가 쓴다. */
+	PROFILE_IMAGE_NOT_SET(HttpStatus.CONFLICT, "프로필 사진이 없는 사용자입니다."),
+
+	/** 그 이메일로 가입한 계정이 없음. 운영자 지정의 계정 찾기가 쓴다. */
+	OPERATOR_CANDIDATE_NOT_FOUND(HttpStatus.NOT_FOUND, "그 이메일로 가입한 계정이 없습니다."),
+
+	/** 운영자로 지정할 수 없는 계정(온보딩을 마치지 않음, 정지 중). 운영자 지정이 쓴다. */
+	OPERATOR_NOT_ALLOWED(HttpStatus.CONFLICT, "운영자로 지정할 수 없는 계정입니다."),
+
+	/** 이미 운영자인 계정. 운영자 지정이 쓴다. */
+	OPERATOR_ALREADY(HttpStatus.CONFLICT, "이미 운영자입니다."),
+
+	/** 운영자가 아닌 계정. 운영자 빼기가 쓴다. */
+	OPERATOR_NOT_FOUND(HttpStatus.NOT_FOUND, "운영자를 찾을 수 없습니다."),
+
+	/** 자기 자신은 운영자에서 뺄 수 없음. 운영자 빼기가 쓴다. */
+	OPERATOR_SELF_REMOVE(HttpStatus.CONFLICT, "자기 자신은 운영자에서 뺄 수 없습니다.");
 
 	private final HttpStatus status;
 

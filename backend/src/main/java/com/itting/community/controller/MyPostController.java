@@ -33,12 +33,12 @@ public class MyPostController {
 
 	@Operation(summary = "내 활동의 글 목록",
 			description = "내가 쓴 글(WRITTEN, 가려진 글 포함, 새 글부터), 댓글 단 글(COMMENTED, 최근에 댓글 단 글부터), "
-					+ "저장한 글(BOOKMARKED, 최근에 저장한 글부터) 가운데 하나를 페이지로 준다. 삭제된 글은 없고, "
-					+ "댓글 단 글과 저장한 글에는 가려진 글도 없다. 로그인이 필요하다.")
+					+ "저장한 글(BOOKMARKED, 최근에 저장한 글부터), 좋아요한 글(LIKED, 최근에 좋아요를 누른 글부터) 가운데 하나를 "
+					+ "페이지로 준다. 삭제된 글은 없고, 댓글 단 글 · 저장한 글 · 좋아요한 글에는 가려진 글도 없다. 로그인이 필요하다.")
 	@GetMapping
 	public ApiResult<MyPostListResponse> getMyPosts(
 			@Parameter(hidden = true) @AuthenticationPrincipal Long userId,
-			@Parameter(description = "WRITTEN, COMMENTED, BOOKMARKED 가운데 하나")
+			@Parameter(description = "WRITTEN, COMMENTED, BOOKMARKED, LIKED 가운데 하나")
 			@RequestParam MyPostTab tab,
 			@Parameter(description = "PROMOTION, REVIEW, FREE. 보내지 않으면 전체")
 			@RequestParam(required = false) PostCategory category,

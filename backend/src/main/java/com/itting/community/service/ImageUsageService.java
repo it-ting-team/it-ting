@@ -14,6 +14,7 @@ import com.itting.community.domain.UploadedImage;
 import com.itting.community.repository.PostImageRepository;
 import com.itting.community.repository.UploadedImageRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -60,6 +61,18 @@ public class ImageUsageService {
 			return false;
 		}
 		return otherAttachments.stream().allMatch(reader -> reader.findAttached(ids).isEmpty());
+	}
+
+	/**
+	 * 이 사진이 지금 글이나 채팅 메시지(또는 프로필)에 붙어 있는지. 잠금 읽기라 이 트랜잭션이 시작한 뒤에 다른 요청이 커밋한 것도
+	 * 보인다. 프로필 사진을 지우기 전에 부른다({@link ImageService#discard}): 같은 사진을 동시에 두 곳에 붙인 요청이 둘 다
+	 * 통과했으면 사진 줄을 지울 수 없으므로, 붙어 있으면 지우지 않는다.
+	 */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public boolean attachedNow(Long imageId) {
+		List<Long> ids = List.of(imageId);
+		return !postImageRepository.findPostIdsByImageIdInForShare(ids).isEmpty()
+				|| otherAttachments.stream().anyMatch(reader -> !reader.findAttachedForShare(ids).isEmpty());
 	}
 
 	/**

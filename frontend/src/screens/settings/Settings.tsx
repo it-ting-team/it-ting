@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useNavigate, useSearchParams } from '@/lib/nav'
-import { CONTACT_EMAIL } from '../../components/Contact'
+import { CONTACT_EMAIL, ContactCopy } from '../../components/Contact'
 import { ChevronRight } from '../../components/Icons'
 import { ConfirmDialog, Toast } from '../../components/Feedback'
 import { errorText } from '../../api/common'
 import { settingsHomePath, settingsMockDemo, SETTINGS_IS_MOCK, useAccount } from '../../api/settings'
+import { AUTH_IS_MOCK, useMe } from '../../api/auth'
+import { useAccount as useLocalAccount } from '../../data/account'
 import { afterSignOut, logout } from '../../lib/signOut'
 import { PageHead } from './SettingsParts'
 import s from './Settings.module.css'
+import PageSign from '../../components/PageSign'
 
 export { PasswordPage, GooglePage } from './SettingsAccount'
 export { NotifSettingsPage, NoticeListPage, NoticeDetailPage } from './SettingsInfo'
@@ -28,6 +31,10 @@ export default function Settings() {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const account = useAccount()
+  // 관리자에게만 "관리자 화면"을 보여 준다 (명세 11 기능 목록 1). 실제 로그인은 GET /me 의 role, 목 로그인은 브라우저에 켜 둔 역할
+  const me = useMe(!AUTH_IS_MOCK)
+  const localAdmin = useLocalAccount().admin
+  const isAdmin = AUTH_IS_MOCK ? localAdmin : !!me.data?.isAdmin
   const [logoutOpen, setLogoutOpen] = useState(params.get('modal') === 'logout')
   const [toast, setToast] = useState<string | null>(null)
 
@@ -56,7 +63,7 @@ export default function Settings() {
 
   return (
     <main className={s.page}>
-      <h1 className={`page-sign ${s.sign}`}>설정</h1>
+      <PageSign>설정</PageSign>
       <div className={s.wrap}>
         <nav className={s.menu} aria-label="설정 메뉴">
           <div className={s.menuGroup}>
@@ -75,8 +82,14 @@ export default function Settings() {
             {item('/settings/credits', '3D 모델 크레딧')}
             <Link to="/terms" className={s.menuItem}>이용약관<ChevronRight size={16} /></Link>
             <Link to="/privacy" className={s.menuItem}>개인정보처리방침<ChevronRight size={16} /></Link>
-            {CONTACT_EMAIL && <a className={`${s.menuStatic} ${s.menuContact}`} href={`mailto:${CONTACT_EMAIL}`}>문의하기<span>{CONTACT_EMAIL}</span></a>}
+            {CONTACT_EMAIL && <ContactCopy className={`${s.menuStatic} ${s.menuContact}`}>문의하기<span>{CONTACT_EMAIL}</span></ContactCopy>}
           </div>
+          {isAdmin && (
+            <div className={s.menuGroup}>
+              <h2>관리</h2>
+              <Link to="/admin" className={s.menuItem}>관리자 화면<ChevronRight size={16} /></Link>
+            </div>
+          )}
           <div className={s.menuBottom}>
             <button className={`${s.menuItem} ${s.logout}`} onClick={() => setLogoutOpen(true)}>로그아웃</button>
             <NavLink to="/settings/leave" className={({ isActive }) => `${isActive ? s.menuItemOn : s.menuItem} ${s.leave}`}>

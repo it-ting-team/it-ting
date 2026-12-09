@@ -1,5 +1,6 @@
 package com.itting.auth;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -13,6 +14,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,7 +45,8 @@ class RateLimitApiTests {
 		}
 
 		sendEmailCode("198.51.100.1", "rate-mail-4@example.com").andExpect(status().isTooManyRequests())
-			.andExpect(jsonPath("$.error.code").value("TOO_MANY_REQUESTS"));
+			.andExpect(jsonPath("$.error.code").value("TOO_MANY_REQUESTS"))
+			.andExpect(retryAfterWithin(600));
 		sendEmailCode("198.51.100.2", "rate-mail-5@example.com").andExpect(status().isCreated());
 	}
 
@@ -77,9 +80,32 @@ class RateLimitApiTests {
 		}
 
 		login("198.51.100.5", "rate-login-a@example.com", PASSWORD).andExpect(status().isTooManyRequests())
-			.andExpect(jsonPath("$.error.code").value("TOO_MANY_REQUESTS"));
+			.andExpect(jsonPath("$.error.code").value("TOO_MANY_REQUESTS"))
+			.andExpect(retryAfterWithin(600));
 		// 이메일의 대소문자를 바꾸거나 IP를 바꿔도 같다
 		login("198.51.100.6", "Rate-Login-A@example.com", PASSWORD).andExpect(status().isTooManyRequests());
+	}
+
+	@Test
+	void 악센트만_다르게_적은_이메일도_같은_계정으로_센다() throws Exception {
+		testUsers.createEmailUser("rate-mole@example.com", PASSWORD);
+		// DB는 악센트를 가리지 않아 이 주소도 같은 계정을 찾는다. 글자로 세면 따로 세진다.
+		login("198.51.100.10", "rate-molé@example.com", "wrong-password").andExpect(status().isUnauthorized());
+		login("198.51.100.10", "rate-mole@example.com", "wrong-password").andExpect(status().isUnauthorized());
+		login("198.51.100.10", "RATE-MOLÉ@example.com", "wrong-password").andExpect(status().isUnauthorized());
+
+		login("198.51.100.11", "rate-mole@example.com", PASSWORD).andExpect(status().isTooManyRequests());
+		login("198.51.100.11", "rate-molé@example.com", PASSWORD).andExpect(status().isTooManyRequests());
+	}
+
+	@Test
+	void 계정이_없는_이메일은_적은_글자로_센다() throws Exception {
+		for (int i = 1; i <= 3; i++) {
+			login("198.51.100.12", "rate-ghost@example.com", "wrong-password").andExpect(status().isUnauthorized());
+		}
+
+		login("198.51.100.13", "Rate-Ghost@example.com", "wrong-password").andExpect(status().isTooManyRequests());
+		login("198.51.100.13", "rate-ghost-2@example.com", "wrong-password").andExpect(status().isUnauthorized());
 	}
 
 	@Test
@@ -103,6 +129,15 @@ class RateLimitApiTests {
 		login("198.51.100.8", "rate-login-c@example.com", PASSWORD).andExpect(status().isTooManyRequests())
 			.andExpect(jsonPath("$.error.code").value("TOO_MANY_REQUESTS"));
 		login("198.51.100.9", "rate-login-c@example.com", PASSWORD).andExpect(status().isCreated());
+	}
+
+	/** {@code Retry-After}가 1 이상 {@code maxSeconds} 이하의 정수(초)인지. */
+	private static ResultMatcher retryAfterWithin(int maxSeconds) {
+		return result -> {
+			String value = result.getResponse().getHeader("Retry-After");
+			assertThat(value).as("Retry-After").isNotNull().matches("[1-9][0-9]*");
+			assertThat(Integer.parseInt(value)).isBetween(1, maxSeconds);
+		};
 	}
 
 	private ResultActions sendEmailCode(String ip, String email) throws Exception {
@@ -130,7 +165,8 @@ class RateLimitApiTests {
 	}
 
 	private ResultActions postFrom(String ip, String path, String body) throws Exception {
-		return mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body).with(request -> {
+		return mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).characterEncoding("UTF-8")
+			.content(body).with(request -> {
 			request.setRemoteAddr(ip);
 			return request;
 		}));

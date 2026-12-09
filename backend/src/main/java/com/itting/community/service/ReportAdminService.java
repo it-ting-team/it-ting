@@ -5,7 +5,9 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -128,7 +130,8 @@ public class ReportAdminService {
 
 	/**
 	 * 1. 대상 잠금 → 2. 닫지 않은 신고 잠금 → 3. 지금 상태에서 할 수 있는 처리인지 → 4. 대상을 복구하거나 지움 → 5. 신고를
-	 * 닫고 기록. 4와 5는 한 트랜잭션이다.
+	 * 닫고 기록. 4와 5는 한 트랜잭션이다. 글 · 댓글을 지우면 함께 지워진 댓글 · 답글의 신고도 4에서 닫는다
+	 * ({@link #closeReportsOfDeletedComments}).
 	 *
 	 * @throws BusinessException 신고받은 적이 없는 대상이면 {@code REPORT_TARGET_NOT_FOUND}, 닫을 신고가 없으면
 	 *         {@code REPORT_ALREADY_HANDLED}, 지금 상태에서 할 수 없는 처리면 {@code REPORT_ACTION_NOT_ALLOWED}
@@ -181,13 +184,17 @@ public class ReportAdminService {
 			Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
 			switch (targetType) {
 				case POST -> {
+					List<Long> commentIds = commentRepository.findLiveIdsOfPost(targetId);
 					post.delete(now);
 					postRepository.deleteCommentsOf(targetId, now);
+					closeReportsOfDeletedComments(adminId, reason, commentIds);
 				}
 				case COMMENT -> {
 					comment.delete(now);
 					if (!comment.isReply()) {
+						List<Long> replyIds = commentRepository.findLiveIdsOfParent(targetId);
 						commentRepository.deleteRepliesOf(targetId, now);
+						closeReportsOfDeletedComments(adminId, reason, replyIds);
 					}
 				}
 				case GUESTBOOK -> guestbookReportService.deleteByAdmin(targetId);
@@ -199,6 +206,32 @@ public class ReportAdminService {
 		for (Report report : open) {
 			report.resolve();
 			reportActionRepository.save(ReportAction.close(actionType, adminId, reason, report.getId(), ownerId));
+		}
+	}
+
+	/**
+	 * 글 · 댓글과 함께 지워진 댓글 · 답글에 열려 있는 신고를 닫는다. 관리자가 그 댓글을 판단해 지운 것이 아니므로 문제없음
+	 * ({@code REPORT_DISMISSED})으로 남기고, 사유는 글 · 댓글을 지운 사유를 그대로 적는다. 댓글을 쓴 사람의 "신고로 삭제된
+	 * 횟수"는 늘지 않는다. 이렇게 닫지 않으면 지워진 대상의 신고가 목록에 남아 관리자가 하나씩 닫아야 한다.
+	 *
+	 * @param commentIds 이번에 함께 지워진 댓글 · 답글. 그 전에 이미 지워져 있던 것은 들어 있지 않다
+	 */
+	private void closeReportsOfDeletedComments(Long adminId, String reason, List<Long> commentIds) {
+		if (commentIds.isEmpty()) {
+			return;
+		}
+		List<Report> open = reportRepository.findAllForUpdateIn(ReportTargetType.COMMENT, commentIds,
+				ReportStatus.RECEIVED);
+		if (open.isEmpty()) {
+			return;
+		}
+		Map<Long, Long> authorIds = new HashMap<>();
+		commentRepository.findAllById(open.stream().map(Report::getTargetId).distinct().toList())
+				.forEach(deleted -> authorIds.put(deleted.getId(), deleted.getAuthorId()));
+		for (Report report : open) {
+			report.resolve();
+			reportActionRepository.save(ReportAction.close(ReportActionType.REPORT_DISMISSED, adminId, reason,
+					report.getId(), authorIds.get(report.getTargetId())));
 		}
 	}
 

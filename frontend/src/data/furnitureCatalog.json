@@ -1,7 +1,7 @@
 [
   {
     "id": "cushion_yellow",
-    "name_ko": "노란 방석",
+    "name_ko": "방석",
     "glb": "room_base_v3_1.glb",
     "node": "cushion_yellow",
     "size_m": {
@@ -36,7 +36,7 @@
   },
   {
     "id": "cushion_sky",
-    "name_ko": "하늘색 방석",
+    "name_ko": "방석",
     "glb": "room_base_v3_1.glb",
     "node": "cushion_sky",
     "size_m": {

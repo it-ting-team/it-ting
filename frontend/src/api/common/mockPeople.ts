@@ -42,7 +42,7 @@ export function userDisplay(id: string): UserDisplayDto {
   if (!u) return { id: toDtoId(id || GONE), nickname: null, profileImageUrl: null, mole: { ...NO_MOLE }, campusName: null, generation: null, floor: null, isWithdrawn: true }
   const a = affParts(id, u)
   return {
-    id: toDtoId(u.id), nickname: u.nickname, profileImageUrl: null, mole: moleDto(wornOf(id, u)),
+    id: toDtoId(u.id), nickname: u.nickname, profileImageUrl: u.photo ?? null, mole: moleDto(wornOf(id, u)),
     campusName: a.campus, generation: a.gen, floor: a.floor, isWithdrawn: false,
   }
 }

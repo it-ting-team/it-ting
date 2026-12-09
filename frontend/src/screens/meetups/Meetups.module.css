@@ -90,7 +90,8 @@
 .crumb { font-size: 13px; color: var(--ink-400); }
 .crumb a:hover { color: var(--accent); }
 .crumb span { color: var(--ink-700); }
-.titleRow { margin-top: 24px; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+/* 제목 줄 폭 = 아래 .columns 의 최대 폭(760 + 32 + 340) → 찜 · 공유 버튼의 오른쪽 끝이 오른쪽 행동 카드의 끝과 같은 선 (hotfix-v1 24) */
+.titleRow { margin-top: 24px; max-width: 1132px; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .recruit { font-size: 13px; color: var(--green-ink); font-weight: 600; }
 .titleRow h1 { font-size: 36px; margin-top: 4px; }
 .titleMeta { margin-top: 4px; color: var(--ink-500); }
@@ -283,7 +284,6 @@
 .pickedDay { font-size: 22px; font-weight: 400; color: var(--accent); }
 .placeBox { display: flex; align-items: center; gap: 10px; min-height: 66px; padding: 10px 16px; border-radius: 8px; background: #f4e6d8; border: 1px solid #ead6c2; }
 .placeBox input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 14px; }
-.placeBox button { height: 38px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line-strong); background: #fffaf5; font-family: var(--font-display); font-size: 13px; white-space: nowrap; }
 @media (max-width: 1000px) {
   .newRow, .whenCols { grid-template-columns: 1fr; }
 }
@@ -393,7 +393,7 @@
 
 /* 내 모임 */
 .back { margin-bottom: 4px; }
-.myTitle { font-size: 30px; margin: 6px 0 4px; }
+.myTitle { margin: 6px 0 4px; }
 .tCnt { font-family: var(--font-body); font-size: 12px; color: var(--accent); margin-left: 2px; }
 .tabLead { margin-top: 14px; font-size: 12px; color: var(--ink-500); }
 .rows { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; }
@@ -452,7 +452,7 @@
 .mgSection { margin-top: 18px; font-family: var(--font-display); font-weight: 400; font-size: 15px; color: var(--ink-800); }
 .mgList { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
 .mgRow { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid #ead2bf; border-radius: 10px; background: #fff; }
-.mgAva { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-family: var(--font-display); font-size: 16px; color: var(--ink-800); }
+.mgAva { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; }
 .mgBody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .mgBody p { display: flex; align-items: center; gap: 8px; }
 .mgBody em { font-style: normal; font-size: 11px; color: var(--accent); }
@@ -537,8 +537,12 @@
 .lockBar { margin-top: 18px; padding: 12px 16px; border-radius: 8px; font-size: 13px; }
 .lockBar { background: #f6dcd3; color: #a5412f; }
 .readonly { height: 46px; display: flex; align-items: center; padding: 0 14px; border-radius: 8px; background: #efe3d6; color: var(--ink-700); font-size: 14px; }
-.missing { margin-right: auto; align-self: center; font-size: 12px; color: var(--ink-500); }
-.formActions { align-items: center; }
+.formActions { align-items: center; flex-wrap: wrap; }
+/* 모임 만들기 · 수정: 못 만드는 이유 (버튼을 누른 뒤부터, hotfix-v1 22). 버튼 줄 위에 한 줄을 다 씀 */
+.problems { flex: 1 0 100%; order: -1; padding: 12px 14px; border-radius: 10px; background: #fbeee8; border: 1px solid #efcabb; color: #8a3a22; font-size: 13px; }
+.problems strong { display: block; margin-bottom: 6px; font-size: 13px; }
+.problems ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.problems button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 
 @media (max-width: 1000px) {
   .newCols, .calBody { grid-template-columns: 1fr; }

@@ -1,17 +1,20 @@
 import * as THREE from 'three'
 import type { RoomStyle } from '../data/roomStyle'
 import type { StyleTargetInfo } from './roomStyle'
+import type { MoleScreen } from '../lib/moleHit'
+import type { ScreenRect } from './screenRect'
 import { graphicsTier } from '../lib/graphicsTier'
 import { testParam } from '../lib/testParam'
 import { getLab, type LabState } from '../lib/lowLab'
-import { gpuWasSlow, lowTier, noteGpuSlow, noteRenderCost, wantsRenderCost } from '../lib/deviceTier'
+import { gpuSlowThisTab, isSlowStart, lowTier, noteGpuSlow, noteRenderCost, wantsRenderCost } from '../lib/deviceTier'
 
 /*
  * 품질 묶음 (docs/gpu-fallback-research.md "결정" 2번).
  * - high: GPU. 원래 품질 그대로 (해상도 기기 배율 최대 2, 안티앨리어싱, 그림자, 후처리, fps 제한 없음, 계속 그림)
  * - low: 그래픽 가속이 꺼져 CPU로 그리는 PC(WARP·SwiftShader). 해상도 0.55배를 CSS로 늘림, 안티앨리어싱·그림자·후처리 끔,
  *   fps 제한 없음(2026-11-13부터, 실험실 B로 켤 수 있음), 가만히 1초 지나면 그리기를 멈춤 (메인 스레드가 놀아서 버튼·스크롤이 정상)
- * - 'gpu'로 감지돼도 처음 2초 평균 프레임 시간이 50ms를 넘으면 low로 내리고, 이 탭에서는 계속 low (startLoop). 3일 동안 기억 (lib/deviceTier.ts)
+ * - 'gpu'로 감지돼도 처음 2초 프레임 간격의 중앙값이 50ms를 넘으면 low로 내리고, 이 탭에서는 계속 low (startLoop, lib/deviceTier.ts).
+ *   기억하지 않음: 새로 열면 고화질로 다시 잼 (KAN-114)
  * - low 안에서 단계 strong / weak (lib/deviceTier.ts, docs/rendering-experiments-3.md 2번): 실제 그리기 시간으로 정하고 기억.
  *   weak 는 선명한 배경 굽기를 더 잘게 나누고(bakeStrips) 안티앨리어싱을 끄고, 카메라 이동 중 해상도·찻방 쉬는 fps 를 낮춤
  */
@@ -71,13 +74,12 @@ const LOW = (): Quality => {
   }
 }
 
-/** 자동으로 내렸는지 (탭이 살아 있는 동안 기억 → 다음 장면도 처음부터 low) */
-let downgraded = false
-const AUTO_AVG_MS = 50, AUTO_SKIP_MS = 500, AUTO_WINDOW_MS = 2000
+/** 자동 내리기 측정: ready() 뒤 건너뛰는 시간, 모을 간격 합 (판정은 lib/deviceTier.ts isSlowStart, 내렸는지는 gpuSlowThisTab) */
+const AUTO_SKIP_MS = 500, AUTO_WINDOW_MS = 2000
 
 /** 장면마다 새 객체를 받음 (자동으로 내릴 때 그 장면의 객체를 low 값으로 덮어씀) */
 export function quality(): Quality {
-  const q = graphicsTier() === 'software' || downgraded || gpuWasSlow() ? LOW() : HIGH()
+  const q = graphicsTier() === 'software' || gpuSlowThisTab() ? LOW() : HIGH()
   const f = testParam('maxfps')
   if (f !== null) q.maxFps = +f
   // 측정용: ?pr=0_4 처럼 해상도 배율 덮어쓰기 (점은 _ 로, docs/rendering-experiments-2.md)
@@ -144,7 +146,23 @@ export interface SceneHandle {
    * (집주인이 안 보임·입장 연출 중·집주인 리액션 말풍선이 떠 있음). 바뀔 때만 부름, 등록하면 지금 값을 바로 한 번 부름
    */
   onHostScreen?(cb: ((p: HostScreen | null) => void) | null): void
+  /**
+   * 내 두더지 화면 자리 알림 (땅굴 장면만, KAN-118 행동 휠): 머리 꼭대기 + 몸 사각형, 장면 컨테이너 기준 px. null = 숨김
+   * (안 보임·천장에서 떨어지는 중). 1px 넘게 바뀔 때만 부름, 등록하면 지금 값을 바로 한 번 부름
+   */
+  onMoleScreen?(cb: ((p: MoleScreen | null) => void) | null): void
+  /** 내 두더지를 누름 (화면 좌표 판정, lib/moleHit.ts). 누르면 걷지 않고 이것만 부름 */
+  onMoleTap?(cb: (() => void) | null): void
+  /**
+   * 방명록 우체통이 화면에 보이는 사각형 알림 (땅굴만, 둘러보기 강조용 KAN-115). 장면 컨테이너 기준 px, null = 우체통 없음 · 카메라 뒤.
+   * 카메라가 움직이거나 창 크기가 바뀌어 1px 넘게 달라질 때만 부름, 등록하면 지금 값을 바로 한 번 부름
+   */
+  onMailboxScreen?(cb: ((r: ScreenRect | null) => void) | null): void
+  /** 입장 연출(천장 구멍 · 두더지 · 가구 낙하)이 끝나면 한 번 부름 (땅굴만, KAN-115). 이미 끝났거나 연출이 없으면 등록할 때 바로 부름 */
+  onIntroDone?(cb: (() => void) | null): void
 }
+
+export type { MoleScreen }
 
 /** 집주인 두더지 머리 꼭대기의 화면 위치 (장면 컨테이너 기준 px) */
 export interface HostScreen { x: number; y: number }
@@ -222,23 +240,31 @@ export interface LoopCallbacks {
   downgrade?(q: Quality): void
   /** 지금 최대 fps (0 = 제한 없음). q.maxFps 와 둘 다 있으면 낮은 쪽. 예: 찻방은 저사양에서 숨쉬기·두리번만 할 때 낮춤 */
   maxFps?(): number
+  /**
+   * 쉬는 동안(busy 거짓) 멈추지 않고 이 fps 로 계속 그림 (0 = 멈춤, 기본). q.idleStop 일 때만 뜻이 있음.
+   * 땅굴 저사양: 멈췄다가 4초마다 1.2초 깨우면 두더지 숨쉬기가 멈췄다 "뽕" 하고 이어져서, 낮은 fps 로 쭉 이어지게 (KAN-121)
+   */
+  restFps?(): number
 }
 
 /**
  * requestAnimationFrame 루프. 마운트하자마자 첫 프레임은 동기로 그린다
  * (헤드리스 브라우저에서는 rAF가 거의 안 돌아서). 탭이 숨으면 멈춘다.
  * - q.maxFps: 그 간격보다 빨리 온 rAF는 건너뜀 (사이 시간에 메인 스레드가 입력·UI를 처리)
- * - q.idleStop: busy() 가 거짓이고 입력이 없는 상태가 q.idleAfter 초 지나면 멈춤.
+ * - q.idleStop: busy() 가 거짓이고 입력이 없는 상태가 q.idleAfter 초 지나면 멈춤. cb.restFps 가 0 보다 크면 멈추지 않고 그 fps 로 계속 그림.
  *   캔버스 위 누르기·끌기·휠, wake() 호출(키 조종·리액션·액세서리·focusX), 크기 변경, 탭 다시 보임에 다시 시작
- * - high 품질이면 ready() 뒤 2초 평균 프레임 간격을 재서 50ms가 넘으면 low 로 내림 (cb.downgrade)
+ * - high 품질이면 ready() 뒤 2초 동안 프레임 간격을 모아 중앙값이 50ms를 넘으면 low 로 내림 (cb.downgrade, isSlowStart)
  */
 export function startLoop(container: HTMLElement, cb: LoopCallbacks, q: Quality) {
   let raf = 0, last = 0, t = 0, running = false, alive = true
   let awakeUntil = 0
   // H 가볍게 보기: 얼리면 깨우지 않음. I 숨쉬기 타이머
   let frozen = false, breathTimer = 0
-  // 자동 내리기 측정: ready() 시각, 지난 rAF 시각, 모은 간격 합·개수
-  let probeFrom = -1, probePrev = 0, probeSum = 0, probeN = 0
+  // 쉬는 중인데 멈추지 않고 cb.restFps 로 계속 그리는 중
+  let resting = false
+  // 자동 내리기 측정: ready() 시각, 지난 rAF 시각, 모은 간격 합·목록
+  let probeFrom = -1, probePrev = 0, probeSum = 0
+  let probeGaps: number[] = []
   const doResize = () => {
     const w = container.clientWidth, h = container.clientHeight
     if (!w || !h) return false
@@ -248,16 +274,16 @@ export function startLoop(container: HTMLElement, cb: LoopCallbacks, q: Quality)
   const probe = (now: number) => {
     if (probeFrom < 0 || q.level !== 'high' || !cb.downgrade) return
     if (now - probeFrom < AUTO_SKIP_MS) { probePrev = now; return } // 셰이더 컴파일·텍스처 올리기 구간은 뺌
-    if (probePrev) { probeSum += now - probePrev; probeN++ }
+    if (probePrev) { probeSum += now - probePrev; probeGaps.push(now - probePrev) }
     probePrev = now
     if (probeSum < AUTO_WINDOW_MS) return
-    const avg = probeSum / probeN
-    probeFrom = -1
-    if (avg > AUTO_AVG_MS) {
-      downgraded = true
+    const gaps = probeGaps
+    probeFrom = -1; probeGaps = []
+    if (isSlowStart(gaps)) {
       noteGpuSlow()
       Object.assign(q, LOW())
-      console.info(`[3D] 프레임이 느려서(평균 ${avg.toFixed(0)}ms) 저사양 모드로 바꿔요`)
+      const mid = [...gaps].sort((a, b) => a - b)[gaps.length >> 1]
+      console.info(`[3D] 프레임이 느려서(간격 중앙값 ${mid.toFixed(0)}ms) 저사양 모드로 바꿔요`)
       cb.downgrade(q)
       doResize()
     }
@@ -266,8 +292,8 @@ export function startLoop(container: HTMLElement, cb: LoopCallbacks, q: Quality)
     if (!running) return
     raf = requestAnimationFrame(tick)
     probe(now)
-    const cap = cb.maxFps?.() || 0
-    const fps = cap && q.maxFps ? Math.min(cap, q.maxFps) : cap || q.maxFps
+    const caps = [cb.maxFps?.() || 0, q.maxFps, resting ? cb.restFps?.() || 0 : 0].filter((x) => x > 0)
+    const fps = caps.length ? Math.min(...caps) : 0
     if (fps && now - last < 1000 / fps - 4) return // fps 제한 (rAF 간격 흔들림 4ms 여유)
     // rAF 의 now(프레임 시작 시각)는 play() 때 잰 performance.now() 보다 이를 수 있음 → 음수 dt 막기.
     // (음수가 들어가면 가구 낙하 타이머가 0 → 음수로 가서 다시 안 돌고, 가구가 숨은 채로 남았음. 2026-11-12 온보딩 → 내 땅굴)
@@ -277,8 +303,8 @@ export function startLoop(container: HTMLElement, cb: LoopCallbacks, q: Quality)
     cb.frame(dt, t)
     countFrame()
     if (q.idleStop) {
-      if (cb.busy?.()) awakeUntil = Math.max(awakeUntil, now + q.idleAfter * 1000)
-      else if (now > awakeUntil) pause()
+      if (cb.busy?.()) { awakeUntil = Math.max(awakeUntil, now + q.idleAfter * 1000); resting = false }
+      else if (now > awakeUntil) { if (cb.restFps?.()) resting = true; else pause() }
     }
   }
   const play = () => {
@@ -303,6 +329,7 @@ export function startLoop(container: HTMLElement, cb: LoopCallbacks, q: Quality)
   const wake = () => {
     if (!alive) return
     awakeUntil = Math.max(awakeUntil, performance.now() + q.idleAfter * 1000)
+    resting = false
     play()
   }
   const onVis = () => (document.hidden ? pause() : wake())
@@ -332,7 +359,7 @@ export function startLoop(container: HTMLElement, cb: LoopCallbacks, q: Quality)
     },
     isFrozen: () => frozen,
     /** 장면이 다 불러와졌을 때. 이때부터 자동 내리기용 프레임 시간을 잼 */
-    ready() { probeFrom = performance.now(); probePrev = 0; probeSum = 0; probeN = 0; cb.frame(0, t); markSceneReady(); wake() },
+    ready() { probeFrom = performance.now(); probePrev = 0; probeSum = 0; probeGaps = []; cb.frame(0, t); markSceneReady(); wake() },
     stop() {
       alive = false
       pause()

@@ -92,7 +92,8 @@ public class TestUsers {
 	/** 탈퇴 처리처럼 상태를 바꾸고 로그인 값을 비운다. */
 	public void withdraw(long userId) {
 		jdbcTemplate.update("""
-				UPDATE `user` SET status = 'WITHDRAWN', email = NULL, password_hash = NULL, mattermost_id = NULL
+				UPDATE `user` SET status = 'WITHDRAWN', email = NULL, password_hash = NULL, google_sub = NULL, google_email = NULL,
+				    mattermost_id = NULL
 				WHERE id = ?
 				""", userId);
 		entityManager.clear();

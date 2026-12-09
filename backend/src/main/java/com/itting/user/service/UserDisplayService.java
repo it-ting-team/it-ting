@@ -14,6 +14,10 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * "사용자 표시"({@link UserDisplayResponse})를 만든다. 목록에 나오는 여러 사람을 쿼리 한 번으로 읽는다.
  * 캠퍼스와 층은 프로필에 저장된 지금의 값이다.
+ *
+ * <p>프로필 줄이 없는 계정은 탈퇴한 사용자로 만든다. 프로필은 가입할 때 계정과 함께 만들고({@code UserService}) 탈퇴할 때만
+ * 지우므로, 프로필이 없는 살아 있는 계정은 DB에 직접 넣은 계정뿐이다. 관리자도 가입한 계정의 역할을 바꾼 것이라 프로필이
+ * 있다(KAN-109에서 확인).
  */
 @Service
 public class UserDisplayService {

@@ -5,8 +5,9 @@ import { NoticeRow } from '../../components/NotificationPopover'
 import Footer from '../../components/Footer'
 import { ErrorState, SkeletonRows } from '../../components/AsyncState'
 import { useNotificationList, useReadAllNotifications, useReadNotification, useUnreadNotifications, type AppNotice } from '../../api/notifications'
-import mound from '../../assets/mole-mound.png'
+import MoundMole from '../../components/MoundMole'
 import s from './Notifications.module.css'
+import PageSign from '../../components/PageSign'
 
 type Tab = '전체' | NoticeKind
 const TABS: Tab[] = ['전체', ...NOTICE_KINDS]
@@ -14,7 +15,7 @@ const TABS: Tab[] = ['전체', ...NOTICE_KINDS]
 /**
  * 알림 (Desktop) — 명세 spec/09 알림 1~8, API GET /me/notifications · GET unread-count · POST read · POST read-all
  * - 제목 "알림" + "안 읽음 N"(unread-count 의 unreadCount, 0이면 숨김), 모두 읽음(모든 갈래)
- * - 탭: 전체 / 모임 / 채팅 / 커뮤니티 / 땅굴 / 공지 (설정 › 알림 설정과 같은 순서). 탭을 바꾸면 목록 · 안 읽은 수를 다시 받음
+ * - 탭: 전체 / 땅굴 / 게시판 / 모임 / 채팅 / 공지 (위쪽 메뉴 순서, hotfix-v1 30) (설정 › 알림 설정과 같은 순서). 탭을 바꾸면 목록 · 안 읽은 수를 다시 받음
  * - 목록: 서버가 안 읽은 것 먼저 → 최신순, 최근 30일, 20개씩 "더 보기"(커서). 요청 알림도 나온다
  * - 한 줄을 누르면 읽음 + 갈 곳으로 이동. 원본이 사라졌으면 그 화면이 404 → 안내 화면(00 공통 21)
  * - 빈 상태: 두더지 + "새 알림이 없어요" (고른 탭에 알림이 없을 때도)
@@ -44,7 +45,7 @@ export default function Notifications() {
     <>
       <main className={s.page}>
         <div className={s.head}>
-          <h1 className={`display ${s.title}`}>알림</h1>
+          <PageSign>알림</PageSign>
           {unread > 0 && <span className={s.unreadPill}>안 읽음 {unread}</span>}
           <button className={s.readAll} onClick={readAll} disabled={!unread}>모두 읽음</button>
         </div>
@@ -59,7 +60,7 @@ export default function Notifications() {
           <ErrorState error={q.error} onRetry={() => void q.refetch()} retrying={q.isFetching} title="알림을 불러오지 못했어요" />
         ) : shown.length === 0 ? (
           <div className={s.empty}>
-            <img src={mound} alt="" />
+            <MoundMole width={163} height={106} />
             <p className="display">새 알림이 없어요</p>
           </div>
         ) : (

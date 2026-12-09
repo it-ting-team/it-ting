@@ -29,6 +29,11 @@ export function useMyBurrow() {
   return useQuery({ queryKey: burrowKeys.mine, queryFn: async ({ signal }) => toMyBurrow(await burrowApi.myBurrow(signal)) })
 }
 
+/** 내 프로필 사진의 주소 (GET /me/burrow). 없거나 받기 전이면 null. 사람 값 없이 "나"를 그리는 자리(댓글 쓰는 칸 · 모임 자리)가 쓴다 */
+export function useMyPhoto(): string | null {
+  return useMyBurrow().data?.owner.photo ?? null
+}
+
 const NO_INTERESTS: string[] = []
 /**
  * 내 관심사 이름 (GET /me/burrow, 고른 순서). 들판 · 미니맵 · 등불의 "나와 겹치는 관심사" 계산에 씀.

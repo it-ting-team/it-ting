@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { clampText, lengthOf, nicknameCharsMessage } from '../../lib/validation'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from '@/lib/nav'
 import logo from '../../assets/logo.svg'
-import MoleDresser, { MolePreview, MoleWithItems, WornChips } from '../../components/MoleDresser'
+import MoleDresser, { MolePreview, WornChips } from '../../components/MoleDresser'
+import Avatar from '../../components/Avatar'
 import { DEFAULT_WORN, MAX_WORN, MOLE_ITEMS, MOLE_PARTS, blockedBy } from '../../data/moleItems'
 import RoomView from '../../components/RoomView'
 import { ErrorState, SkeletonLines } from '../../components/AsyncState'
@@ -10,7 +11,7 @@ import { ME_ID, toneOf } from '../../data/mock'
 import { MAX_PICK, interestCatOf, subOf, toSubIds } from '../../data/interests'
 import { placeWords } from '../../data/roomPlanV38'
 import { tileUrl, wallpaperOf } from '../../data/wallpapers'
-import { ANSWER_MAX, ANSWER_MIN, answerOk, questionOf, questionTag, recommendedQuestions, type Question } from '../../data/questions'
+import { ANSWER_HINT, ANSWER_MAX, ANSWER_MIN, answerOk, questionOf, questionTag, recommendedQuestions, type Question } from '../../data/questions'
 import { MIN_PICK, MOOD_NAMES, NICK_MAX, interestFurnitureCount, leadCategory } from '../../data/myBurrow'
 import { NO_SAVED_ROOM, roomLookOf } from '../../data/roomLook'
 import type { Category } from '../../data/types'
@@ -358,11 +359,11 @@ function IntroStep(p: { questions?: Question[]; loading: boolean; error: unknown
             return (
               <div key={id} className={s.field}>
                 <div className={s.qHead}>
-                  <label htmlFor={`ob-q${i}`}>Q{i + 1}. [{questionTag(q)}] {q.text}</label>
+                  <label htmlFor={`ob-q${i}`}>Q{i + 1}. {questionTag(q) && `[${questionTag(q)}] `}{q.text}</label>
                   <button className={s.swap} onClick={() => { toggle(id); listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }}>목록에서 다시 고르기</button>
                 </div>
                 <div className={s.areaWrap}>
-                  <textarea id={`ob-q${i}`} value={a} placeholder={`예) ${q.ex}`}
+                  <textarea id={`ob-q${i}`} value={a} placeholder={ANSWER_HINT}
                     onChange={(e) => p.setAnswers({ ...p.answers, [id]: clampText(e.target.value, ANSWER_MAX) })} />
                   <span className={s.counter}>{lengthOf(a)} / {ANSWER_MAX}</span>
                 </div>
@@ -377,7 +378,7 @@ function IntroStep(p: { questions?: Question[]; loading: boolean; error: unknown
           <p className={s.sideLabel}>내 땅굴에선 이렇게 보여요</p>
           <div className={s.profileCard}>
             <div className={s.profileTop}>
-              <MoleWithItems size={52} radius={12} worn={p.worn} />
+              <Avatar size={52} circle />
               <div><strong>{p.name}</strong><span>관심사 {p.picks.length}개</span></div>
             </div>
             <dl className={s.qnaBox}>
@@ -523,7 +524,7 @@ function PreviewStep({ name, worn, picks, qna, onRepick, onConfirm, busy }: { na
         <section className={s.infoCard}>
           <h2>땅굴 정보</h2>
           <div className={s.profileTop}>
-            <MoleWithItems size={64} radius={12} worn={worn} />
+            <Avatar size={64} circle />
             <div><strong>{name}님의 땅굴</strong><small className={s.aff}>{aff}</small><span>관심사 가구 {total}개</span></div>
           </div>
           <dl className={s.qnaFull}>

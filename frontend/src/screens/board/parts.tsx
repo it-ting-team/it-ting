@@ -35,6 +35,7 @@ export const dateLabel = (t: number) => monthDay(t)
 /* ===== 완료 토스트 (00 공통 16) ===== */
 export const SAVE_TOAST: ToastSpec = { title: '글을 저장했어요', desc: '저장한 글에서 다시 볼 수 있어요', action: { label: '저장한 글', to: '/board/saved' } }
 export const UNSAVE_TOAST: ToastSpec = { title: '저장을 취소했어요' }
+export const UNLIKE_TOAST: ToastSpec = { title: '좋아요를 취소했어요' }
 export const POST_DELETED_TOAST: ToastSpec = { title: '게시물을 삭제했어요', desc: '삭제한 글은 되돌릴 수 없어요' }
 export const ALREADY_REPORTED_TOAST: ToastSpec = TOAST.alreadyReported
 
@@ -166,7 +167,7 @@ export function PostCard({ p, savedAt, right, below, onOpenUser }: {
           )}
           <span className={s.cardMeta}>
             <Who user={p.author} onOpen={onOpenUser} className={s.cardWho}>
-              <Avatar size={20} empty={isGone(p.author)} /><span>{p.author.nickname}</span>
+              <Avatar size={20} empty={isGone(p.author)} src={p.author.photo} /><span>{p.author.nickname}</span>
             </Who>
             {p.interests.map((t) => <InterestChip key={t} label={t} tone={bigOf(t)?.tone} />)}
             <span className={s.time}>{ago(p.createdAt)}</span>
@@ -179,6 +180,7 @@ export function PostCard({ p, savedAt, right, below, onOpenUser }: {
           <span className={s.counts}>
             <span title="댓글"><ChatIcon size={14} /> {p.comments}</span>
             <span title="좋아요"><HeartIcon size={14} /> {p.likes}</span>
+            <span title="저장"><BookmarkIcon size={14} /> {p.saves}</span>
             <span title="조회수"><EyeIcon size={14} /> {p.views}</span>
             {right}
           </span>
@@ -194,6 +196,16 @@ export function SaveToggle({ on, onToggle }: { on: boolean; onToggle: () => void
     <button type="button" className={on ? s.saveOn : s.save} aria-pressed={on} aria-label={on ? '저장 취소' : '저장'}
       onClick={(e) => { e.stopPropagation(); onToggle() }} onKeyDown={(e) => e.stopPropagation()}>
       <BookmarkIcon on={on} size={15} />
+    </button>
+  )
+}
+
+/** 좋아요한 글: 카드 안 좋아요 아이콘. 누르면 좋아요를 취소하고 목록에서 빠짐 (저장한 글의 저장 취소와 같음) */
+export function UnlikeToggle({ onToggle }: { onToggle: () => void }) {
+  return (
+    <button type="button" className={s.saveOn} aria-pressed aria-label="좋아요 취소"
+      onClick={(e) => { e.stopPropagation(); onToggle() }} onKeyDown={(e) => e.stopPropagation()}>
+      <HeartFill on size={15} />
     </button>
   )
 }
@@ -245,24 +257,15 @@ export function InterestWidget({ value, onPick }: { value?: string | null; onPic
   )
 }
 
-export function GuideBanner() {
-  return (
-    <section className={s.banner} aria-label="커뮤니티 이용 안내">
-      <Avatar size={40} />
-      <p>모임에서 있었던 일, 궁금한 것, 소소한 이야기 다 좋아요. 마음에 드는 글쓴이가 있으면 땅굴에도 놀러 가 보세요.</p>
-    </section>
-  )
-}
-
-export type ActivityKind = 'mine' | 'commented' | 'saved'
-export const ACTIVITY_LABEL: Record<ActivityKind, string> = { mine: '내가 쓴 글', commented: '댓글 단 글', saved: '저장한 글' }
+export type ActivityKind = 'mine' | 'commented' | 'saved' | 'liked'
+export const ACTIVITY_LABEL: Record<ActivityKind, string> = { mine: '내가 쓴 글', commented: '댓글 단 글', saved: '저장한 글', liked: '좋아요한 글' }
 export function ActivityWidget({ active }: { active?: ActivityKind }) {
   const n = useMyPostsSummary().data
   return (
     <section className={s.widget} aria-label="내 활동">
       <h2 className="display">내 활동</h2>
       <ul className={s.activity}>
-        {(['mine', 'commented', 'saved'] as const).map((k) => (
+        {(['mine', 'commented', 'saved', 'liked'] as const).map((k) => (
           <li key={k}>
             <Link to={`/board/${k}`} className={active === k ? s.activityOn : undefined} aria-current={active === k ? 'page' : undefined}>
               <span>{ACTIVITY_LABEL[k]}</span><em>{n ? n[k] : '·'}</em><ChevronRight size={16} />

@@ -117,7 +117,7 @@ function NextCard() {
   )
 }
 
-/** 미니 캘린더: 모임이 있는 날을 카테고리 색으로, 오늘은 진한 원 */
+/** 미니 캘린더: 모임이 있는 날을 카테고리 색으로, 오늘은 진한 원. 지난 날은 일요일도 회색 (hotfix-v1 25) */
 function MiniCalendar({ onCalendar }: { onCalendar: () => void }) {
   const [ym, setYm] = useState({ y: TODAY_PARTS.y, m: TODAY_PARTS.m })
   const cal = useMeetupCalendar({ year: ym.y, month: ym.m, scope: 'MINE' })
@@ -139,7 +139,7 @@ function MiniCalendar({ onCalendar }: { onCalendar: () => void }) {
           const hit = marks.find((m) => m.date === ymd)
           const t = hit && meetupToneOf(hit.category)
           return (
-            <span key={d} title={hit?.title} className={`${s.mcDay} ${ymd === TODAY ? s.mcToday : ''} ${ymd < TODAY ? s.mcPast : ''} ${i % 7 === 0 ? s.sun : ''}`}
+            <span key={d} title={hit?.title} className={`${s.mcDay} ${ymd === TODAY ? s.mcToday : ''} ${ymd < TODAY ? s.mcPast : i % 7 === 0 ? s.sun : ''}`}
               style={hit && ymd !== TODAY ? { background: `var(--tone-${t}-bg)`, color: `var(--tone-${t}-fg)` } : undefined}>{d}</span>
           )
         })}

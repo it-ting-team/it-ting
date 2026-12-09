@@ -1,34 +1,44 @@
+import { useId } from 'react'
+
 /**
- * 흙더미(굴 입구)에서 고개를 내민 두더지 — 벡터 그림이라 어떤 크기에서도 선명하고 배경이 투명함
- * (예전 mole-mound.png 는 흰 배경에서 잘라 낸 작은 그림이라 키우면 흐리고 어두운 배경에서 흰 테두리가 보였음).
- * 로딩 그림(RoomView)과 방문자 뷰 대화 요청 팝업(Figma 495:13898 "Mole (cute)")이 같이 씀.
- * headClass: 머리·손 묶음에 붙일 클래스 (로딩 그림이 머리만 통통 움직일 때)
+ * 흙더미 구멍에서 고개를 내민 두더지 — 확정 일러스트 (Figma 03. Screens "방문자 뷰 · 대화 요청 팝업" 495:13898 의 Group 14 `495:14084`,
+ * 제목 글자는 빼고 두더지 + 구멍만. 내보낸 원본 83×54, KAN-117). 벡터라 어떤 크기에서도 선명하고 배경이 투명함.
+ * 방문자 뷰 대화 요청 팝업, 3D 로딩 그림(RoomView), 채팅 찻방 로딩(TeaRoom)이 같이 씀 — 서비스 로딩 그림은 이 두더지로 통일.
+ * headClass: 머리(털 · 몸 · 얼굴)와 두 손에 붙일 클래스 (로딩 그림이 머리만 통통 움직일 때).
+ * 머리가 올라가도 몸 아래가 구멍에서 떠 보이지 않게 몸을 구멍 아래로 이어 그리고, 구멍 선(y 47.6)에서 자름 → 가만히 있을 때는 원본과 같음
  */
-export default function MoundMole({ width = 120, height = 96, headClass, className }: { width?: number; height?: number; headClass?: string; className?: string }) {
+export default function MoundMole({ width = 83, height = 54, headClass, className }: { width?: number; height?: number; headClass?: string; className?: string }) {
+  const clip = `mound-mole-${useId().replace(/[^\w-]/g, '')}`
   return (
-    <svg viewBox="0 0 120 96" width={width} height={height} aria-hidden className={className} style={{ display: 'block' }}>
-      <g className={headClass}>
-        <path d="M34 66 C34 30 44 14 60 14 C76 14 86 30 86 66 Z" fill="#7d5644" />
-        <path d="M42 34 C45 24 51 19 57 18" stroke="#a07a64" strokeWidth="3" strokeLinecap="round" fill="none" opacity=".7" />
-        <path d="M57 14 L55 8 M60 13 L60 6 M63 14 L66 8" stroke="#4e3428" strokeWidth="2.2" strokeLinecap="round" />
-        <ellipse cx="44" cy="44" rx="5" ry="3" fill="#e9967a" opacity=".55" />
-        <ellipse cx="76" cy="44" rx="5" ry="3" fill="#e9967a" opacity=".55" />
-        <circle cx="50" cy="36" r="3.4" fill="#2a1a12" />
-        <circle cx="70" cy="36" r="3.4" fill="#2a1a12" />
-        <circle cx="51.2" cy="34.8" r="1.1" fill="#fff" />
-        <circle cx="71.2" cy="34.8" r="1.1" fill="#fff" />
-        <ellipse cx="60" cy="44" rx="4.6" ry="3.4" fill="#f08f86" />
+    <svg viewBox="6 3 83 54" width={width} height={height} aria-hidden className={className} style={{ display: 'block' }}>
+      <defs>
+        <clipPath id={clip}><rect x="0" y="0" width="100" height="47.6" /></clipPath>
+      </defs>
+      {/* 흙더미 · 구멍 */}
+      <path d="M9 50.1379L14.1333 47.6966L29.9386 46.3724L48.1754 46L67.7632 46.5793L83.0281 48.3793L86 51.2759L75.8684 54.0276L48.1754 55L21.1579 54.2345L10.6211 52.5172L9 50.1379Z" fill="#C8643A" />
+      <path d="M23 49.9355L41.2143 48L65.3214 48.2581L73 50.0645L48.7143 52L26.5714 51.7419L23 49.9355Z" fill="#3E2418" />
+      <g clipPath={`url(#${clip})`}>
+        <g className={headClass}>
+          {/* 구멍 아래로 이어지는 몸 (잘려서 가만히 있을 때는 안 보임) */}
+          <path d="M23.75 47.4H59.75V58H23.75Z" fill="#6B4A3A" />
+          <path d="M59.75 47.4H66.5V58H59.75Z" fill="#563A2D" />
+          <path d="M40.25 11.9002L41.375 6.74353L43.625 10.7102L45.875 5.9502L47 11.5035L40.25 11.9002Z" fill="#553A2D" />
+          <path d="M23.75 47.6L22.625 35.3033L24.5 24.5933L29.75 16.66L37.25 11.9L45.875 10.71L54.125 12.2966L60.875 17.4533L65 25.7833L66.875 36.0966L66.5 47.6H23.75Z" fill="#6B4A3A" />
+          <path d="M54.125 12.2969L60.875 17.4535L65 25.7835L66.875 36.0969L66.5 47.6002H59.75L60.5 34.9069L58.625 23.4035L54.125 12.2969Z" fill="#563A2D" />
+          <path d="M24.5 24.5927L29.75 16.6594L37.25 11.8994L39.5 17.8494L32.75 23.4027L28.25 30.1461L24.5 24.5927Z" fill="#7E5A47" />
+          <path d="M36.5 30.5439C37.8462 30.5439 38.9375 29.1232 38.9375 27.3706C38.9375 25.618 37.8462 24.1973 36.5 24.1973C35.1538 24.1973 34.0625 25.618 34.0625 27.3706C34.0625 29.1232 35.1538 30.5439 36.5 30.5439Z" fill="#2A1A12" />
+          <path d="M52.25 29.75C53.5962 29.75 54.6875 28.3292 54.6875 26.5767C54.6875 24.8241 53.5962 23.4033 52.25 23.4033C50.9038 23.4033 49.8125 24.8241 49.8125 26.5767C49.8125 28.3292 50.9038 29.75 52.25 29.75Z" fill="#2A1A12" />
+          <path d="M37.4375 26.9726C37.9553 26.9726 38.375 26.5286 38.375 25.9809C38.375 25.4332 37.9553 24.9893 37.4375 24.9893C36.9197 24.9893 36.5 25.4332 36.5 25.9809C36.5 26.5286 36.9197 26.9726 37.4375 26.9726Z" fill="#FFF6EA" />
+          <path d="M53.1875 26.1806C53.7053 26.1806 54.125 25.7366 54.125 25.1889C54.125 24.6412 53.7053 24.1973 53.1875 24.1973C52.6697 24.1973 52.25 24.6412 52.25 25.1889C52.25 25.7366 52.6697 26.1806 53.1875 26.1806Z" fill="#FFF6EA" />
+          <path d="M42.7845 31.1781L44.5695 30.6387L46.0995 31.4479L46.3545 33.336L44.8245 34.4149L43.0395 34.1452L42.0195 32.7965L42.7845 31.1781Z" fill="#E9877A" />
+          <path d="M43.2955 31.4474L44.3155 31.3125L44.0605 32.2566H43.168L43.2955 31.4474Z" fill="#F6B9AE" />
+        </g>
       </g>
-      <path d="M6 94 C8 70 30 58 60 58 C90 58 112 70 114 94 Z" fill="#c8643a" />
-      <path d="M6 94 C8 84 20 78 30 80 C44 83 52 90 60 94 Z" fill="#b5552f" opacity=".55" />
-      <path d="M78 66 C92 68 104 76 110 88" stroke="#e08a5e" strokeWidth="3" strokeLinecap="round" fill="none" opacity=".6" />
-      <circle cx="40" cy="78" r="2.4" fill="#9c4526" />
-      <circle cx="84" cy="82" r="2" fill="#9c4526" />
-      <circle cx="66" cy="86" r="1.6" fill="#9c4526" />
+      {/* 두 손 (구멍 가장자리를 짚음, 머리와 같이 움직임) */}
       <g className={headClass}>
-        <ellipse cx="46" cy="60" rx="7.5" ry="5" fill="#f2c0a6" />
-        <ellipse cx="74" cy="60" rx="7.5" ry="5" fill="#f2c0a6" />
-        <path d="M42 58 v4 M46 57.5 v4.5 M50 58 v4 M70 58 v4 M74 57.5 v4.5 M78 58 v4" stroke="#d99a80" strokeWidth="1.2" strokeLinecap="round" />
+        <path d="M22.625 47.6L24.125 42.84L28.25 40.46L33.125 40.8566L36.125 44.03L35 48.3933L28.25 49.5833L22.625 47.6Z" fill="#F2B6A0" />
+        <path d="M54.125 44.03L57.125 40.8566L62 40.46L66.125 42.84L67.25 47.6L60.875 49.5833L54.875 48.3933L54.125 44.03Z" fill="#F2B6A0" />
+        <path d="M26.375 45.6168L27.125 48.3934M29.75 44.8234L30.125 48.3934M32.75 44.8234V47.9968M58.625 44.8234L58.25 47.9968M61.625 44.4268V48.3934M64.25 45.2201L63.875 48.3934" strokeWidth="2.0832" strokeLinecap="round" stroke="#C98A76" />
       </g>
     </svg>
   )

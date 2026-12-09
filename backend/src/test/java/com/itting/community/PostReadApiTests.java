@@ -103,6 +103,7 @@ class PostReadApiTests {
 				.andExpect(jsonPath("$.data.items[0].viewCount").value(0))
 				.andExpect(jsonPath("$.data.items[0].likeCount").value(1))
 				.andExpect(jsonPath("$.data.items[0].commentCount").value(2))
+				.andExpect(jsonPath("$.data.items[0].bookmarkCount").value(1))
 				.andExpect(jsonPath("$.data.items[0].isBookmarked").value(true))
 				.andExpect(jsonPath("$.data.items[0].isHidden").value(false))
 				.andExpect(jsonPath("$.data.items[0].isReportedByMe").value(false))
@@ -262,6 +263,7 @@ class PostReadApiTests {
 		steps.attachImage(post, 1, second);
 		steps.like(post, me, ago(1));
 		steps.comment(post, other, null, "PUBLIC");
+		steps.bookmark(post, other);
 
 		mockMvc.perform(get("/api/v1/posts/{id}", post).cookie(session))
 				.andExpect(status().isOk())
@@ -280,6 +282,7 @@ class PostReadApiTests {
 				.andExpect(jsonPath("$.data.isEdited").value(true))
 				.andExpect(jsonPath("$.data.likeCount").value(1))
 				.andExpect(jsonPath("$.data.commentCount").value(1))
+				.andExpect(jsonPath("$.data.bookmarkCount").value(1))
 				.andExpect(jsonPath("$.data.isLiked").value(true))
 				.andExpect(jsonPath("$.data.isBookmarked").value(false))
 				.andExpect(jsonPath("$.data.isMine").value(false))

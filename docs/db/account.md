@@ -5,6 +5,8 @@
 ```mermaid
 erDiagram
     user ||--o{ user_suspension : "정지 기록"
+    user ||--o{ profile_image_removal : "프로필 사진 지운 기록"
+    user ||--o{ admin_role_history : "관리자 역할을 주고 뺀 기록"
     user ||--o| user_withdrawal : "탈퇴 기록"
     user ||--o| user_profile : "프로필"
     campus_floor ||--o{ user_profile : "프로필의 캠퍼스-층"
@@ -95,7 +97,7 @@ Mattermost 인증 정보와 콘텐츠가 참조하는 서비스 내부 계정 ID
 | `email` | `VARCHAR(254)` | — | `NULL` 허용, `UNIQUE` | 이메일로 가입한 계정의 로그인 이메일 |
 | `password_hash` | `VARCHAR(100)` | — | `NULL` 허용, 개별 UNIQUE 없음 | 이메일 로그인 비밀번호의 BCrypt 해시. Google로만 가입한 계정에서는 비어 있음 |
 | `google_sub` | `VARCHAR(255)` | — | `NULL` 허용, `UNIQUE` | Google 로그인 또는 연동에 사용하는 Google 계정 식별자 |
-| `google_email` | `VARCHAR(254)` | — | `NULL` 허용, 개별 UNIQUE 없음 | 연동된 Google 이메일. 설정의 연동 상태 화면에 표시 |
+| `google_email` | `VARCHAR(254)` | — | `NULL` 허용, 개별 UNIQUE 없음, 인덱스 `idx_user_google_email` | 연동된 Google 이메일. 설정의 연동 상태 화면에 표시. 이메일 가입 · 이메일 로그인이 같은 주소의 Google 계정을 찾을 때도 쓴다 |
 | `mattermost_id` | `VARCHAR(64)` | — | `NULL` 허용, `UNIQUE` | SSAFY 인증을 완료한 계정의 Mattermost 식별자 |
 | `ssafy_verified_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | SSAFY 인증을 마친 시각. 계정을 만들 때 넣는다 |
 | `terms_agreed_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 필수 약관과 개인정보 수집·이용에 모두 동의한 시각. 계정을 만들 때 넣는다 |
@@ -105,7 +107,7 @@ Mattermost 인증 정보와 콘텐츠가 참조하는 서비스 내부 계정 ID
 | `created_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 계정이 생성된 시각 |
 | `updated_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 계정 정보가 마지막으로 갱신된 시각 |
 
-이메일 가입과 Google 가입 모두 SSAFY 인증과 필수 동의를 마칠 때 계정 행을 생성한다. 이메일 길이는 이메일 주소의 최대 길이(254자)를 따른다. 이메일은 DB의 정렬 규칙(`utf8mb4_0900_ai_ci`)에 따라 대소문자를 가리지 않고 비교한다. 마이그레이션은 `V3__create_user.sql`이다. 그 전의 가입 진행 값은 임시 저장소에 두며, 가입 도중에 나가면 계정이 남지 않는다. 재로그인 시 온보딩 완료 시각에 따라 다음 화면을 정한다.
+이메일 가입과 Google 가입 모두 SSAFY 인증과 필수 동의를 마칠 때 계정 행을 생성한다. 이메일 길이는 이메일 주소의 최대 길이(254자)를 따른다. 이메일은 DB의 정렬 규칙(`utf8mb4_0900_ai_ci`)에 따라 대소문자를 가리지 않고 비교한다. 마이그레이션은 `V3__create_user.sql`이다. `google_email`의 인덱스(UNIQUE 아님)는 `V20261209_1358__add_user_google_email_index.sql`이 더했다(hotfix-v1 2). 그 전의 가입 진행 값은 임시 저장소에 두며, 가입 도중에 나가면 계정이 남지 않는다. 재로그인 시 온보딩 완료 시각에 따라 다음 화면을 정한다.
 
 탈퇴하면 계정 ID를 남기고 로그인·인증 식별 정보를 비운다. 탈퇴한 시각과 사유는 [`user_withdrawal`](#user_withdrawal)에 따로 남긴다. 남는 글·댓글·쓴 방명록 글·채팅 메시지·지난 모임 기록은 기존 ID를 참조한다. 탈퇴자가 받은 방명록은 삭제하며, 재가입하면 새 계정 ID를 사용한다.
 
@@ -119,7 +121,8 @@ Mattermost 인증 정보와 콘텐츠가 참조하는 서비스 내부 계정 ID
 | --- | --- | --- | --- | --- |
 | `id` | `BIGINT` | PK | `NOT NULL`, PK로 유일 | 자동 증가. 탈퇴 기록 ID |
 | `user_id` | `BIGINT` | FK → `user.id` | `NOT NULL`, `UNIQUE` | 탈퇴한 계정 |
-| `reason` | `ENUM` | — | `NULL` 허용, 개별 UNIQUE 없음, `NOT_USING`(자주 쓰지 않아요), `COURSE_ENDED`(SSAFY 과정이 끝났어요), `NO_MATCH`(맞는 사람이나 모임을 찾지 못했어요), `INCONVENIENT`(쓰기 불편해요), `UNPLEASANT`(불쾌한 일을 겪었어요), `ETC`(기타) | 사용자가 선택한 탈퇴 사유. 고르지 않으면 비움 |
+| `reason` | `ENUM` | — | `NULL` 허용, 개별 UNIQUE 없음, `NOT_USING`(자주 쓰지 않아요), `COURSE_ENDED`(SSAFY 과정이 끝났어요), `NO_MATCH`(맞는 사람이나 모임을 찾지 못했어요), `INCONVENIENT`(쓰기 불편해요), `UNPLEASANT`(불쾌한 일을 겪었어요), `ETC`(기타) | 사용자가 선택한 탈퇴 사유. 2026-12-10부터 API가 필수로 받는다. 그 전에 쌓인 줄은 비어 있을 수 있어 칼럼은 `NULL` 허용으로 둔다 |
+| `reason_detail` | `VARCHAR(200)` | — | `NULL` 허용, 개별 UNIQUE 없음, 1 ~ 200자 | “기타”에 적은 글(앞뒤 공백을 뺌). `reason`이 `ETC`일 때만 채운다 |
 | `created_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 탈퇴한 시각 |
 
 다시 가입하면 새 계정 ID를 쓰므로 계정 하나에 탈퇴 기록은 하나다. `user.status`는 로그인과 조회에서 탈퇴한 계정을 바로 거르려고 그대로 둔다. 한 번 쓰고 바꾸지 않는 기록이라 `updated_at`과 `deleted_at`은 두지 않는다. 사유의 코드는 [API 명세](../api/10-settings.md#post-apiv1mewithdraw)를 쓰며 정했다. 화면의 글은 프론트엔드가 갖는다.
@@ -135,7 +138,8 @@ Mattermost 인증 정보와 콘텐츠가 참조하는 서비스 내부 계정 ID
 | `generation` | `SMALLINT` | — | `NOT NULL`, 개별 UNIQUE 없음 | SSAFY 인증에 사용한 기수(`generation.number`와 같은 값). FK는 걸지 않는다. 내 정보 수정에서 변경할 수 없음 |
 | `campus_floor_id` | `BIGINT` | FK → `campus_floor.id` | `NOT NULL`, 개별 UNIQUE 없음 | 프로필 소속의 기준이 되는 캠퍼스·층 |
 | `intro` | `VARCHAR(150)` | — | `NULL` 허용, 개별 UNIQUE 없음, 최대 150자 | 선택 자기소개 |
-| `profile_image_url` | `VARCHAR(500)` | — | `NULL` 허용, 개별 UNIQUE 없음 | 선택 프로필 사진의 주소. 올리지 않으면 비움 |
+| `profile_image_url` | `VARCHAR(500)` | — | `NULL` 허용, 개별 UNIQUE 없음 | 선택 프로필 사진의 주소. 올리지 않으면 비움. `profile_image_id`가 가리키는 사진의 주소와 늘 같다(사용자 표시가 조인 없이 읽는다) |
+| `profile_image_id` | `BIGINT` | FK → [`uploaded_image.id`](community.md#uploaded_image) | `NULL` 허용, UNIQUE | 프로필 사진으로 쓰는 올린 사진. 사진 하나는 프로필 하나에만 쓴다(KAN-113) |
 | `mole_head` | `VARCHAR(30)` | — | `NULL` 허용, 개별 UNIQUE 없음, 머리 부위 아이템 코드 | 두더지 머리 아이템. NULL은 미착용 |
 | `mole_face` | `VARCHAR(30)` | — | `NULL` 허용, 개별 UNIQUE 없음, 얼굴 부위 아이템 코드 | 두더지 얼굴 아이템. NULL은 미착용 |
 | `mole_neck` | `VARCHAR(30)` | — | `NULL` 허용, 개별 UNIQUE 없음, 목 부위 아이템 코드 | 두더지 목 아이템. NULL은 미착용 |
@@ -143,7 +147,7 @@ Mattermost 인증 정보와 콘텐츠가 참조하는 서비스 내부 계정 ID
 | `created_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 행이 만들어진 시각 |
 | `updated_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 프로필 정보가 마지막으로 갱신된 시각 |
 
-SSAFY 인증이 완료되면 기수와 캠퍼스·층을 저장한다. `profile_image_url`의 길이는 파일 저장소를 정할 때(04) 더 길어야 하면 새 마이그레이션으로 늘린다. 닉네임은 온보딩 미완료 단계에서 NULL을 허용하며, 온보딩 완료에는 닉네임이 필요하다. 닉네임은 앞뒤 공백을 지운 뒤 한글 · 영어 · 숫자로 1 ~ 12자이고, UNIQUE는 DB 정렬 규칙대로 영어 대소문자를 가리지 않는다([온보딩 API](../api/03-onboarding.md#닉네임-규칙), KAN-44). 두더지 선택도 온보딩 최종 확정 시 반영한다.
+SSAFY 인증이 완료되면 기수와 캠퍼스·층을 저장한다. 프로필 사진은 내 정보 수정에서 올린 사진(`uploaded_image`)을 `profile_image_id`로 가리키고, 그 주소를 `profile_image_url`에 함께 둔다. 사진을 바꾸거나 없애면, 탈퇴하면, 관리자가 지우면 옛 사진의 `uploaded_image` 줄과 파일을 바로 지운다(KAN-113). 닉네임은 온보딩 미완료 단계에서 NULL을 허용하며, 온보딩 완료에는 닉네임이 필요하다. 닉네임은 앞뒤 공백을 지운 뒤 한글 · 영어 · 숫자로 1 ~ 12자이고, UNIQUE는 DB 정렬 규칙대로 영어 대소문자를 가리지 않는다([온보딩 API](../api/03-onboarding.md#닉네임-규칙), KAN-44). 두더지 선택도 온보딩 최종 확정 시 반영한다.
 
 - 남의 땅굴, 글 작성자, 프로필 팝업처럼 다른 사람을 보여줄 때 로그인 값은 노출하지 않고 프로필을 읽는다.
 - 실명과 반은 받지 않는다. 프로필 사진은 선택이고, 올리지 않아도 두더지로 표시한다. 땅굴은 `burrow`([들판 · 땅굴](burrow.md))에 따로 있다.
@@ -167,6 +171,36 @@ SSAFY 인증이 완료되면 기수와 캠퍼스·층을 저장한다. `profile_
 | `updated_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 행이 마지막으로 바뀐 시각 |
 
 정지 기간은 늘 7일이다(`ends_at` = `starts_at` + 7일). 수동 해제 시 `lifted_at`, `lifted_by`, `lift_reason`(200자까지)을 함께 채운다. 기간 만료 여부는 `ends_at`에서 판단한다. 관리자를 알 수 없는 기존 정지 기록을 이관하는 경우의 예외는 [커뮤니티 · 신고](community.md)의 조치 이력 설계를 따른다.
+
+### `profile_image_removal`
+
+관리자가 프로필 사진을 지운 기록이다(KAN-113). 지우지 않는다. 사진 파일과 주소는 남기지 않는다.
+
+| 컬럼 이름 | 타입 | 외래키·기본키 | NULL 허용 여부·UNIQUE 여부·도메인 범위 | 설명 |
+| --- | --- | --- | --- | --- |
+| `id` | `BIGINT` | PK | `NOT NULL`, PK로 유일 | 자동 증가 |
+| `user_id` | `BIGINT` | FK → `user.id` | `NOT NULL`, 개별 UNIQUE 없음 | 사진이 지워진 계정 |
+| `reason` | `VARCHAR(200)` | — | `NOT NULL`, 개별 UNIQUE 없음 | 지운 사유. 1 ~ 200자 |
+| `removed_by` | `BIGINT` | FK → `user.id` | `NOT NULL`, 개별 UNIQUE 없음 | 지운 관리자 계정 |
+| `created_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 지운 시각 |
+
+인덱스는 `(user_id, id)`다. 사용자 조치 화면이 그 사람의 기록을 최근 것부터 읽는다.
+
+### `admin_role_history`
+
+관리자 역할을 주고 뺀 기록이다. 관리자 화면의 "운영자" 메뉴에서 지정하거나 뺄 때 한 줄이 생긴다([관리자 API](../api/11-admin.md#운영자), KAN-112). 지우지 않는다.
+
+| 컬럼 이름 | 타입 | 외래키·기본키 | NULL 허용 여부·UNIQUE 여부·도메인 범위 | 설명 |
+| --- | --- | --- | --- | --- |
+| `id` | `BIGINT` | PK | `NOT NULL`, PK로 유일 | 자동 증가 |
+| `user_id` | `BIGINT` | FK → `user.id` | `NOT NULL`, 개별 UNIQUE 없음 | 역할이 바뀐 계정 |
+| `action` | `ENUM('GRANTED', 'REVOKED')` | — | `NOT NULL` | `GRANTED` 운영자로 지정, `REVOKED` 운영자에서 뺌 |
+| `actor_id` | `BIGINT` | FK → `user.id` | `NOT NULL`, 개별 UNIQUE 없음 | 바꾼 운영자 계정 |
+| `created_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 바꾼 시각 |
+
+- 인덱스 `(user_id, id)`: 한 계정의 가장 최근 기록을 찾는다.
+- 지금 운영자인지는 이 테이블이 아니라 `user.role`이 기준이다. DB에서 `user.role`을 직접 바꾼 것(첫 운영자)은 이 테이블에 남지 않는다. 목록의 "지정한 사람 · 지정한 날"은 그 계정의 가장 최근 기록이 `GRANTED`일 때만 보여 준다.
+- 사유는 저장하지 않는다.
 
 ### `user_visit`
 
@@ -337,9 +371,17 @@ SSAFY 인증이 완료되면 기수와 캠퍼스·층을 저장한다. `profile_
 - 가입을 마치지 않은 사람의 입력. 계정을 만들기 전에는 DB에 아무것도 두지 않는다.
 - 이전 계정과 새 계정의 연결. 과거 기록은 기존 `user.id`로 표시한다.
 
+## 같은 이메일의 Google 계정과 이메일 계정
+
+hotfix-v1 2(2026-12-09)에서 정했다. Google 로그인은 그대로 `google_sub`로만 계정을 찾고, 이메일이 같아도 **자동으로 묶지 않는다**. 대신 안내한다.
+
+- 이메일 가입: 인증 코드를 요청할 때와 계정을 만들 때 `user.google_email`에 같은 주소가 있으면 막는다(`EMAIL_GOOGLE_ACCOUNT`). 같은 사람의 계정이 둘 생기지 않게 한다.
+- 이메일 로그인: `user.email`로 찾은 계정이 없고 `user.google_email`에 같은 주소가 있으면 Google로 로그인하게 알린다(`LOGIN_GOOGLE_ACCOUNT`).
+- Google 로그인: 처음 쓰는 Google 계정인데 그 이메일이 어떤 계정의 `user.email`과 같으면 가입을 시작하지 않고 로그인 화면으로 보낸다(`GOOGLE_EMAIL_ACCOUNT_EXISTS`). 그 계정에 Google을 붙이려면 이메일로 로그인한 뒤 설정에서 연동한다.
+- 비교는 칼럼의 정렬 규칙(`utf8mb4_0900_ai_ci`)으로 대소문자를 가리지 않는다. 탈퇴한 계정은 두 이메일을 비워 두므로 걸리지 않는다.
+
 ## 명세에 없어 구현 단계로 넘기는 것
 
 아래 항목은 [명세의 보류한 결정](../spec/open-issues.md)과 함께 검토한다.
 
 - 내 정보 수정에서 관심사를 넣고 뺄 때의 순서 규칙, 뺀 관심사에 딸린 질문 · 답변의 처리(남은 검토 항목 44)
-- 같은 이메일의 Google 계정과 이메일 계정의 관계(KAN-60은 정하지 않았다. 지금은 Google 식별자 `google_sub`로만 계정을 찾고, 이메일이 같아도 묶지 않는다. 연결하지 않은 Google 계정은 이메일이 같아도 처음 쓰는 Google 계정이다)

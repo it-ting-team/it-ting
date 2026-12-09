@@ -30,6 +30,8 @@ export interface MyBurrowDto {
   campusFloorId: Id
   /** 자기소개. 안 썼으면 null */
   intro: string | null
+  /** 프로필 사진으로 쓰는 사진의 id. 없으면 null (주소는 owner.profileImageUrl) */
+  profileImageId: Id | null
   /** 내 관심사 태그 (고른 순서, 첫 번째가 대표 관심사. isShared 는 모두 false) */
   interests: InterestTagDto[]
   /** 자기소개 질문과 답변 3개 (자리 순서) */
@@ -46,7 +48,7 @@ export interface MyBurrowDto {
 export type MoleUpdateRequest = MoleDto
 
 /* ===== PATCH /me/profile ===== */
-/** 다섯 값을 모두 보낸다 (바꾸지 않은 값도 지금 값으로). 하나라도 빠지면 400 INVALID_INPUT */
+/** 프로필 사진을 뺀 다섯 값을 모두 보낸다 (바꾸지 않은 값도 지금 값으로). 하나라도 빠지면 400 INVALID_INPUT */
 export interface ProfileUpdateRequest {
   /** 1 ~ 12자 */
   nickname: string
@@ -58,6 +60,8 @@ export interface ProfileUpdateRequest {
   answers: { introQuestionId: Id; answer: string }[]
   /** 150자 이하. 안 썼으면 null (null · 빈 문자열이면 비움) */
   intro: string | null
+  /** 프로필 사진으로 쓸 사진의 id (POST /images 의 imageId). 키를 빼면 그대로 두고, null 이면 사진을 없앤다 */
+  profileImageId?: Id | null
 }
 
 /* ===== GET /burrows/{burrowId}/guestbook-entries ===== */

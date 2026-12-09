@@ -98,8 +98,8 @@ export const QUESTIONS: Question[] = [
 ]
 /** 질문 찾기. list = 서버에서 받은 질문 목록(api/onboarding useIntroQuestions). 안 주면 목 데이터 */
 export const questionOf = (id: string, list: Question[] = QUESTIONS) => list.find((q) => q.id === id) ?? list.find((q) => q.id === QUESTION_ALIAS[id])
-/** 질문 앞 꼬리표: "관심사 · 음악·댄스" 또는 "TMI" */
-export const questionTag = (q: Question) => (q.kind === 'tmi' ? 'TMI' : `관심사 · ${interestCatOf(q.category ?? '')?.name_ko ?? ''}`)
+/** 질문 앞 꼬리표: 관심사 질문은 대분류 이름("음악·댄스"), TMI 질문은 "TMI". 대분류를 못 찾으면 빈 글자 (그리지 않음) */
+export const questionTag = (q: Question) => (q.kind === 'tmi' ? 'TMI' : interestCatOf(q.category ?? '')?.name_ko ?? '')
 
 /** 내 관심사 대분류에 딸린 질문 (고른 순서대로) */
 export function interestQuestions(picks: string[], list: Question[] = QUESTIONS): Question[] {
@@ -124,4 +124,6 @@ export function recommendedQuestions(picks: string[], list: Question[] = QUESTIO
 // 답변 10~50자 (lib/validation.ts, ERD member_answer.answer VARCHAR(50))
 import { ANSWER_MAX, ANSWER_MIN, lengthOf } from '../lib/validation'
 export { ANSWER_MAX, ANSWER_MIN }
+/** 답변 칸 안내 (예시 답변은 보여 주지 않고 글자 수 제한만, hotfix-v1 8) */
+export const ANSWER_HINT = `${ANSWER_MIN}자 이상 ${ANSWER_MAX}자 이하로 답해 주세요`
 export const answerOk = (a: string) => lengthOf(a.trim()) >= ANSWER_MIN && lengthOf(a) <= ANSWER_MAX

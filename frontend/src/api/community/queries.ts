@@ -16,10 +16,10 @@ import { COMMUNITY_ERRORS } from './errors'
 import {
   POST_CATEGORY_CODE, POST_SORT_CODE, interestCategoryIdOf, toCommentThread, toHighlights, toLinkedMeetup, toMyPostCard, toMySummary,
   toPostCard, toPostDetail, toPostWriteRequest, toComment,
-  type CommentThreadVM, type CommentVM, type MyPostCardVM, type PostCardVM, type PostDetailVM, type PostFormValue, type PostSortLabel,
+  type CommentThreadVM, type CommentVM, type MyPostCardVM, type MySummaryVM, type PostCardVM, type PostDetailVM, type PostFormValue, type PostSortLabel,
 } from './mappers'
 import { reportBody } from './real'
-import type { CommentUpdatedDto, LikeStateDto, MyPostsTab, ReportTargetType } from './types'
+import type { BookmarkStateDto, CommentUpdatedDto, LikeStateDto, MyPostsTab, ReportTargetType } from './types'
 
 /* ===== 캐시 키 (첫 칸 'community') ===== */
 /** 목록 화면의 거르기 (앱 모양) */
@@ -265,7 +265,7 @@ export function usePostActions(postId: string) {
     removePost,
     /** 글 좋아요 (PUT · DELETE /like) */
     setLike: (on: boolean) => run.mutate({
-      call: () => communityApi.setLike(dto, on), errors: COMMUNITY_ERRORS, errorTitle: '좋아요를 반영하지 못했어요', invalidate: [],
+      call: () => communityApi.setLike(dto, on), errors: COMMUNITY_ERRORS, errorTitle: '좋아요를 반영하지 못했어요', invalidate: [communityKeys.me],
       patches: [patch<PostDetailVM>(detailKey, (o) => ({ ...o, liked: on, likes: Math.max(0, o.likes + (on ? 1 : -1)) }))],
     }, { onSuccess: (r) => { const x = r as LikeStateDto; setDetail((o) => ({ ...o, liked: x.isLiked, likes: x.likeCount })) } }),
     /** 댓글 고치기: 그 자리에서 바로 바꾸고 실패하면 되돌림 */
@@ -285,16 +285,54 @@ export function usePostActions(postId: string) {
  * onFail: 화면이 먼저 띄운 완료 토스트를 거둘 때
  */
 export function useBookmark() {
+  const qc = useQueryClient()
   const run = useOptimistic()
   return (id: string, on: boolean, onFail?: () => void) => run.mutate({
     call: () => communityApi.setBookmark(toDtoId(id), on), errors: COMMUNITY_ERRORS, errorTitle: on ? '글을 저장하지 못했어요' : '저장을 취소하지 못했어요',
     invalidate: [communityKeys.me],
     patches: [
       // 저장한 글 목록(bookmarkedAt 이 있는 줄)에서 끄면 바로 빠짐 (08 저장한 글 4)
-      ...postPatches(id, (c) => ({ ...c, bookmarked: on }), (d) => ({ ...d, bookmarked: on }), on ? undefined : (x) => x.bookmarkedAt != null),
-      patch<{ mine: number; commented: number; saved: number }>(communityKeys.summary, (o) => ({ ...o, saved: Math.max(0, o.saved + (on ? 1 : -1)) })),
+      ...postPatches(id, (c) => ({ ...c, bookmarked: on, saves: Math.max(0, c.saves + (on ? 1 : -1)) }), (d) => ({ ...d, bookmarked: on, saves: Math.max(0, d.saves + (on ? 1 : -1)) }),
+        on ? undefined : (x) => x.bookmarkedAt != null),
+      patch<MySummaryVM>(communityKeys.summary, (o) => ({ ...o, saved: Math.max(0, o.saved + (on ? 1 : -1)) })),
     ],
-  }, { onError: () => onFail?.() })
+  }, {
+    // 먼저 ±1 한 저장 수를 서버가 준 수로 맞춤 (그 사이 다른 사람이 저장했을 수 있음, PR #123 Codex 리뷰)
+    onSuccess: (r) => {
+      const x = r as BookmarkStateDto
+      applyPatches(qc, postPatches(id, (c) => ({ ...c, bookmarked: x.isBookmarked, saves: x.bookmarkCount }), (d) => ({ ...d, bookmarked: x.isBookmarked, saves: x.bookmarkCount })))
+    },
+    onError: () => onFail?.(),
+  })
+}
+
+/**
+ * 좋아요한 글 목록에서 좋아요 취소 (hotfix-v1 20): 저장한 글의 저장 취소처럼 목록에서 바로 빼고, 실패하면 되돌림
+ * onFail: 화면이 먼저 띄운 완료 토스트를 거둘 때
+ */
+export function useUnlikeFromList() {
+  const qc = useQueryClient()
+  const run = useOptimistic()
+  return (id: string, onFail?: () => void) => run.mutate({
+    call: () => communityApi.setLike(toDtoId(id), false), errors: COMMUNITY_ERRORS, errorTitle: '좋아요를 취소하지 못했어요',
+    invalidate: [communityKeys.me],
+    patches: [
+      ...postPatches(id, (c) => ({ ...c, likes: Math.max(0, c.likes - 1) }), (d) => ({ ...d, liked: false, likes: Math.max(0, d.likes - 1) }), (x) => x.likedAt != null),
+      patch<MySummaryVM>(communityKeys.summary, (o) => ({ ...o, liked: Math.max(0, o.liked - 1) })),
+    ],
+  }, {
+    // 먼저 1 뺀 좋아요 수를 서버가 준 수로 맞춤 (useBookmark 와 같음, PR #123 Codex 리뷰)
+    onSuccess: (r) => {
+      const x = r as LikeStateDto
+      applyPatches(qc, postPatches(id, (c) => ({ ...c, likes: x.likeCount }), (d) => ({ ...d, liked: x.isLiked, likes: x.likeCount })))
+    },
+    onError: () => onFail?.(),
+  })
+}
+
+/** 캐시 patch 들을 지금 바로 적용 (서버 응답으로 낙관적 값을 맞출 때) */
+function applyPatches(qc: QueryClient, patches: CachePatch[]) {
+  for (const p of patches) for (const [k, v] of qc.getQueriesData({ queryKey: p.key, exact: p.exact })) if (v !== undefined) qc.setQueryData(k, p.update(v))
 }
 
 /** 내 글 지우기 (내가 쓴 글 목록에서): 지운 뒤 그 목록에 머묾 */

@@ -84,13 +84,13 @@ public class PostReactionService {
 		lockActiveUser(userId);
 		postAccess.findPublic(postId);
 		postBookmarkRepository.insertIfAbsent(postId, userId, now());
-		return new PostBookmarkResponse(true);
+		return new PostBookmarkResponse(true, postBookmarkRepository.countByPostId(postId));
 	}
 
 	/** 내 저장 줄을 지운다. */
 	public PostBookmarkResponse unbookmark(Long userId, Long postId) {
 		postBookmarkRepository.deleteMine(postId, userId);
-		return new PostBookmarkResponse(false);
+		return new PostBookmarkResponse(false, postBookmarkRepository.countByPostId(postId));
 	}
 
 	/**

@@ -38,6 +38,7 @@ import com.itting.support.TestcontainersConfiguration;
 import com.itting.user.domain.UserErrorCode;
 import com.itting.user.dto.MoleUpdateRequest;
 import com.itting.user.dto.ProfileUpdateRequest;
+import com.itting.user.domain.WithdrawalReason;
 import com.itting.user.dto.WithdrawRequest;
 import com.itting.user.service.MyProfileService;
 import com.itting.user.service.WithdrawalService;
@@ -247,7 +248,7 @@ class WithdrawalWriteRaceTests {
 		for (int round = 0; round < ROUNDS; round++) {
 			long leaver = onboarded("race-profile-" + round + "@example.com", "프로필" + round);
 			ProfileUpdateRequest request = new ProfileUpdateRequest("프로필새" + round, testUsers.seoulFloorId(2),
-					onboarding.interestIds(4), answers("탈퇴하는 사이 저장하는 답변"), Optional.of("자기소개"));
+					onboarding.interestIds(4), answers("탈퇴하는 사이 저장하는 답변"), Optional.of("자기소개"), null);
 
 			List<Outcome> outcomes = race(() -> withdraw(leaver), () -> myProfileService.changeProfile(leaver, request));
 
@@ -275,7 +276,7 @@ class WithdrawalWriteRaceTests {
 		long leaver = onboarded("withdrawn-call@example.com", "남은세션");
 		withdraw(leaver);
 		ProfileUpdateRequest profile = new ProfileUpdateRequest("남은세션새", testUsers.seoulFloorId(2),
-				onboarding.interestIds(3), answers("탈퇴한 뒤에 저장하려는 답변"), Optional.empty());
+				onboarding.interestIds(3), answers("탈퇴한 뒤에 저장하려는 답변"), Optional.empty(), null);
 		MoleUpdateRequest mole = new MoleUpdateRequest(Optional.of("HAT_BLUE"), Optional.empty(), Optional.empty(),
 				Optional.empty());
 
@@ -345,7 +346,7 @@ class WithdrawalWriteRaceTests {
 
 	/** 세션이 없는 요청으로 비밀번호 계정이 탈퇴한다. */
 	private Object withdraw(long userId) {
-		withdrawalService.withdraw(userId, new WithdrawRequest(PASSWORD, null), new MockHttpServletRequest());
+		withdrawalService.withdraw(userId, new WithdrawRequest(PASSWORD, WithdrawalReason.NOT_USING, null), new MockHttpServletRequest());
 		return "withdrawn";
 	}
 

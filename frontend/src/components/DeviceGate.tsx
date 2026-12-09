@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import logo from '../assets/logo.svg'
-import mound from '../assets/mole-mound.png'
+import MoundMole from './MoundMole'
 import styles from './DeviceGate.module.css'
 
 /** 이 폭보다 좁은 창도 데스크톱이 아니라고 본다 (휴대폰 · 태블릿은 UA 로 먼저 걸러냄) */
@@ -51,7 +51,7 @@ export default function DeviceGate({ children }: { children: ReactNode }) {
   return (
     <main className={styles.page}>
       <img className={styles.logo} src={logo} alt="디굴디굴" width={92} height={48} />
-      <img className={styles.mole} src={mound} alt="" width={150} height={150} />
+      <MoundMole className={styles.mole} width={172} height={112} />
       <h1 className="display">PC에서 이용해 주세요</h1>
       <p>디굴디굴은 지금 데스크톱 웹에서만 쓸 수 있어요.<br />컴퓨터 브라우저에서 같은 주소로 들어와 주세요.</p>
       <button className="btn btn-line" onClick={copy}>{copied ? '주소를 복사했어요' : '주소 복사하기'}</button>

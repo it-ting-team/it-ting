@@ -55,6 +55,7 @@ export function toPersonFromDisplay(d: UserDisplayDto, interests?: InterestTagDt
     intro: USERS[id]?.intro ?? '',
     interests: interests ? interests.map(tagName) : USERS[id]?.interests ?? [],
     worn: wornOf(d.mole),
+    ...(d.profileImageUrl ? { photo: d.profileImageUrl } : {}),
     ...(d.campusName ? { campus: d.campusName, gen: d.generation ?? undefined, floor: d.floor ?? undefined } : {}),
   }
   rememberPerson(u, !!interests)

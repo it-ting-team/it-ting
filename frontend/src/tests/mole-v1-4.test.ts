@@ -97,6 +97,19 @@ describe('반복 동작 이음매 (시작 시간 0.0417초)', () => {
     expect(trimLoopSeams([once, loop])).toBe(0)
     expect(loop.duration).toBeCloseTo(1, 6)
   })
+  it('트랙끼리 같이 쓰는 시간 배열도 한 번만 당김 (glb 로더가 accessor 를 같이 씀, hotfix-v1 33)', () => {
+    const shared = new Float32Array([T0, 1 + T0, 2.5 + T0])
+    const track = (name: string) => new THREE.VectorKeyframeTrack(name, [0, 0, 0], [0, 0, 0, 0, 1, 0, 0, 0, 0])
+    const a = track('a.position'), b = track('b.position'), c = track('c.position')
+    for (const t of [a, b, c]) t.times = shared
+    const loop = new THREE.AnimationClip('mole_sit_idle', -1, [a, b, c])
+    const once = new THREE.AnimationClip('mole_sit_cushion', -1, [track('d.position')])
+    once.tracks[0].times = shared
+    trimLoopSeams([loop, once])
+    for (const t of loop.tracks) { expect(t.times[0]).toBeCloseTo(0, 6); expect(t.times[2]).toBeCloseTo(2.5, 6) }
+    expect(loop.duration).toBeCloseTo(2.5, 6)
+    expect(once.tracks[0].times[0]).toBeCloseTo(T0, 6) // 한 번만 하는 동작이 같이 쓰던 배열은 그대로
+  })
   it('반복 동작 목록은 핸드오프 표의 "반복 O" 8개', () => {
     expect([...LOOP_CLIPS].sort()).toEqual(['mole_butt_wiggle', 'mole_idle', 'mole_look_around', 'mole_showcase', 'mole_sit_idle', 'mole_sit_idle_beanbag', 'mole_sit_idle_chair', 'mole_walk'])
   })

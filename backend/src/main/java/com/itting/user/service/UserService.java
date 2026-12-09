@@ -38,6 +38,10 @@ public class UserService {
 	@Transactional
 	public Long createEmailUser(String email, String passwordHash, String mattermostId, int generation,
 			Long campusFloorId, Instant now) {
+		// 코드를 받은 뒤 그 사이 같은 주소로 Google 가입한 계정이 생겼을 수 있다.
+		if (userRepository.existsByGoogleEmail(email)) {
+			throw new BusinessException(AuthErrorCode.EMAIL_GOOGLE_ACCOUNT);
+		}
 		try {
 			User user = userRepository.saveAndFlush(User.createByEmail(email, passwordHash, mattermostId, now));
 			userProfileRepository.saveAndFlush(UserProfile.create(user.getId(), generation, campusFloorId));

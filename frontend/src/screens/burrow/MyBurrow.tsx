@@ -22,7 +22,9 @@ import UnsavedDialog from './UnsavedDialog'
 import MyInfoEdit, { INTRO_MAX } from './MyInfoEdit'
 import { lengthOf } from '../../lib/validation'
 import DecorPanel from './DecorPanel'
-import FxPanel from '../../components/FxPanel'
+import BurrowTour from './BurrowTour'
+import { DECOR_HINT_MS, markTourSeen, shouldShowTour } from '../../lib/burrowTour'
+import { useGpuPopupOpen } from '../../lib/gpuNotice'
 import s from './Burrow.module.css'
 import m from './MyBurrow.module.css'
 
@@ -32,7 +34,7 @@ const MY_FX = {}
 
 /**
  * 땅굴 메인 – 내 땅굴 (명세 04, 2026-11-22 API v1 맞춤). 값은 모두 GET /me/burrow (api/burrow useMyBurrow)
- * 1 "땅굴 꾸미기" → 꾸미기 모드(두더지 탭만, 명세 dev 9ea6698. 가구 탭은 2026-11-23 다시 뺌). 마우스를 올리면 아래에 안내 말풍선(닫기 버튼 없음, 벗어나면 사라짐)
+ * 1 "두더지 꾸미기" → 꾸미기 모드(두더지 탭만, 명세 dev 9ea6698. 가구 탭은 2026-11-23 다시 뺌). 마우스를 올리면 아래에 안내 말풍선(닫기 버튼 없음, 벗어나면 사라짐)
  * 2 상태 배지 "단골 N명" (regularCount, 숫자만)
  * 3 땅굴을 화면 전체에. 가구 · 무드는 API 없이 관심사로 정함 (가구는 세부 관심사마다 정해진 하나 = 맨 앞 단어, 무드는 대표 관심사의 대분류). 가구를 누르면 관심사 이름 말풍선
  * 4 내 정보 카드: 닉네임, 캠퍼스 · 기수 · 층, 자기소개, 관심사 태그 / 7 관심사 아래 질문 3개와 답변(펼친 채로)
@@ -40,7 +42,8 @@ const MY_FX = {}
  * 8 우체통(방명록): 글이 하나라도 있으면(guestbookCount ≥ 1) 깃발 · 편지 · 빛, 없으면 꺼짐. 누르면 방명록 전체 보기
  *   (GET /burrows/{burrowId}/guestbook-entries 5개씩 페이지, DELETE /guestbook-entries/{id}, 신고 POST /reports GUESTBOOK). 내 땅굴에선 글을 못 씀
  * 9 "접기 ›" → 카드가 접혀 땅굴이 넓게, 접힌 동안 "방노트" 버튼으로 다시 펼침
- * 데모용 쿼리: ?panel=closed, ?modal=guestbook, ?mode=edit, ?mode=decor, ?intro=0(자기소개 빈 상태). 빈 방명록 · 실패는 ?api=empty · ?api=fail
+ * 10 처음 들어왔을 때 둘러보기 (KAN-115, BurrowTour · lib/burrowTour.ts): 방이 자리 잡고 그래픽 가속 팝업이 닫힌 뒤 한 번만(이 브라우저, 사용자별). 끝나면 꾸미기 안내 말풍선을 4초
+ * 데모용 쿼리: ?panel=closed, ?modal=guestbook, ?mode=edit, ?mode=decor, ?intro=0(자기소개 빈 상태), ?tour=1(둘러보기 다시 보기). 빈 방명록 · 실패는 ?api=empty · ?api=fail
  */
 export default function MyBurrow() {
   const q = useMyBurrow()
@@ -64,6 +67,26 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
   const [allOpen, setAllOpen] = useState(params.get('modal') === 'guestbook')
   const [gbPage, setGbPage] = useState(1)
   const [toast, setToast] = useState<ToastSpec | null>(null)
+  // 둘러보기: 처음이면(또는 ?tour=1) 방이 자리 잡은 뒤, 정보 보기이고 팝업이 없을 때 띄움. 끝나면 "봤음" + 꾸미기 안내 말풍선 4초
+  const tourUser = b.owner.id || b.burrowId
+  const [tourWanted, setTourWanted] = useState(() => shouldShowTour(tourUser, params.get('tour')))
+  // 그래픽 가속 팝업(components/GpuNotice)이 떠 있으면 둘러보기는 닫힐 때까지 기다림
+  const gpuPopup = useGpuPopupOpen()
+  const [sceneSettled, setSceneSettled] = useState(false)
+  const [hintAuto, setHintAuto] = useState(false)
+  const endTour = () => {
+    markTourSeen(tourUser)
+    setTourWanted(false)
+    setHintOn(true); setHintAuto(true)
+  }
+  // 자동으로 띄운 말풍선: 4초가 지나거나 아무 데나 누르면 닫힘 (그 뒤로는 마우스를 올렸을 때만)
+  useEffect(() => {
+    if (!hintAuto) return
+    const close = () => { setHintAuto(false); setHintOn(false) }
+    const id = setTimeout(close, DECOR_HINT_MS)
+    document.addEventListener('pointerdown', close, true)
+    return () => { clearTimeout(id); document.removeEventListener('pointerdown', close, true) }
+  }, [hintAuto])
 
   const mole = useUpdateMole()
   const gb = useGuestbookEntries(b.burrowId, gbPage, { enabled: allOpen })
@@ -84,7 +107,7 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
 
   const [editDirty, setEditDirty] = useState(false)
   const [askDecor, setAskDecor] = useState(false)
-  const goDecor = () => { setWornDraft(b.worn); setMode('decor'); setHintOn(false) }
+  const goDecor = () => { setWornDraft(b.worn); setMode('decor'); setHintOn(false); setHintAuto(false) }
   // 내 정보 수정에서 바꾼 것이 있으면 꾸미기로 넘어가기 전에 저장 전 확인 (00 공통 18 "아직 저장되지 않았습니다")
   const startDecor = () => { if (mode === 'edit' && editDirty) setAskDecor(true); else goDecor() }
   const decorDirty = wornDraft.join(',') !== b.worn.join(',')
@@ -123,26 +146,24 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
   return (
     <main className={s.page}>
       <RoomView ownerId={ME_ID} interests={b.interests} wallpaper={look.wallpaper} style={look.style} worn={mode === 'decor' ? wornDraft : b.worn} focusX={focusX} label="내 땅굴"
-        furniture={look.furniture}
+        furniture={look.furniture} markMailbox onSettled={() => setSceneSettled(true)}
         mailbox={b.guestbookCount > 0} onMailbox={() => setAllOpen(true)} fx={MY_FX}>
         {mode === 'decor' ? (
           <span className={s.decorPill}><i aria-hidden /> 꾸미는 중 · 바뀐 모습이 바로 보여요</span>
         ) : (
           <div className={s.sceneTools}>
             <span className={m.decorWrap} onMouseEnter={() => setHintOn(true)} onMouseLeave={() => setHintOn(false)}>
-              <SceneButton tone="cream" onClick={startDecor} onFocus={() => setHintOn(true)} onBlur={() => setHintOn(false)} aria-describedby={hintOn ? 'decor-hint' : undefined}>땅굴 꾸미기</SceneButton>
+              <SceneButton tone="cream" onClick={startDecor} onFocus={() => setHintOn(true)} onBlur={() => { setHintOn(false); setHintAuto(false) }} aria-describedby={hintOn ? 'decor-hint' : undefined}>두더지 꾸미기</SceneButton>
               {hintOn && (
                 <p id="decor-hint" className={`${s.decorHint} ${m.decorHint}`} role="tooltip">
                   내 두더지를 꾸밀 수 있어요.<br />가구는 고른 관심사로 정해져요!
                 </p>
               )}
             </span>
-            <span className={m.regulars} aria-label={`단골 ${b.regularCount}명`}><i aria-hidden />단골 <b>{b.regularCount}명</b></span>
+            <span className={m.regulars} aria-label={`단골 ${b.regularCount}명`} data-tour="regulars"><i aria-hidden />단골 <b>{b.regularCount}명</b></span>
           </div>
         )}
         {mode !== 'decor' && <RoomModeToggle style={{ left: `${(showPanel ? 0.408 : 0.515) * 100}%` }} />}
-        {/* 관심사 이펙트 켜고 끄기 (docs/interest-effects.md). 정보 패널 왼쪽 아래 */}
-        <FxPanel area="room" style={{ right: showPanel ? 388 : 33 }} />
       </RoomView>
 
       {mode === 'edit' && (
@@ -159,13 +180,13 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
         <aside className={`${s.panel} ${m.infoPanel}`} aria-label="내 정보">
           <div className={s.panelHead}>
             <h2 className="display">내 정보</h2>
-            <button className="link-accent" onClick={() => setPanelOpen(false)} aria-expanded="true">접기 ›</button>
+            <button className="link-accent" onClick={() => setPanelOpen(false)} aria-expanded="true" data-tour="roomnote">접기 ›</button>
           </div>
 
           <div className={s.profile}>
-            <Avatar size={64} empty />
+            <Avatar size={64} circle src={b.owner.photo} />
             <div>
-              <p className={`display ${s.nick}`}>{b.nickname}</p>
+              <p className={`nick-text ${s.nick}`}>{b.nickname}</p>
               <p className={s.aff}>{affiliationOf(b.campus, b.gen ?? null, b.floor)}</p>
             </div>
             <button className={s.penBtn} onClick={() => setMode('edit')} aria-label="내 정보 수정" title="내 정보 수정"><PenIcon size={16} /></button>
@@ -194,9 +215,8 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
           </section>
         </aside>
       ) : (
-        <button className={s.reopen} onClick={() => setPanelOpen(true)} aria-expanded="false">
+        <button className={s.reopen} onClick={() => setPanelOpen(true)} aria-expanded="false" data-tour="roomnote">
           <span className="display">방노트</span>
-          <Avatar size={22} />
         </button>
       ))}
 
@@ -210,6 +230,8 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
         // 서로 다른 3명이 신고하면 서버가 가려 목록 · 글 수에서 뺌 (한 사람의 신고로는 그대로 보임)
         onReport={report}
       />
+
+      {tourWanted && sceneSettled && !gpuPopup && mode === 'info' && !allOpen && !askDecor && <BurrowTour onEnd={endTour} />}
 
       <Toast open={!!toast} title={toast?.title ?? ''} desc={toast?.desc} onClose={() => setToast(null)} />
       <UnsavedDialog open={askDecor} onStay={() => setAskDecor(false)} onLeave={() => { setAskDecor(false); setEditDirty(false); goDecor() }} />

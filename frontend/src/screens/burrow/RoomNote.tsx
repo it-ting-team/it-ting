@@ -33,7 +33,7 @@ export function useNotePanel(initialOpen: boolean) {
 export type NotePanelState = ReturnType<typeof useNotePanel>
 
 /** 펼친 사이드바(머리글 + 안쪽만 스크롤) 또는 접힌 "방노트" 버튼 */
-export function NotePanel({ panel, title, children }: { panel: NotePanelState; title: string; children: ReactNode }) {
+export function NotePanel({ panel, title, children }: { panel: NotePanelState; title: ReactNode; children: ReactNode }) {
   return panel.open ? (
     <aside className={`${s.roomInfo} ${s.noteAside}`} aria-label="방노트">
       <div className={s.panelHead}>
@@ -45,7 +45,6 @@ export function NotePanel({ panel, title, children }: { panel: NotePanelState; t
   ) : (
     <button ref={panel.openBtn} className={s.reopen} onClick={(e) => panel.toggle(true, e)} aria-expanded="false">
       <span className="display">방노트</span>
-      <Avatar size={22} />
     </button>
   )
 }
@@ -58,12 +57,14 @@ export function NotePanel({ panel, title, children }: { panel: NotePanelState; t
  * intro={false} 면 자기소개 칸을 뺌. 탐색의 가까운 주인 정보도 이제 자기소개를 보임(들판 API 입구 항목 intro, 명세 05 dev 2862f69 KAN-46)
  */
 export function RoomNoteBody({ owner, shared, mine = false, onReport, intro = true, children }: { owner: User; shared: string[]; mine?: boolean; onReport?: () => void; intro?: boolean; children?: ReactNode }) {
+  // 겹치는 것이 하나도 없으면 모두 보통으로 (전부 흐리면 읽기 어려움)
+  const dimOthers = !mine && owner.interests.some((i) => shared.includes(i))
   return (
     <>
       <div className={s.profile}>
-        <Avatar size={64} circle />
+        <Avatar size={64} circle src={owner.photo} />
         <div>
-          <p className={`display ${s.nick}`}>{owner.nickname}</p>
+          <p className={`nick-text ${s.nick}`}>{owner.nickname}</p>
           <p className={s.aff}>{affOf(owner)}</p>
         </div>
         {onReport && (
@@ -76,7 +77,7 @@ export function RoomNoteBody({ owner, shared, mine = false, onReport, intro = tr
           <p className={s.introP}>{owner.intro || '아직 작성한 자기소개가 없어요.'}</p>
         </div>
       )}
-      {/* 제목 줄(관심사 N · 가는 선 · 범례) + 전부 색 칩. 나와 겹치는 건 칩 테두리 + ✓ (00 공통 5) */}
+      {/* 제목 줄(관심사 N · 가는 선 · 범례) + 전부 색 칩. 남의 방노트에서 나와 겹치는 건 진하게, 겹치는 것이 하나라도 있으면 나머지는 흐리게 (00 공통 5, hotfix-v1 15) */}
       <section className={s.noteInterests} aria-label="관심사">
         <div className={s.noteInterestsHead}>
           <span className={s.noteInterestsTitle}>관심사</span>
@@ -85,7 +86,7 @@ export function RoomNoteBody({ owner, shared, mine = false, onReport, intro = tr
           {!mine && <span className={s.noteLegend}>나와 같은 관심사</span>}
         </div>
         <div className={s.chipWrap}>
-          {owner.interests.map((i) => <InterestChip key={i} label={i} shared={shared.includes(i)} check />)}
+          {owner.interests.map((i) => <InterestChip key={i} label={i} shared={!mine && shared.includes(i)} sr dim={dimOthers && !shared.includes(i)} />)}
         </div>
       </section>
       {children}

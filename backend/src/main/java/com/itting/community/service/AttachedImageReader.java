@@ -17,4 +17,10 @@ public interface AttachedImageReader {
 	 */
 	Set<Long> findAttached(Collection<Long> imageIds);
 
+	/**
+	 * {@link #findAttached}와 같되 잠금 읽기({@code FOR SHARE})로 읽는다. 트랜잭션이 시작한 뒤에 다른 요청이 커밋한 것도 보인다.
+	 * 사진 줄을 지우기 전에 부른다({@link ImageUsageService#attachedNow}).
+	 */
+	Set<Long> findAttachedForShare(Collection<Long> imageIds);
+
 }

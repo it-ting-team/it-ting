@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useMyPhoto } from '../../api/burrow'
 import NotFound from '../../components/NotFound'
 import { Link, Navigate, useConsumeArrivalToast, useParams, useSearchParams } from '@/lib/nav'
 import Avatar from '../../components/Avatar'
@@ -61,7 +62,7 @@ function whenText(m: MeetupX) {
  * API: GET /meetups/{id} (내 상태 · can* · chatRoomId), 찜 PUT/DELETE …/like, 신청 POST …/applications,
  *      신청 취소 POST …/withdraw-application, 참여 취소 POST …/cancel-participation
  * 1 브레드크럼(모임 / 카테고리) · 카테고리 칩 · 모집 상태 (모집 중(남은 자리) / 모집 완료 / 지난 모임 / 취소됨)
- * 2 공유(링크 복사) · 찜  3 대표 이미지(표지판)  4 모집 현황(participants: 주최자가 첫 자리, 정원에 주최자 포함, 겹치는 관심사 수)
+ * 2 찜 · 공유(링크 복사), 하트가 왼쪽  3 대표 이미지(표지판)  4 모집 현황(participants: 주최자가 첫 자리, 정원에 주최자 포함, 겹치는 관심사 수)
  * 5 주최자에게 남길 말(isMessageEnabled 가 false 면 숨김)  6 참여 신청하기(canApply)  7 모임 소개  8 모임 정보(접속 링크는 joinUrl 이 올 때만)
  * 9 모임 대화 미리보기: chatRoomId 가 있을 때만 최근 3개 (없으면 가림)
  * 명세에서 뺀 것: 모임 신고(이번 범위 아님), 마감 임박 표시
@@ -82,6 +83,7 @@ export default function MeetupDetail() {
 
 function MeetupDetailView({ d: data }: { d: MeetupDetailVM }) {
   const [params] = useSearchParams()
+  const myPhoto = useMyPhoto()
   const m = data.meetup
   const run = useOptimistic()
   const asParam = params.get('as') as View | null
@@ -164,9 +166,7 @@ function MeetupDetailView({ d: data }: { d: MeetupDetailVM }) {
           <h1 className="display">{m.title}</h1>
         </div>
         <div className={s.utility}>
-          <button className={s.util} aria-label="공유하기 (링크 복사)" onClick={() => { void navigator.clipboard?.writeText(location.href.split('?')[0]).catch(() => {}); setToast({ title: '모임 링크를 복사했어요', desc: '로그인하지 않은 사람은 로그인한 뒤 이 모임으로 와요' }) }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></svg>
-          </button>
+          {/* 찜(하트)이 왼쪽, 공유가 오른쪽 (hotfix-v1 24) */}
           <button className={data.liked ? s.utilOn : s.util} aria-pressed={data.liked} aria-label="찜하기" disabled={run.isPending}
             onClick={() => {
               const on = data.liked
@@ -175,6 +175,9 @@ function MeetupDetailView({ d: data }: { d: MeetupDetailVM }) {
               setToast(on ? { title: '찜을 해제했어요', undo: () => like(true, hadAlert) } : { title: '찜한 모임에 담았어요', desc: rec === 'closed' && data.my === 'NONE' ? '찜한 모임에서 빈자리 알림을 받을 수 있어요' : undefined, link: { label: '찜한 모임 보기', to: '/meetups/me?tab=wish' } })
             }}>
             <HeartIcon size={20} />
+          </button>
+          <button className={s.util} aria-label="공유하기 (링크 복사)" onClick={() => { void navigator.clipboard?.writeText(location.href.split('?')[0]).catch(() => {}); setToast({ title: '모임 링크를 복사했어요', desc: '로그인하지 않은 사람은 로그인한 뒤 이 모임으로 와요' }) }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></svg>
           </button>
         </div>
       </div>
@@ -214,9 +217,9 @@ function MeetupDetailView({ d: data }: { d: MeetupDetailVM }) {
                   <li key={i} className={x.kind === 'meWait' ? s.seatWait : x.kind === 'empty' ? s.seatEmpty : ''}>
                     {filled ? (
                       <button type="button" className={s.seatAva} onClick={() => x.user && setProfile(x.user)} aria-label={x.user ? `${x.user.nickname}님 프로필` : '나'}>
-                        <Avatar size={40} /><i className={s.seatCheck} aria-hidden>✓</i>
+                        <Avatar size={40} src={x.user ? x.user.photo : myPhoto} /><i className={s.seatCheck} aria-hidden>✓</i>
                       </button>
-                    ) : <span className={s.seatHole}>{x.kind === 'meWait' && <Avatar size={34} />}</span>}
+                    ) : <span className={s.seatHole}>{x.kind === 'meWait' && <Avatar size={34} src={myPhoto} />}</span>}
                     <span>{name}</span>
                   </li>
                 )
@@ -276,7 +279,7 @@ function MeetupDetailView({ d: data }: { d: MeetupDetailVM }) {
           {/* 주최자 카드 (명세에 항목은 없지만 Figma 에 있어 둠 — open-issues). 신고는 이번 범위가 아니라 뺌 */}
           <div className={s.hostBox}>
             <div className={s.hostTop}>
-              <button type="button" className={s.hostAva} onClick={() => setProfile(host)} aria-label={`${host.nickname}님 프로필`}><Avatar size={48} /></button>
+              <button type="button" className={s.hostAva} onClick={() => setProfile(host)} aria-label={`${host.nickname}님 프로필`}><Avatar size={48} src={host.photo} /></button>
               <div>
                 <button type="button" className={s.hostName} onClick={() => setProfile(host)}>{mine ? '내가 열었어요' : `${host.nickname}님이 열었어요`}</button>
                 <span>{host.affiliation || affOf(USERS[host.id] ?? host)}</span>

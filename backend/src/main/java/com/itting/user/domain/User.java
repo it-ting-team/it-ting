@@ -134,6 +134,20 @@ public class User extends BaseTimeEntity {
 		this.mattermostId = null;
 	}
 
+	/** 관리자 역할을 준다(관리자 화면의 운영자 지정). 로그인할 때 세션에 담기므로 다시 로그인해야 적용된다. */
+	public void grantAdmin() {
+		this.role = UserRole.ADMIN;
+	}
+
+	/** 관리자 역할을 뺀다(관리자 화면의 운영자 빼기). */
+	public void revokeAdmin() {
+		this.role = UserRole.USER;
+	}
+
+	public boolean isAdmin() {
+		return role == UserRole.ADMIN;
+	}
+
 	public boolean isActive() {
 		return status == UserStatus.ACTIVE;
 	}

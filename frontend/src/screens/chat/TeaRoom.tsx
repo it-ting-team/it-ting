@@ -1,6 +1,7 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import SceneBoundary from '../../components/SceneBoundary'
 import Avatar from '../../components/Avatar'
+import MoundMole from '../../components/MoundMole'
 import { testParam } from '../../lib/testParam'
 import s from './TeaRoom.module.css'
 
@@ -10,15 +11,18 @@ const ChatRoomCanvas = lazy(() => import('../../three/ChatRoomCanvas'))
  * 찻방 (Figma 02 F6 ①): 모든 대화가 같이 쓰는 채팅 전용 방. 3D 방 가운데 원탁에 두더지들이 방석을 깔고 둘러앉음 (채팅방 3D v1, docs/chat-room-3d.md).
  * - 1:1 → 2마리, 모임 → 참여자 수만큼 (최대 6자리: "나" + 최근에 말한 5명, 못 앉은 사람은 "+N" 배지), 대화 선택 전 → 나 혼자 앉고 맞은편은 빈자리 표시
  * - 두더지·이름표를 누르면 프로필 팝업 (나·탈퇴한 사용자는 제외). 메시지를 보내면 그 두더지가 손짓(sit_talk)
- * - 3D 가 준비되기 전·WebGL 을 못 쓸 때는 예전 2D 찻방 그림(밑그림 + 2D 두더지)을 그대로 보여 줌
+ * - 3D 가 준비되는 동안: 확정 두더지(MoundMole) + "불러오는 중" 로딩 표시 (KAN-117. 예전엔 2D 찻방 그림이 잠깐 보였다가 3D 로 바뀌어 번잡했음)
+ * - 3D 를 못 쓰거나(청크 · WebGL 실패) LOADER_GIVE_UP 이 지나도 안 뜨면 예전 2D 찻방 그림(밑그림 + 2D 두더지)으로 (RoomView 의 로딩과 같은 규칙)
  */
 export interface TeaGuest { id: string; name: string; worn: string[]; me?: boolean; gone?: boolean }
 
 const MAX = 5
-// 2D 대체 그림 자리: [x, y, 키, 방향, 깊이]. 0 = 나 (앞 왼쪽)
-const DUO: [number, number, number, number, number][] = [[0.22, 0.88, 0.22, 0.55, 0], [0.78, 0.88, 0.22, -0.55, 0]]
+/** 3D 가 이만큼(ms) 지나도 안 뜨면 로딩을 거두고 2D 찻방 그림으로 (RoomView 와 같음) */
+const LOADER_GIVE_UP = 8000
+// 2D 대체 그림 자리: [x, y, 키, 방향, 깊이]. 0 = 나 (앞 오른쪽, 3D 와 같이 내 두더지는 늘 오른쪽 — hotfix-v1 32)
+const DUO: [number, number, number, number, number][] = [[0.78, 0.88, 0.22, -0.55, 0], [0.22, 0.88, 0.22, 0.55, 0]]
 const GROUP: [number, number, number, number, number][] = [
-  [0.2, 0.9, 0.21, 0.5, 0], [0.8, 0.9, 0.21, -0.5, 0],
+  [0.8, 0.9, 0.21, -0.5, 0], [0.2, 0.9, 0.21, 0.5, 0],
   [0.3, 0.68, 0.17, 0.3, 1], [0.7, 0.68, 0.17, -0.3, 1], [0.5, 0.63, 0.15, 0, 2],
 ]
 
@@ -40,7 +44,16 @@ export default function TeaRoom({ guests: given, mode, greet, spoke, roomKey, on
 }) {
   let guests = given
   const [ready, setReady] = useState(false)
+  // 3D 를 못 띄움(청크 · WebGL 실패) 또는 오래 걸림 → 2D 찻방 그림
+  const [failed, setFailed] = useState(false)
+  const [gaveUp, setGaveUp] = useState(false)
   const [overflow, setOverflow] = useState(0)
+  useEffect(() => {
+    if (ready) return
+    const id = setTimeout(() => setGaveUp(true), LOADER_GIVE_UP)
+    return () => clearTimeout(id)
+  }, [ready])
+  const show2d = !ready && (failed || gaveUp)
   // 시험 손잡이 ?mockguests=N : 참여자를 N명이 될 때까지 가짜로 채움 (인원별 자리 · 6명 초과 확인용, 손 소품을 든 두더지 포함)
   const fill = +(testParam('mockguests') ?? 0)
   if (fill > guests.length) guests = [...guests, ...Array.from({ length: fill - guests.length }, (_, i) => ({ id: `mock${i}`, name: MOCK_NAMES[i % MOCK_NAMES.length], worn: MOCK_WORN[i % MOCK_WORN.length] }))]
@@ -50,10 +63,16 @@ export default function TeaRoom({ guests: given, mode, greet, spoke, roomKey, on
   const seats = shown.map((g, i) => ({ g, st: layout[i] }))
   return (
     <section className={s.wrap} aria-label={mode === 'empty' ? '찻방. 아직 고른 대화가 없어 내 두더지만 앉아 있어요' : `찻방. ${guests.map((g) => g.name).join(', ')}`}>
-      {/* 2D 대체 그림 (3D 가 준비되면 숨김) */}
-      <div className={ready ? s.boxHidden : s.box}>
+      {!ready && !show2d && (
+        <div className={s.loader} role="status">
+          <MoundMole width={104} height={68} headClass={s.loaderHead} />
+          <span className={s.loaderText}>불러오는 중<span aria-hidden className={s.loaderDots}><b>.</b><b>.</b><b>.</b></span></span>
+        </div>
+      )}
+      {/* 2D 대체 그림 (3D 를 못 쓸 때만) */}
+      <div className={show2d ? s.box : s.boxHidden}>
         <RoomArt />
-        {mode === 'empty' && <span className={s.emptySeat} style={{ left: '78%', top: '88%' }} aria-hidden />}
+        {mode === 'empty' && <span className={s.emptySeat} style={{ left: '22%', top: '88%' }} aria-hidden />}
         {seats.map(({ g, st: [x, y, h] }) => (
           <span key={`ph-${g.id}`} className={s.placeholder} style={{ left: `${x * 100}%`, top: `${y * 100}%`, height: `${h * 100}%` }} aria-hidden>
             <Avatar size={64} />
@@ -65,11 +84,11 @@ export default function TeaRoom({ guests: given, mode, greet, spoke, roomKey, on
         })}
         {extra > 0 && <span className={s.more}>+{extra}명</span>}
       </div>
-      <SceneBoundary>
+      <SceneBoundary onError={() => setFailed(true)}>
         <Suspense fallback={null}>
           <ChatRoomCanvas roomKey={roomKey ?? mode} members={guests} spoke={spoke ?? {}} speak={greet} className={s.canvas}
             ui={{ tag: s.tag3d, tagMe: s.tag3dMe, tagBtn: s.tag3dBtn }}
-            onPick={(id) => onPick?.(id)} onOverflow={setOverflow} onReady={() => setReady(true)} />
+            onPick={(id) => onPick?.(id)} onOverflow={setOverflow} onReady={() => setReady(true)} onFail={() => setFailed(true)} />
         </Suspense>
       </SceneBoundary>
       {ready && overflow > 0 && (

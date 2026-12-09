@@ -93,6 +93,7 @@ class EventStreamApiTests {
 					DELETE FROM burrow_entrance WHERE burrow_id IN (SELECT id FROM burrow WHERE user_id = ?)
 					""", userId);
 			jdbcTemplate.update("DELETE FROM burrow WHERE user_id = ?", userId);
+			jdbcTemplate.update("DELETE FROM user_suspension WHERE user_id = ? OR imposed_by = ?", userId, userId);
 		}
 		if (!userIds.isEmpty()) {
 			chat.deleteAllOf(userIds.stream().mapToLong(Long::longValue).toArray());
@@ -302,6 +303,31 @@ class EventStreamApiTests {
 		connections.heartbeat();
 		otherStream.awaitPings(2);
 		assertThat(otherStream.isEnded()).isFalse();
+	}
+
+	@Test
+	void 관리자가_정지하면_그_사람이_열어_둔_연결이_끊기고_다시_열_수_없다() throws Exception {
+		long adminId = member("stream-suspend-admin@example.com", "운영두더지");
+		jdbcTemplate.update("UPDATE `user` SET role = 'ADMIN' WHERE id = ?", adminId);
+		long target = member("stream-suspend-target@example.com", "정지될나");
+		String adminCookie = server.login("stream-suspend-admin@example.com", PASSWORD);
+		String targetCookie = server.login("stream-suspend-target@example.com", PASSWORD);
+		EventStreamClient adminStream = open(adminCookie);
+		EventStreamClient targetStream = open(targetCookie);
+		adminStream.awaitPings(1);
+		targetStream.awaitPings(1);
+
+		HttpResponse<String> suspended = server.post("/api/v1/admin/users/" + target + "/suspensions", adminCookie,
+				"{ \"reason\": \"SPAM\" }");
+
+		assertThat(suspended.statusCode()).isEqualTo(201);
+		assertThat(targetStream.awaitEnded()).as("정지된 사람의 연결은 끊긴다").isTrue();
+		await().atMost(Duration.ofSeconds(5))
+				.untilAsserted(() -> assertThat(connections.isConnected(target)).isFalse());
+		assertThat(server.get("/api/v1/events", targetCookie).statusCode()).isEqualTo(401);
+		connections.heartbeat();
+		adminStream.awaitPings(2);
+		assertThat(adminStream.isEnded()).isFalse();
 	}
 
 	@Test

@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { holeFxOf, leadOf, peopleCount, rarestOf, rarityOf, rarityRank, sharedSubs, subsOfCat, SUB_TOTAL } from '../data/interestFx'
-import { FX_DEFS, applyPreset, getFx, presetOf, setFx } from '../lib/fxLab'
+import { FX_DEFS, fxOn } from '../lib/fxLab'
 import { USERS } from '../data/mock'
 import { allCurrentFloors, fieldOf } from '../data/field'
 
@@ -74,31 +74,18 @@ describe('탐색 들판 구멍 정보 (holeFxOf)', () => {
   })
 })
 
-describe('이펙트 켜고 끄기 (lib/fxLab)', () => {
-  it('처음엔 모두 꺼짐 (2026-11-18 main: 이펙트 버튼으로 켬)', () => {
-    for (const d of FX_DEFS) expect(getFx()[d.id], d.id).toBe(false)
-    expect(presetOf('room')).toBe('none')
-    expect(presetOf('field')).toBe('none')
-  })
-  it('묶음은 그 영역만 바꿈', () => {
-    applyPreset('room', 'rec')
-    expect(presetOf('room')).toBe('rec')
-    expect(presetOf('field')).toBe('none')
-    applyPreset('room', 'all')
-    expect(presetOf('room')).toBe('all')
-    setFx({ r_card: false })
-    expect(presetOf('room')).toBeNull()
-    applyPreset('room', 'rec'); applyPreset('field', 'rec')
+describe('남긴 이펙트 (lib/fxLab, hotfix-v1 12 · KAN-121)', () => {
+  it('땅굴 4개 · 들판 4개만 있고 모두 늘 켜짐 (켜고 끄는 기능 없음)', () => {
+    expect(FX_DEFS.filter((d) => d.area === 'room').map((d) => d.id).sort()).toEqual(['r_card', 'r_greet', 'r_poke', 'r_rollcall'])
+    expect(FX_DEFS.filter((d) => d.area === 'field').map((d) => d.id).sort()).toEqual(['f_bubble', 'f_expand', 'f_minimap', 'f_shared'])
+    for (const d of FX_DEFS) expect(fxOn(d.id), d.id).toBe(true)
   })
 })
 
 /* ---------- 2차 (2026-11-17 저녁) ---------- */
 import { RARITY, isRareCount, isOnboardingRare, rarityOf as rarityOf2 } from '../data/rarity'
 import { RARE_MAX as MATCH_RARE_MAX, isRare as matchIsRare } from '../screens/burrow/explore-designs/match'
-import {
-  closeSeatsOf, greetLine, greetTopicsOf, lanternChoicesOf, rollcallOf, rollcallText, summaryOf, talkMoodOf, zoneNamesOf,
-} from '../data/interestFx'
-import { getLantern, mergeSaved, setLantern } from '../lib/fxLab'
+import { closeSeatsOf, greetLine, greetTopicsOf, rollcallOf, rollcallText } from '../data/interestFx'
 
 describe('드문 기준 한 곳 (data/rarity.ts)', () => {
   it('이펙트 · 탐색 시안 B~D 가 같은 250명 기준', () => {
@@ -114,28 +101,7 @@ describe('드문 기준 한 곳 (data/rarity.ts)', () => {
   })
 })
 
-describe('저장값 합치기 (새 이펙트도 보이게)', () => {
-  it('저장값에 없는 새 이펙트는 기본(꺼짐), 있는 것은 그대로, 모르는 키·잘못된 값은 버림', () => {
-    const m = mergeSaved(JSON.stringify({ r_particles: false, f_bubble: true, old_fx: true, r_card: 'yes' }))
-    expect(m.r_particles).toBe(false)
-    expect(m.f_bubble).toBe(true) // 저장한 값 그대로
-    expect(m.r_summary).toBe(false) // 저장값에 없음 → 기본(꺼짐)
-    expect(m.r_card).toBe(false) // 잘못된 값 → 기본
-    expect('old_fx' in m).toBe(false)
-    expect(mergeSaved('{깨짐').r_summary).toBe(false)
-    expect(mergeSaved(null).f_lantern).toBe(false)
-  })
-})
-
-describe('땅굴: 한 줄 요약 · 입장 이름표 · 인사 · 대화 의향', () => {
-  it('요약 줄 순서: 겹치는 것 → 가장 드문 것 → 고른 순서', () => {
-    const s = summaryOf(USERS.yerin.interests, USERS.me.interests)
-    expect(s.map((x) => x.sub)).toEqual(['camping', 'drawing_painting', 'console_game', 'tea', 'baking_dessert', 'cat'])
-    expect(s.filter((x) => x.shared).length).toBe(3)
-    expect(s[3].rarest).toBe(true)
-    // 내 땅굴: 겹침 없이 가장 드문 것(플레이스테이션 640명)이 맨 앞
-    expect(summaryOf(USERS.me.interests)[0]).toMatchObject({ sub: 'console_game', rarest: true, shared: false })
-  })
+describe('땅굴: 입장 이름표 · 인사', () => {
   it('입장 이름표: 대분류마다 하나, 겹치는 것이 있는 대분류 먼저', () => {
     const g = rollcallOf(USERS.yerin.interests, USERS.me.interests)
     expect(g.map((x) => x.cat).slice(0, 3).sort()).toEqual(['art_craft', 'game', 'outdoor'])
@@ -150,48 +116,9 @@ describe('땅굴: 한 줄 요약 · 입장 이름표 · 인사 · 대화 의향'
     expect(b).toEqual({ subs: ['birdwatching'], shared: false })
     expect(greetLine(b)).toContain('궁금하다고')
   })
-  it('대화 의향 (목): 예린은 말 걸어도 돼요, 서벅이는 방명록부터, 나머지는 id 로 늘 같은 값', () => {
-    expect(talkMoodOf('yerin')).toBe('open')
-    expect(talkMoodOf('seobeok')).toBe('slow')
-    expect(talkMoodOf('f1-3')).toBe(talkMoodOf('f1-3'))
-    expect(talkMoodOf(undefined)).toBeNull()
-  })
 })
 
-describe('들판: 동네 이름 · 등불 · 잘 맞는 이웃', () => {
-  it('동네 이름은 "가장 많은" 이 아니라 "평균보다 유난히 많은" 카테고리 (고양이가 모든 동네 이름이 되지 않게)', () => {
-    const u = (interests: string[]) => ({ interests })
-    const res = [
-      // 1구역: 다 고양이 + 4명이 음악·댄스
-      ...[1, 2, 3, 4].map((s) => ({ seat: s, user: u(['고양이', '피아노']) })), { seat: 5, user: u(['고양이']) }, { seat: 6, user: u(['고양이']) },
-      // 2구역: 다 고양이 + 4명이 캠핑
-      ...[26, 27, 28, 29].map((s) => ({ seat: s, user: u(['고양이', '캠핑/글램핑']) })), { seat: 30, user: u(['고양이']) }, { seat: 31, user: u(['고양이']) },
-    ]
-    const z = zoneNamesOf(res)
-    expect(z.map((x) => [x.zone, x.cat])).toEqual([[1, 'music_dance'], [2, 'outdoor']])
-    expect(z[0]).toMatchObject({ n: 4, total: 6 })
-  })
-  it('목 들판에서도 구역마다 이름이 있고 반려동물만 나오지 않음', () => {
-    const names = allCurrentFloors().flatMap((f) => zoneNamesOf(fieldOf(f).residents))
-    expect(names.length).toBeGreaterThan(5)
-    expect(new Set(names.map((x) => x.cat)).size).toBeGreaterThan(2)
-  })
-  it('등불 고르기: 내 관심사(이웃 수) + 이 들판의 드문 관심사(250명 미만, 내 것 빼고, 최대 4개)', () => {
-    const res = [
-      { seat: 1, user: { interests: ['캠핑/글램핑', '차'] } }, { seat: 2, user: { interests: ['캠핑/글램핑', '탐조'] } },
-      { seat: 3, user: { interests: ['피아노'] }, mine: true },
-    ]
-    const c = lanternChoicesOf(res, ['캠핑/글램핑', '피아노'])
-    expect(c.mine).toEqual([{ sub: 'camping', n: 2 }, { sub: 'piano_keys', n: 0 }])
-    expect(c.rare.map((x) => x.sub)).toEqual(['birdwatching', 'tea'])
-  })
-  it('등불은 이펙트를 끄면 null', () => {
-    setLantern('camping')
-    expect(getLantern()).toBe('camping')
-    setFx({ f_lantern: false })
-    expect(getLantern()).toBeNull()
-    setFx({ f_lantern: true }); setLantern(null)
-  })
+describe('들판: 잘 맞는 이웃 (겹치는 관심사 고리)', () => {
   it('잘 맞는 이웃: 이 들판 위쪽 1/4 (최소 3곳)만 → 인기 관심사 하나 겹친 것으로 모든 구멍에 고리가 뜨지 않음', () => {
     const f = fieldOf(allCurrentFloors()[0])
     const close = closeSeatsOf(f.residents, USERS.me.interests)

@@ -4,6 +4,7 @@ import { conflict, invalidInput, items, mockRead, mockWrite, notFound, paginate 
 import { userDisplay } from '../common/mockPeople'
 import type { NoticeCategory, NoticeDetailDto } from '../settings/types'
 import { suspensionStore, type MockSuspension } from '../../data/suspensions'
+import { setMyPhoto } from '../../data/myBurrow'
 import { ME_ID } from '../../data/mock'
 import { toAppId, toDtoId } from '../common/ids'
 import { rawPerson } from '../common/mockPeople'
@@ -18,10 +19,12 @@ import { adminCatalogStore } from '../../data/adminCatalog'
 import { CATEGORIES } from '../../data/mock'
 import { QUESTIONS } from '../../data/questions'
 import { categoryCodeOfSeed, categorySeedId, interestSeedId } from '../mock/seedIds'
+import { mockEmailOf, operatorStore, type MockOperator } from '../../data/operators'
+import { USERS } from '../../data/mock'
 import type { AdminApi } from './real'
 import type {
   AdminGenerationDto, AdminReportTargetDetailDto, AdminReportTargetDto, AdminSuspensionDto, AdminUserDto, MattermostWebhookDto, ReportAdminDto, ReportHandling,
-  IntroQuestionSaveRequest, NoticeSaveRequest, SuspensionReason,
+  IntroQuestionSaveRequest, NoticeSaveRequest, OperatorDto, SuspensionReason,
 } from './types'
 import type { ReportTargetType } from '../community/types'
 
@@ -94,9 +97,21 @@ function adminUserDto(userId: number): AdminUserDto {
   const appId = toAppId(userId)
   if (!rawPerson(appId)) throw notFound('USER', '사용자를 찾을 수 없습니다.')
   const suspensions = suspensionStore.get().list.filter((x) => x.userId === appId).sort((a, b) => b.id - a.id).map(suspensionDto)
-  // 목의 관리자는 나다
-  return { user: userDisplay(appId), isAdmin: appId === ME_ID, currentSuspension: suspensions.find((x) => x.isActive) ?? null, suspensions }
+  // 목의 관리자는 처음에는 나뿐이고, 운영자 메뉴에서 지정하면 늘어난다
+  const profileImageRemovals = photoRemovals.filter((x) => x.userId === appId).map((x) => ({ id: x.id, reason: x.reason, removedBy: MOCK_ADMIN, removedAt: x.removedAt })).reverse()
+  return { user: userDisplay(appId), isAdmin: isOperator(appId), currentSuspension: suspensions.find((x) => x.isActive) ?? null, suspensions, profileImageRemovals }
 }
+/** 관리자가 프로필 사진을 지운 기록 (목, 새로 고치면 비워진다) */
+const photoRemovals: { id: number; userId: string; reason: string; removedAt: string }[] = []
+
+/* ----- 운영자 (data/operators.ts). 규칙은 명세 11 "운영자" ----- */
+const operatorDto = (o: MockOperator): OperatorDto => ({
+  user: userDisplay(o.userId), email: mockEmailOf(o.userId), isMe: o.userId === ME_ID,
+  grantedBy: o.grantedBy ? { id: toDtoId(o.grantedBy), nickname: rawPerson(o.grantedBy)?.nickname ?? null } : null,
+  grantedAt: o.grantedAt,
+})
+const isOperator = (appId: string) => operatorStore.get().list.some((o) => o.userId === appId)
+const isSuspendedNow = (appId: string) => suspensionStore.get().list.some((x) => x.userId === appId && isActive(x))
 
 /* ----- 공지 (data/serviceNotices.ts). 규칙은 명세 11 "공지" ----- */
 function checkedNotice(req: NoticeSaveRequest) {
@@ -283,6 +298,16 @@ export const mock: AdminApi = {
   }),
 
   adminUser: (userId, signal) => mockRead(() => adminUserDto(userId), { signal }),
+  removeProfileImage: (userId, reason) => mockWrite(() => {
+    const why = reason.trim()
+    if (!why || why.length > 200) throw invalidInput({ reason: '1자 이상 200자 이하여야 합니다.' })
+    const before = adminUserDto(userId)
+    if (!before.user.profileImageUrl) throw conflict('PROFILE_IMAGE_NOT_SET', '프로필 사진이 없는 사용자입니다.')
+    // 목에서 사진이 있는 사람은 나뿐이다
+    if (toAppId(userId) === ME_ID) setMyPhoto(null)
+    photoRemovals.push({ id: photoRemovals.length + 1, userId: toAppId(userId), reason: why, removedAt: toIso(Date.now()) })
+    return adminUserDto(userId)
+  }),
   suspendUser: (userId, req) => mockWrite(() => {
     const note = req.note?.trim() || null
     if (!(req.reason in SUSPENSION_KO)) throw invalidInput({ reason: '필수 값입니다.' })
@@ -309,6 +334,32 @@ export const mock: AdminApi = {
     if (!isActive(found)) throw conflict('SUSPENSION_NOT_ACTIVE', '이미 끝났거나 해제한 정지입니다.')
     suspensionStore.set((st) => ({ list: st.list.map((x) => (x.id === suspensionId ? { ...x, liftedAt: toIso(Date.now()), liftReason: why } : x)) }))
     return adminUserDto(userId)
+  }),
+
+  operators: (signal) => mockRead(() => ({ operators: operatorStore.get().list.map(operatorDto) }), { signal }),
+  operatorCandidate: (raw) => mockWrite(() => {
+    const email = raw.trim().toLowerCase()
+    if (!/^[^\s@]+@[^\s@]+$/.test(email)) throw invalidInput({ email: '이메일 모양이 아닙니다.' })
+    // 이메일 전체가 같은 계정만 찾는다 (일부만 적어서는 찾지 못한다)
+    const appId = Object.keys(USERS).find((id) => mockEmailOf(id).toLowerCase() === email)
+    if (!appId) throw notFound('OPERATOR_CANDIDATE', '그 이메일로 가입한 계정이 없습니다.')
+    return { userId: toDtoId(appId), user: userDisplay(appId), email: mockEmailOf(appId), isOperator: isOperator(appId), canGrant: !isOperator(appId) && !isSuspendedNow(appId) }
+  }),
+  grantOperator: (userId) => mockWrite(() => {
+    const appId = toAppId(userId)
+    if (!rawPerson(appId)) throw notFound('USER', '사용자를 찾을 수 없습니다.')
+    if (isOperator(appId)) throw conflict('OPERATOR_ALREADY', '이미 운영자입니다.')
+    if (isSuspendedNow(appId)) throw conflict('OPERATOR_NOT_ALLOWED', '운영자로 지정할 수 없는 계정입니다.')
+    const added: MockOperator = { userId: appId, grantedBy: ME_ID, grantedAt: toIso(Date.now()) }
+    operatorStore.set((st) => ({ list: [...st.list, added] }))
+    return operatorDto(added)
+  }),
+  revokeOperator: (userId) => mockWrite(() => {
+    const appId = toAppId(userId)
+    if (appId === ME_ID) throw conflict('OPERATOR_SELF_REMOVE', '자기 자신은 운영자에서 뺄 수 없습니다.')
+    if (!isOperator(appId)) throw notFound('OPERATOR', '운영자를 찾을 수 없습니다.')
+    operatorStore.set((st) => ({ list: st.list.filter((o) => o.userId !== appId) }))
+    return null
   }),
 
   createNotice: (req) => mockWrite(() => noticeDto(addServiceNotice(checkedNotice(req)), req.category)),

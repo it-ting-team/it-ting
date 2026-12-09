@@ -25,13 +25,10 @@ export default function DecorPanel({ worn, setWorn, dirty, saving, onCancel, onS
   // 바꾼 것이 있는데 다른 화면으로 가면(상단 메뉴 · 뒤로 가기 등) 저장 전 확인 (00 공통 18, 내 정보 수정 · 모임 · 글쓰기와 같은 방식)
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && currentLocation.pathname !== nextLocation.pathname)
   return (
-    <aside className={`${s.panel} ${s.formPanel}`} aria-label="땅굴 꾸미기">
+    <aside className={`${s.panel} ${s.formPanel}`} aria-label="두더지 꾸미기">
       <div className={s.panelHead}>
-        <h2 className="display">땅굴 꾸미기</h2>
+        <h2 className="display">두더지 꾸미기</h2>
         <button className={s.closeBtn} onClick={leave} aria-label="꾸미기 닫기"><CloseIcon size={18} /></button>
-      </div>
-      <div className={s.segment} role="tablist" style={{ gridTemplateColumns: '1fr' }}>
-        <button role="tab" aria-selected className={s.segOn}>두더지</button>
       </div>
       <div className={s.decorBody}>
         <MoleDresser worn={worn} onChange={setWorn} compact />

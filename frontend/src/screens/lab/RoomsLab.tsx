@@ -9,7 +9,6 @@ import { planRoom } from '../../data/roomPlan'
 import { wallpaperOf } from '../../data/wallpapers'
 import { MOOD_NAMES } from '../../data/myBurrow'
 import { roomLookOf, type SavedRoom } from '../../data/roomLook'
-import { talkMoodOf } from '../../data/interestFx'
 import { themeOf } from '../../data/roomStyle'
 import { lookDiverse } from '../../lib/roomLookLab'
 import { useVisitBurrow } from '../../api/explore'
@@ -85,7 +84,7 @@ export default function RoomsLab() {
   const forced = params.get('wallpaper') ?? undefined
   const look = useMemo(() => (owner ? roomLookOf(owner.id, owner.interests, owner.room) : null), [owner?.id, owner?.interests, owner?.room]) // eslint-disable-line react-hooks/exhaustive-deps
   const summary = useMemo(() => (owner && look ? roomSummary(owner, forced ?? look.wallpaper) : null), [owner?.id, look, forced]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [fx] = useState(() => ({ viewer: getMyInterests(USERS.me.interests), talk: talkMoodOf(uid ?? adhoc?.id) }))
+  const [fx] = useState(() => ({ viewer: getMyInterests(USERS.me.interests) }))
   const bare = params.get('bare') === '1'
 
   useEffect(() => {

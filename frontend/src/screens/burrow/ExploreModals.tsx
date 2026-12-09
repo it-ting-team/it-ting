@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from '@/lib/nav'
 import Modal from '../../components/Modal'
 import Avatar from '../../components/Avatar'
-import { CloseIcon, PinIcon, SearchIcon } from '../../components/Icons'
+import { CloseIcon, PinIcon } from '../../components/Icons'
 import { EmptyMole } from '../../components/Feedback'
 import { ErrorState, SkeletonLines } from '../../components/AsyncState'
 import { toneOf } from '../../data/mock'
@@ -48,7 +48,7 @@ export function RegularsModal({ open, onClose, onRemoved }: { open: boolean; onC
             <ul className={x.regGrid}>
               {list.map((r, n) => (
                 <li key={r.burrowId} className={x.regCard}>
-                  <Avatar circle size={64} bg={REG_BG[n % REG_BG.length]} />
+                  <Avatar circle size={64} bg={REG_BG[n % REG_BG.length]} src={r.owner.photo} />
                   <span className={x.regWho}><strong>{r.owner.nickname}</strong><small>{shortAffOf(r.owner)}</small></span>
                   <Link to={`/burrow/${r.owner.id}`} className={x.regGo} onClick={onClose}>놀러가기</Link>
                   <button type="button" className={x.regOff} onClick={() => remove(r, { onSuccess: () => onRemoved(r.owner.nickname) })}>해제</button>
@@ -175,13 +175,13 @@ function RecommendResult({ friends, onGo }: { friends: FriendCardVM[]; onGo: () 
                 {back ? (
                   <button className={x.backFace} onClick={() => setFlipped(null)} aria-label={`${u.nickname} 프로필로 돌아가기`}>
                     <span className={x.fold} aria-hidden />
-                    <span className={x.backHead}><Avatar circle size={40} bg={bg} /><strong>{u.nickname}</strong></span>
+                    <span className={x.backHead}><Avatar circle size={40} bg={bg} src={u.photo} /><strong>{u.nickname}</strong></span>
                     <dl className={x.backQna}>{f.qna.slice(0, 3).map((q) => <div key={q.q}><dt>{dotQ(q.q)}</dt><dd>{q.a}</dd></div>)}</dl>
                   </button>
                 ) : (
                   <button className={x.cardFront} data-track="recommend.card" onClick={() => { setActive(f.burrowId); setFlipped(f.burrowId) }} aria-label={`${u.nickname} 답변 보기`}>
                     <span className={x.fold} aria-hidden />
-                    <Avatar circle size={72} bg={bg} />
+                    <Avatar circle size={72} bg={bg} src={u.photo} />
                     <strong>{u.nickname}</strong>
                     <small>{u.affiliation}</small>
                     <span className={x.cardChips}>
@@ -204,7 +204,7 @@ function RecommendResult({ friends, onGo }: { friends: FriendCardVM[]; onGo: () 
   )
 }
 
-/* ===================== 캠퍼스-층 목록 (캠퍼스-층 고르기 2 ~ 4 · 새 학기 안내 2 가 같이 씀) ===================== */
+/* ===================== 캠퍼스-층 목록 (캠퍼스-층 고르기 2 ~ 3 · 새 학기 안내 2 가 같이 씀) ===================== */
 /** 그 학기 · 캠퍼스-층의 이름: "서울 · 3층" (지난 학기면 앞에 학기) */
 export function placeLabelOf(place: FieldPlace | null, campuses: CampusOption[], terms: TermVM[]): string {
   if (!place) return ''
@@ -216,9 +216,9 @@ export function placeLabelOf(place: FieldPlace | null, campuses: CampusOption[],
 }
 
 /**
- * 캠퍼스 5칸 + 층 번호 검색 + 세로 스크롤 층 목록 (00 공통 19, 05 캠퍼스-층 고르기 2 ~ 4).
- * - 캠퍼스를 바꾸면 검색어와 층 선택을 비움 (부르는 쪽 onCampus 에서 층 선택을 비움)
- * - 층 번호는 서버 목록에서만 고름 (직접 입력 없음). 결과가 없으면 "검색 결과가 없어요"
+ * 캠퍼스 5칸 + 세로 스크롤 층 목록 (00 공통 19, 05 캠퍼스-층 고르기 2 ~ 3).
+ * - 캠퍼스를 바꾸면 층 선택을 비움 (부르는 쪽 onCampus 에서)
+ * - 층은 많아야 20개라 층 번호 검색은 두지 않음 (hotfix-v1 16)
  * - 땅굴 개수는 보여 주지 않고, 땅굴이 하나도 없는 층에만 "비어 있음" (empty 를 줄 때만)
  */
 export function CampusFloorPicker({ campuses, campusId, onCampus, selected, onSelect, currentFloorId, empty, label }: {
@@ -234,10 +234,8 @@ export function CampusFloorPicker({ campuses, campusId, onCampus, selected, onSe
   empty?: Map<string, boolean>
   label?: string
 }) {
-  const [query, setQuery] = useState('')
   const campus = campuses.find((c) => c.id === campusId)
-  const q = query.replace(/\D/g, '')
-  const floors = (campus?.floors ?? []).filter((f) => !q || String(f.floor).includes(q))
+  const floors = campus?.floors ?? []
   return (
     <>
       <div className={x.pfBlock}>
@@ -245,15 +243,11 @@ export function CampusFloorPicker({ campuses, campusId, onCampus, selected, onSe
         <div className={x.campusRow} role="group" aria-label="캠퍼스">
           {campuses.map((c) => (
             <button key={c.id} type="button" aria-pressed={c.id === campusId} className={c.id === campusId ? x.campusOn : x.campusBtn}
-              onClick={() => { if (c.id !== campusId) { setQuery(''); onCampus(c.id) } }}>{c.name}</button>
+              onClick={() => { if (c.id !== campusId) onCampus(c.id) }}>{c.name}</button>
           ))}
         </div>
       </div>
       <div className={x.pfBlock}>
-        <label className={x.floorSearch}>
-          <SearchIcon size={18} />
-          <input type="search" inputMode="numeric" placeholder="층 번호 검색" aria-label="층 번호 검색" value={query} onChange={(e) => setQuery(e.target.value)} />
-        </label>
         <ul className={x.floorScroll} aria-label={`${campus?.name ?? ''} 층 목록`}>
           {floors.map((f) => {
             const picked = selected === f.id
@@ -272,7 +266,7 @@ export function CampusFloorPicker({ campuses, campusId, onCampus, selected, onSe
               </li>
             )
           })}
-          {!floors.length && <li className={x.floorNone}>{q ? '검색 결과가 없어요' : '아직 층이 없어요'}</li>}
+          {!floors.length && <li className={x.floorNone}>아직 층이 없어요</li>}
         </ul>
       </div>
     </>
@@ -281,9 +275,9 @@ export function CampusFloorPicker({ campuses, campusId, onCampus, selected, onSe
 
 /* ===================== 캠퍼스-층 고르기 (00 공통 19 → 2026-11-21 Figma 1265:35323 "검색·스크롤 비교안") ===================== */
 /**
- * 맨 위 "현재 위치" 줄 → (학기가 둘 이상이면 학기 줄) → 캠퍼스 → 층 번호 검색 + 목록 → 아래 "서울 · 3층"과 [들어가기].
- * 층을 누르면 고르기만 하고(✓), [들어가기]를 눌러야 이동. 지금 있는 층을 고르거나 층을 안 골랐으면 [들어가기]는 꺼짐. [현재 층으로]는 선택만 되돌림.
- * 학기를 바꾸면 그 학기의 목록으로 바꾸고 층 선택을 비움 (05 캠퍼스-층 고르기 6). 다른 소속의 캠퍼스-층에도 들어갈 수 있음.
+ * 맨 위 "현재 위치" 줄 → (학기가 둘 이상이면 학기 줄) → 캠퍼스 → 층 목록 → 아래 "서울 · 3층"과 [들어가기].
+ * 층을 누르면 고르기만 하고(✓), [들어가기]를 눌러야 이동. 지금 있는 층을 고르거나 층을 안 골랐으면 [들어가기]는 꺼짐.
+ * 학기를 바꾸면 그 학기의 목록으로 바꾸고 층 선택을 비움 (05 캠퍼스-층 고르기 5). 다른 소속의 캠퍼스-층에도 들어갈 수 있음.
  * "비어 있음" = GET /terms/{termId}/fields. 사다리를 눌러도 열림
  */
 export function FloorPickerModal({ open, current, onClose, onPick }: { open: boolean; current: FieldPlace; onClose: () => void; onPick: (p: FieldPlace) => void }) {
@@ -312,11 +306,10 @@ export function FloorPickerModal({ open, current, onClose, onPick }: { open: boo
         </div>
         <div className={x.curBar}>
           <span className={x.curWhere}><PinIcon size={18} /><small>현재 위치</small><strong>{placeLabelOf(current, campuses, terms)}</strong></span>
-          <button type="button" className={x.curBack} onClick={reset}>현재 층으로</button>
         </div>
         {loadErr && !campuses.length ? <ErrorState error={loadErr} onRetry={() => { void termsQ.refetch(); void campusesQ.refetch() }} compact /> : (
           <>
-            {/* 학기 줄: 학기가 둘 이상 열려 있을 때만 (05 캠퍼스-층 고르기 6) */}
+            {/* 학기 줄: 학기가 둘 이상 열려 있을 때만 (05 캠퍼스-층 고르기 5) */}
             {terms.length > 1 && (
               <div className={x.seg} role="tablist" aria-label="학기">
                 {terms.map((t) => <button key={t.id} role="tab" aria-selected={t.id === termId} className={t.id === termId ? x.segOn : x.segBtn} onClick={() => { if (t.id !== termId) { setTermId(t.id); setSel(null) } }}>{t.label}{t.isCurrent && ' (이번 학기)'}</button>)}

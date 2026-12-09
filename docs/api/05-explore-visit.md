@@ -11,7 +11,7 @@
 
 | 메서드 | 주소 | 하는 일 | 로그인 | 명세의 화면 · 항목 |
 |---|---|---|---|---|
-| `GET` | `/api/v1/terms/{termId}/fields` | 그 학기의 들판마다 비어 있는지를 준다 | 필요 | 캠퍼스-층 고르기 4 |
+| `GET` | `/api/v1/terms/{termId}/fields` | 그 학기의 들판마다 비어 있는지를 준다 | 필요 | 캠퍼스-층 고르기 3 |
 | `GET` | `/api/v1/terms/{termId}/fields/{campusFloorId}` | 들판 하나에 놓인 땅굴 입구를 준다 | 필요 | 탐색 1 ~ 3, 6 |
 | `POST` | `/api/v1/me/burrow/move` | 내 땅굴을 이번 학기의 고른 층으로 이사한다 | 필요(새 학기를 고르기 전에도) | 새 학기 안내 3 |
 | `GET` | `/api/v1/me/regular-burrows` | 내 단골 땅굴 목록을 준다 | 필요 | 단골 땅굴 목록 1 |
@@ -33,7 +33,7 @@
 | 새 학기 안내 | "이 층으로 정하기" | `POST /api/v1/me/burrow/move` | 완료 토스트 |
 | 탐색 | 들어올 때, 들판을 옮길 때 | `GET /api/v1/terms/{termId}/fields/{campusFloorId}` | 들판 지도와 자리 번호마다의 화면 위치, 두더지 움직임, 가장 가까운 주인의 방노트, 나와 같은 관심사 수, 빈 상태 |
 | 탐색 | 들어올 때 | `GET /api/v1/me/daily-recommendation` | 추천 친구 버튼의 빨간 점 |
-| 캠퍼스-층 고르기 | 열 때 | [`GET /api/v1/campuses`](00-common.md#get-apiv1campuses), [`GET /api/v1/terms`](00-common.md#get-apiv1terms) | 층 번호 검색, "현재 위치" 배지, 학기가 하나면 학기 줄 숨기기 |
+| 캠퍼스-층 고르기 | 열 때 | [`GET /api/v1/campuses`](00-common.md#get-apiv1campuses), [`GET /api/v1/terms`](00-common.md#get-apiv1terms) | "현재 위치" 배지, 학기가 하나면 학기 줄 숨기기 |
 | 캠퍼스-층 고르기 | 열 때, 학기를 바꿀 때 | `GET /api/v1/terms/{termId}/fields` | "비어 있음" 표시 |
 | 단골 땅굴 목록 | 열 때 | `GET /api/v1/me/regular-burrows` | 빈 상태 |
 | 단골 땅굴 목록 | "단골 해제" | `DELETE /api/v1/burrows/{burrowId}/regular` | 목록에서 빼기 |
@@ -106,7 +106,7 @@
 한 학기의 들판마다 땅굴이 있는지를 준다. 캠퍼스-층 고르기가 열릴 때와 그 안에서 학기를 바꿀 때 부른다. 층 목록의 "비어 있음"을 이 값으로 그린다.
 
 - 로그인: 필요
-- 명세: 캠퍼스-층 고르기 4
+- 명세: 캠퍼스-층 고르기 3
 
 ### 요청
 

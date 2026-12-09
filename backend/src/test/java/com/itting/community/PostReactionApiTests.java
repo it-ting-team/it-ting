@@ -170,10 +170,12 @@ class PostReactionApiTests {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.success").value(true))
 				.andExpect(jsonPath("$.data.isBookmarked").value(true))
+				.andExpect(jsonPath("$.data.bookmarkCount").value(1))
 				.andExpect(jsonPath("$.error").isEmpty());
 		mockMvc.perform(put("/api/v1/posts/{id}/bookmark", postId).cookie(session))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.isBookmarked").value(true));
+				.andExpect(jsonPath("$.data.isBookmarked").value(true))
+				.andExpect(jsonPath("$.data.bookmarkCount").value(1));
 
 		assertThat(bookmarks(postId, me)).isEqualTo(1);
 		assertThat(secondsSince("post_bookmark", "post_id", postId, me)).isBetween(-5L, 60L);
@@ -206,10 +208,12 @@ class PostReactionApiTests {
 
 		mockMvc.perform(delete("/api/v1/posts/{id}/bookmark", postId).cookie(session))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.isBookmarked").value(false));
+				.andExpect(jsonPath("$.data.isBookmarked").value(false))
+				.andExpect(jsonPath("$.data.bookmarkCount").value(1));
 		mockMvc.perform(delete("/api/v1/posts/{id}/bookmark", postId).cookie(session))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.isBookmarked").value(false));
+				.andExpect(jsonPath("$.data.isBookmarked").value(false))
+				.andExpect(jsonPath("$.data.bookmarkCount").value(1));
 
 		assertThat(bookmarks(postId, me)).isZero();
 		assertThat(bookmarks(postId, third)).isEqualTo(1);

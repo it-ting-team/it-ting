@@ -1,6 +1,6 @@
 /**
  * 들판(마을) 바탕 그림 — SVG <g>, 단위 m (x 오른쪽, y = three z, 아래가 남쪽).
- * 미니맵(mini) · 전체 마을 지도(big) · 디자인 B 마을 지도(rich)가 같이 씀. 구멍·두더지는 쓰는 쪽에서 그림
+ * 미니맵(mini) · 전체 마을 지도(big) · 탐색 마을지도 보기(rich)가 같이 씀. 구멍·두더지는 쓰는 쪽에서 그림
  * v3.10 (2026-11-18): 바닥 전체가 잔디, 흙은 켜진 구역의 길·구멍 둘레에만 부드러운 띠 (3D soil_zoneN · soil_link_N_M 과 같은 모양을 흉내).
  *   안 켠 구역은 잔디만. 잔디 덩어리는 없어짐
  */
@@ -19,14 +19,7 @@ export const FieldArt = memo(function FieldArt({ v, detail }: { v: Village; deta
       {v.zonesOn.map((z) => (
         <rect key={`l${z.zone}`} x={Math.min(...z.bounds.x)} y={Math.min(...z.bounds.z)} width={36} height={36} fill={C.grassLit} />
       ))}
-      {detail !== 'mini' && v.zonesOff.map((z) => (
-        <g key={`o${z.zone}`}>
-          <rect x={z.bounds.x[0] + 1} y={z.bounds.z[1] + 1} width={34} height={34} rx={2} fill="none" stroke="#fff" strokeOpacity={0.45} strokeWidth={0.3} strokeDasharray="1.2 1.2" />
-          <text x={(z.bounds.x[0] + z.bounds.x[1]) / 2} y={(z.bounds.z[0] + z.bounds.z[1]) / 2} textAnchor="middle" fontSize={rich ? 1.9 : 2.4} fill="#fff" fillOpacity={0.8} fontFamily="var(--font-display)">
-            아직 비어 있는 구역
-          </text>
-        </g>
-      ))}
+      {/* 켜지지 않은 구역은 잔디만 ("아직 비어 있는 구역" 표시는 없앰, hotfix-v1 11) */}
       {/* 흙 띠: 길을 따라 넓게 + 구멍·빈 자리 둘레 (3D 흙 노드처럼 가장자리가 옅게: 넓고 옅은 띠 위에 좁고 짙은 띠) */}
       <g fill="none" stroke={C.soil} strokeLinecap="round" strokeLinejoin="round">
         <path d={v.pathD} strokeWidth={3.6} opacity={0.35} />

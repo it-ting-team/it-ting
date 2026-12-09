@@ -13,6 +13,7 @@ import com.itting.auth.service.SessionService;
 import com.itting.burrow.service.BurrowWithdrawalCleaner;
 import com.itting.chat.service.ChatWithdrawalCleaner;
 import com.itting.community.service.CommunityWithdrawalCleaner;
+import com.itting.community.service.ImageService;
 import com.itting.global.error.BusinessException;
 import com.itting.global.error.CommonErrorCode;
 import com.itting.interest.service.InterestWithdrawalCleaner;
@@ -21,7 +22,9 @@ import com.itting.notification.service.NotificationWithdrawalCleaner;
 import com.itting.question.service.QuestionWithdrawalCleaner;
 import com.itting.user.domain.User;
 import com.itting.user.domain.UserErrorCode;
+import com.itting.user.domain.UserProfile;
 import com.itting.user.domain.UserWithdrawal;
+import com.itting.user.domain.WithdrawalReason;
 import com.itting.user.dto.WithdrawRequest;
 import com.itting.user.dto.WithdrawalCheckResponse;
 import com.itting.user.dto.WithdrawalCheckResponse.HostingMeetupResponse;
@@ -83,13 +86,16 @@ public class WithdrawalService {
 
 	private final Clock clock;
 
+	private final ImageService imageService;
+
 	public WithdrawalService(UserRepository userRepository, UserProfileRepository userProfileRepository,
 			UserWithdrawalRepository withdrawalRepository, NicknameHoldRepository nicknameHolds,
 			SessionService sessionService, GoogleVerificationService googleVerificationService,
 			PasswordEncoder passwordEncoder, MeetupWithdrawalCleaner meetups, ChatWithdrawalCleaner chat,
 			CommunityWithdrawalCleaner community, BurrowWithdrawalCleaner burrow, InterestWithdrawalCleaner interests,
 			QuestionWithdrawalCleaner questions, NotificationWithdrawalCleaner notifications,
-			PlatformTransactionManager transactionManager, Clock clock) {
+			ImageService imageService, PlatformTransactionManager transactionManager, Clock clock) {
+		this.imageService = imageService;
 		this.userRepository = userRepository;
 		this.userProfileRepository = userProfileRepository;
 		this.withdrawalRepository = withdrawalRepository;
@@ -135,8 +141,9 @@ public class WithdrawalService {
 	 *         탈퇴했는데 세션만 남았으면 세션을 지우고 {@code UNAUTHENTICATED}
 	 */
 	public void withdraw(Long userId, WithdrawRequest body, HttpServletRequest request) {
+		String reasonDetail = reasonDetail(body);
 		String sessionId = sessionId(request);
-		Boolean withdrawn = transaction.execute(status -> withdrawLocked(userId, body, sessionId));
+		Boolean withdrawn = transaction.execute(status -> withdrawLocked(userId, body, reasonDetail, sessionId));
 		if (!Boolean.TRUE.equals(withdrawn)) {
 			throw unauthenticated(request);
 		}
@@ -146,8 +153,29 @@ public class WithdrawalService {
 		sessionService.end(request);
 	}
 
+	/**
+	 * "기타"의 글을 앞뒤 공백을 빼고 돌려준다. 기타가 아니면 보냈어도 null(저장하지 않는다).
+	 *
+	 * @throws BusinessException 사유가 없으면 {@code INVALID_INPUT}({@code reason}), 기타인데 글이 비었으면
+	 *         {@code INVALID_INPUT}({@code reasonDetail})
+	 */
+	private static String reasonDetail(WithdrawRequest body) {
+		// 본문 없이 부르면 Bean Validation을 거치지 않으므로 여기서도 본다.
+		if (body.reason() == null) {
+			throw BusinessException.invalidInput("reason", "탈퇴 사유를 골라 주세요.");
+		}
+		if (body.reason() != WithdrawalReason.ETC) {
+			return null;
+		}
+		String detail = body.reasonDetail() == null ? "" : body.reasonDetail().strip();
+		if (detail.isEmpty()) {
+			throw BusinessException.invalidInput("reasonDetail", "기타 사유를 써 주세요.");
+		}
+		return detail;
+	}
+
 	/** @return 계정이 없거나 이미 탈퇴했으면 false. 아무것도 바꾸지 않는다 */
-	private boolean withdrawLocked(Long userId, WithdrawRequest body, String sessionId) {
+	private boolean withdrawLocked(Long userId, WithdrawRequest body, String reasonDetail, String sessionId) {
 		User user = userRepository.findByIdForUpdate(userId).filter(User::isActive).orElse(null);
 		if (user == null) {
 			return false;
@@ -164,11 +192,16 @@ public class WithdrawalService {
 		burrow.clean(userId);
 		interests.clean(userId);
 		questions.clean(userId);
+		Long profileImageId = userProfileRepository.findById(userId).map(UserProfile::getProfileImageId).orElse(null);
 		userProfileRepository.deleteByUserIdNow(userId);
+		// 프로필 사진은 줄을 바로 지우고 파일은 커밋한 뒤에 지운다. 프로필 줄을 지운 뒤라 가리키는 곳이 없다.
+		if (profileImageId != null) {
+			imageService.discard(profileImageId);
+		}
 		// 다른 영역의 정리가 만든 알림(참여 취소 · 빈자리)이 내 받은 알림에 섞이지 않게 마지막에 지운다.
 		notifications.clean(userId);
 
-		withdrawalRepository.save(UserWithdrawal.create(userId, body.reason()));
+		withdrawalRepository.save(UserWithdrawal.create(userId, body.reason(), reasonDetail));
 		// 앞의 일괄 삭제가 영속성 컨텍스트를 비웠으므로 잠근 계정을 다시 읽어 바꾼다. 잠금은 트랜잭션이 끝날 때까지 남아 있다.
 		User locked = userRepository.findById(userId).orElseThrow();
 		locked.withdraw();

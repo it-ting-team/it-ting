@@ -201,7 +201,7 @@ export interface Resident {
   seat: number
   user: FieldUser
   mine?: boolean
-  /** 나와 겹치는 관심사 이름 (API 의 isShared). 없으면 화면이 내 관심사와 비교 (목 데이터를 바로 쓰는 시안 B·C·D) */
+  /** 나와 겹치는 관심사 이름 (API 의 isShared). 목 들판(data/field fieldOf)에는 없음 */
   shared?: string[]
   /** 땅굴 id (API 의 burrowId, 앱 id) */
   burrowId?: string

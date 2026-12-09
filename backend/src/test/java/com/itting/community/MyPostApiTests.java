@@ -158,6 +158,37 @@ class MyPostApiTests {
 	}
 
 	@Test
+	void 좋아요한_글은_최근에_좋아요를_누른_글부터이고_가려진_글과_지운_글은_빠진다() throws Exception {
+		long first = steps.insertPost(author, "FREE", "먼저 좋아한 글", "본문", now.minusSeconds(100));
+		long second = steps.insertPost(author, "REVIEW", "나중에 좋아한 글", "본문", now.minusSeconds(200));
+		long hidden = steps.insertPost(author, "FREE", "HIDDEN", "가려진 글", "본문", now);
+		long deleted = steps.insertPost(author, "FREE", "DELETED", "지운 글", "본문", now);
+		long notMine = steps.insertPost(author, "FREE", "남이 좋아한 글", "본문", now);
+		like(first, now.minusSeconds(50));
+		like(second, now.minusSeconds(10));
+		like(hidden, now);
+		like(deleted, now);
+		jdbcTemplate.update("INSERT INTO post_like (post_id, user_id, created_at) VALUES (?, ?, ?)", notMine, author,
+				LocalDateTime.ofInstant(now, ZoneOffset.UTC));
+		bookmark(first, now);
+
+		mockMvc.perform(get("/api/v1/me/posts").param("tab", "LIKED").cookie(session))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.success").value(true))
+				.andExpect(jsonPath("$.data.items[*].id").value(contains((int) second, (int) first)))
+				.andExpect(jsonPath("$.data.items[0].likedAt").value(now.minusSeconds(10).toString()))
+				.andExpect(jsonPath("$.data.items[0].bookmarkedAt").isEmpty())
+				.andExpect(jsonPath("$.data.items[0].likeCount").value(1))
+				.andExpect(jsonPath("$.data.items[1].bookmarkCount").value(1))
+				.andExpect(jsonPath("$.data.totalItems").value(2));
+
+		mockMvc.perform(get("/api/v1/me/posts").param("tab", "LIKED").param("category", "REVIEW").cookie(session))
+				.andExpect(jsonPath("$.data.items[*].id").value(contains((int) second)));
+		mockMvc.perform(get("/api/v1/me/posts").param("tab", "BOOKMARKED").cookie(session))
+				.andExpect(jsonPath("$.data.items[0].likedAt").isEmpty());
+	}
+
+	@Test
 	void 페이지를_나눠_준다() throws Exception {
 		for (int i = 0; i < 3; i++) {
 			steps.insertPost(me, "FREE", "글 " + i, "본문", now.minusSeconds(i));
@@ -175,7 +206,7 @@ class MyPostApiTests {
 	}
 
 	@Test
-	void 개수는_카테고리와_상관없이_세_탭의_글_수다() throws Exception {
+	void 개수는_카테고리와_상관없이_네_탭의_글_수다() throws Exception {
 		steps.insertPost(me, "FREE", "내 글", "본문", now);
 		steps.insertPost(me, "PROMOTION", "HIDDEN", "가려진 내 글", "본문", now);
 		steps.insertPost(me, "FREE", "DELETED", "지운 내 글", "본문", now);
@@ -186,13 +217,16 @@ class MyPostApiTests {
 		steps.comment(hidden, me, null, "PUBLIC");
 		bookmark(other, now);
 		bookmark(hidden, now);
+		like(other, now);
+		like(hidden, now);
 
 		mockMvc.perform(get("/api/v1/me/posts/summary").cookie(session))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.success").value(true))
 				.andExpect(jsonPath("$.data.writtenCount").value(2))
 				.andExpect(jsonPath("$.data.commentedCount").value(1))
-				.andExpect(jsonPath("$.data.bookmarkedCount").value(1));
+				.andExpect(jsonPath("$.data.bookmarkedCount").value(1))
+				.andExpect(jsonPath("$.data.likedCount").value(1));
 	}
 
 	@Test
@@ -201,7 +235,7 @@ class MyPostApiTests {
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
 				.andExpect(jsonPath("$.error.fields[0].field").value("tab"));
-		mockMvc.perform(get("/api/v1/me/posts").param("tab", "LIKED").cookie(session))
+		mockMvc.perform(get("/api/v1/me/posts").param("tab", "POPULAR").cookie(session))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.error.fields[0].field").value("tab"));
 		mockMvc.perform(get("/api/v1/me/posts").param("tab", "WRITTEN").param("size", "51").cookie(session))
@@ -217,6 +251,11 @@ class MyPostApiTests {
 		mockMvc.perform(get("/api/v1/me/posts/summary"))
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
+	}
+
+	private void like(long postId, Instant at) {
+		jdbcTemplate.update("INSERT INTO post_like (post_id, user_id, created_at) VALUES (?, ?, ?)", postId, me,
+				LocalDateTime.ofInstant(at, ZoneOffset.UTC));
 	}
 
 	private void bookmark(long postId, Instant at) {
