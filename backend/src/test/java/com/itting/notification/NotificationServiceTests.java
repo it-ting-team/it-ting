@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,6 +43,9 @@ class NotificationServiceTests {
 
 	@Autowired
 	NotificationCleanupJob cleanupJob;
+
+	@Autowired
+	StringRedisTemplate redis;
 
 	@Autowired
 	NotificationSteps steps;
@@ -189,6 +193,27 @@ class NotificationServiceTests {
 
 		assertThat(rows(receiver)).extracting(row -> row.get("id")).containsExactly(recent);
 		assertThat(old).isNotEqualTo(recent);
+	}
+
+	@Test
+	void 다른_서버가_잠금을_잡고_있으면_정리_작업이_돌지_않고_풀리면_돈다() {
+		String lockKey = "itting:job-lock:notification-cleanup";
+		long old = steps.insertPostCommented(receiver, actor, 1L, clock.instant().minus(Duration.ofDays(31)), null);
+		redis.opsForValue().set(lockKey, "other-server", Duration.ofMinutes(5));
+		try {
+			cleanupJob.run();
+
+			assertThat(rows(receiver)).extracting(row -> row.get("id")).containsExactly(old);
+			assertThat(redis.opsForValue().get(lockKey)).as("남의 잠금은 풀지 않는다").isEqualTo("other-server");
+		}
+		finally {
+			redis.delete(lockKey);
+		}
+
+		cleanupJob.run();
+
+		assertThat(rows(receiver)).isEmpty();
+		assertThat(redis.hasKey(lockKey)).as("끝나면 잠금을 푼다").isFalse();
 	}
 
 	private List<Map<String, Object>> rows(long userId) {
