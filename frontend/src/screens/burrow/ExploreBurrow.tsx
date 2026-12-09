@@ -19,6 +19,7 @@ import { wheelZoomer } from '../../lib/wheelZoom'
 import { FloorPickerModal, RecommendModal, RegularsModal } from './ExploreModals'
 import Minimap, { type MinimapHandle } from './Minimap'
 import { NotePanel, RoomNoteBody, useNotePanel } from './RoomNote'
+import { MyHoleMark } from './myHole'
 import SceneBoundary from '../../components/SceneBoundary'
 import { closeSeatsOf, holeFxOf, type HoleFx } from '../../data/interestFx'
 import { stillFor, stillStyle } from '../../three/stills'
@@ -236,7 +237,7 @@ function ExploreField({ field, home }: { field: FieldVM; home: FieldPlace | null
         {/* 마우스를 올린 구멍의 이름표 */}
         {hover && hoverUser && (
           <span className={x.nameTag} style={{ left: hover.x, top: hover.y }}>
-            {hoverUser.mine ? '내 땅굴' : hoverUser.user.nickname}
+            {hoverUser.mine ? <MyHoleMark /> : hoverUser.user.nickname}
           </span>
         )}
 

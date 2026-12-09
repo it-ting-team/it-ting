@@ -5,6 +5,7 @@ import { useRegularOwnerIds, type FieldPlace, type FieldVM } from '../../../api/
 import Minimap, { useVillage, type MinimapHandle } from '../Minimap'
 import { EmptyField, ExploreOverlays, ExploreTools, FieldGate, HomeButton, OwnerPanel, PANEL_COVER, SignCard, capture, useExploreBase, useExploreKeys } from './common'
 import { FieldArt } from './FieldArt'
+import { MyHoleMark } from '../myHole'
 import { FIELD_BOUNDS, LADDER, MAP_COLORS, cellKey, nearestInDir, route, type Dir } from './fieldGeo'
 import { isRare } from './match'
 import { Mole2D } from './parts'
@@ -331,7 +332,7 @@ function MapView({ field: fieldIn, home }: { field: FieldVM; home: FieldPlace | 
                 {reg && <i className={b.star} aria-hidden>★</i>}
                 {!r.mine && sh.length > 0 && <i className={b.badge} data-one={sh.length === 1 ? '' : undefined} aria-hidden title={`같은 관심사 ${sh.length}개`}>{sh.length}</i>}
                 <span className={b.name}>
-                  {r.mine ? '내 땅굴' : r.user.nickname}
+                  {r.mine ? <MyHoleMark /> : r.user.nickname}
                   {!r.mine && sh[0] && isRare(sh[0]) && <em className={b.rare}>✦ {sh[0]}</em>}
                 </span>
               </button>

@@ -8,6 +8,7 @@ import { useMyInterests } from '../../api/burrow'
 import { FieldArt } from './explore-designs/FieldArt'
 import { FIELD_BOUNDS, LADDER, MAP_COLORS, buildVillage, camFootprint, camTarget, layoutNow, loadLayout, type Layout, type Village } from './explore-designs/fieldGeo'
 import { matchScore, sharedWith } from './explore-designs/match'
+import { MY_HOLE_EMOJI, MyHoleMark } from './myHole'
 import m from './Minimap.module.css'
 import { fxOn } from '../../lib/fxLab'
 import { fxColor, leadOf } from '../../data/interestFx'
@@ -286,14 +287,14 @@ export default function Minimap({
         </svg>
         {hover && hoverR && (
           <span className={m.tip} style={{ left: hover.x, top: hover.y }}>
-            {hoverR.mine ? '내 땅굴' : hoverR.user.nickname}
+            {hoverR.mine ? <MyHoleMark /> : hoverR.user.nickname}
             {!hoverR.mine && regulars.includes(hoverR.user.id) && <b className={m.star}>★</b>}
           </span>
         )}
       </div>
       <div className={m.legend} aria-hidden>
         <span><i className={m.lgMole} />나</span>
-        <span><i className={m.lgMine} />내 땅굴</span>
+        <span><i className={m.lgMine} />{MY_HOLE_EMOJI} 내 땅굴</span>
         <span><b className={m.star}>★</b>단골</span>
         {view.kind !== 'none' && <span><ViewIcon />보이는 곳</span>}
         {fxMap && <span><i className={m.lgFx} />색 = 대표 관심사</span>}
@@ -409,14 +410,14 @@ function VillageModal({ open, onClose, field, floor, v, bySeat, regulars, myInte
               {v && (
                 <Holes v={v} bySeat={bySeat} regulars={regulars} scale={1.22} selected={selected} hoverSeat={hover}
                   dim={filter === 'all' ? undefined : (r) => !r.mine && !test[filter](r)}
-                  labels={(r) => (r.mine ? '내 땅굴' : filter !== 'all' && test[filter](r) ? r.user.nickname : null)} />
+                  labels={(r) => (r.mine ? MY_HOLE_EMOJI : filter !== 'all' && test[filter](r) ? r.user.nickname : null)} />
               )}
               {viewPts && <polygon className={m.view} points={poly(viewPts)} />}
               <g transform={`translate(${mole[0]} ${mole[1]}) scale(.8)`} className={m.mole}><MoleMark /></g>
             </svg>
             {hr && hp && (
               <span className={m.bigTip} style={{ left: `${((hp.x - VB.x) / VB.w) * 100}%`, top: `${((hp.z - VB.y) / VB.h) * 100}%` }}>
-                <strong>{hr.mine ? '내 땅굴' : hr.user.nickname}</strong>
+                <strong>{hr.mine ? <MyHoleMark /> : hr.user.nickname}</strong>
                 {!hr.mine && <small>{hr.seat}번 자리 · 같은 관심사 {sharedOf(hr, myInterests).length}개</small>}
               </span>
             )}
