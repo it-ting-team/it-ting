@@ -1,6 +1,6 @@
 /**
  * 모임 카테고리 (명세 07 "모임 – 리스트" 3 · "카테고리")
- * - 모임 전용 6개: 취미/문화, 식사/카페, 스터디/프로젝트, 기타, 게임, 운동 (순서 그대로)
+ * - 모임 전용 6개: 취미/문화, 식사/카페, 스터디/프로젝트, 게임, 운동, 기타 (기타는 맨 뒤, hotfix-v1 22)
  * - 관심사와 관계없음: 관심사 이름은 카테고리가 아니고, 모임 하나는 카테고리 하나
  * - 목록은 카테고리 코드로 거름 (여러 개 OR, 다른 필터와 AND)
  */
@@ -14,11 +14,11 @@ import { meetupsApi } from '../api/meetups'
 
 describe('모임 카테고리 6개', () => {
   it('명세 순서·이름 그대로, id · 코드 · 이름이 겹치지 않음', () => {
-    expect(MEETUP_CATEGORIES.map((c) => c.name)).toEqual(['취미/문화', '식사/카페', '스터디/프로젝트', '기타', '게임', '운동'])
+    expect(MEETUP_CATEGORIES.map((c) => c.name)).toEqual(['취미/문화', '식사/카페', '스터디/프로젝트', '게임', '운동', '기타'])
     for (const k of ['id', 'name', 'code'] as const) expect(new Set(MEETUP_CATEGORIES.map((c) => c[k])).size).toBe(6)
   })
   it('코드는 백엔드 확정 enum 6개 (api/07 "카테고리")', () => {
-    expect(MEETUP_CATEGORIES.map((c) => c.code)).toEqual(['HOBBY', 'FOOD', 'STUDY', 'ETC', 'GAME', 'EXERCISE'])
+    expect(MEETUP_CATEGORIES.map((c) => c.code)).toEqual(['HOBBY', 'FOOD', 'STUDY', 'GAME', 'EXERCISE', 'ETC'])
   })
   it('이름 · id · 코드로 찾고, 관심사 이름은 카테고리가 아님', () => {
     expect(meetupCategoryOf('GAME')?.name).toBe('게임')

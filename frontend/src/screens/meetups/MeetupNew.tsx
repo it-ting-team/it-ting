@@ -13,7 +13,7 @@ import MoleAvatar from '../../components/MoleAvatar'
 import { ChevronLeft, ChevronRight } from '../../components/Icons'
 import { ME_ID } from '../../data/mock'
 import { MEETUP_CATEGORIES } from '../../data/meetupCategory'
-import { type Draft, type MeetupX, deadlineLabel, deadlineAfterStart, draftOf, endNotAfterStart, hourLabel, NOW, parseHour } from '../../data/meetupStore'
+import { type Draft, type MeetupX, deadlineLabel, deadlineAfterStart, deadlineNotFuture, draftOf, endNotAfterStart, hourLabel, nowMs, parseHour, startNotFuture } from '../../data/meetupStore'
 import { fieldErrorText, toAppId } from '../../api/common'
 import { useOptimistic } from '../../api'
 import { MEETUP_ERRORS, MEETUP_LIMITS, meetupCalls, meetupKeys, useMeetupDetail, type MeetupCreateResponse, type MeetupDetailVM } from '../../api/meetups'
@@ -43,7 +43,7 @@ const toIso = (ymd: string, t: string) => { const h = parseHour(t); return `${ym
  * 만들기
  *  1 정원 −/+ 2~50명, 기본 6, 주최자 포함 · 준비물(선택) · 신청할 때 메시지 받기(안 받으면 상세의 "주최자에게 남길 말"을 숨김)
  *  2 날짜(오늘 이후) · 시작 시간 · 끝나는 시간(선택, 시작보다 뒤) · 모집 마감(선택, 비우면 모임 시작 때 마감)
- *  3 오프라인 = 장소(직접 입력 또는 주소 찾기) + 상세 주소(선택). 모임에는 캠퍼스 · 플랫폼 이름을 두지 않음
+ *  3 오프라인 = 장소(직접 입력, 주소 검색 없음 hotfix-v1 21) + 상세 주소(선택). 모임에는 캠퍼스 · 플랫폼 이름을 두지 않음
  *    온라인 = 접속 링크(선택, 확정자에게만 보임)
  *  4 모임 이름(필수) · 소개(선택) · 카테고리 1개(필수, 모임 전용 6개 — 관심사와 관계없음)
  *  5 미리보기 카드  6 그만두기 = 입력한 내용이 있으면 00 공통 18 "아직 저장되지 않았습니다"(내용은 저장하지 않음 — 임시 저장은 이번 범위 아님)
@@ -72,15 +72,18 @@ function MeetupEdit({ id }: { id: string }) {
 
 function MeetupForm({ editing }: { editing?: MeetupDetailVM }) {
   const nav = useNavigate()
-  const run = useOptimistic()
   const [initial] = useState<Draft>(() => (editing ? draftOf(editing.meetup) : EMPTY))
   const [d, setD] = useState<Draft>(initial)
-  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }))
+  const run = useOptimistic()
+  /** 값을 바꾸면 지난번 서버 입력 오류(400 INVALID_INPUT)를 지움 — 고친 뒤에도 옛 오류가 남아 막힌 것처럼 보이던 문제 (hotfix-v1 22) */
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => { if (run.error) run.reset(); setD((x) => ({ ...x, [k]: v })) }
   const [ym, setYm] = useState(() => (initial.ymd ? { y: +initial.ymd.slice(0, 4), m: +initial.ymd.slice(5, 7) } : { y: TODAY_PARTS.y, m: TODAY_PARTS.m }))
   const [capWarn, setCapWarn] = useState(false)
   const [ask, setAsk] = useState<null | 'cancel' | 'delete'>(null)
   const [done, setDone] = useState<{ id: string; form: Draft } | null>(null)
   const leaving = useRef(false)
+  /** 만들기(수정 완료)를 한 번 눌렀는지 — 그때부터 못 만드는 이유 목록을 보여 줌 (hotfix-v1 22) */
+  const [tried, setTried] = useState(false)
 
   const dirty = !same(d, initial)
   // 00 공통 18: 수정하거나 새로 입력하던 내용이 있는데 나가면 확인 (만들기 · 수정 모두)
@@ -95,11 +98,28 @@ function MeetupForm({ editing }: { editing?: MeetupDetailVM }) {
   const endBad = endNotAfterStart(d.start, d.end)
   // 모집 마감은 시작 시각보다 늦을 수 없음 — 같은 시각은 됨 (명세 07 API recruitDeadlineAt)
   const dlBad = deadlineAfterStart(d.deadline, d.ymd, d.start)
-  const missing = [
-    !d.title.trim() && '모임 이름', !d.category && '카테고리', !d.ymd && '날짜', !d.start && '시작 시간',
-    d.mode === '오프라인' && !d.place.trim() && '장소',
-  ].filter(Boolean) as string[]
-  const valid = missing.length === 0 && !endBad && !dlBad
+  // 시작 시각은 지금보다 뒤 (명세 07 API startsAt). 검사하는 순간의 지금으로 봄 — 지난 시간을 골랐다가 바꾸면 바로 풀림
+  const startPast = startNotFuture(d.ymd, d.start)
+  // 모집 마감도 지금보다 뒤 (만들 때만 정함)
+  const dlPast = !editing && deadlineNotFuture(d.deadline)
+  /** 못 만드는 이유 (버튼 근처 목록 · 누르면 그 칸으로). 빠진 값을 먼저, 어긋난 조건을 뒤에 */
+  const missing = ([
+    [!d.title.trim(), '모임 이름', 't'], [!d.category, '카테고리', 'cat'], [!d.ymd, '날짜', 'ymd'], [!d.start, '시작 시간', 'st'],
+    [d.mode === '오프라인' && !d.place.trim(), '장소', 'pl'],
+  ] as const).filter(([bad]) => bad)
+  const problems: { text: string; at: string }[] = [
+    ...(missing.length ? [{ text: `아직 채우지 않았어요: ${missing.map(([, n]) => n).join(' · ')}`, at: missing[0][2] }] : []),
+    ...(startPast ? [{ text: '시작 시간이 이미 지났어요. 지금보다 뒤의 시간을 골라 주세요', at: 'st' }] : []),
+    ...(endBad ? [{ text: '끝나는 시간은 시작 시간보다 뒤여야 해요', at: 'et' }] : []),
+    ...(dlPast ? [{ text: '모집 마감이 이미 지났어요', at: 'dl' }] : []),
+    ...(dlBad ? [{ text: '모집 마감은 모임 시작보다 앞이어야 해요', at: 'dl' }] : []),
+  ]
+  const valid = problems.length === 0
+  const goTo = (id: string) => {
+    const el = document.getElementById(id)
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    el?.focus({ preventScroll: true })
+  }
   const minDay = ym.y === TODAY_PARTS.y && ym.m === TODAY_PARTS.m ? TODAY_PARTS.d : 1
   const pickedDay = d.ymd && d.ymd.startsWith(`${ym.y}-${String(ym.m).padStart(2, '0')}`) ? +d.ymd.slice(8) : undefined
 
@@ -111,7 +131,8 @@ function MeetupForm({ editing }: { editing?: MeetupDetailVM }) {
   const previewPlace = d.mode === '온라인' ? '온라인' : `${preview.area} · 오프라인`
 
   const submit = () => {
-    if (!valid || locked || run.isPending) return
+    if (locked || run.isPending) return
+    if (!valid) { setTried(true); goTo(problems[0].at); return }
     if (editing) {
       const mid = editing.meetup.id
       run.mutate({ call: () => meetupCalls.update(mid, d), errors: MEETUP_ERRORS, errorTitle: '모임을 수정하지 못했어요', invalidate: [meetupKeys.all], quietCodes: ['INVALID_INPUT'] },
@@ -177,7 +198,7 @@ function MeetupForm({ editing }: { editing?: MeetupDetailVM }) {
             <section className={s.newBlock}>
               <h2 className={`display ${s.stepH}`}><span>2</span>언제 만나요</h2>
               <div className={s.whenCols}>
-                <div className={s.calBox}>
+                <div className={s.calBox} id="ymd" tabIndex={-1}>
                   <div className={s.rangeHead}>
                     <strong className={s.calMonth}>{ym.y}년 {ym.m}월</strong>
                     <span>
@@ -191,7 +212,8 @@ function MeetupForm({ editing }: { editing?: MeetupDetailVM }) {
                 <div className={s.whenSide}>
                   <div className="field"><span className="field-label">고른 날짜</span><strong className={`display ${s.pickedDay}`}>{d.ymd ? `${+d.ymd.slice(5, 7)}월 ${+d.ymd.slice(8)}일 ${w}요일` : '달력에서 골라 주세요'}</strong></div>
                   <div className="field"><label htmlFor="st">시작 시간</label>
-                    <select id="st" className={`input ${s.fill}`} value={d.start} onChange={(e) => set('start', e.target.value)}><option value="">시작 시간을 골라 주세요</option>{TIMES.map((t) => <option key={t}>{t}</option>)}</select></div>
+                    <select id="st" className={`input ${s.fill}`} value={d.start} onChange={(e) => set('start', e.target.value)} aria-invalid={startPast || undefined}><option value="">시작 시간을 골라 주세요</option>{d.start && !TIMES.includes(d.start) && <option key={d.start}>{d.start}</option>}{TIMES.map((t) => <option key={t} disabled={startNotFuture(d.ymd, t)}>{t}</option>)}</select>
+                    {startPast && <span className={s.capWarn}>ⓘ 시작 시간이 이미 지났어요. 지금보다 뒤의 시간을 골라 주세요.</span>}</div>
                   <div className="field"><label htmlFor="et">끝나는 시간 <span className={s.optTag}>선택</span></label>
                     <select id="et" className={`input ${s.fill}`} value={d.end} onChange={(e) => set('end', e.target.value)}><option value="">정하지 않음</option>{d.end && !TIMES.includes(d.end) && <option key={d.end}>{d.end}</option>}{TIMES.map((t) => <option key={t}>{t}</option>)}</select>
                     {endBad ? <span className={s.capWarn}>ⓘ 끝나는 시간은 시작 시간보다 뒤여야 해요.</span> : <span className="hint">비워두면 시작 시간만 보여요.</span>}
@@ -199,8 +221,8 @@ function MeetupForm({ editing }: { editing?: MeetupDetailVM }) {
                   <div className="field"><label htmlFor="dl">모집 마감 <span className={s.optTag}>선택</span></label>
                     {editing
                       ? <><p className={s.readonly}>{d.deadline ? deadlineLabel(d.deadline) : '모임이 시작될 때 마감돼요'}</p><span className="hint">모집 마감 일시는 만들 때만 정할 수 있어요.</span></>
-                      : <><input id="dl" type="datetime-local" className={`input ${s.fill}`} value={d.deadline} min={msToWall(NOW)} max={d.ymd && d.start ? toIso(d.ymd, d.start) : undefined} onChange={(e) => set('deadline', e.target.value)} />
-                        {dlBad ? <span className={s.capWarn}>ⓘ 모집 마감은 모임 시작보다 앞이어야 해요.</span> : <span className="hint">비우면 모임 시작 때 마감돼요. 정원이 차 있는 동안에는 새 신청을 받지 않아요.</span>}
+                      : <><input id="dl" type="datetime-local" className={`input ${s.fill}`} value={d.deadline} min={msToWall(nowMs())} max={d.ymd && d.start ? toIso(d.ymd, d.start) : undefined} onChange={(e) => set('deadline', e.target.value)} />
+                        {dlPast ? <span className={s.capWarn}>ⓘ 모집 마감이 이미 지났어요. 지금보다 뒤로 정해 주세요.</span> : dlBad ? <span className={s.capWarn}>ⓘ 모집 마감은 모임 시작보다 앞이어야 해요.</span> : <span className="hint">비우면 모임 시작 때 마감돼요. 정원이 차 있는 동안에는 새 신청을 받지 않아요.</span>}
                         {fe('recruitDeadlineAt') && <span className={s.fieldErr}>ⓘ {fe('recruitDeadlineAt')}</span>}</>}
                   </div>
                 </div>
@@ -217,8 +239,7 @@ function MeetupForm({ editing }: { editing?: MeetupDetailVM }) {
                 <div className="field"><label htmlFor="pl">장소</label>
                   <div className={s.placeBox}>
                     <PinSvg />
-                    <input id="pl" value={d.place} maxLength={MEETUP_LIMITS.place} onChange={(e) => set('place', e.target.value)} placeholder="주소를 직접 입력하거나 주소 찾기를 눌러 주세요 (예: 멀티캠퍼스 역삼 앞 벤치)" />
-                    <button type="button" onClick={() => set('place', '서울 강남구 테헤란로 212 멀티캠퍼스 역삼')}>주소 찾기</button>
+                    <input id="pl" value={d.place} maxLength={MEETUP_LIMITS.place} onChange={(e) => set('place', e.target.value)} placeholder="만날 곳을 적어 주세요 (예: 멀티캠퍼스 역삼 앞 벤치)" />
                   </div>
                   {fe('place') && <span className={s.fieldErr}>ⓘ {fe('place')}</span>}
                 </div>
@@ -236,7 +257,7 @@ function MeetupForm({ editing }: { editing?: MeetupDetailVM }) {
                 {fe('title') && <span className={s.fieldErr}>ⓘ {fe('title')}</span>}</div>
               <div className="field"><label htmlFor="i">소개 <span className={s.optTag}>선택</span></label><textarea id="i" className={`textarea ${s.fill}`} value={d.intro} maxLength={MEETUP_LIMITS.description} onChange={(e) => set('intro', e.target.value)} placeholder="어떤 분위기의 모임인지, 처음 오는 사람이 알아야 할 게 있는지 적어주세요" /></div>
               <div className="field"><span className="field-label">카테고리</span>
-                <div className={s.pickChips} role="group" aria-label="카테고리">
+                <div className={s.pickChips} role="group" aria-label="카테고리" id="cat" tabIndex={-1}>
                   {MEETUP_CATEGORIES.map((c) => (
                     <button type="button" key={c.id} aria-pressed={c.name === d.category} className={c.name === d.category ? s.pickOn : s.pick} onClick={() => set('category', c.name)}><InterestChip label={c.name === d.category ? `✓ ${c.name}` : c.name} tone={c.tone} /></button>
                   ))}
@@ -247,7 +268,12 @@ function MeetupForm({ editing }: { editing?: MeetupDetailVM }) {
           </fieldset>
 
           <div className={s.formActions}>
-            {!valid && !locked && <span className={s.missing}>{missing.length ? `${missing.join(', ')}을(를) 채우면 ${editing ? '수정할' : '만들'} 수 있어요` : '입력한 시간을 확인해 주세요'}</span>}
+            {tried && !valid && !locked && (
+              <div className={s.problems} role="alert">
+                <strong>{editing ? '수정할' : '만들'} 수 없는 이유</strong>
+                <ul>{problems.map((p) => <li key={p.text}><button type="button" onClick={() => goTo(p.at)}>{p.text}</button></li>)}</ul>
+              </div>
+            )}
             {editing ? (
               editing.can.delete
                 ? <button type="button" className={`btn btn-line ${s.cancelBtn}`} disabled={run.isPending} onClick={() => setAsk('delete')}>모임 삭제하기</button>
@@ -255,7 +281,7 @@ function MeetupForm({ editing }: { editing?: MeetupDetailVM }) {
             ) : (
               <button type="button" className="btn btn-line" onClick={quit}>그만두기</button>
             )}
-            <button className="btn btn-cta" disabled={!valid || locked || run.isPending || (!!editing && !dirty)}>{editing ? '수정 완료' : '모임 만들기'}</button>
+            <button className="btn btn-cta" disabled={locked || run.isPending || (!!editing && !dirty)}>{editing ? '수정 완료' : '모임 만들기'}</button>
           </div>
         </form>
 

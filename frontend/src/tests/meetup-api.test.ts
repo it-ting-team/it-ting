@@ -288,7 +288,7 @@ describe('화면은 모임 API 로만 읽고 씀', () => {
   it('screens/meetups 는 모임 저장소(data/meetupStore)에서 타입 · 표기 함수만 가져옴 (상태 · 쓰기 함수 없음)', async () => {
     const FS = 'node:fs'
     const fs = (await import(/* @vite-ignore */ FS)) as { readFileSync(p: string, e: string): string; readdirSync(p: string): string[] }
-    const ALLOWED = new Set(['type MeetupX', 'type Draft', 'ddayOf', 'daysLeft', 'hourLabel', 'placeLine', 'parseHour', 'deadlineLabel', 'draftOf', 'startMs', 'TODAY', 'endNotAfterStart', 'deadlineAfterStart', 'NOW'])  // TODAY: 화면의 "오늘"(실제 모드는 진짜 오늘, 목 모드는 목 데이터의 오늘)
+    const ALLOWED = new Set(['type MeetupX', 'type Draft', 'ddayOf', 'daysLeft', 'hourLabel', 'placeLine', 'parseHour', 'deadlineLabel', 'draftOf', 'startMs', 'TODAY', 'endNotAfterStart', 'deadlineAfterStart', 'NOW', 'nowMs', 'startNotFuture', 'deadlineNotFuture'])  // TODAY: 화면의 "오늘"(실제 모드는 진짜 오늘, 목 모드는 목 데이터의 오늘)
     for (const f of fs.readdirSync('src/screens/meetups').filter((x) => x.endsWith('.tsx'))) {
       const src = fs.readFileSync(`src/screens/meetups/${f}`, 'utf8')
       for (const m of src.matchAll(/import\s*\{([^}]*)\}\s*from\s*'..\/..\/data\/meetupStore'/g)) {
@@ -333,11 +333,11 @@ describe('모집 마감 검사 (deadlineAfterStart)', () => {
     expect(deadlineAfterStart('2026-12-01T14:10', '2026-12-01', '오후 2:00')).toBe(true)
     expect(deadlineAfterStart('', '2026-12-01', '오후 2:00')).toBe(false)
   })
-  it('마감 입력의 최솟값은 목 데이터의 정오가 아니라 지금(NOW) 기준 (PR #37 Codex 리뷰 P1)', async () => {
+  it('마감 입력의 최솟값은 목 데이터의 정오가 아니라 검사하는 순간의 지금 기준 (PR #37 Codex 리뷰 P1, hotfix-v1 22)', async () => {
     const FS = 'node:fs'
     const fs = (await import(/* @vite-ignore */ FS)) as { readFileSync(p: string, e: string): string }
     const src = fs.readFileSync('src/screens/meetups/MeetupNew.tsx', 'utf8')
-    expect(src).toMatch(/min=\{msToWall\(NOW\)\}/)
+    expect(src).toMatch(/min=\{msToWall\(nowMs\(\)\)\}/)
     expect(src).not.toMatch(/T12:00`\}/)
   })
 })

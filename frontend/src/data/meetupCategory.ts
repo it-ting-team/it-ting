@@ -20,9 +20,10 @@ export const MEETUP_CATEGORIES: readonly MeetupCategory[] = [
   { id: 'hobby_culture', name: '취미/문화', tone: 'butter', code: 'HOBBY' },
   { id: 'meal_cafe', name: '식사/카페', tone: 'mint', code: 'FOOD' },
   { id: 'study_project', name: '스터디/프로젝트', tone: 'clay', code: 'STUDY' },
-  { id: 'etc', name: '기타', tone: 'sand', code: 'ETC' },
   { id: 'game', name: '게임', tone: 'lilac', code: 'GAME' },
   { id: 'sports', name: '운동', tone: 'sage', code: 'EXERCISE' },
+  /** 기타는 늘 맨 뒤 (hotfix-v1 22). 서버는 이름(enum)으로 저장하므로 순서는 화면에만 영향 */
+  { id: 'etc', name: '기타', tone: 'sand', code: 'ETC' },
 ]
 
 const BY = new Map<string, MeetupCategory>(MEETUP_CATEGORIES.flatMap((c) => [[c.name, c], [c.id, c], [c.code, c]] as const))
