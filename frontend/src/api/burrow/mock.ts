@@ -8,7 +8,8 @@ import { ME_ID } from '../../data/mock'
 import { CAMPUS_FLOORS, ME_HOME, locateUser, moveMyBurrow } from '../../data/field'
 import { setMyInterests } from '../../data/interests'
 import { setMyWorn } from '../../data/moleItems'
-import { MY_REGULARS_COUNT, getMyProfile, nickTaken, qnaOf, setMyProfile } from '../../data/myBurrow'
+import { MY_REGULARS_COUNT, getMyPhoto, getMyProfile, nickTaken, qnaOf, setMyPhoto, setMyProfile } from '../../data/myBurrow'
+import { uploadedImage } from '../../data/boardStore'
 import { findGuestbookEntry, guestbookCountOf, ownerOfBurrow, removeGuestbookEntry, reportGuestbookEntry, visibleGuestbookOf } from '../../data/guestbookStore'
 import { isGuestbookHidden } from '../../lib/format'
 import { registerMockReportTarget } from '../community/mock'
@@ -33,9 +34,10 @@ export function myBurrowDto(): MyBurrowDto {
   const campusFloorId = toDtoId(`${p.campus}|${p.floor}`)
   return {
     burrowId: toDtoId(ME_ID),
-    owner: { ...userDisplayDto(ME_ID), nickname: p.nickname, campusName: p.campus, generation: ME_HOME.gen, floor: p.floor },
+    owner: { ...userDisplayDto(ME_ID), nickname: p.nickname, campusName: p.campus, generation: ME_HOME.gen, floor: p.floor, profileImageUrl: getMyPhoto()?.url ?? null },
     campusFloorId,
     intro: p.intro.trim() || null,
+    profileImageId: getMyPhoto() ? toDtoId(getMyPhoto()!.id) : null,
     interests: interestTags(ME_ID, ME_ID),
     answers: qnaOf(p.qna).map((x, i) => ({ slot: i + 1, introQuestionId: toDtoId(x.q.id), question: x.q.text, answer: x.a })),
     regularCount: MY_REGULARS_COUNT,
@@ -95,6 +97,14 @@ export const mock: BurrowApi = {
     const qs = questionsOf(body.answers)
     // 5 닉네임 (지금 내 닉네임은 빼고)
     throwIfNicknameTaken(nickTaken(body.nickname, getMyProfile().nickname))
+    // 프로필 사진: 키가 없으면 그대로, null 이면 없앰, id 면 내가 올려 둔 사진이어야 함 (명세 04 내 정보 수정)
+    let photo = getMyPhoto()
+    if (body.profileImageId === null) photo = null
+    else if (body.profileImageId !== undefined && toAppId(body.profileImageId) !== photo?.id) {
+      const img = uploadedImage(toAppId(body.profileImageId))
+      if (!img?.url) throw invalidInput({ profileImageId: '프로필 사진으로 쓸 수 없는 사진입니다.' })
+      photo = { id: toAppId(body.profileImageId), url: img.url }
+    }
     // 6 저장. 캠퍼스-층이 바뀌면 이번 학기 들판의 입구도 옮겨짐 (명세 04 내 정보 수정 2 → 05 목의 이사와 같은 moveMyBurrow)
     const before = getMyProfile()
     if (before.campus !== cf.campus || before.floor !== cf.floor) moveMyBurrow(cf.campus, cf.floor)
@@ -103,6 +113,7 @@ export const mock: BurrowApi = {
       qna: qs.map((q, i) => ({ qid: q.id, a: body.answers[i].answer.trim() })), campus: cf.campus, floor: cf.floor,
     })
     setMyInterests(names)
+    setMyPhoto(photo)
     return myBurrowDto()
   }),
 

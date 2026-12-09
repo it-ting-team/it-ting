@@ -5,7 +5,7 @@ import { NoticeRow } from '../../components/NotificationPopover'
 import Footer from '../../components/Footer'
 import { ErrorState, SkeletonRows } from '../../components/AsyncState'
 import { useNotificationList, useReadAllNotifications, useReadNotification, useUnreadNotifications, type AppNotice } from '../../api/notifications'
-import mound from '../../assets/mole-mound.png'
+import MoundMole from '../../components/MoundMole'
 import s from './Notifications.module.css'
 
 type Tab = '전체' | NoticeKind
@@ -59,7 +59,7 @@ export default function Notifications() {
           <ErrorState error={q.error} onRetry={() => void q.refetch()} retrying={q.isFetching} title="알림을 불러오지 못했어요" />
         ) : shown.length === 0 ? (
           <div className={s.empty}>
-            <img src={mound} alt="" />
+            <MoundMole width={163} height={106} />
             <p className="display">새 알림이 없어요</p>
           </div>
         ) : (

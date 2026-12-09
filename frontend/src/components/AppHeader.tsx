@@ -39,14 +39,15 @@ export default function AppHeader() {
   return (
     <header className={styles.header}>
       <Logo />
-      <nav className={styles.nav} aria-label="주 메뉴">
+      {/* data-tour: 내 땅굴 둘러보기 1단계가 메뉴와 알림 · 설정을 한 덩어리로 강조 (screens/burrow/BurrowTour.tsx, KAN-115) */}
+      <nav className={styles.nav} aria-label="주 메뉴" data-tour="gnb">
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} className={({ isActive }) => (isActive ? `${styles.pill} ${styles.active}` : styles.pill)}>
             {n.label}
           </NavLink>
         ))}
       </nav>
-      <div className={styles.tools}>
+      <div className={styles.tools} data-tour="gnb">
         <button data-bell className={noticeOpen ? `${styles.iconBtn} ${styles.iconOn}` : styles.iconBtn}
           aria-label={hasAlert ? '알림 (새 알림 있음)' : '알림'} aria-expanded={noticeOpen} onClick={() => setNoticeOpen((v) => !v)}>
           <BellIcon size={21} />

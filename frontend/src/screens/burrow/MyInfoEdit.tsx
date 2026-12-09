@@ -10,6 +10,7 @@ import { MIN_PICK, NICK_MAX } from '../../data/myBurrow'
 import { errorText, isApiError, toastApiError } from '../../api'
 import { useCampuses } from '../../api/common'
 import { useCheckNickname, useInterestCatalog, useIntroQuestions, withCurrentNames } from '../../api/onboarding'
+import { useUploadImage } from '../../api/community'
 import { BURROW_ERRORS, campusFloorIdOf, toProfileUpdate, useUpdateProfile, type MyBurrowVM, type ProfileDraft } from '../../api/burrow'
 import QuestionList from '../onboarding/QuestionList'
 import InterestPickPage from './InterestPickPage'
@@ -25,6 +26,7 @@ import { INTRO_MAX, clampText, lengthOf, nicknameCharsMessage } from '../../lib/
 const draftOf = (b: MyBurrowVM): ProfileDraft => ({
   nickname: b.nickname, intro: b.intro, campus: b.campus, floor: b.floor, interests: [...b.interests], savedInterestIds: { ...b.interestIds },
   qna: b.answers.map((a) => ({ qid: a.questionId, a: a.answer })),
+  photoId: b.profileImageId, photoUrl: b.owner.photo ?? null,
 })
 
 /** 닉네임 칸 상태: 확인 안 함 · 확인 중 · 쓸 수 있음 · 오류 문구 */
@@ -32,6 +34,7 @@ type NickState = { kind: 'idle' } | { kind: 'checking' } | { kind: 'ok' } | { ki
 
 /**
  * 땅굴 – 내 정보 수정 (명세 04, 2026-11-22 API v1 맞춤). 오른쪽 내 정보 카드가 이 패널로 바뀜 (팝업 아님)
+ * 0 프로필 사진 (KAN-113): 사진을 고르면 바로 올리고(POST /images) 미리 보여 준다. "저장하기"를 눌러야 프로필에 반영된다. "사진 지우기"는 두더지로 되돌린다
  * 1 닉네임: 온보딩 1과 같은 규칙(필수, 최대 12자). 바꾸면 잠깐 뒤 POST /nicknames/check → 겹치면 오류 문구, 저장 못 함
  * 2 기수 · 캠퍼스 · 층: 캠퍼스 · 층은 GET /campuses 목록에서. 캠퍼스를 바꾸면 층을 다시 고름. 기수는 SSAFY 인증 값이라 보여주기만. 반은 받지 않음
  * 5 자기소개: 최대 150자, 선택. 화면 순서는 Figma 1230:13568 에 맞춰 기수 · 캠퍼스 · 층 바로 아래, 관심사 위
@@ -58,6 +61,15 @@ export default function MyInfoEdit({ initial, focusIntro, onCancel, onSaved, onD
   const [ask, setAsk] = useState(false)
   const [nickState, setNickState] = useState<NickState>({ kind: 'idle' })
   const introRef = useRef<HTMLTextAreaElement>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const upload = useUploadImage()
+  const pickPhoto = (file: File | undefined) => {
+    if (!file || upload.isPending) return
+    upload.mutate(file, {
+      onSuccess: (img) => set({ photoId: img.id, photoUrl: img.url }),
+      onError: (e) => toastApiError(e, '사진을 올리지 못했어요'),
+    })
+  }
   const set = (p: Partial<ProfileDraft>) => setD((x) => ({ ...x, ...p }))
 
   const campuses = useCampuses()
@@ -92,7 +104,7 @@ export default function MyInfoEdit({ initial, focusIntro, onCancel, onSaved, onD
   const moved = d.campus !== start.campus || d.floor !== start.floor
   const qOk = d.qna.length === 3 && d.qna.every((x) => answerOk(x.a))
   const valid = !!nick && !charMsg && nickState.kind !== 'bad' && nickState.kind !== 'checking' && floors.includes(d.floor)
-    && d.interests.length >= MIN_PICK && d.interests.length <= MAX_PICK && qOk && lengthOf(d.intro) <= INTRO_MAX
+    && d.interests.length >= MIN_PICK && d.interests.length <= MAX_PICK && qOk && lengthOf(d.intro) <= INTRO_MAX && !upload.isPending
   const ready = !!catalog.data && !!campuses.data
   const dirty = JSON.stringify(d) !== JSON.stringify(start)
   const leave = () => (dirty ? setAsk(true) : onCancel())
@@ -129,8 +141,18 @@ export default function MyInfoEdit({ initial, focusIntro, onCancel, onSaved, onD
         </div>
         <div className={m.editScroll}>
           <div className={s.profile}>
-            <Avatar size={64} empty />
-            <p className={s.aff}>SSAFY {initial.gen ?? ''}기 · {d.campus} · {d.floor ? `${d.floor}층` : '층 선택'}</p>
+            <Avatar size={64} circle src={d.photoUrl} label={d.photoUrl ? '프로필 사진' : undefined} />
+            <div>
+              <p className={s.aff}>SSAFY {initial.gen ?? ''}기 · {d.campus} · {d.floor ? `${d.floor}층` : '층 선택'}</p>
+              <p style={{ display: 'flex', gap: 12, marginTop: 6, fontSize: 13 }}>
+                <button type="button" className="link-accent" onClick={() => fileRef.current?.click()} disabled={upload.isPending}>
+                  {upload.isPending ? '올리는 중…' : d.photoUrl ? '사진 바꾸기' : '사진 올리기'}
+                </button>
+                {d.photoUrl && !upload.isPending && <button type="button" className="link-accent" onClick={() => set({ photoId: null, photoUrl: null })}>사진 지우기</button>}
+              </p>
+              <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden aria-label="프로필 사진 고르기"
+                onChange={(e) => { pickPhoto(e.target.files?.[0]); e.target.value = '' }} />
+            </div>
           </div>
 
           <div className={m.field}>

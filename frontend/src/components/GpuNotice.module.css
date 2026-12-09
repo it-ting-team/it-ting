@@ -1,42 +1,31 @@
-.bar {
-  position: fixed;
-  left: 50%;
-  top: calc(var(--header-h) + 12px + env(safe-area-inset-top, 0px));
-  transform: translateX(-50%);
-  z-index: 60;
-  width: min(680px, calc(100vw - 32px));
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-pop);
-  padding: 14px 16px;
+/* 그래픽 가속 안내 팝업 (틀·배경·초점은 Modal) */
+.pop {
+  padding: 24px 24px 20px;
   color: var(--ink-800);
   font-family: var(--font-body);
   font-size: 14px;
   line-height: 1.5;
-  animation: rise 0.35s var(--ease-out);
+  display: grid;
+  gap: 14px;
 }
 
-.head { display: flex; align-items: center; gap: 12px; }
-.icon { font-size: 26px; flex: none; }
-.text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-.text strong { font-family: var(--font-display); font-weight: 400; font-size: 17px; color: var(--ink-900); }
-.actions { display: flex; gap: 8px; flex: none; }
+.head { display: flex; align-items: flex-start; gap: 12px; }
+.icon { font-size: 30px; line-height: 1; flex: none; margin-top: 2px; }
+.text { display: grid; gap: 4px; min-width: 0; }
+.text p { margin: 0; color: var(--ink-500); }
+.title { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 20px; color: var(--ink-900); }
 
-.primary, .ghost, .copy {
-  font: inherit;
-  border-radius: 999px;
-  padding: 8px 14px;
-  cursor: pointer;
-  white-space: nowrap;
+/* Chrome 설정 화면 캡처 (assets/gpu/chrome-gpu-setting.png, 720×160) */
+.shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
 }
-.primary { background: var(--cta); color: var(--on-brown); border: 0; }
-.primary:hover { background: var(--cta-hover); }
-.ghost { background: transparent; color: var(--ink-500); border: 1px solid var(--line-strong); }
-.ghost:hover { color: var(--ink-900); }
 
 .steps {
-  margin: 12px 0 0;
+  margin: 0;
   padding: 12px 12px 4px 34px;
   background: var(--surface-sunken);
   border-radius: var(--radius-md);
@@ -53,8 +42,19 @@
   padding: 4px 8px;
   user-select: all;
 }
-.copy { background: var(--brown-700); color: var(--on-brown); border: 0; padding: 5px 12px; }
 .note { list-style: none; margin-left: -22px; color: var(--ink-500); font-size: 13px; }
+
+.actions { display: flex; justify-content: flex-end; }
+.ghost, .copy {
+  font: inherit;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ghost { background: transparent; color: var(--ink-500); border: 1px solid var(--line-strong); padding: 8px 16px; }
+.ghost:hover { color: var(--ink-900); }
+.copy { background: var(--cta); color: var(--on-brown); border: 0; padding: 5px 12px; }
+.copy:hover { background: var(--cta-hover); }
 
 .toast {
   position: fixed;
@@ -70,10 +70,5 @@
   animation: rise 0.35s var(--ease-out);
 }
 
-@keyframes rise { from { opacity: 0; transform: translate(-50%, -8px); } }
-@media (prefers-reduced-motion: reduce) { .bar, .toast { animation: none; } }
-
-@media (max-width: 640px) {
-  .head { flex-wrap: wrap; }
-  .actions { width: 100%; justify-content: flex-end; }
-}
+@keyframes rise { from { opacity: 0; transform: translate(-50%, 8px); } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }

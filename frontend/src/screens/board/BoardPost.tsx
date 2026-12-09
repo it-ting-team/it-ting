@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useMyPhoto } from '../../api/burrow'
 import { Link, useBlocker, useLocation, useNavigate, useParams } from '@/lib/nav'
 import Avatar from '../../components/Avatar'
 import Footer from '../../components/Footer'
@@ -127,7 +128,7 @@ function PostView({ p, viewed }: { p: PostDetailVM; viewed: number | null }) {
               <h1 className={`display ${s.title}`}>{p.title}</h1>
               {/* 6 작성자 · 7 더보기 */}
               <div className={s.author}>
-                <Who user={p.author} onOpen={setProfile} className={s.authorAva}><Avatar size={40} empty={isGone(p.author)} /></Who>
+                <Who user={p.author} onOpen={setProfile} className={s.authorAva}><Avatar size={40} empty={isGone(p.author)} src={p.author.photo} /></Who>
                 <div className={s.authorText}>
                   <p className={s.authorName}>
                     <Who user={p.author} onOpen={setProfile} className={s.authorNick} />
@@ -233,6 +234,7 @@ function Comments({ p, act, hash, onToast, onOpenUser, ref_ }: {
   p: PostDetailVM; act: PostActions; hash: string; onToast: (t: ToastSpec) => void; onOpenUser: (u: Person) => void; ref_: React.RefObject<HTMLElement | null>
 }) {
   const cq = useComments(p.id)
+  const myPhoto = useMyPhoto()
   const top = flattenComments(cq.data)
   const report = useReport()
   const [draft, setDraft] = useState('')
@@ -277,7 +279,7 @@ function Comments({ p, act, hash, onToast, onOpenUser, ref_ }: {
       : [{ label: '신고', danger: true, onClick: () => (c.reportedByMe ? onToast(ALREADY_REPORTED_TOAST) : setPending({ kind: 'report', c, hasReplies: false })) }]
     return (
       <div className={s.comment}>
-        <Who user={c.author} onOpen={onOpenUser} className={s.cAva}><Avatar size={32} empty={isGone(c.author)} /></Who>
+        <Who user={c.author} onOpen={onOpenUser} className={s.cAva}><Avatar size={32} empty={isGone(c.author)} src={c.author.photo} /></Who>
         <div className={s.cMain}>
           <p className={s.cMeta}>
             <Who user={c.author} onOpen={onOpenUser} className={s.cNick} />
@@ -312,7 +314,7 @@ function Comments({ p, act, hash, onToast, onOpenUser, ref_ }: {
       <h2 className={`display ${s.cHead}`}>댓글 <span>{p.comments}</span></h2>
       {!disabled && (
         <form className={s.commentForm} onSubmit={(e) => { e.preventDefault(); submit() }}>
-          <Avatar size={32} />
+          <Avatar size={32} src={myPhoto} />
           <div className={s.commentBox}>
             <textarea value={draft} maxLength={COMMENT_MAX} onChange={(e) => setDraft(e.target.value)} placeholder="댓글 남기기" aria-label="댓글 입력"
               onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit() } }} />

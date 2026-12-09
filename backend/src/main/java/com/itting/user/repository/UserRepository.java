@@ -79,4 +79,21 @@ public interface UserRepository extends JpaRepository<User, Long> {
 	/** 이 Mattermost ID로 SSAFY 인증을 마친 계정이 있는지. 탈퇴한 계정은 비워 둔다. */
 	boolean existsByMattermostId(String mattermostId);
 
+	/** Google 이메일로 찾는다. 대소문자는 가리지 않는다. 탈퇴한 계정은 비워 두므로 걸리지 않는다. 운영자 지정이 쓴다. */
+	List<User> findByGoogleEmail(String googleEmail);
+
+	/** 활동 중인 관리자 계정을 id 순서로. */
+	@Query("SELECT u FROM User u WHERE u.role = com.itting.user.domain.UserRole.ADMIN"
+			+ " AND u.status = com.itting.user.domain.UserStatus.ACTIVE ORDER BY u.id")
+	List<User> findAdmins();
+
+	/**
+	 * 활동 중인 관리자 계정을 모두, id 순서로 트랜잭션이 끝날 때까지 잠그고 읽는다. 운영자를 뺄 때 쓴다. 두 운영자가 동시에 서로를
+	 * 빼도 한 번에 하나씩 처리되어 운영자가 0명이 되지 않는다.
+	 */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT u FROM User u WHERE u.role = com.itting.user.domain.UserRole.ADMIN"
+			+ " AND u.status = com.itting.user.domain.UserStatus.ACTIVE ORDER BY u.id")
+	List<User> findAdminsForUpdate();
+
 }

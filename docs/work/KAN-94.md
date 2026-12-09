@@ -138,6 +138,18 @@ erDiagram
 
 - 로컬에서 워크트리의 `node_modules`를 연결 폴더로 두면 Turbopack이 읽지 못해, 프론트엔드는 원래 저장소 폴더에서 띄웠다
 
+- 배포 뒤 확인(2026-12-09, 테스트 서버 PR #104 · 운영 서버 PR #105):
+
+  | 본 것 | 테스트 서버 | 운영 서버 |
+  |---|---|---|
+  | 배포 | 성공 | 성공 |
+  | 마이그레이션 4개(`activity_event`, `meetup_application_history`, `subject_id`, `weekly_metric`) | 적용 | 적용 |
+  | `POST /api/v1/activity-events` | 200, 줄이 저장됨 | 부르지 않음(운영 기록을 더럽히지 않으려고) |
+  | `GET /api/v1/admin/weekly-metrics`(로그인 없이) | 401 | 401 |
+  | 첫 화면 · 헬스체크 · `/privacy` | 200 | 200 |
+
+  운영 서버의 지표 화면은 관리자 계정이 있어야 볼 수 있어 눌러 보지 못했다. `weekly_metric`은 첫 집계(05:10) 전이라 비어 있다.
+
 ### 계획과 달라진 점
 
 - 명세(`docs/spec/11-admin.md`)에 "관리자 – 지표" 절을 새로 썼다. 화면과 숫자를 읽는 표시를 Claude가 정했다(사용자가 방향을 정함: 표, 그래프 없음).

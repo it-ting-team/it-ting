@@ -34,7 +34,6 @@
 .row { display: flex; gap: 10px; padding: 8px 6px; border-radius: 10px; cursor: pointer; align-items: flex-start; }
 .row:hover { background: var(--surface-item); }
 /* 🎨 땅굴 색 다양하게 (2026-11-18, lib/roomLookLab.ts): 이펙트 목록과 따로 보이게 묶음 버튼 위에 선으로 구분 */
-.lookRow { margin: 0 0 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); border-radius: 10px 10px 0 0; }
 .switch {
   appearance: none; flex: none; margin-top: 1px;
   width: 34px; height: 20px; border-radius: 999px; background: #d9c8b8; position: relative; cursor: pointer;

@@ -15,7 +15,9 @@ import { createMoleActor, loadMoleGltf, REACTIONS, type FurnitureData, type Mole
 import { clearPath, planPath, type Rect as NavRect } from './roomPath'
 import { loadAccessories } from './moleDress'
 import { blobShadow } from './roomLook'
-import { approach, createRenderer, destroyRenderer, frameCamera, quality, startLoop, testParam, type HostScreen, type SceneHandle } from './engine'
+import { rectFromNdc, screenRectMoved, type ScreenRect } from './screenRect'
+import { approach, createRenderer, destroyRenderer, frameCamera, quality, startLoop, testParam, type HostScreen, type MoleScreen, type SceneHandle } from './engine'
+import { MOLE_RADIUS, moleScreenChanged, pickMole, type MoleTarget } from '../lib/moleHit'
 import { createBackdrop, toDynamicLayer } from './staticBackdrop'
 import { createSharpBaker, type SharpBaker } from './sharpBake'
 import { getCachedStill, peekCachedStill, putCachedStill } from './stills'
@@ -456,6 +458,16 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     }
   }
   let markLoaded = () => {}
+  /*
+   * 입장 연출(천장 구멍 · 두더지 · 가구 낙하)이 끝남 → onIntroDone (둘러보기는 이 뒤에 시작, KAN-115).
+   * 연출을 하지 않으면(모션 줄이기 · 정지 그림 · 모델 실패) 모델을 다 불러온 때가 끝
+   */
+  let introCb: (() => void) | null = null, introOver = false, modelsIn = false
+  const checkIntro = () => {
+    if (introOver || !modelsIn || holeT >= 0 || seqT >= 0) return
+    introOver = true
+    introCb?.()
+  }
   const loaded = new Promise<void>((r) => { markLoaded = r })
 
   // 관심사 → 가구 배치 (data/roomPlan.ts). 진짜 모델이 있는 행의 glb 만 받음
@@ -772,7 +784,8 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     if (disposed) return
     loop.ready()
     markLoaded()
-  }).catch((err) => { console.warn('[3D] 땅굴 모델을 못 불러왔어요', err); markLoaded() })
+    modelsIn = true; checkIntro()
+  }).catch((err) => { console.warn('[3D] 땅굴 모델을 못 불러왔어요', err); markLoaded(); modelsIn = true; checkIntro() })
 
   /*
    * 가구 낙하 (furniture_drop_spec.md): FURN_T0 부터 계획의 start 순서대로. 시작 전에는 숨김.
@@ -899,23 +912,41 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     for (; o; o = o.parent) if (o.userData.furniture) return o
     return null
   }
+  /*
+   * 두더지 화면 자리 (KAN-118, 화면 좌표 판정): 발밑과 머리 꼭대기(headTop)를 화면에 투영해 위아래를, 몸 가운데 깊이에서
+   * 카메라 오른쪽으로 MOLE_RADIUS 만큼을 투영해 좌우 폭을 정함. depth = 카메라에서 몸 가운데까지(m, 겹칠 때·가구가 앞일 때 비교용)
+   */
+  const scrV = new THREE.Vector3(), scrMid = new THREE.Vector3(), camRight = new THREE.Vector3()
+  const toScreen = (v: THREE.Vector3) => ({ x: (v.x * .5 + .5) * W, y: (-v.y * .5 + .5) * H })
+  const screenOf = (a: MoleActor | null): (MoleTarget & { head: { x: number; y: number } }) | null => {
+    if (!a || !a.object.visible) return null
+    const p = a.object.position, s = a.object.scale.x
+    scrMid.set(p.x, p.y + .5 * s, p.z)
+    const depth = camera.position.distanceTo(scrMid)
+    scrV.copy(p).project(camera)
+    if (scrV.z > 1) return null // 카메라 뒤
+    const foot = toScreen(scrV)
+    const head = toScreen(a.headTop(scrV).project(camera))
+    const mid = toScreen(scrV.copy(scrMid).project(camera))
+    camRight.setFromMatrixColumn(camera.matrixWorld, 0)
+    const half = Math.abs(toScreen(scrV.copy(scrMid).addScaledVector(camRight, MOLE_RADIUS * s).project(camera)).x - mid.x)
+    return { head, depth, box: { x0: Math.min(foot.x, head.x) - half, x1: Math.max(foot.x, head.x) + half, y0: Math.min(head.y, foot.y), y1: Math.max(head.y, foot.y) } }
+  }
+  // 내 두더지는 천장에서 떨어지는 동안(뼈대만 공중, 기준점은 바닥) 누를 수 없고 휠 자리도 알리지 않음
+  const mineScreen = () => (holeT < 0 ? screenOf(mole) : null)
   const pick = (e: PointerEvent) => {
     const rect = el.getBoundingClientRect()
-    ndc.set((e.clientX - rect.left) / rect.width * 2 - 1, -((e.clientY - rect.top) / rect.height * 2 - 1))
+    const px = e.clientX - rect.left, py = e.clientY - rect.top
+    ndc.set(px / rect.width * 2 - 1, -(py / rect.height * 2 - 1))
     ray.setFromCamera(ndc, camera)
     const hit = ray.intersectObject(furniture, true).find((h) => !/^shadow_/.test(h.object.name))
-    // 집주인 두더지: 몸을 세로 막대(키 1m)로 보고 광선과의 거리로 판정
-    let onHost = false
-    if (host) {
-      const hp = host.object.position, a = new THREE.Vector3(hp.x, hp.y + .1, hp.z), b2 = new THREE.Vector3(hp.x, hp.y + 1, hp.z)
-      const pr = new THREE.Vector3(), ps = new THREE.Vector3()
-      const d2 = ray.ray.distanceSqToSegment(a, b2, pr, ps)
-      onHost = d2 < .45 ** 2 && (!hit || pr.distanceTo(ray.ray.origin) < hit.distance)
-    }
-    // 우체통: 보이지 않는 큰 상자. 앞에 가구·집주인이 더 가까우면 그쪽
+    // 두더지: 화면 사각형 안인지 (lib/moleHit.ts). 내 두더지와 집주인이 겹치면 카메라에 가까운 쪽, 가구가 몸보다 앞이면 가구
+    const who = pickMole(px, py, mineScreen(), screenOf(host), hit ? hit.distance : Infinity)
+    const onHost = who === 'host', onMine = who === 'mine'
+    // 우체통: 보이지 않는 큰 상자. 앞에 가구·두더지가 더 가까우면 그쪽
     const mbHit = mailbox ? ray.intersectObject(mailbox.hit, false)[0] : undefined
-    const onMailbox = !!mbHit && !onHost && (!hit || mbHit.distance < hit.distance + .2)
-    return { g: hit && !onHost && !onMailbox ? furnitureOf(hit.object) : null, onHost, onMailbox }
+    const onMailbox = !!mbHit && !who && (!hit || mbHit.distance < hit.distance + .2)
+    return { g: hit && !who && !onMailbox ? furnitureOf(hit.object) : null, onHost, onMine, onMailbox }
   }
   const actionOf = (g: THREE.Object3D | null) => {
     const f = g?.userData.furniture as FurnitureData | undefined
@@ -977,6 +1008,59 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     if (hostSent && (p === null) === (hostLast === null) && (!p || !hostLast || (Math.abs(p.x - hostLast.x) < 1 && Math.abs(p.y - hostLast.y) < 1))) return
     hostLast = p; hostSent = true
     hostCb(p)
+  }
+  /*
+   * 내 두더지 화면 자리 → onMoleScreen (RoomView 의 행동 휠·키보드 포커스 버튼이 따라감, KAN-118). reportHost 와 같은 방식
+   */
+  let moleCb: ((p: MoleScreen | null) => void) | null = null
+  let moleLast: MoleScreen | null = null, moleSent = false
+  let moleTapCb: (() => void) | null = null
+  const reportMole = () => {
+    if (!moleCb) return
+    const t = mineScreen()
+    const p: MoleScreen | null = t ? { x: t.head.x, y: t.head.y, box: t.box } : null
+    if (moleSent && !moleScreenChanged(p, moleLast)) return
+    moleLast = p; moleSent = true
+    moleCb(p)
+  }
+  /*
+   * 마우스를 올리면 살짝 통통 (KAN-118): 0.32초 동안 위로 늘었다가 돌아옴. 움직임 줄이기면 안 함
+   */
+  let nudgeT = -1, nudgeBase = 1
+  const calmMotion = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+  const NUDGE_TIME = .32
+  const nudge = () => {
+    if (!mole || calmMotion) return
+    if (nudgeT < 0) nudgeBase = mole.object.scale.x
+    nudgeT = 0
+    loop.wake()
+  }
+  const stepNudge = (dt: number) => {
+    if (nudgeT < 0 || !mole) return
+    nudgeT += dt
+    const u = Math.min(nudgeT / NUDGE_TIME, 1), k = Math.sin(Math.PI * u)
+    mole.object.scale.set(nudgeBase * (1 - .03 * k), nudgeBase * (1 + .07 * k), nudgeBase * (1 - .03 * k))
+    if (u >= 1) { mole.object.scale.setScalar(nudgeBase); nudgeT = -1 }
+  }
+  /*
+   * 우체통 화면 사각형 → onMailboxScreen (둘러보기에서 우체통을 밝게 뚫어 강조, KAN-115).
+   * 모델(0.30×0.26×0.40m)을 감싸는 상자(가로 · 깊이 ±0.2m, 바닥 ~ 깃발을 올린 높이 0.48m)의 8개 꼭짓점을 카메라로 화면에 옮김.
+   * 집주인 위치와 같이 프레임마다 계산하고 1px 넘게 바뀔 때만 알림 (창 크기가 바뀌면 resize → 카메라 다시 맞춤 → 다음 프레임에서 새 값)
+   */
+  let mbCb: ((r: ScreenRect | null) => void) | null = null
+  let mbLast: ScreenRect | null = null, mbSent = false
+  const mbCorners = Array.from({ length: 8 }, () => new THREE.Vector3())
+  const reportMailbox = () => {
+    if (!mbCb) return
+    let r: ScreenRect | null = null
+    if (mailbox && mailbox.root.visible) {
+      const p = mailbox.root.position
+      mbCorners.forEach((v, i) => v.set(p.x + (i & 1 ? .2 : -.2), p.y + (i & 2 ? .48 : 0), p.z + (i & 4 ? .2 : -.2)).project(camera))
+      r = rectFromNdc(mbCorners, W, H)
+    }
+    if (mbSent && !screenRectMoved(r, mbLast)) return
+    mbLast = r; mbSent = true
+    mbCb(r)
   }
   const hint = document.createElement('div')
   Object.assign(hint.style, { position: 'absolute', left: '0', top: '0', pointerEvents: 'none', zIndex: '4', font: '500 13px/1 Pretendard, system-ui, sans-serif', padding: '7px 10px', borderRadius: '8px', background: 'rgba(62,42,31,.88)', color: '#fbf4ec', transform: 'translate(-50%, calc(-100% - 14px))', opacity: '0', transition: 'opacity .12s', whiteSpace: 'nowrap' })
@@ -1075,7 +1159,9 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
       return
     }
     if (!mole) return
-    const { g, onHost, onMailbox } = pick(e)
+    const { g, onHost, onMine, onMailbox } = pick(e)
+    // 내 두더지: 행동 휠을 엶 (걷지 않음). 집주인: 아무것도 안 함
+    if (onMine) { moleTapCb?.(); return }
     if (onHost) return
     if (g?.userData.topic) showTip(g.userData.topic as string, e)
     if (g) fx?.poke(g) // 관심사 이펙트: 누르면 그 관심사 입자가 한 움큼 (r_poke)
@@ -1092,7 +1178,8 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     // 루프가 쉬는 중(저사양)이면 다시 그리지 않고 이름표만 바로 갱신
     if (!loop.isRunning()) showHint()
   }
-  const onLeave = () => { moveQueued = null; hint.style.opacity = '0'; el.style.cursor = 'pointer'; fx?.hover(null, null); if (mailbox?.setHover(false)) loop.wake() }
+  let hoverMine = false
+  const onLeave = () => { moveQueued = null; hoverMine = false; hint.style.opacity = '0'; el.style.cursor = 'pointer'; fx?.hover(null, null); if (mailbox?.setHover(false)) loop.wake() }
   el.addEventListener('pointerdown', onDown); el.addEventListener('pointerup', onUp)
   el.addEventListener('pointermove', onMove); el.addEventListener('pointerleave', onLeave)
   el.style.cursor = 'pointer'
@@ -1102,10 +1189,14 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     if (!moveQueued) return
     const e = moveQueued; moveQueued = null
     const pk = pick(e), rect = el.getBoundingClientRect()
-    const label = pk.onHost ? opts.hostName ?? null : pk.onMailbox ? '방명록 보기' : actionOf(pk.g)
+    const label = pk.onHost ? opts.hostName ?? null : pk.onMine ? null : pk.onMailbox ? '방명록 보기' : actionOf(pk.g)
     if (mailbox?.setHover(pk.onMailbox)) loop.wake()
+    // 내 두더지에 막 올림: 살짝 통통 (칠하기 모드에서는 안 함)
+    const mine = pk.onMine && !pickCb
+    if (mine && !hoverMine) nudge()
+    hoverMine = mine
     // 관심사 카드를 띄웠으면 이름표는 숨김 (카드에 "누르면 · 동작"이 들어감)
-    const card = !!fx?.hover(pk.onHost || pk.onMailbox || pickCb ? null : pk.g, label)
+    const card = !!fx?.hover(pk.onHost || pk.onMine || pk.onMailbox || pickCb ? null : pk.g, label)
     el.style.cursor = 'pointer'
     hint.textContent = label ?? ''
     hint.style.opacity = label && !card ? '1' : '0'
@@ -1287,24 +1378,28 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
         if (holeT > HOLE_CLOSE + .7 && holeObj) { holeT = -1; holeMixer.stopAllAction(); holeObj.visible = false }
       }
       if (seqT >= 0 || popping > 0) { stepDrops(dt); styler?.update() }
+      checkIntro()
       mailboxDirty = !!mailbox && mailbox.update(dt, t)
       stepDust(dt)
       stepLook(dt)
       if (qshot) { if (!qposed) { qposed = true; host?.update(0); mole?.update(0) } reportMoles() } // 측정용: 두더지 자세 고정
       else { host?.update(dt); mole?.update(dt) }
+      stepNudge(dt)
       for (const [a, sh] of shadows) {
         sh.visible = a.object.visible
         sh.position.set(a.object.position.x, .012, a.object.position.z)
       }
       drawBubbles(t)
       reportHost()
+      reportMole()
+      reportMailbox()
       draw(full)
     },
     // 저사양에서 루프를 멈춰도 되는지: 두더지 동작·구멍·가구 낙하·먼지·줌·카메라 감속·패널 이동·말풍선이 모두 끝났을 때
     busy() {
       if (mole && !mole.isResting()) return true
       if (host && !host.isResting()) return true
-      if (holeT >= 0 || seqT >= 0 || popping > 0 || dusts.some((d) => d.t >= 0)) return true
+      if (holeT >= 0 || seqT >= 0 || popping > 0 || nudgeT >= 0 || dusts.some((d) => d.t >= 0)) return true
       if (mailbox?.busy()) return true
       if (baker?.busy()) return true
       if (camMoving || focus !== focusTarget) return true
@@ -1341,7 +1436,7 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     setFocusX(x) {
       focusTarget = x
       // 루프가 안 도는 환경(헤드리스·숨은 탭)에서도 최종 위치는 맞게
-      if (document.hidden) { focus = x; applyFrame(); reportHost() }
+      if (document.hidden) { focus = x; applyFrame(); reportHost(); reportMole(); reportMailbox() }
       loop.wake()
     },
     setMailbox(hasNew) {
@@ -1380,6 +1475,10 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
       return renderer.domElement.toDataURL('image/png')
     },
     onHostScreen(cb) { hostCb = cb; hostSent = false; reportHost() },
+    onMoleScreen(cb) { moleCb = cb; moleSent = false; reportMole() },
+    onMoleTap(cb) { moleTapCb = cb },
+    onMailboxScreen(cb) { mbCb = cb; mbSent = false; reportMailbox() },
+    onIntroDone(cb) { introCb = cb; if (introOver) cb?.() },
     react(kind) {
       if (!mole) return
       loop.wake()
@@ -1402,7 +1501,7 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     },
     dispose() {
       disposed = true
-      hostCb = null
+      hostCb = null; moleCb = null; moleTapCb = null; mbCb = null; introCb = null
       loop.stop()
       controls.dispose()
       unbindKeys()

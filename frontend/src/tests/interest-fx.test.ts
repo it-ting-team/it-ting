@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { holeFxOf, leadOf, peopleCount, rarestOf, rarityOf, rarityRank, sharedSubs, subsOfCat, SUB_TOTAL } from '../data/interestFx'
-import { FX_DEFS, applyPreset, getFx, presetOf, setFx } from '../lib/fxLab'
+import { FX_DEFS, ROOM_FX_ON, applyPreset, getFx, presetOf, setFx } from '../lib/fxLab'
 import { USERS } from '../data/mock'
 import { allCurrentFloors, fieldOf } from '../data/field'
 
@@ -75,20 +75,27 @@ describe('탐색 들판 구멍 정보 (holeFxOf)', () => {
 })
 
 describe('이펙트 켜고 끄기 (lib/fxLab)', () => {
-  it('처음엔 모두 꺼짐 (2026-11-18 main: 이펙트 버튼으로 켬)', () => {
-    for (const d of FX_DEFS) expect(getFx()[d.id], d.id).toBe(false)
-    expect(presetOf('room')).toBe('none')
+  it('처음엔 들판 이펙트는 모두 꺼짐 (2026-11-18 main: 이펙트 버튼으로 켬), 땅굴은 고정값 (2026-12-09)', () => {
+    for (const d of FX_DEFS) expect(getFx()[d.id], d.id).toBe(d.area === 'room' ? ROOM_FX_ON.has(d.id) : false)
     expect(presetOf('field')).toBe('none')
   })
-  it('묶음은 그 영역만 바꿈', () => {
-    applyPreset('room', 'rec')
-    expect(presetOf('room')).toBe('rec')
-    expect(presetOf('field')).toBe('none')
+  it('땅굴 이펙트 고정값: 입장 이름표 · 관심사 카드 · 나와 같은 관심사 · 누르면 톡 · 인사 · 반딧불만', () => {
+    const on = FX_DEFS.filter((d) => d.area === 'room' && getFx()[d.id]).map((d) => d.id).sort()
+    expect(on).toEqual(['r_card', 'r_greet', 'r_poke', 'r_rollcall', 'r_shared', 'r_talk'])
+  })
+  it('묶음 · 하나씩 켜고 끄기는 들판만 바꿈 (땅굴은 그대로)', () => {
+    const room = () => FX_DEFS.filter((d) => d.area === 'room').map((d) => getFx()[d.id])
+    const before = room()
+    applyPreset('field', 'rec')
+    expect(presetOf('field')).toBe('rec')
     applyPreset('room', 'all')
-    expect(presetOf('room')).toBe('all')
-    setFx({ r_card: false })
-    expect(presetOf('room')).toBeNull()
-    applyPreset('room', 'rec'); applyPreset('field', 'rec')
+    expect(room()).toEqual(before)
+    applyPreset('room', 'none')
+    setFx({ r_summary: true, r_card: false, f_bubble: false })
+    expect(room()).toEqual(before)
+    expect(getFx().f_bubble).toBe(false)
+    expect(presetOf('field')).toBeNull()
+    applyPreset('field', 'rec')
   })
 })
 
@@ -116,14 +123,22 @@ describe('드문 기준 한 곳 (data/rarity.ts)', () => {
 
 describe('저장값 합치기 (새 이펙트도 보이게)', () => {
   it('저장값에 없는 새 이펙트는 기본(꺼짐), 있는 것은 그대로, 모르는 키·잘못된 값은 버림', () => {
-    const m = mergeSaved(JSON.stringify({ r_particles: false, f_bubble: true, old_fx: true, r_card: 'yes' }))
-    expect(m.r_particles).toBe(false)
+    const m = mergeSaved(JSON.stringify({ f_bubble: true, old_fx: true, f_smoke: 'yes' }))
     expect(m.f_bubble).toBe(true) // 저장한 값 그대로
-    expect(m.r_summary).toBe(false) // 저장값에 없음 → 기본(꺼짐)
-    expect(m.r_card).toBe(false) // 잘못된 값 → 기본
+    expect(m.f_edge).toBe(false) // 저장값에 없음 → 기본(꺼짐)
+    expect(m.f_smoke).toBe(false) // 잘못된 값 → 기본
     expect('old_fx' in m).toBe(false)
-    expect(mergeSaved('{깨짐').r_summary).toBe(false)
+    expect(mergeSaved('{깨짐').f_bubble).toBe(false)
     expect(mergeSaved(null).f_lantern).toBe(false)
+  })
+  it('땅굴 이펙트는 저장값과 상관없이 고정값 (2026-12-09)', () => {
+    const allOn = mergeSaved(JSON.stringify(Object.fromEntries(FX_DEFS.map((d) => [d.id, true]))))
+    const allOff = mergeSaved(JSON.stringify(Object.fromEntries(FX_DEFS.map((d) => [d.id, false]))))
+    for (const d of FX_DEFS.filter((x) => x.area === 'room')) {
+      expect(allOn[d.id], d.id).toBe(ROOM_FX_ON.has(d.id))
+      expect(allOff[d.id], d.id).toBe(ROOM_FX_ON.has(d.id))
+      expect(mergeSaved(null)[d.id], d.id).toBe(ROOM_FX_ON.has(d.id))
+    }
   })
 })
 

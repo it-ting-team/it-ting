@@ -116,7 +116,7 @@ export default function GuestbookModal({ open, onClose, entries, onDelete, onDel
                 const flags = g.canDelete !== undefined || g.canReport !== undefined
                 return (
                   <li key={g.id} className={m.gbRow}>
-                    <button className={m.gbAvatar} onClick={() => openProfile(author)} aria-label={`${author.nickname} 프로필 보기`}><Avatar size={52} /></button>
+                    <button className={m.gbAvatar} onClick={() => openProfile(author)} aria-label={`${author.nickname} 프로필 보기`}><Avatar size={52} src={author.photo} /></button>
                     <div className={m.gbBody}>
                       <p className={m.gbMeta}><button onClick={() => openProfile(author)}>{author.nickname}</button><span>{gbTime(g.createdAt)}</span></p>
                       <p className={m.gbText}>{g.text}</p>
