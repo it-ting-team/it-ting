@@ -65,10 +65,11 @@ type FxState = Record<FxId, boolean>
 
 /**
  * 땅굴 이펙트 고정값 (2026-12-09 사용자 요청): 입장 이름표 · 관심사 카드 · 나와 같은 관심사 · 누르면 관심사 톡 ·
- * 인사하면 겹치는 관심사 · 말 걸어도 돼요 반딧불만 켬. 관심사 한 줄 요약 · 관심사 숨결 · 가장 드문 관심사 · 두더지가 알아챔 ·
- * 대표 관심사 빛줄기는 끔. (함께 정한 🎨 땅굴 색 다양하게는 lib/roomLookLab.ts 에서 늘 켬)
+ * 인사하면 겹치는 관심사만 켬. 관심사 한 줄 요약 · 관심사 숨결 · 가장 드문 관심사 · 두더지가 알아챔 ·
+ * 대표 관심사 빛줄기는 끔. 말 걸어도 돼요 반딧불("말 걸어도 돼요" · "방명록부터 천천히" 띠)은 2026-12-09 팀 피드백으로 끔
+ * (떠 있는 게 너무 많음, 싫으면 채팅을 거절하면 됨. KAN-121). (함께 정한 🎨 땅굴 색 다양하게는 lib/roomLookLab.ts 에서 늘 켬)
  */
-export const ROOM_FX_ON: ReadonlySet<FxId> = new Set<FxId>(['r_rollcall', 'r_card', 'r_shared', 'r_poke', 'r_greet', 'r_talk'])
+export const ROOM_FX_ON: ReadonlySet<FxId> = new Set<FxId>(['r_rollcall', 'r_card', 'r_shared', 'r_poke', 'r_greet'])
 /** 땅굴 이펙트를 고정값으로 덮어씀 */
 const fixRoom = (s: FxState): FxState => {
   for (const d of FX_DEFS) if (d.area === 'room') s[d.id] = ROOM_FX_ON.has(d.id)

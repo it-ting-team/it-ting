@@ -81,7 +81,7 @@ describe('이펙트 켜고 끄기 (lib/fxLab)', () => {
   })
   it('땅굴 이펙트 고정값: 입장 이름표 · 관심사 카드 · 나와 같은 관심사 · 누르면 톡 · 인사 · 반딧불만', () => {
     const on = FX_DEFS.filter((d) => d.area === 'room' && getFx()[d.id]).map((d) => d.id).sort()
-    expect(on).toEqual(['r_card', 'r_greet', 'r_poke', 'r_rollcall', 'r_shared', 'r_talk'])
+    expect(on).toEqual(['r_card', 'r_greet', 'r_poke', 'r_rollcall', 'r_shared'])
   })
   it('묶음 · 하나씩 켜고 끄기는 들판만 바꿈 (땅굴은 그대로)', () => {
     const room = () => FX_DEFS.filter((d) => d.area === 'room').map((d) => getFx()[d.id])
