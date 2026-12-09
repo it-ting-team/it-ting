@@ -24,7 +24,6 @@ import { BURROW_ERRORS, burrowKeys, useDeleteGuestbookEntry, useGuestbookEntries
 import { ErrorState, QueryGate, Skeleton, SkeletonLines } from '../../components/AsyncState'
 import s from './Burrow.module.css'
 import { CHAT_REQUEST_MAX, GUESTBOOK_MAX } from '../../lib/validation'
-import FxPanel from '../../components/FxPanel'
 import { talkMoodOf } from '../../data/interestFx'
 
 // 방명록 50자 · 대화 요청 인사 50자 (lib/validation.ts, 05 명세)
@@ -189,7 +188,6 @@ function VisitBurrowView({ b }: { b: BurrowVM }) {
         </div>
         {/* Figma 1246:13381: 방문 중엔 "○○님 땅굴 | 탐색" (지금 보는 땅굴이 켜진 칸) */}
         <RoomModeToggle style={{ left: `${(panelOpen ? 0.408 : 0.515) * 100}%` }} homeLabel={`${owner.nickname}님 땅굴`} homeTo={`/burrow/${owner.id}`} exploreTo={exploreHrefOf(b.entrance.place, b.entrance.seat)} />
-        <FxPanel area="room" style={{ right: panelOpen ? 388 : 33 }} />
       </RoomView>
 
       {/* 방노트 (탐색과 같은 부품: RoomNote). 땅굴 놀러가기 버튼은 없음(이미 이 땅굴 안), 방명록은 우체통 창 안으로 */}
