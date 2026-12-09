@@ -103,4 +103,14 @@ describe('두더지 행동 휠', () => {
     rerender(false)
     expect(menu()).toBeNull()
   })
+
+  it('두더지 버튼은 둘러보기 표시(data-tour="mole")를 갖고, 두더지가 숨으면 크기 0 (둘러보기에서 빠짐)', () => {
+    const { ref } = show()
+    const btn = moleKey()
+    expect(btn.dataset.tour).toBe('mole')
+    act(() => ref.current!.place(AT))
+    expect(btn.style.width).not.toBe('0px')
+    act(() => ref.current!.place(null))
+    expect([btn.style.width, btn.style.height]).toEqual(['0px', '0px'])
+  })
 })
