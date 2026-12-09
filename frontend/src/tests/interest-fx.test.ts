@@ -74,9 +74,9 @@ describe('탐색 들판 구멍 정보 (holeFxOf)', () => {
   })
 })
 
-describe('남긴 이펙트 (lib/fxLab, hotfix-v1 12)', () => {
-  it('땅굴 5개 · 들판 4개만 있고 모두 늘 켜짐 (켜고 끄는 기능 없음)', () => {
-    expect(FX_DEFS.filter((d) => d.area === 'room').map((d) => d.id).sort()).toEqual(['r_card', 'r_greet', 'r_poke', 'r_rollcall', 'r_shared'])
+describe('남긴 이펙트 (lib/fxLab, hotfix-v1 12 · KAN-121)', () => {
+  it('땅굴 4개 · 들판 4개만 있고 모두 늘 켜짐 (켜고 끄는 기능 없음)', () => {
+    expect(FX_DEFS.filter((d) => d.area === 'room').map((d) => d.id).sort()).toEqual(['r_card', 'r_greet', 'r_poke', 'r_rollcall'])
     expect(FX_DEFS.filter((d) => d.area === 'field').map((d) => d.id).sort()).toEqual(['f_bubble', 'f_expand', 'f_minimap', 'f_shared'])
     for (const d of FX_DEFS) expect(fxOn(d.id), d.id).toBe(true)
   })

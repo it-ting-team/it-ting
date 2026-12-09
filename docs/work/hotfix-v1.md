@@ -676,3 +676,9 @@
 - 땅굴 이펙트(12): `r_shared`는 **끈다(dev 따름)**. 땅굴 고정 이펙트는 `r_rollcall` · `r_card` · `r_poke` · `r_greet` 4개, 들판은 `f_bubble` · `f_expand` · `f_shared` · `f_minimap` 4개.
 - 숨쉬기(33): `smoothIdleSway`(서 있는 숨쉬기 클립의 8° 보정)는 **뺀다(팀 결정: 클립은 Blender에서 정리)**. 클립 시간을 여러 번 당기던 `trimLoopSeams` 버그 수정은 둔다. dev의 저사양 `restFps`도 그대로.
 - 게시판: dev의 두더지 안내 박스 삭제 + 이 브랜치의 좋아요한 글을 둘 다 살린다.
+
+- 합친 결과 (2026-12-10, `chore: dev를 핫픽스 브랜치에 합침`):
+  - 29: 채팅 · 설정 · 내 모임 제목을 dev의 `PageSign`으로. `public/images/page-sign.png`와 이 브랜치의 `.page-sign` CSS를 지움. 설정 판자는 174px 들여쓰기 없이 `<PageSign>`만(메뉴와 같은 왼쪽 선). 좋아요한 글 화면 제목도 `ACTIVITY_LABEL`로 `PageSign`을 쓴다.
+  - 12: `r_shared`를 `FX_DEFS`에서 빼고 `roomFx.ts`의 가구 빛 · "나도 ○○" 배지 · 미리 그리기를 지움(관심사 카드 · 인사가 쓰는 겹침 계산은 둠). 남은 이펙트 8개. dev의 켜고 끄기 코드(`ROOM_FX_ON` · 저장값 · 묶음)는 이 브랜치대로 없앰. 테스트 `interest-fx` · `room-effects-fixed`를 맞춤.
+  - 33: `smoothIdleSway`와 그 테스트를 지움. `trimLoopSeams` 수정 · 테스트는 둠.
+  - 게시판: `GuideBanner`는 dev대로 지우고 좋아요한 글(`liked`, `UnlikeToggle`)은 둠.

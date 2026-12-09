@@ -85,15 +85,17 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   box-shadow: var(--shadow-card);
 }
 
-/* 페이지 이름 나무 판자 (Figma 채팅 1016:9246 "image 3" 225 × 75, hotfix-v1 29). 채팅 · 모임 · 게시판 내 활동 · 설정이 함께 씀.
-   판자 그림은 양끝(36px)과 가운데를 나눈 border-image라 글자가 길어 판자가 늘어도 둥근 끝이 찌그러지지 않음 */
+/* 화면 제목 나무 팻말 (components/PageSign.tsx, Figma 채팅 1308:13332 · 모임 494:13712: 225×75 나무 판 그림 + Do Hyeon 28px, KAN-121) */
 .page-sign:not(template) {
-  display: inline-grid; place-items: center; box-sizing: border-box;
-  min-width: 225px; height: 75px; padding: 0 6px;
-  border-style: solid; border-color: transparent; border-width: 0 36px;
-  border-image: url('/images/page-sign.png') 0 72 fill / 0 36px stretch;
-  font-family: var(--font-display); font-weight: 400; font-size: 28px; letter-spacing: -0.02em; line-height: 1; color: #3e2a1f;
-  white-space: nowrap;
+  position: relative; isolation: isolate;
+  display: grid; place-items: center; width: fit-content; align-self: flex-start;
+  min-width: 225px; height: 75px; padding: 0 44px;
+  font-family: var(--font-display); font-weight: 400; font-size: 28px; line-height: 40px; letter-spacing: -0.02em;
+  color: var(--ink-900); white-space: nowrap;
+}
+.page-sign-board:not(template) {
+  position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%;
+  object-fit: fill; transform: scaleY(-1); pointer-events: none; user-select: none;
 }
 
 .count-badge:not(template) {

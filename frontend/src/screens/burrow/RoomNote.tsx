@@ -45,7 +45,6 @@ export function NotePanel({ panel, title, children }: { panel: NotePanelState; t
   ) : (
     <button ref={panel.openBtn} className={s.reopen} onClick={(e) => panel.toggle(true, e)} aria-expanded="false">
       <span className="display">방노트</span>
-      <Avatar size={22} />
     </button>
   )
 }

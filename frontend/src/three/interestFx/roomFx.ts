@@ -14,7 +14,6 @@ import { badge, glow, glyph, lighten, sticker, stickerSize, tag, toRgba } from '
  *
  * r_rollcall 입장 이름표 (2차): 입장 연출이 끝나면 카테고리 가구마다 "음악 · 시티팝, 피아노" 이름표가 차례로 퐁 → 몇 초 뒤 사라짐
  * r_card 관심사 카드: 가구에 마우스를 올리면 관심사·고른 사람 수·드문 정도·내 들판 이웃 수·(남의 땅굴) 같이 좋아함 + 말 걸기 한마디
- * r_shared 나와 같은 관심사 (남의 땅굴): 그 가구에 따뜻한 빛 + "♥ 나도 캠핑" 배지
  * r_poke 누르면 관심사 톡 (2차): 관심사 가구를 누르면 그 관심사 입자가 한 움큼 + 가구 둘레 고리
  * r_greet 인사하면 겹치는 관심사 (2차, 남의 땅굴): 👋 인사가 시작되면 두 두더지 사이로 겹치는 관심사가 튀어 오르고 말 걸 한마디
  *
@@ -245,9 +244,6 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
     }
   }
 
-  /* ---------- 미리 그린 배지 (나도) ---------- */
-  const pill = (text: string, bg: string, icon: string, iconColor: string, s: number) => tag({ text, bg, fg: '#ffffff', icon, iconColor, s, h: 22 })
-
   /* ---------- 카드 (DOM) ---------- */
   const card = document.createElement('div')
   card.setAttribute('role', 'tooltip')
@@ -364,8 +360,6 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
   /* ---------- 그리기 ---------- */
   /** 움직임 없는 단계 (아주 느린 PC·움직임 줄이기, overlay.ts) — 겹 캔버스를 만든 뒤 정함 */
   let still = false
-  /** 이번 프레임은 멈춘 모습 (still 단계 또는 가속 꺼짐에서 쉬는 중, overlay calm) */
-  let quiet = false
   let introEnd = -1
   const draw = (f: OverlayFrame) => {
     const d0 = performance.now()
@@ -397,9 +391,8 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
     return p
   }
 
-  const drawFrame = ({ ctx, W: w, H: h, dt, t, calm }: OverlayFrame) => {
+  const drawFrame = ({ ctx, W: w, H: h, dt, t }: OverlayFrame) => {
     W = w; H = h
-    quiet = still || calm
     const rt = now()
     camera.getWorldPosition(camPos)
     if (o.intro()) { introEnd = -1; return }
@@ -423,7 +416,6 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
     }
     updateActors()
     ctx.globalAlpha = fade
-    if (fxOn('r_shared') && o.viewer) for (const e of ems) if (e.shared && e.on) drawShareGlow(ctx, e, t)
     // 누르면 · 인사하면 터지는 입자
     stepParticles(ctx, dt, t, fade)
     ctx.globalAlpha = fade
@@ -432,11 +424,6 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
     ctx.globalAlpha = 1
     const rv = rollVis(rt)
     if (rv > 0 && fxOn('r_rollcall')) drawRollcall(ctx, rt, s)
-    // 입장 이름표 · 인사가 떠 있는 동안 "나도 ○○" 배지는 물러남 (같은 말을 두 번 하지 않게, 2차)
-    const gv = greetVis(rt)
-    const ba = (1 - rv) * (1 - gv)
-    ctx.globalAlpha = fade
-    if (fxOn('r_shared') && o.viewer && ba > .02) for (const e of ems) if (e.shared && e.on) drawShareBadge(ctx, e, s, ba)
     ctx.globalAlpha = 1
     // 늘 위: 누른 가구 고리 · 인사
     drawPops(ctx, rt)
@@ -445,34 +432,6 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
     if (cardEm) placeCard()
   }
 
-  const drawShareGlow = (ctx: CanvasRenderingContext2D, e: Em, t: number) => {
-    const c = proj(e.center.x, e.center.y, e.center.z), cx = c.x, cy = c.y
-    const r = Math.max(34, e.half * e.ppm * 1.7)
-    const k = quiet ? .8 : .5 + .5 * Math.sin(t * 3 + e.center.x)
-    const base = ctx.globalAlpha
-    // 밝은 벽 위라 screen 으로 섞으면 거의 안 보임 → 따뜻한 산호색을 그대로 얇게 (숨 쉬듯)
-    ctx.save()
-    ctx.globalAlpha = (.3 + .2 * k) * base
-    ctx.drawImage(glow('#FF8A6A', 64, .2), cx - r, cy - r * .8, r * 2, r * 1.6)
-    ctx.restore()
-    // 둘레를 도는 작은 하트 셋 (움직임 없는 단계는 둘, 제자리)
-    const n = quiet ? 2 : 3
-    const g = sticker('heart', SPRITE, SHARE, overlay.mode.dpr)
-    for (let i = 0; i < n; i++) {
-      const a = (quiet ? .8 : t * 1.3) + i * Math.PI * 2 / n
-      const z = 10 + 2 * Math.sin(t * 4 + i)
-      const hx = cx + Math.cos(a) * r * .85, hy = cy + Math.sin(a) * r * .38
-      // 둘레의 뒤쪽 반(sin a < 0)은 가구 뒤 → 두더지에 가려질 수 있음
-      if (hidden(hx, hy, e.depth + (Math.sin(a) < 0 ? .3 : -.3))) continue
-      ctx.globalAlpha = (.75 + .25 * Math.sin(a)) * base
-      const zz = stickerSize(z, SPRITE)
-      ctx.drawImage(g, hx - zz / 2, hy - zz / 2, zz, zz)
-    }
-    ctx.globalAlpha = base
-  }
-  const drawShareBadge = (ctx: CanvasRenderingContext2D, e: Em, s: number, ba: number) => {
-    placeBadge(ctx, pill(`나도 ${subName(e.item.sub!)}`, SHARE, 'heart', '#ffffff', s), s, e.sx, e.sy - 8, ba * (hidden(e.sx, e.sy - 18, e.depth) ? .35 : 1))
-  }
   const rollTag = (g: (typeof groups)[number], s: number) => tag({
     text: `${g.shared ? '♥ ' : ''}${rollcallText(g)}`, cat: g.cat, catColor: fxColor(g.cat), s, h: 24,
     bg: g.shared ? '#FFF0EC' : '#fffaf2', fg: g.shared ? '#a8352a' : '#3e2a1f', border: g.shared ? SHARE : undefined,
@@ -560,12 +519,6 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
       ctx.drawImage(line, Math.min(W - w - 8, Math.max(8, mx - w / 2)), lineBottom - lh, w, lh)
     }
     ctx.globalAlpha = 1
-  }
-  /** 인사 이펙트가 얼마나 보이는지 (0~1, 그동안 배지를 물림) */
-  const greetVis = (rt: number) => {
-    if (!greetFx) return 0
-    const u = rt - greetFx.t0
-    return Math.min(clamp01(u / .3), clamp01((3.6 - u) / .5))
   }
 
   /* ---------- 입자 ---------- */
@@ -679,8 +632,8 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
   }
 
   const anyTimed = () => roll.start >= 0 && now() < roll.end + .6 && fxOn('r_rollcall')
-  const overlay = createOverlay(o.container, o.after, camera, draw, (calm) =>
-    !o.intro() && (ps.length > 0 || pops.length > 0 || !!greetFx || anyTimed() || (!calm && fxOn('r_shared') && !!o.viewer)))
+  const overlay = createOverlay(o.container, o.after, camera, draw, () =>
+    !o.intro() && (ps.length > 0 || pops.length > 0 || !!greetFx || anyTimed()))
   still = overlay.mode.level === 'still'
   /*
    * 그림 미리 만들기 (2차): 이름표·배지·스티커는 처음 쓸 때 캔버스에 그려 두는데, 입장 이름표가 뜨는 순간 한꺼번에 만들면
@@ -690,8 +643,6 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
     const s0 = overlay.mode.dpr
     const warm: (() => void)[] = []
     for (const g of groups) warm.push(() => rollTag(g, s0))
-    if (o.viewer) for (const id of shared) warm.push(() => pill(`나도 ${subName(id)}`, SHARE, 'heart', '#ffffff', s0))
-    if (o.viewer) warm.push(() => glow('#FF8A6A', 64, .2))
     const cats = new Set(groups.map((g) => g.cat))
     if (!still) {
       for (const cat of cats) {

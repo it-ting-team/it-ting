@@ -41,6 +41,8 @@ const SIT: Record<Seat['kind'], { sit: string; idle: string; up: string; upOff: 
   beanbag: { sit: 'mole_sit_beanbag_v2', idle: 'mole_sit_idle_beanbag', up: 'mole_stand_up_beanbag_v2', upOff: .7 },
   chair: { sit: 'mole_sit_chair', idle: 'mole_sit_idle_chair', up: 'mole_stand_up_chair', upOff: .7 },
 }
+/** 모자 소켓에서 머리 꼭대기(모자 윗면)까지 (m, 크기 1). 베레모를 쓴 채 잰 값 (2026-12-09, 서기 0.08 · 앉기 0.08) */
+const CROWN_ABOVE_SOCKET = .08
 const UPPER = /^(upper_body|arm_L|arm_R|coffee_cup|mole_eye_L|mole_eye_R)\./
 const WALK_BASE = .32          // 재생 속도 1.0일 때 미끄러지지 않는 이동 속도 (m/s)
 const WALK_RATE = 1.25         // 걷기 동작 재생 속도 (자연스러운 범위 0.8~1.25배 중 가장 빠르게)
@@ -122,6 +124,11 @@ export interface MoleActor {
   isGreeting(): boolean
   /** 말풍선 붙일 머리 위 월드 좌표 */
   headTop(out: THREE.Vector3): THREE.Vector3
+  /**
+   * 지금 자세의 머리 꼭대기 월드 좌표 (행동 휠 · 두더지 누름 판정용, KAN-118). 모자 소켓(socket_head)에서 모자 높이만큼 위.
+   * headTop 은 발밑 + 1.2m 고정이라 앉거나 몸을 숙이면 실제 머리보다 0.1 ~ 0.3m 위가 됨
+   */
+  crown(out: THREE.Vector3): THREE.Vector3
   /** 액세서리 바꾸기 (acc 를 넘겨 만든 경우만) */
   setWorn(ids: string[]): void
   /**
@@ -208,6 +215,8 @@ export function createMoleActor(gltf: GLTF, opts: {
     }
   })
   object.add(model)
+  // 머리 꼭대기 (crown): 모자를 붙이는 소켓이 머리를 따라 움직임
+  const headSocket = model.getObjectByName('socket_head') ?? null
   const dress: MoleDress | null = opts.acc && !opts.simple ? createMoleDress(model, opts.acc) : null
   dress?.setWorn(opts.worn ?? [])
   object.scale.setScalar(S)
@@ -761,6 +770,12 @@ export function createMoleActor(gltf: GLTF, opts: {
     isResting: () => !cur && !plan.length && !driving && driveDir.lengthSq() === 0 && !(home && pose === 'stand'),
     isGreeting: () => current === act('mole_greet') && current.isRunning(),
     headTop(out) { return out.set(object.position.x, object.position.y + 1.2 * S, object.position.z) },
+    crown(out) {
+      if (!headSocket) return out.set(object.position.x, object.position.y + 1.06 * object.scale.y, object.position.z)
+      headSocket.getWorldPosition(out)
+      out.y += CROWN_ABOVE_SOCKET * object.scale.y
+      return out
+    },
     setWorn(ids) { dress?.setWorn(ids) },
     dispose() { dress?.dispose(); mixer.stopAllAction(); mixer.uncacheRoot(model); simpleMats.forEach((m) => m.dispose()) },
   }

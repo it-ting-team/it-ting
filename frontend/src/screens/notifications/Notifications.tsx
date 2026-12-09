@@ -7,6 +7,7 @@ import { ErrorState, SkeletonRows } from '../../components/AsyncState'
 import { useNotificationList, useReadAllNotifications, useReadNotification, useUnreadNotifications, type AppNotice } from '../../api/notifications'
 import MoundMole from '../../components/MoundMole'
 import s from './Notifications.module.css'
+import PageSign from '../../components/PageSign'
 
 type Tab = '전체' | NoticeKind
 const TABS: Tab[] = ['전체', ...NOTICE_KINDS]
@@ -44,7 +45,7 @@ export default function Notifications() {
     <>
       <main className={s.page}>
         <div className={s.head}>
-          <h1 className={`display ${s.title}`}>알림</h1>
+          <PageSign>알림</PageSign>
           {unread > 0 && <span className={s.unreadPill}>안 읽음 {unread}</span>}
           <button className={s.readAll} onClick={readAll} disabled={!unread}>모두 읽음</button>
         </div>

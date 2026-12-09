@@ -10,6 +10,7 @@ import { useAccount as useLocalAccount } from '../../data/account'
 import { afterSignOut, logout } from '../../lib/signOut'
 import { PageHead } from './SettingsParts'
 import s from './Settings.module.css'
+import PageSign from '../../components/PageSign'
 
 export { PasswordPage, GooglePage } from './SettingsAccount'
 export { NotifSettingsPage, NoticeListPage, NoticeDetailPage } from './SettingsInfo'
@@ -62,7 +63,7 @@ export default function Settings() {
 
   return (
     <main className={s.page}>
-      <h1 className="page-sign">설정</h1>
+      <PageSign>설정</PageSign>
       <div className={s.wrap}>
         <nav className={s.menu} aria-label="설정 메뉴">
           <div className={s.menuGroup}>

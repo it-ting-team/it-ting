@@ -53,40 +53,7 @@ export function restoreCoffeeCup(scene: THREE.Object3D): number {
   return n
 }
 
-type Quat = [number, number, number, number]
-const qmul = (a: Quat, b: Quat): Quat => [
-  a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
-  a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
-  a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
-  a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
-]
-const qinv = (q: Quat): Quat => [-q[0], -q[1], -q[2], q[3]]
-
-/**
- * 서 있는 숨쉬기(mole_idle)의 상체 흔들림 고치기 (hotfix-v1 33): 상체가 작은 원을 그리며 2° 안팎으로 흔들리는데,
- * glb 의 뒤쪽 절반(1.08 ~ 2.04초)만 0.12초 만에 8°로 홱 틀었다가 0.17초 만에 돌아옴 → "살짝 돌다가 중간에 툭 끊김".
- * 앉은 숨쉬기(mole_sit_idle)는 같은 원을 끝까지 부드럽게 그림. 뒤쪽 절반을 앞쪽 절반의 거울(시간 거꾸로, 기울기 좌우 반대)로 다시 만들어
- * 앉은 숨쉬기와 같은 반원 → 원점으로 돌아오는 흔들림으로 맞춤. 키 수가 홀수(가운데 키가 있음)일 때만, 앞쪽 절반은 그대로라 여러 번 불러도 같음.
- * 돌려주는 값 = 고쳤는지
- */
-export function smoothIdleSway(clips: THREE.AnimationClip[]): boolean {
-  const track = clips.find((c) => c.name === 'mole_idle')?.tracks.find((t) => t.name === 'upper_body.quaternion')
-  if (!track) return false
-  const n = track.times.length
-  if (n < 5 || n % 2 === 0 || track.values.length !== n * 4) return false
-  const v = track.values
-  const at = (k: number): Quat => [v[k * 4], v[k * 4 + 1], v[k * 4 + 2], v[k * 4 + 3]]
-  const q0 = at(0), inv0 = qinv(q0), mid = (n - 1) / 2
-  for (let k = mid + 1; k < n; k++) {
-    const rel = qmul(inv0, at(n - 1 - k))
-    rel[0] = -rel[0]
-    const q = qmul(q0, rel)
-    for (let i = 0; i < 4; i++) v[k * 4 + i] = q[i]
-  }
-  return true
-}
-
-export const loadMoleGltf = () => loadGlb(moleUrl).then((g) => { trimLoopSeams(g.animations); smoothIdleSway(g.animations); restoreCoffeeCup(g.scene); return g })
+export const loadMoleGltf = () => loadGlb(moleUrl).then((g) => { trimLoopSeams(g.animations); restoreCoffeeCup(g.scene); return g })
 
 /**
  * glb 의 `mole` 노드(씬 맨 위) translation y = +0.03m (v1_3 부터. 채팅용 옛 glb 에는 없었음).

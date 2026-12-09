@@ -257,15 +257,6 @@ export function InterestWidget({ value, onPick }: { value?: string | null; onPic
   )
 }
 
-export function GuideBanner() {
-  return (
-    <section className={s.banner} aria-label="커뮤니티 이용 안내">
-      <Avatar size={40} />
-      <p>모임에서 있었던 일, 궁금한 것, 소소한 이야기 다 좋아요. 마음에 드는 글쓴이가 있으면 땅굴에도 놀러 가 보세요.</p>
-    </section>
-  )
-}
-
 export type ActivityKind = 'mine' | 'commented' | 'saved' | 'liked'
 export const ACTIVITY_LABEL: Record<ActivityKind, string> = { mine: '내가 쓴 글', commented: '댓글 단 글', saved: '저장한 글', liked: '좋아요한 글' }
 export function ActivityWidget({ active }: { active?: ActivityKind }) {

@@ -99,7 +99,7 @@ function VisitBurrowView({ b }: { b: BurrowVM }) {
 
   // 나와 겹치는 관심사 (서버의 isShared)
   const shared = b.shared
-  // 관심사 이펙트: 나와 같은 관심사 가구가 빛남 (docs/interest-effects.md)
+  // 관심사 이펙트: 관심사 카드의 "같이 좋아함" · 인사하면 겹치는 관심사 (가구 빛 · "나도" 배지 r_shared 는 KAN-121 에서 끔)
   // viewer 는 이펙트가 주인 관심사와 겹치는 것만 골라 쓰므로, 서버가 겹친다고 한 것(isShared)을 그대로 넘긴다
   const [fx] = useState(() => ({ viewer: shared }))
   // 방 모습: 관심사로 계산 (명세: 가구는 세부 관심사마다 하나로 정해져 있고 고르지 않음, 무드는 대표 관심사). 내 땅굴과 같은 함수 (data/roomLook.ts)

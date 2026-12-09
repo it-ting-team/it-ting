@@ -217,7 +217,6 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
       ) : (
         <button className={s.reopen} onClick={() => setPanelOpen(true)} aria-expanded="false" data-tour="roomnote">
           <span className="display">방노트</span>
-          <Avatar size={22} src={b.owner.photo} />
         </button>
       ))}
 

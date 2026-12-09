@@ -9,8 +9,7 @@
 /* ---- 목록 카드 ---- */
 .boardCard { background: var(--surface); border-radius: var(--radius-xl); box-shadow: var(--shadow-card); padding: 26px 28px 24px; min-width: 0; }
 .boardHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.boardHead h1 { font-size: 34px; color: var(--ink-900); }
-.boardHead p { margin-top: 4px; font-size: 14px; color: var(--ink-500); }
+.boardHead p { margin-top: 8px; font-size: 14px; color: var(--ink-500); }
 .writeBtn { height: 44px; padding: 0 18px; gap: 6px; }
 .filterBar { margin-top: 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-right: auto; }
@@ -100,8 +99,6 @@ button.cardWho:hover span { text-decoration: underline; }
 .interestGrid { display: flex; flex-wrap: wrap; gap: 4px; }
 .i, .iOn { padding: 2px; border-radius: 8px; border: 2px solid transparent; }
 .iOn { border-color: var(--brown-700); }
-.banner { display: flex; gap: 12px; align-items: center; padding: 16px; border-radius: 12px; background: #ecd9c6; }
-.banner p { font-size: 13px; line-height: 1.6; color: var(--ink-800); }
 .activity { display: flex; flex-direction: column; gap: 4px; }
 .activity a { width: 100%; height: 38px; padding: 0 10px; border-radius: 8px; display: flex; align-items: center; gap: 6px; font-family: var(--font-display); font-size: 15px; color: var(--ink-900); }
 .activity span { flex: 1; }

@@ -4,8 +4,8 @@
   height: calc(100vh - var(--header-h)); min-height: 680px;
   display: flex; flex-direction: column; gap: 16px;
 }
-/* 나무 팻말 제목: 모양은 공통 .page-sign (hotfix-v1 29), 여기서는 자리만 */
-.sign { align-self: flex-start; margin-left: 2px; }
+/* 나무 팻말 제목 (components/PageSign) */
+.sign { margin-left: 2px; }
 .grid, .gridReq { flex: 1; min-height: 0; display: grid; gap: 20px; }
 .grid { grid-template-columns: 300px minmax(300px, .95fr) minmax(400px, 1.15fr); }
 .gridReq { grid-template-columns: 300px minmax(440px, 1.5fr) minmax(280px, .9fr); }
