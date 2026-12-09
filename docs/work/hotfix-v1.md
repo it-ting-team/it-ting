@@ -784,6 +784,7 @@ erDiagram
 - PR #123을 연 뒤:
   - CI `frontend-ci`의 실험실 빠짐 검사가 옛 탐색 이름(11번)을 찾아 실패 → 검사 글을 고침, 로컬 `npm run check:labs-off` 통과.
   - Codex 리뷰 P1: 저장 뒤 저장 수를 낙관적 ±1 그대로 두고 서버의 `bookmarkCount`를 버림 → 성공하면 상세 · 목록 · 내 활동 캐시를 서버 값으로 맞춤. 고치기 전 코드에서 실패하는 테스트(`bookmark-count-sync.test.ts`)를 더함. `vitest` 885개 통과.
+  - Codex 재리뷰 P1: 좋아요한 글 목록의 좋아요 취소도 같은 문제(`likeCount`를 버림) → 같은 방법으로 고치고 테스트를 더함. `vitest` 886개 통과.
 
 ### 계획과 달라진 점
 

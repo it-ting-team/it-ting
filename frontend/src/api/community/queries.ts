@@ -311,6 +311,7 @@ export function useBookmark() {
  * onFail: 화면이 먼저 띄운 완료 토스트를 거둘 때
  */
 export function useUnlikeFromList() {
+  const qc = useQueryClient()
   const run = useOptimistic()
   return (id: string, onFail?: () => void) => run.mutate({
     call: () => communityApi.setLike(toDtoId(id), false), errors: COMMUNITY_ERRORS, errorTitle: '좋아요를 취소하지 못했어요',
@@ -319,7 +320,14 @@ export function useUnlikeFromList() {
       ...postPatches(id, (c) => ({ ...c, likes: Math.max(0, c.likes - 1) }), (d) => ({ ...d, liked: false, likes: Math.max(0, d.likes - 1) }), (x) => x.likedAt != null),
       patch<MySummaryVM>(communityKeys.summary, (o) => ({ ...o, liked: Math.max(0, o.liked - 1) })),
     ],
-  }, { onError: () => onFail?.() })
+  }, {
+    // 먼저 1 뺀 좋아요 수를 서버가 준 수로 맞춤 (useBookmark 와 같음, PR #123 Codex 리뷰)
+    onSuccess: (r) => {
+      const x = r as LikeStateDto
+      applyPatches(qc, postPatches(id, (c) => ({ ...c, likes: x.likeCount }), (d) => ({ ...d, liked: x.isLiked, likes: x.likeCount })))
+    },
+    onError: () => onFail?.(),
+  })
 }
 
 /** 캐시 patch 들을 지금 바로 적용 (서버 응답으로 낙관적 값을 맞출 때) */
