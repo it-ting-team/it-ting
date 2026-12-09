@@ -113,7 +113,9 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .footer:not(template) > a:hover { text-decoration: underline; }
 .footer:not(template) > a b { font-weight: 700; }
 .footer:not(template) > .footer-contact { margin-right: 0; font-size: 12px; color: var(--ink-500); }
-.footer:not(template) > .footer-contact a { color: inherit; text-decoration: underline; }
+.footer:not(template) > .footer-contact a, .footer:not(template) > .footer-contact .contact-copy { color: inherit; text-decoration: underline; }
+/* 문의 메일 주소 복사 버튼 (components/Contact, hotfix-v1 1): 글자처럼 보이는 버튼. 밑줄은 쓰는 곳에서 */
+:where(.contact-copy) { appearance: none; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: inherit; cursor: pointer; }
 
 /* 움직임 줄이기: CSS 애니메이션·전환을 거의 0으로, 부드러운 스크롤 끔. JS 쪽(3D 입장 연출 등)은 lib/a11y.ts prefersReducedMotion() */
 @media (prefers-reduced-motion: reduce) {

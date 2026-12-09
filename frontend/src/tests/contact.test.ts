@@ -24,11 +24,23 @@ describe('문의 안내', () => {
     return import('../components/Contact')
   }
 
-  it('주소가 있으면 메일 링크와 문구를 그림', async () => {
+  it('주소가 있으면 누르면 복사하는 버튼과 문구를 그림 (메일 앱을 여는 mailto 링크는 없음, hotfix-v1 1)', async () => {
     const { ContactHint, ContactLink } = await load('help@example.com')
-    expect(renderToStaticMarkup(createElement(ContactLink))).toBe('<a href="mailto:help@example.com">help@example.com</a>')
-    expect(renderToStaticMarkup(createElement(ContactHint, { text: '정지에 이의가 있으면 메일로 문의해 주세요.' })))
-      .toBe('<span>정지에 이의가 있으면 메일로 문의해 주세요. <a href="mailto:help@example.com">help@example.com</a></span>')
+    const btn = '<button type="button" class="contact-copy" aria-label="문의 메일 주소 help@example.com 복사하기">help@example.com</button>'
+    expect(renderToStaticMarkup(createElement(ContactLink))).toBe(btn)
+    const hint = renderToStaticMarkup(createElement(ContactHint, { text: '정지에 이의가 있으면 메일로 문의해 주세요.' }))
+    expect(hint).toBe(`<span>정지에 이의가 있으면 메일로 문의해 주세요. ${btn}</span>`)
+    expect(hint).not.toContain('mailto:')
+  })
+
+  it('누르면 주소를 클립보드에 복사함', async () => {
+    const { copyText } = await load('help@example.com')
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    try {
+      expect(await copyText('help@example.com')).toBe(true)
+      expect(writeText).toHaveBeenCalledWith('help@example.com')
+    } finally { vi.unstubAllGlobals() }
   })
 
   it('주소가 비어 있으면 아무것도 그리지 않음', async () => {
