@@ -136,6 +136,43 @@ class EmailVerificationApiTests {
 	}
 
 	@Test
+	void Google로_가입한_이메일은_대소문자와_상관없이_409_EMAIL_GOOGLE_ACCOUNT이고_코드를_보내지_않는다() throws Exception {
+		String email = newEmail();
+		testUsers.createGoogleOnlyUser(email);
+
+		steps.sendEmailCode(email.toUpperCase())
+				.andExpect(status().isConflict())
+				.andExpect(content().json("""
+						{
+						  "success": false,
+						  "data": null,
+						  "error": { "code": "EMAIL_GOOGLE_ACCOUNT", "message": "Google로 가입한 이메일입니다. Google로 계속하기로 로그인해 주세요.", "fields": null, "detail": null }
+						}
+						""", JsonCompareMode.STRICT));
+		assertThat(mailpit.countTo(email.toUpperCase())).isZero();
+	}
+
+	@Test
+	void 이메일로_가입하고_연동한_Google_이메일도_409_EMAIL_GOOGLE_ACCOUNT다() throws Exception {
+		String email = newEmail();
+		long other = testUsers.createEmailUser(newEmail(), "mole1234!");
+		testUsers.linkGoogle(other, email);
+
+		steps.sendEmailCode(email)
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.error.code").value("EMAIL_GOOGLE_ACCOUNT"));
+	}
+
+	@Test
+	void 탈퇴한_Google_계정의_이메일은_다시_이메일로_가입할_수_있다() throws Exception {
+		String email = newEmail();
+		long userId = testUsers.createGoogleOnlyUser(email);
+		testUsers.withdraw(userId);
+
+		steps.sendEmailCode(email).andExpect(status().isCreated());
+	}
+
+	@Test
 	void 맞는_코드면_200과_가입_쿠키를_주고_같은_코드는_다시_쓸_수_없다() throws Exception {
 		String email = newEmail();
 		steps.sendEmailCode(email).andExpect(status().isCreated());

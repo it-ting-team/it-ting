@@ -10,11 +10,13 @@
  *  - 그 밖의 형식이 맞는 이메일 → 로그인 성공 → 내 땅굴
  * 가입 (늘)
  *  - taken@ssafy.com           → 409 EMAIL_DUPLICATED (이미 가입한 이메일)
+ *  - Google 로 가입한 주소(MOCK_GOOGLE.member 등) → 이메일 가입 409 EMAIL_GOOGLE_ACCOUNT, 이메일 로그인 401 LOGIN_GOOGLE_ACCOUNT
  *  - Mattermost ID taken.mole  → 409 MATTERMOST_ID_DUPLICATED
  *  - sendfail@ssafy.com · Mattermost ID sendfail → 503 VERIFICATION_SEND_FAILED (메일 · Mattermost 로 못 보냄, 바로 다시 할 수 있음)
  *  - 인증 코드 000000          → 400 VERIFICATION_CODE_MISMATCH (그 밖의 6자리 숫자는 통과). 5번 틀리면 코드를 지움 → VERIFICATION_CODE_EXPIRED
  * Google (목 Google 화면 /oauth/mock-google)
  *  - 가입한 계정(MOCK_GOOGLE.member) → 로그인 / 처음 쓰는 계정 → 회원가입 3 / banned.mole@gmail.com → 정지 팝업
+ *  - taken@ssafy.com(이메일로 가입한 주소) → 로그인 화면 ?error=GOOGLE_EMAIL_ACCOUNT_EXISTS (자동 연동 없음)
  */
 import { ENV } from '../lib/env'
 export {

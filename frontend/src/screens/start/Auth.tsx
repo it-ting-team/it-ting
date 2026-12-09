@@ -206,6 +206,7 @@ export function Login() {
       setBusy(null)
       const code = codeOf(err)
       if (code === 'LOGIN_FAILED') setFailed(true)
+      else if (code === 'LOGIN_GOOGLE_ACCOUNT') setFormErr(AUTH_ERRORS.LOGIN_GOOGLE_ACCOUNT)
       else if (code === 'TOO_MANY_REQUESTS') setFormErr(AUTH_ERRORS.LOGIN_LIMITED)
       else if (code === 'ACCOUNT_SUSPENDED' && isApiError(err)) setSuspended(toSuspension(err.detail as Partial<SuspendedDetail> | null))
       else setFormErr(errorText(err, AUTH_ERRORS))
@@ -293,7 +294,7 @@ export function MockGoogle() {
   if (!AUTH_IS_MOCK) return <Navigate to="/login" replace />
   const mine = account.data?.googleEmail ?? MOCK_GOOGLE.member
   const choices: [string, string][] = purpose === 'LOGIN'
-    ? [[MOCK_GOOGLE.member, '가입한 계정 → 로그인'], [MOCK_GOOGLE.fresh, '처음 쓰는 계정 → 회원가입 3 (SSAFY 인증)'], [MOCK_GOOGLE.banned, '정지된 계정 → 정지 안내']]
+    ? [[MOCK_GOOGLE.member, '가입한 계정 → 로그인'], [MOCK_GOOGLE.fresh, '처음 쓰는 계정 → 회원가입 3 (SSAFY 인증)'], [MOCK_GOOGLE.banned, '정지된 계정 → 정지 안내'], [MOCK_GOOGLE.emailTaken, '이메일로 가입한 주소 → 연동 안내']]
     : purpose === 'LINK'
       ? [[MOCK_GOOGLE.fresh, '연동할 수 있는 계정'], [MOCK_GOOGLE.taken, '다른 계정이 쓰는 계정 → 연동 실패']]
       : [[mine, '가입한 Google 계정 → 인증 완료'], [mine === MOCK_GOOGLE.fresh ? MOCK_GOOGLE.member : MOCK_GOOGLE.fresh, '다른 Google 계정 → 받아들이지 않음']]
@@ -355,7 +356,7 @@ export function SignupEmail() {
     } catch (e) {
       const c = codeOf(e)
       if (c === 'VERIFICATION_SEND_FAILED') { setSentTo(null); code.reset() }
-      if (c === 'EMAIL_DUPLICATED' || c === 'TOO_MANY_REQUESTS' || c === 'VERIFICATION_SEND_FAILED') setEmailErr(errorText(e, AUTH_ERRORS))
+      if (c === 'EMAIL_DUPLICATED' || c === 'EMAIL_GOOGLE_ACCOUNT' || c === 'TOO_MANY_REQUESTS' || c === 'VERIFICATION_SEND_FAILED') setEmailErr(errorText(e, AUTH_ERRORS))
       else if (c === 'INVALID_INPUT') setEmailErr(fieldErrorText(e, 'email') ?? EMAIL_BAD)
       else setFormErr(errorText(e, AUTH_ERRORS))
     } finally { setBusy(null) }

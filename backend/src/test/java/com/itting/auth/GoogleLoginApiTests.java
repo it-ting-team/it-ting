@@ -185,6 +185,22 @@ class GoogleLoginApiTests {
 	}
 
 	@Test
+	void 처음_쓰는_Google_계정의_이메일로_가입한_이메일_계정이_있으면_가입을_시작하지_않고_로그인_화면으로_보낸다() throws Exception {
+		testUsers.createEmailUser(EMAIL.toUpperCase(), "mole1234!");
+
+		MockHttpServletResponse response = google.loginWith(googleSub(EMAIL), EMAIL)
+				.andExpect(status().isFound())
+				.andReturn().getResponse();
+
+		assertThat(location(response)).isEqualTo(FRONTEND + "/login?error=GOOGLE_EMAIL_ACCOUNT_EXISTS");
+		// 자동으로 묶지 않는다. 세션도 가입 쿠키도 만들지 않는다.
+		assertThat(hasCookie(response, "ITTING_SESSION")).isFalse();
+		assertThat(hasCookie(response, "ITTING_SIGNUP")).isFalse();
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM `user` WHERE google_sub = ?", Integer.class,
+				googleSub(EMAIL))).isZero();
+	}
+
+	@Test
 	void 이메일로_가입하고_Google을_연동한_계정도_Google로_로그인된다() throws Exception {
 		long userId = testUsers.createEmailUser("mole@example.com", "mole1234!");
 		testUsers.markOnboarded(userId);

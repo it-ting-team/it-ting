@@ -16,6 +16,18 @@ public enum AuthErrorCode implements ErrorCode {
 
 	EMAIL_DUPLICATED(HttpStatus.CONFLICT, "이미 가입한 이메일입니다."),
 
+	/** 이메일 가입: 같은 주소를 Google 이메일로 쓰는 계정이 있다. Google로 계속하기로 로그인하게 안내한다. */
+	EMAIL_GOOGLE_ACCOUNT(HttpStatus.CONFLICT, "Google로 가입한 이메일입니다. Google로 계속하기로 로그인해 주세요."),
+
+	/** 이메일 로그인: 이 주소로 가입한 이메일 계정은 없고, 같은 주소를 Google 이메일로 쓰는 계정이 있다. */
+	LOGIN_GOOGLE_ACCOUNT(HttpStatus.UNAUTHORIZED, "Google로 가입한 계정입니다. Google로 계속하기를 눌러 주세요."),
+
+	/**
+	 * Google 로그인: 처음 쓰는 Google 계정인데 그 이메일로 가입한 이메일 계정이 있다. 자동으로 묶지 않는다.
+	 * 로그인 화면 주소의 {@code error}로만 쓴다.
+	 */
+	GOOGLE_EMAIL_ACCOUNT_EXISTS(HttpStatus.CONFLICT, "이 이메일로 가입한 계정이 있습니다. 이메일로 로그인한 뒤 설정에서 Google을 연동해 주세요."),
+
 	MATTERMOST_ID_DUPLICATED(HttpStatus.CONFLICT, "다른 계정이 가입에 쓴 Mattermost ID입니다."),
 
 	GOOGLE_ACCOUNT_DUPLICATED(HttpStatus.CONFLICT, "이미 가입한 Google 계정입니다."),

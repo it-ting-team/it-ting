@@ -51,7 +51,8 @@ public class LoginService {
 	}
 
 	/**
-	 * @throws BusinessException 계정이 없거나 비밀번호가 다르면 {@code LOGIN_FAILED},
+	 * @throws BusinessException 이 주소의 이메일 계정은 없고 같은 주소를 Google 이메일로 쓰는 계정이 있으면 {@code LOGIN_GOOGLE_ACCOUNT},
+	 *         계정이 없거나 비밀번호가 다르면 {@code LOGIN_FAILED},
 	 *         비밀번호가 맞고 정지 중이면 {@code ACCOUNT_SUSPENDED}
 	 */
 	@Transactional(readOnly = true)
@@ -59,6 +60,10 @@ public class LoginService {
 		User user = userRepository.findByEmail(email).filter(User::isActive).orElse(null);
 		String passwordHash = user != null ? user.getPasswordHash() : null;
 		if (!matches(password, passwordHash)) {
+			// 이메일 계정이 없는데 같은 주소로 Google 가입한 계정이 있으면 Google로 로그인하게 안내한다.
+			if (user == null && userRepository.existsByGoogleEmail(email)) {
+				throw new BusinessException(AuthErrorCode.LOGIN_GOOGLE_ACCOUNT);
+			}
 			throw new BusinessException(AuthErrorCode.LOGIN_FAILED);
 		}
 

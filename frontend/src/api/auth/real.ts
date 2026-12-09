@@ -36,17 +36,17 @@ const PUBLIC = { quiet401: true } as const
 
 export const real = {
   /* ----- 회원가입 ----- */
-  /** POST /email-verifications — 인증 코드 보내기 · 재전송 (201 { expiresAt }). 409 EMAIL_DUPLICATED · 429 TOO_MANY_REQUESTS */
+  /** POST /email-verifications — 인증 코드 보내기 · 재전송 (201 { expiresAt }). 409 EMAIL_DUPLICATED · EMAIL_GOOGLE_ACCOUNT · 429 TOO_MANY_REQUESTS */
   sendEmailCode: (req: EmailVerificationRequest) => http.post<CodeSentDto>('/email-verifications', req, PUBLIC),
   /** POST /email-verifications/check — 코드 확인 → 가입 진행 시작 (가입 쿠키). 400 VERIFICATION_CODE_MISMATCH · VERIFICATION_CODE_EXPIRED */
   checkEmailCode: (req: EmailVerificationCheckRequest) => http.post<null>('/email-verifications/check', req, PUBLIC),
   /** POST /ssafy-verifications — Mattermost 로 코드 보내기 (201 { expiresAt }). 409 SIGNUP_EXPIRED · MATTERMOST_ID_DUPLICATED */
   sendSsafyCode: (req: SsafyVerificationRequest) => http.post<CodeSentDto>('/ssafy-verifications', req, PUBLIC),
-  /** POST /users — 코드 확인 + 계정 만들기 + 로그인 (201, nextStep 은 늘 ONBOARDING) */
+  /** POST /users — 코드 확인 + 계정 만들기 + 로그인 (201, nextStep 은 늘 ONBOARDING). 409 EMAIL_DUPLICATED · EMAIL_GOOGLE_ACCOUNT */
   signup: (req: SignupRequest) => http.post<SessionDto>('/users', req, PUBLIC),
 
   /* ----- 로그인 ----- */
-  /** POST /sessions — 로그인. 401 LOGIN_FAILED, 403 ACCOUNT_SUSPENDED(detail: reason · endsAt) */
+  /** POST /sessions — 로그인. 401 LOGIN_FAILED · LOGIN_GOOGLE_ACCOUNT(Google 로만 가입한 주소), 403 ACCOUNT_SUSPENDED(detail: reason · endsAt) */
   login: (req: LoginRequest) => http.post<SessionDto>('/sessions', req, PUBLIC),
   /** DELETE /sessions/current — 로그아웃 (이 기기의 세션만) */
   logout: () => http.delete<null>('/sessions/current'),

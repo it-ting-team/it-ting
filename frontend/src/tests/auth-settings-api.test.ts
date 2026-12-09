@@ -51,6 +51,16 @@ describe('02 매퍼', () => {
 })
 
 describe('02 목 서버 (명세 code)', () => {
+  it('Google 계정과 이메일 계정 (hotfix-v1 2): Google 주소로 이메일 가입 · 로그인 안내, 이메일 주소의 새 Google 계정은 로그인 화면 error', async () => {
+    authStore.setAuthState('guest')
+    expect(await codeOf(A.authApi.sendEmailCode({ email: A.MOCK_GOOGLE.member }))).toBe('EMAIL_GOOGLE_ACCOUNT')
+    expect(await codeOf(A.authApi.login({ email: A.MOCK_GOOGLE.member, password: 'digul123!' }))).toBe('LOGIN_GOOGLE_ACCOUNT')
+    expect(A.mockGoogleCallback('LOGIN', 'taken@ssafy.com')).toBe('/login?error=GOOGLE_EMAIL_ACCOUNT_EXISTS')
+    expect(A.AUTH_ERRORS.EMAIL_GOOGLE_ACCOUNT).toBe('Google로 가입한 이메일이에요. Google로 계속하기로 로그인해 주세요')
+    expect(A.AUTH_ERRORS.LOGIN_GOOGLE_ACCOUNT).toBe('Google로 가입한 계정이에요. Google로 계속하기를 눌러 주세요')
+    expect(A.AUTH_ERRORS.GOOGLE_EMAIL_ACCOUNT_EXISTS).toBe('이 이메일로 가입한 계정이 있어요. 이메일로 로그인한 뒤 설정에서 Google을 연동해 주세요')
+    expect(A.AUTH_FIELD_OF.EMAIL_GOOGLE_ACCOUNT).toBe('email')
+  })
   it('비로그인이면 GET /me 가 401 UNAUTHENTICATED', async () => {
     authStore.setAuthState('guest')
     expect(await codeOf(A.authApi.me())).toBe('UNAUTHENTICATED')
