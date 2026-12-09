@@ -47,6 +47,8 @@ self.onmessage = async (e: MessageEvent<Msg>) => {
       handle = mountRoomScene(container, { ...m.opts, canvas })
       // 집주인 머리 위 위치 (대화 요청 말풍선용). 바뀔 때만 오므로 메시지는 적음
       handle.onHostScreen?.((p) => postMessage({ type: 'host', p }))
+      // 우체통 화면 사각형 (둘러보기 강조용, KAN-115). 이것도 바뀔 때만
+      handle.onMailboxScreen?.((r) => postMessage({ type: 'mailbox', r }))
       postMessage({ type: 'ready' })
     } else if (m.type === 'resize') {
       size.w = m.w; size.h = m.h

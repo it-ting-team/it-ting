@@ -15,6 +15,7 @@ import { createMoleActor, loadMoleGltf, REACTIONS, type FurnitureData, type Mole
 import { clearPath, planPath, type Rect as NavRect } from './roomPath'
 import { loadAccessories } from './moleDress'
 import { blobShadow } from './roomLook'
+import { rectFromNdc, screenRectMoved, type ScreenRect } from './screenRect'
 import { approach, createRenderer, destroyRenderer, frameCamera, quality, startLoop, testParam, type HostScreen, type SceneHandle } from './engine'
 import { createBackdrop, toDynamicLayer } from './staticBackdrop'
 import { createSharpBaker, type SharpBaker } from './sharpBake'
@@ -978,6 +979,26 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     hostLast = p; hostSent = true
     hostCb(p)
   }
+  /*
+   * 우체통 화면 사각형 → onMailboxScreen (둘러보기에서 우체통을 밝게 뚫어 강조, KAN-115).
+   * 모델(0.30×0.26×0.40m)을 감싸는 상자(가로 · 깊이 ±0.2m, 바닥 ~ 깃발을 올린 높이 0.48m)의 8개 꼭짓점을 카메라로 화면에 옮김.
+   * 집주인 위치와 같이 프레임마다 계산하고 1px 넘게 바뀔 때만 알림 (창 크기가 바뀌면 resize → 카메라 다시 맞춤 → 다음 프레임에서 새 값)
+   */
+  let mbCb: ((r: ScreenRect | null) => void) | null = null
+  let mbLast: ScreenRect | null = null, mbSent = false
+  const mbCorners = Array.from({ length: 8 }, () => new THREE.Vector3())
+  const reportMailbox = () => {
+    if (!mbCb) return
+    let r: ScreenRect | null = null
+    if (mailbox && mailbox.root.visible) {
+      const p = mailbox.root.position
+      mbCorners.forEach((v, i) => v.set(p.x + (i & 1 ? .2 : -.2), p.y + (i & 2 ? .48 : 0), p.z + (i & 4 ? .2 : -.2)).project(camera))
+      r = rectFromNdc(mbCorners, W, H)
+    }
+    if (mbSent && !screenRectMoved(r, mbLast)) return
+    mbLast = r; mbSent = true
+    mbCb(r)
+  }
   const hint = document.createElement('div')
   Object.assign(hint.style, { position: 'absolute', left: '0', top: '0', pointerEvents: 'none', zIndex: '4', font: '500 13px/1 Pretendard, system-ui, sans-serif', padding: '7px 10px', borderRadius: '8px', background: 'rgba(62,42,31,.88)', color: '#fbf4ec', transform: 'translate(-50%, calc(-100% - 14px))', opacity: '0', transition: 'opacity .12s', whiteSpace: 'nowrap' })
   container.append(hint)
@@ -1298,6 +1319,7 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
       }
       drawBubbles(t)
       reportHost()
+      reportMailbox()
       draw(full)
     },
     // 저사양에서 루프를 멈춰도 되는지: 두더지 동작·구멍·가구 낙하·먼지·줌·카메라 감속·패널 이동·말풍선이 모두 끝났을 때
@@ -1341,7 +1363,7 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     setFocusX(x) {
       focusTarget = x
       // 루프가 안 도는 환경(헤드리스·숨은 탭)에서도 최종 위치는 맞게
-      if (document.hidden) { focus = x; applyFrame(); reportHost() }
+      if (document.hidden) { focus = x; applyFrame(); reportHost(); reportMailbox() }
       loop.wake()
     },
     setMailbox(hasNew) {
@@ -1380,6 +1402,7 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
       return renderer.domElement.toDataURL('image/png')
     },
     onHostScreen(cb) { hostCb = cb; hostSent = false; reportHost() },
+    onMailboxScreen(cb) { mbCb = cb; mbSent = false; reportMailbox() },
     react(kind) {
       if (!mole) return
       loop.wake()
@@ -1402,7 +1425,7 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     },
     dispose() {
       disposed = true
-      hostCb = null
+      hostCb = null; mbCb = null
       loop.stop()
       controls.dispose()
       unbindKeys()
