@@ -22,11 +22,13 @@ public record MyPostCardResponse(
 		@Schema(description = "조회수", example = "88") int viewCount,
 		@Schema(description = "좋아요 수", example = "13") long likeCount,
 		@Schema(description = "댓글 수. 댓글과 답글을 더한다", example = "6") long commentCount,
+		@Schema(description = "저장된 수. 이 글을 저장한 사람의 수", example = "3") long bookmarkCount,
 		@Schema(description = "내가 저장했는지", example = "false") boolean isBookmarked,
 		@Schema(description = "신고로 가려진 글인지. 내가 쓴 글에서만 true가 온다", example = "false") boolean isHidden,
 		@Schema(description = "내가 신고한 글인지", example = "false") boolean isReportedByMe,
 		@Schema(description = "지금 이 글을 고칠 수 있는지. 내 글이고 가려지지 않았으면 true", example = "false") boolean canEdit,
 		@Schema(description = "내가 저장한 시각. tab이 BOOKMARKED일 때만 주고 그 밖에는 null") Instant bookmarkedAt,
+		@Schema(description = "내가 좋아요를 누른 시각. tab이 LIKED일 때만 주고 그 밖에는 null") Instant likedAt,
 		@Schema(description = "그 글에 내가 단 가장 최근의 댓글이나 답글. tab이 COMMENTED일 때만 주고 그 밖에는 null")
 		MyLatestComment myLatestComment,
 		@Schema(description = "그 글에 내가 단 댓글과 답글의 수. tab이 COMMENTED가 아니면 0", example = "2") long myCommentCount) {
@@ -41,12 +43,12 @@ public record MyPostCardResponse(
 	}
 
 	/** 글 카드에 내 활동의 값을 더한다. */
-	public static MyPostCardResponse of(PostCardResponse card, boolean canEdit, Instant bookmarkedAt,
+	public static MyPostCardResponse of(PostCardResponse card, boolean canEdit, Instant bookmarkedAt, Instant likedAt,
 			MyLatestComment myLatestComment, long myCommentCount) {
 		return new MyPostCardResponse(card.id(), card.category(), card.title(), card.contentPreview(),
 				card.thumbnailUrl(), card.author(), card.interestCategories(), card.createdAt(), card.viewCount(),
-				card.likeCount(), card.commentCount(), card.isBookmarked(), card.isHidden(), card.isReportedByMe(),
-				canEdit, bookmarkedAt, myLatestComment, myCommentCount);
+				card.likeCount(), card.commentCount(), card.bookmarkCount(), card.isBookmarked(), card.isHidden(),
+				card.isReportedByMe(), canEdit, bookmarkedAt, likedAt, myLatestComment, myCommentCount);
 	}
 
 }

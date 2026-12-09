@@ -98,9 +98,8 @@ class SessionApiTests {
 	}
 
 	@Test
-	void 비밀번호가_틀리거나_없는_이메일이거나_비밀번호가_없는_계정은_같은_401_LOGIN_FAILED다() throws Exception {
+	void 비밀번호가_틀리거나_없는_이메일이면_같은_401_LOGIN_FAILED다() throws Exception {
 		testUsers.createEmailUser("mole@example.com", PASSWORD);
-		testUsers.createGoogleOnlyUser("google-mole@example.com");
 		String loginFailed = """
 				{
 				  "success": false,
@@ -112,7 +111,6 @@ class SessionApiTests {
 		for (String[] attempt : new String[][] {
 				{ "mole@example.com", "wrong1234!" },
 				{ "nobody@example.com", PASSWORD },
-				{ "google-mole@example.com", PASSWORD },
 				{ "mole@example.com", PASSWORD + "a".repeat(80) } }) {
 			MockHttpServletResponse response = login(attempt[0], attempt[1])
 					.andExpect(status().isUnauthorized())
@@ -120,6 +118,34 @@ class SessionApiTests {
 					.andReturn().getResponse();
 			assertThat(lastSessionCookieHeader(response)).isNull();
 		}
+	}
+
+	@Test
+	void Google로만_가입한_주소면_대소문자와_상관없이_401_LOGIN_GOOGLE_ACCOUNT이고_세션을_만들지_않는다() throws Exception {
+		testUsers.createGoogleOnlyUser("google-mole@example.com");
+
+		MockHttpServletResponse response = login("Google-Mole@example.com", PASSWORD)
+				.andExpect(status().isUnauthorized())
+				.andExpect(content().json("""
+						{
+						  "success": false,
+						  "data": null,
+						  "error": { "code": "LOGIN_GOOGLE_ACCOUNT", "message": "Google로 가입한 계정입니다. Google로 계속하기를 눌러 주세요.", "fields": null, "detail": null }
+						}
+						""", JsonCompareMode.STRICT))
+				.andReturn().getResponse();
+		assertThat(lastSessionCookieHeader(response)).isNull();
+	}
+
+	@Test
+	void 이메일_계정이_있으면_같은_주소를_Google_이메일로_쓰는_계정이_있어도_LOGIN_FAILED다() throws Exception {
+		testUsers.createEmailUser("mole@example.com", PASSWORD);
+		long other = testUsers.createEmailUser("other@example.com", PASSWORD);
+		testUsers.linkGoogle(other, "mole@example.com");
+
+		login("mole@example.com", "wrong1234!")
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.error.code").value("LOGIN_FAILED"));
 	}
 
 	@Test

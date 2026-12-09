@@ -79,6 +79,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
 	/** 이 Mattermost ID로 SSAFY 인증을 마친 계정이 있는지. 탈퇴한 계정은 비워 둔다. */
 	boolean existsByMattermostId(String mattermostId);
 
+	/** 이 주소를 Google 이메일로 쓰는 계정이 있는지. 대소문자는 가리지 않는다(칼럼 콜레이션). 탈퇴한 계정은 비워 두므로 걸리지 않는다. */
+	boolean existsByGoogleEmail(String googleEmail);
+
 	/** Google 이메일로 찾는다. 대소문자는 가리지 않는다. 탈퇴한 계정은 비워 두므로 걸리지 않는다. 운영자 지정이 쓴다. */
 	List<User> findByGoogleEmail(String googleEmail);
 

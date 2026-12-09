@@ -229,6 +229,10 @@ public class GoogleOAuthService {
 			activityRecorder.recordForVisit(ActivityEventName.LOGIN_SUCCESS, user.getId(), "GOOGLE", visitId);
 			return redirects.loggedIn();
 		}
+		// 처음 쓰는 Google 계정인데 그 이메일로 가입한 이메일 계정이 있다. 자동으로 묶지 않고, 이메일로 로그인한 뒤 연동하게 안내한다.
+		if (account.email() != null && userRepository.existsByEmail(account.email())) {
+			return redirects.loginError(AuthErrorCode.GOOGLE_EMAIL_ACCOUNT_EXISTS);
+		}
 		// 처음 쓰는 Google 계정. 계정은 회원가입 3을 마칠 때 만든다. 이 브라우저의 이전 가입 진행 기록은 덮어쓴다.
 		signupRepository.delete(previousSignupToken);
 		String token = signupRepository.createGoogleSignup(account.sub(), account.email(), Instant.now(clock),

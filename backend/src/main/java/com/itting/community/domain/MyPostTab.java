@@ -12,6 +12,8 @@ public enum MyPostTab {
 	COMMENTED,
 
 	/** 저장한 글 */
-	BOOKMARKED
+	BOOKMARKED,
+	/** 좋아요한 글 */
+	LIKED
 
 }

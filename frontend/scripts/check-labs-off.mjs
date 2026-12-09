@@ -33,7 +33,7 @@ const NEEDLES = [
   ['components/ApiKnobBadge.tsx', '목 서버 손잡이 끄기'],
   ['screens/lab/StyleLab.tsx', '꾸미기 없음 (지금)'],
   ['screens/lab/RoomsLab.tsx', '?interests=소설,영화 · ?user=yerin'],
-  ['screens/ScreenIndex.tsx', '탐색 시안 A · 들판 점프'],
+  ['screens/ScreenIndex.tsx', '탐색 · 마을 탐험 (3D 들판 점프)'],
   ['app/(app)/dev/crash/page.lab.tsx', '개발용: 화면 에러 경계 확인'],
 ]
 /** 대조군: 빌드에 있어야 하는 글 (없으면 검색 방식이 틀린 것) */

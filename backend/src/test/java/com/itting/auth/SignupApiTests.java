@@ -252,6 +252,21 @@ class SignupApiTests {
 	}
 
 	@Test
+	void 그_사이_같은_이메일로_Google_가입했으면_409_EMAIL_GOOGLE_ACCOUNT이고_계정을_만들지_않는다() throws Exception {
+		String email = newEmail();
+		String id = newMattermostId();
+		Cookie signup = steps.verifyEmail(email);
+		steps.sendSsafyCode(signup, 15, id).andExpect(status().isCreated());
+		testUsers.createGoogleOnlyUser(email);
+
+		steps.signUp(signup, PASSWORD, steps.lastSsafyCode(id), floorId)
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.error.code").value("EMAIL_GOOGLE_ACCOUNT"));
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM `user` WHERE email = ?", Integer.class, email))
+				.isZero();
+	}
+
+	@Test
 	void 그_사이_같은_Mattermost_ID로_가입했으면_409_MATTERMOST_ID_DUPLICATED다() throws Exception {
 		String id = newMattermostId();
 		Cookie signup = steps.verifyEmail(newEmail());

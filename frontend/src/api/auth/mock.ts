@@ -105,6 +105,8 @@ export const MOCK_GOOGLE = {
   taken: 'taken.mole@gmail.com',
   /** 정지된 계정에 연결된 Google 계정 */
   banned: 'banned.mole@gmail.com',
+  /** 이메일로 가입한 주소와 같은 Google 계정 → 로그인 화면 GOOGLE_EMAIL_ACCOUNT_EXISTS (hotfix-v1 2) */
+  emailTaken: DEMO.takenEmail,
 } as const
 /** 이 탭에서 Google 로 가입한 계정 */
 const googleMembers = new Set<string>()
@@ -121,6 +123,8 @@ export function mockGoogleCallback(purpose: GooglePurpose, email: string | null)
     return GOOGLE_RETURN.loginFailed('ACCOUNT_SUSPENDED', { reason: '신고 누적', endsAt: toIso(Date.now() + SUSPEND_DAYS * 24 * 60 * MIN) })
   }
   if (isGoogleMember(email)) { startSession('HOME'); return GOOGLE_RETURN.loggedIn }
+  // 처음 쓰는 Google 계정인데 같은 주소로 이메일 가입한 계정이 있으면 가입을 시작하지 않고 안내 (자동 연동 없음)
+  if (isTakenEmail(email)) return GOOGLE_RETURN.loginFailed('GOOGLE_EMAIL_ACCOUNT_EXISTS')
   // 처음 쓰는 Google 계정: 계정은 만들지 않고 가입 진행 기록만 (이전 기록은 덮어씀)
   signupRecord = { method: 'google', googleEmail: email, createdAt: Date.now() }
   return GOOGLE_RETURN.newAccount
@@ -155,6 +159,7 @@ export const mock: AuthApi = {
     if (!emailValid(email.trim())) throw invalidInput({ email: '이메일 형식이 올바르지 않습니다.' })
     const key = emailKey(email)
     if (isTakenEmail(key)) throw conflict('EMAIL_DUPLICATED', '이미 가입한 이메일입니다.')
+    if (isGoogleMember(key)) throw conflict('EMAIL_GOOGLE_ACCOUNT', 'Google로 가입한 이메일입니다. Google로 계속하기로 로그인해 주세요.')
     checkGap(emailSentAt.get(key))
     // 4 코드를 만들어 저장 → 5 보내지 못하면 지우고 503 (재전송 간격도 세지 않음)
     if (key === DEMO.sendFailEmail) { emailCodes.delete(key); throw sendFailed('메일 서버') }
@@ -205,6 +210,7 @@ export const mock: AuthApi = {
     if (!known) throw notFound('CAMPUS_FLOOR', '없는 캠퍼스-층입니다.')
     if (r.method === 'email') {
       if (r.email && isTakenEmail(r.email)) throw conflict('EMAIL_DUPLICATED', '이미 가입한 이메일입니다.')
+      if (r.email && isGoogleMember(r.email)) throw conflict('EMAIL_GOOGLE_ACCOUNT', 'Google로 가입한 이메일입니다. Google로 계속하기로 로그인해 주세요.')
       registerAccount(r.email ?? '', req.password ?? '')
       createAccount({ method: 'email', password: req.password })
     } else {
@@ -221,6 +227,8 @@ export const mock: AuthApi = {
     if (LOGIN_FREE) return startSession('HOME')
     const e = email.trim().toLowerCase()
     const saved = accountPassword(e)
+    // Google 로만 가입한 주소: 이메일 계정이 없으면 안내 (서버도 LOGIN_FAILED 처럼 시도 횟수에 셈)
+    if (saved == null && !isTakenEmail(e) && isGoogleMember(e)) throw new ApiError(401, 'LOGIN_GOOGLE_ACCOUNT', 'Google로 가입한 계정입니다. Google로 계속하기를 눌러 주세요.')
     if (e === DEMO.wrongEmail || (saved != null && saved !== password) || !password) throw new ApiError(401, 'LOGIN_FAILED', '이메일 또는 비밀번호가 맞지 않습니다.')
     if (e === DEMO.bannedEmail) {
       throw forbidden('정지된 계정입니다.', 'ACCOUNT_SUSPENDED', { reason: '신고 누적', endsAt: toIso(Date.now() + SUSPEND_DAYS * 24 * 60 * MIN) })

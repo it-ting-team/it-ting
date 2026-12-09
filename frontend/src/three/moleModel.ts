@@ -25,7 +25,9 @@ export function trimLoopSeams(clips: THREE.AnimationClip[]): number {
     let t0 = Infinity
     for (const t of c.tracks) if (t.times.length) t0 = Math.min(t0, t.times[0])
     if (!Number.isFinite(t0) || t0 < 1e-6) continue
-    for (const t of c.tracks) for (let i = 0; i < t.times.length; i++) t.times[i] -= t0
+    // GLTFLoader 는 같은 시간 accessor 를 쓰는 트랙끼리(다른 동작 사이에도) times 배열 하나를 같이 씀.
+    // 제자리에서 빼면 같이 쓰는 트랙 수만큼 여러 번 빠져 시간이 어긋나고 길이가 짧아짐(반복 때 자세가 툭 튐, hotfix-v1 33) → 트랙마다 새 배열
+    for (const t of c.tracks) t.times = Float32Array.from(t.times, (x) => x - t0)
     c.resetDuration()
     n++
   }

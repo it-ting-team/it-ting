@@ -97,7 +97,7 @@ Mattermost 인증 정보와 콘텐츠가 참조하는 서비스 내부 계정 ID
 | `email` | `VARCHAR(254)` | — | `NULL` 허용, `UNIQUE` | 이메일로 가입한 계정의 로그인 이메일 |
 | `password_hash` | `VARCHAR(100)` | — | `NULL` 허용, 개별 UNIQUE 없음 | 이메일 로그인 비밀번호의 BCrypt 해시. Google로만 가입한 계정에서는 비어 있음 |
 | `google_sub` | `VARCHAR(255)` | — | `NULL` 허용, `UNIQUE` | Google 로그인 또는 연동에 사용하는 Google 계정 식별자 |
-| `google_email` | `VARCHAR(254)` | — | `NULL` 허용, 개별 UNIQUE 없음 | 연동된 Google 이메일. 설정의 연동 상태 화면에 표시 |
+| `google_email` | `VARCHAR(254)` | — | `NULL` 허용, 개별 UNIQUE 없음, 인덱스 `idx_user_google_email` | 연동된 Google 이메일. 설정의 연동 상태 화면에 표시. 이메일 가입 · 이메일 로그인이 같은 주소의 Google 계정을 찾을 때도 쓴다 |
 | `mattermost_id` | `VARCHAR(64)` | — | `NULL` 허용, `UNIQUE` | SSAFY 인증을 완료한 계정의 Mattermost 식별자 |
 | `ssafy_verified_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | SSAFY 인증을 마친 시각. 계정을 만들 때 넣는다 |
 | `terms_agreed_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 필수 약관과 개인정보 수집·이용에 모두 동의한 시각. 계정을 만들 때 넣는다 |
@@ -107,7 +107,7 @@ Mattermost 인증 정보와 콘텐츠가 참조하는 서비스 내부 계정 ID
 | `created_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 계정이 생성된 시각 |
 | `updated_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 계정 정보가 마지막으로 갱신된 시각 |
 
-이메일 가입과 Google 가입 모두 SSAFY 인증과 필수 동의를 마칠 때 계정 행을 생성한다. 이메일 길이는 이메일 주소의 최대 길이(254자)를 따른다. 이메일은 DB의 정렬 규칙(`utf8mb4_0900_ai_ci`)에 따라 대소문자를 가리지 않고 비교한다. 마이그레이션은 `V3__create_user.sql`이다. 그 전의 가입 진행 값은 임시 저장소에 두며, 가입 도중에 나가면 계정이 남지 않는다. 재로그인 시 온보딩 완료 시각에 따라 다음 화면을 정한다.
+이메일 가입과 Google 가입 모두 SSAFY 인증과 필수 동의를 마칠 때 계정 행을 생성한다. 이메일 길이는 이메일 주소의 최대 길이(254자)를 따른다. 이메일은 DB의 정렬 규칙(`utf8mb4_0900_ai_ci`)에 따라 대소문자를 가리지 않고 비교한다. 마이그레이션은 `V3__create_user.sql`이다. `google_email`의 인덱스(UNIQUE 아님)는 `V20261209_1358__add_user_google_email_index.sql`이 더했다(hotfix-v1 2). 그 전의 가입 진행 값은 임시 저장소에 두며, 가입 도중에 나가면 계정이 남지 않는다. 재로그인 시 온보딩 완료 시각에 따라 다음 화면을 정한다.
 
 탈퇴하면 계정 ID를 남기고 로그인·인증 식별 정보를 비운다. 탈퇴한 시각과 사유는 [`user_withdrawal`](#user_withdrawal)에 따로 남긴다. 남는 글·댓글·쓴 방명록 글·채팅 메시지·지난 모임 기록은 기존 ID를 참조한다. 탈퇴자가 받은 방명록은 삭제하며, 재가입하면 새 계정 ID를 사용한다.
 
@@ -121,7 +121,8 @@ Mattermost 인증 정보와 콘텐츠가 참조하는 서비스 내부 계정 ID
 | --- | --- | --- | --- | --- |
 | `id` | `BIGINT` | PK | `NOT NULL`, PK로 유일 | 자동 증가. 탈퇴 기록 ID |
 | `user_id` | `BIGINT` | FK → `user.id` | `NOT NULL`, `UNIQUE` | 탈퇴한 계정 |
-| `reason` | `ENUM` | — | `NULL` 허용, 개별 UNIQUE 없음, `NOT_USING`(자주 쓰지 않아요), `COURSE_ENDED`(SSAFY 과정이 끝났어요), `NO_MATCH`(맞는 사람이나 모임을 찾지 못했어요), `INCONVENIENT`(쓰기 불편해요), `UNPLEASANT`(불쾌한 일을 겪었어요), `ETC`(기타) | 사용자가 선택한 탈퇴 사유. 고르지 않으면 비움 |
+| `reason` | `ENUM` | — | `NULL` 허용, 개별 UNIQUE 없음, `NOT_USING`(자주 쓰지 않아요), `COURSE_ENDED`(SSAFY 과정이 끝났어요), `NO_MATCH`(맞는 사람이나 모임을 찾지 못했어요), `INCONVENIENT`(쓰기 불편해요), `UNPLEASANT`(불쾌한 일을 겪었어요), `ETC`(기타) | 사용자가 선택한 탈퇴 사유. 2026-12-10부터 API가 필수로 받는다. 그 전에 쌓인 줄은 비어 있을 수 있어 칼럼은 `NULL` 허용으로 둔다 |
+| `reason_detail` | `VARCHAR(200)` | — | `NULL` 허용, 개별 UNIQUE 없음, 1 ~ 200자 | “기타”에 적은 글(앞뒤 공백을 뺌). `reason`이 `ETC`일 때만 채운다 |
 | `created_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 탈퇴한 시각 |
 
 다시 가입하면 새 계정 ID를 쓰므로 계정 하나에 탈퇴 기록은 하나다. `user.status`는 로그인과 조회에서 탈퇴한 계정을 바로 거르려고 그대로 둔다. 한 번 쓰고 바꾸지 않는 기록이라 `updated_at`과 `deleted_at`은 두지 않는다. 사유의 코드는 [API 명세](../api/10-settings.md#post-apiv1mewithdraw)를 쓰며 정했다. 화면의 글은 프론트엔드가 갖는다.
@@ -370,9 +371,17 @@ SSAFY 인증이 완료되면 기수와 캠퍼스·층을 저장한다. 프로필
 - 가입을 마치지 않은 사람의 입력. 계정을 만들기 전에는 DB에 아무것도 두지 않는다.
 - 이전 계정과 새 계정의 연결. 과거 기록은 기존 `user.id`로 표시한다.
 
+## 같은 이메일의 Google 계정과 이메일 계정
+
+hotfix-v1 2(2026-12-09)에서 정했다. Google 로그인은 그대로 `google_sub`로만 계정을 찾고, 이메일이 같아도 **자동으로 묶지 않는다**. 대신 안내한다.
+
+- 이메일 가입: 인증 코드를 요청할 때와 계정을 만들 때 `user.google_email`에 같은 주소가 있으면 막는다(`EMAIL_GOOGLE_ACCOUNT`). 같은 사람의 계정이 둘 생기지 않게 한다.
+- 이메일 로그인: `user.email`로 찾은 계정이 없고 `user.google_email`에 같은 주소가 있으면 Google로 로그인하게 알린다(`LOGIN_GOOGLE_ACCOUNT`).
+- Google 로그인: 처음 쓰는 Google 계정인데 그 이메일이 어떤 계정의 `user.email`과 같으면 가입을 시작하지 않고 로그인 화면으로 보낸다(`GOOGLE_EMAIL_ACCOUNT_EXISTS`). 그 계정에 Google을 붙이려면 이메일로 로그인한 뒤 설정에서 연동한다.
+- 비교는 칼럼의 정렬 규칙(`utf8mb4_0900_ai_ci`)으로 대소문자를 가리지 않는다. 탈퇴한 계정은 두 이메일을 비워 두므로 걸리지 않는다.
+
 ## 명세에 없어 구현 단계로 넘기는 것
 
 아래 항목은 [명세의 보류한 결정](../spec/open-issues.md)과 함께 검토한다.
 
 - 내 정보 수정에서 관심사를 넣고 뺄 때의 순서 규칙, 뺀 관심사에 딸린 질문 · 답변의 처리(남은 검토 항목 44)
-- 같은 이메일의 Google 계정과 이메일 계정의 관계(KAN-60은 정하지 않았다. 지금은 Google 식별자 `google_sub`로만 계정을 찾고, 이메일이 같아도 묶지 않는다. 연결하지 않은 Google 계정은 이메일이 같아도 처음 쓰는 Google 계정이다)

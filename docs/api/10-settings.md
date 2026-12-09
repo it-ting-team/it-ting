@@ -842,7 +842,8 @@ GET /api/v1/me/withdrawal-check
 | 위치 | 이름 | 타입 | 필수 | 설명 |
 |---|---|---|---|---|
 | 본문 | `password` | 문자열 | | 지금 쓰는 비밀번호. 비밀번호가 있는 계정은 반드시 보낸다. Google로만 가입한 계정은 보내지 않는다 |
-| 본문 | `reason` | enum | | 탈퇴 사유. `NOT_USING`(자주 쓰지 않아요), `COURSE_ENDED`(SSAFY 과정이 끝났어요), `NO_MATCH`(맞는 사람이나 모임을 찾지 못했어요), `INCONVENIENT`(쓰기 불편해요), `UNPLEASANT`(불쾌한 일을 겪었어요), `ETC`(기타) 가운데 하나. 고르지 않았으면 `null`이거나 보내지 않는다 |
+| 본문 | `reason` | enum | ✓ | 탈퇴 사유. `NOT_USING`(자주 쓰지 않아요), `COURSE_ENDED`(SSAFY 과정이 끝났어요), `NO_MATCH`(맞는 사람이나 모임을 찾지 못했어요), `INCONVENIENT`(쓰기 불편해요), `UNPLEASANT`(불쾌한 일을 겪었어요), `ETC`(기타) 가운데 하나 |
+| 본문 | `reasonDetail` | 문자열 | | "기타"에 적은 글. `reason`이 `ETC`이면 반드시 보낸다. 앞뒤 공백을 뺀 1 ~ 200자. `ETC`가 아니면 보내도 저장하지 않는다 |
 
 "동의" 체크는 보내지 않는다. 프론트엔드가 체크해야 버튼을 켠다.
 
@@ -854,9 +855,15 @@ POST /api/v1/me/withdraw
 { "password": "mole1234!", "reason": "COURSE_ENDED" }
 ```
 
+"기타"를 고른 경우:
+
+```json
+{ "password": "mole1234!", "reason": "ETC", "reasonDetail": "알림이 너무 많아요" }
+```
+
 ### 서버가 하는 일
 
-1. 입력값의 모양을 본다. `reason`이 목록의 값인지다. 어긋나면 `400`과 `INVALID_INPUT`.
+1. 입력값의 모양을 본다. `reason`이 있고 목록의 값인지, `reason`이 `ETC`이면 `reasonDetail`이 앞뒤 공백을 빼고 1 ~ 200자인지다. 어긋나면 `400`과 `INVALID_INPUT`(`fields`에 `reason` 또는 `reasonDetail`). 본문 없이 불러도 `reason`이 없으므로 같다.
 2. 본인임을 확인한다.
    - 비밀번호가 있는 계정: `password`가 없으면 `400`과 `INVALID_INPUT`, 지금 비밀번호와 맞지 않으면 `400`과 `CURRENT_PASSWORD_MISMATCH`.
    - 비밀번호가 없는 계정: 이 세션의 Google 확인 기록(`WITHDRAW`)이 없거나 10분이 지났으면 `409`와 `GOOGLE_VERIFICATION_REQUIRED`.
@@ -865,7 +872,7 @@ POST /api/v1/me/withdraw
 5. 내가 들어 있는 대화방마다 `type`이 `WITHDRAWN`인 안내 메시지를 넣고 `chat_room_member.left_at`을 채운다. 대화방에 남은 사람들에게 채팅의 실시간 소식으로 간다.
 6. 내가 보내거나 받은 대화 요청을 지운다. 내가 보낸 요청을 받아 둔 사람에게는 "요청 N"이 줄었다는 실시간 소식이 간다.
 7. 찜, 좋아요, 저장, 단골, 내 땅굴과 받은 방명록 글, 프로필, 알림 설정, 푸시 등록, 받은 알림을 지운다. 프로필 사진이 있으면 그 사진의 `uploaded_image` 줄도 지우고, 커밋한 뒤 파일을 지운다(KAN-113).
-8. `user_withdrawal`에 `reason`과 탈퇴한 시각을 한 줄 넣는다. `user.status`를 `WITHDRAWN`으로 바꾸고 `email`, `password_hash`, `google_sub`, `google_email`, `mattermost_id`를 비운다.
+8. `user_withdrawal`에 `reason`, `reason_detail`(`ETC`일 때만, 앞뒤 공백을 뺀 글), 탈퇴한 시각을 한 줄 넣는다. `user.status`를 `WITHDRAWN`으로 바꾸고 `email`, `password_hash`, `google_sub`, `google_email`, `mattermost_id`를 비운다.
 9. 이 계정의 로그인 세션을 모두 지우고, 세션 쿠키를 지우는 응답 헤더를 준다. 실시간 소식의 연결을 끊는다.
 
 3 ~ 8은 한 번에 처리한다. 지우는 줄과 남기는 줄은 [탈퇴할 때 하는 일](#탈퇴할-때-하는-일)에 모두 적었다.
@@ -888,6 +895,7 @@ POST /api/v1/me/withdraw
 
 | 상태 | `code` | 때 |
 |---|---|---|
+| `400` | `INVALID_INPUT` | 탈퇴 사유가 없거나 목록에 없음, 기타인데 글이 없거나 200자를 넘음, 비밀번호가 있는 계정이 `password`를 보내지 않음 |
 | `400` | `CURRENT_PASSWORD_MISMATCH` | 비밀번호가 맞지 않음 |
 | `409` | `GOOGLE_VERIFICATION_REQUIRED` | Google로만 가입한 계정이 Google 확인을 받지 않았거나 받은 지 10분이 지남 |
 | `409` | `HOSTING_MEETUP_EXISTS` | 내가 연 예정 모임이 있음. 어떤 모임인지는 `GET /api/v1/me/withdrawal-check`가 준다 |
@@ -895,7 +903,7 @@ POST /api/v1/me/withdraw
 ## 명세에 없어 이 문서에서 정한 것
 
 - **탈퇴 API 하나가 여러 영역을 정리한다**: 명세가 "참여 확정 · 신청 대기 중인 예정 모임은 탈퇴와 함께 참여 취소 · 신청 취소로 처리한다"고 정했다. 그래서 `POST /api/v1/me/withdraw`가 모임 신청, 대화방, 찜 · 좋아요 · 저장까지 한 번에 바꾼다. 다른 API는 자기 영역만 바꾸지만 탈퇴는 계정의 흔적을 모두 정리하는 일이라 나누지 않았다. 나눠 부르다 중간에 끊기면 반쯤 탈퇴한 계정이 남는다.
-- **탈퇴 사유 목록**: 명세에 목록의 내용이 없어 여섯 가지 코드를 정했다(`NOT_USING`, `COURSE_ENDED`, `NO_MATCH`, `INCONVENIENT`, `UNPLEASANT`, `ETC`). 글은 프론트엔드가 갖는다.
+- **탈퇴 사유 목록**: 명세에 목록의 내용이 없어 여섯 가지 코드를 정했다(`NOT_USING`, `COURSE_ENDED`, `NO_MATCH`, `INCONVENIENT`, `UNPLEASANT`, `ETC`). 글은 프론트엔드가 갖는다. 사유는 필수이고, "기타"는 글(1 ~ 200자)을 함께 받는다(2026-12-10 hotfix-v1 36에서 명세를 바꿈). 200자는 정지 사유 · 해제 사유와 같은 길이다.
 - **브라우저 알림 받기는 브라우저마다 켠다**: 계정 전체의 스위치로 두지 않았다. 알림 권한이 브라우저마다 따로라, 계정 값으로 두면 권한이 없는 브라우저에서도 스위치가 켜져 보인다. 스위치의 상태는 프론트엔드가 이 브라우저의 권한과 구독으로 정한다.
 - **Google 연동은 두 걸음이다**: Google에서 돌아오는 주소(콜백)는 확인 기록만 남기고, 연결은 `PUT /api/v1/me/google-link`가 한다. `GET`으로 DB를 바꾸지 않는다는 공통 규칙과, 로그인 콜백이 DB를 바꾸지 않는 것에 맞췄다.
 - **탈퇴 전에 미리 확인하는 API**: 탈퇴를 막는 모임과 Google 확인이 끝났는지를 화면을 열 때 알려 준다(`GET /api/v1/me/withdrawal-check`). 비밀번호와 사유를 다 넣고 "탈퇴하기"를 누른 뒤에야 막히는 일을 줄인다.

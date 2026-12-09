@@ -1,8 +1,8 @@
 /**
- * 관심사 겹침 · 드문 취미 (디자인 B·C·D 와 미니맵 필터가 같이 씀)
+ * 관심사 겹침 · 드문 취미 (마을지도 보기와 미니맵 필터가 같이 씀)
  * 무게는 온보딩 "땅굴 무드"와 같은 식: 관심사마다 1 + 1000/그 관심사를 고른 사람 수 → 드문 취미가 무거움
  */
-import { CATEGORIES, categoryOf } from '../../../data/mock'
+import { CATEGORIES } from '../../../data/mock'
 import type { User } from '../../../data/types'
 import { RARITY } from '../../../data/rarity'
 
@@ -21,20 +21,4 @@ export function sharedWith(u: Pick<User, 'interests'>, mine: string[]): string[]
 /** 잘 맞는 정도: 겹치는 관심사마다 1 + 1000/인원 */
 export function matchScore(u: Pick<User, 'interests'>, mine: string[]): number {
   return sharedWith(u, mine).reduce((s, t) => s + 1 + 1000 / peopleOf(t), 0)
-}
-
-/** 관심사 → 분류 이모지 (방 미리보기 소품) */
-export const emojiOf = (tag: string) => categoryOf(tag)?.emoji ?? '🌱'
-
-/** 그 사람 관심사의 분류들 (무거운 순) */
-export function categoriesByWeight(interests: string[]): { id: string; emoji: string; name: string }[] {
-  const w = new Map<string, { id: string; emoji: string; name: string; v: number }>()
-  for (const t of interests) {
-    const c = categoryOf(t)
-    if (!c) continue
-    const cur = w.get(c.id) ?? { id: c.id, emoji: c.emoji, name: c.name, v: 0 }
-    cur.v += 1 + 1000 / peopleOf(t)
-    w.set(c.id, cur)
-  }
-  return [...w.values()].sort((a, b) => b.v - a.v)
 }

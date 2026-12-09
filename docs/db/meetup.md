@@ -87,7 +87,7 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `id` | `BIGINT` | PK | NOT NULL, PK로 유일 | 자동 증가 모임 ID |
 | `host_id` | `BIGINT` | FK → `user.id` | NOT NULL, 개별 UNIQUE 없음 | 모임 주최자 |
-| `category` | `VARCHAR(20)` | — | NOT NULL, 개별 UNIQUE 없음, `HOBBY`(취미/문화), `FOOD`(식사/카페), `STUDY`(스터디/프로젝트), `ETC`(기타), `GAME`(게임), `EXERCISE`(운동) | 모임 카테고리 |
+| `category` | `VARCHAR(20)` | — | NOT NULL, 개별 UNIQUE 없음, `HOBBY`(취미/문화), `FOOD`(식사/카페), `STUDY`(스터디/프로젝트), `GAME`(게임), `EXERCISE`(운동), `ETC`(기타) | 모임 카테고리 |
 | `title` | `VARCHAR(30)` | — | NOT NULL, 개별 UNIQUE 없음, 최대 30자 | 이름. 검색 대상 |
 | `description` | `TEXT` | — | NULL 허용, 개별 UNIQUE 없음, 최대 1,000자 | 소개. 검색 대상 |
 | `capacity` | `INT` | — | NOT NULL, 개별 UNIQUE 없음, 2–50명, 주최자 포함 | 모임 정원 |

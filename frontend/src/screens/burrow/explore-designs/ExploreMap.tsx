@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import RoomModeToggle from '../../../components/RoomModeToggle'
 import { type Resident } from '../../../data/field'
-import { useRegularOwnerIds } from '../../../api/explore'
+import { useRegularOwnerIds, type FieldPlace, type FieldVM } from '../../../api/explore'
 import Minimap, { useVillage, type MinimapHandle } from '../Minimap'
-import { EmptyField, ExploreOverlays, ExploreTools, HomeButton, OwnerPanel, PANEL_COVER, SignCard, capture, useExploreBase, useExploreKeys } from './common'
+import { EmptyField, ExploreOverlays, ExploreTools, FieldGate, HomeButton, OwnerPanel, PANEL_COVER, SignCard, capture, useExploreBase, useExploreKeys } from './common'
 import { FieldArt } from './FieldArt'
+import { MyHoleMark } from '../myHole'
 import { FIELD_BOUNDS, LADDER, MAP_COLORS, cellKey, nearestInDir, route, type Dir } from './fieldGeo'
 import { isRare } from './match'
 import { Mole2D } from './parts'
@@ -16,10 +17,10 @@ import d from './designs.module.css'
 import b from './map.module.css'
 
 /*
- * 탐색 디자인 B — 마을 지도 (2D 일러스트 탑뷰). 2026-11-16, docs/explore-designs.md
+ * 탐색 보기 "마을지도" (2D 일러스트 탑뷰, 05 탐색). 2026-11-16, docs/explore-designs.md. 2026-12-09 실제 들판 API 로 옮김 (hotfix-v1 11)
  * - 층 하나(마을)를 지도처럼: 끌어서 옮기기 · 휠/버튼으로 확대·축소 · 전체 보기 · 내 두더지 보기
  * - 땅굴(구멍)을 누르면 두더지가 길을 따라 걸어가고, 도착하면 안내판. 방향키 = 그 방향 ±45° 가장 가까운 땅굴(디자인 A 와 같은 규칙)
- * - 위쪽 필터: 모두 · 단골 · 겹치는 관심사 · 접속 중 (맞는 땅굴만 진하게 + 이름표)
+ * - 위쪽 필터: 모두 · 단골 · 겹치는 관심사 (맞는 땅굴만 진하게 + 이름표). "접속 중"은 명세 범위 밖이라 없음
  * - 3D 를 안 씀 (SVG 바탕 한 장 + 땅굴 버튼). 끄는 동안만 will-change 로 레이어를 옮기고, 멈추면 다시 선명하게
  * 배치·길은 3D 들판과 같은 fieldLayout150.json (fieldGeo.ts)
  */
@@ -30,12 +31,17 @@ const K_MIN = 5, K_MAX = 30
 // 화면에서 지도가 잘 보이는 곳: 위 필터 아래 ~ 모드 토글 위, 왼쪽 버튼·미니맵 줄 오른쪽 (가운데 맞추기·따라가기 기준)
 const TOP_SAFE = 96, BOTTOM_SAFE = 140, LEFT_SAFE = 320
 const START_K = 12
-type Filter = 'all' | 'regular' | 'shared' | 'online'
+type Filter = 'all' | 'regular' | 'shared'
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2)
 const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
+/** 들판을 받은 뒤 그림. 들판이 바뀌면 새로 만듦 (key) */
 export default function ExploreMap() {
-  const base = useExploreBase()
+  return <FieldGate>{(field, home) => <MapView key={field.floor.id} field={field} home={home} />}</FieldGate>
+}
+
+function MapView({ field: fieldIn, home }: { field: FieldVM; home: FieldPlace | null }) {
+  const base = useExploreBase(fieldIn, home)
   const { field, bySeat, floor } = base
   const v = useVillage(field)
   const regulars = useRegularOwnerIds() // GET /me/regular-burrows
@@ -292,11 +298,10 @@ export default function ExploreMap() {
     all: () => true,
     regular: (r) => regulars.includes(r.user.id),
     shared: (r) => base.shared(r).length > 0,
-    online: (r) => !!r.user.online,
   }
   const others = field.residents.filter((r) => !r.mine)
   const count = (f: Filter) => others.filter(match[f]).length
-  const chips: [Filter, string][] = [['all', '모두'], ['regular', '단골'], ['shared', '겹치는 관심사'], ['online', '접속 중']]
+  const chips: [Filter, string][] = [['all', '모두'], ['regular', '단골'], ['shared', '겹치는 관심사']]
 
   const ladderStyle = { '--x': LADDER.x, '--z': LADDER.z } as CSSProperties
   return (
@@ -314,7 +319,6 @@ export default function ExploreMap() {
             const r = bySeat.get(h.seat)
             if (!r) return null
             const sh = base.shared(r)
-            const on = !r.mine && !!r.user.online
             const reg = !r.mine && regulars.includes(r.user.id)
             const hit = filter === 'all' || r.mine || match[filter](r)
             return (
@@ -322,14 +326,13 @@ export default function ExploreMap() {
                 data-dim={!hit ? '' : undefined} data-here={h.seat === seat ? '' : undefined} data-hover={hover === h.seat ? '' : undefined}
                 style={{ '--x': h.x, '--z': h.z, '--ring': h.ring } as CSSProperties}
                 onClick={() => goSeat(h.seat)} onPointerEnter={() => setHover(h.seat)} onPointerLeave={() => setHover((c) => (c === h.seat ? null : c))}
-                aria-label={r.mine ? `내 땅굴 (${h.seat}번 자리)` : `${r.user.nickname}님의 땅굴, 같은 관심사 ${sh.length}개${on ? ', 접속 중' : ''}`}>
+                aria-label={r.mine ? `내 땅굴 (${h.seat}번 자리)` : `${r.user.nickname}님의 땅굴, 같은 관심사 ${sh.length}개`}>
                 <span className={b.ring} aria-hidden />
                 {r.mine && <span className={b.house} aria-hidden><HomeIcon size={12} /></span>}
-                {on && <i className={b.on} aria-hidden />}
                 {reg && <i className={b.star} aria-hidden>★</i>}
                 {!r.mine && sh.length > 0 && <i className={b.badge} data-one={sh.length === 1 ? '' : undefined} aria-hidden title={`같은 관심사 ${sh.length}개`}>{sh.length}</i>}
                 <span className={b.name}>
-                  {r.mine ? '내 땅굴' : r.user.nickname}
+                  {r.mine ? <MyHoleMark /> : r.user.nickname}
                   {!r.mine && sh[0] && isRare(sh[0]) && <em className={b.rare}>✦ {sh[0]}</em>}
                 </span>
               </button>

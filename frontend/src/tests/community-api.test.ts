@@ -187,7 +187,10 @@ describe('좋아요 · 저장 · 내 활동', () => {
     const b = await api.setLike(id('p2'), true)
     expect(b).toEqual(a)
     expect((await api.setLike(id('p2'), false)).likeCount).toBe(a.likeCount - 1)
-    expect(await api.setBookmark(id('p4'), true)).toEqual({ isBookmarked: true })
+    // 저장된 수: 다른 사람 4 + 나 (hotfix-v1 20)
+    expect(await api.setBookmark(id('p4'), true)).toEqual({ isBookmarked: true, bookmarkCount: 5 })
+    expect((await api.get(id('p4'))).bookmarkCount).toBe(5)
+    expect(await api.setBookmark(id('p4'), false)).toEqual({ isBookmarked: false, bookmarkCount: 4 })
     expect(await codeOf(api.setBookmark(id('p27'), true))).toBe('POST_HIDDEN')
   })
   it('내가 쓴 글에는 가려진 글도(isHidden), 저장한 글은 최근 저장 순 + bookmarkedAt, 댓글 단 글은 내 최근 댓글', async () => {
@@ -201,9 +204,21 @@ describe('좋아요 · 저장 · 내 활동', () => {
     const commented = await api.myPosts({ tab: 'COMMENTED' })
     expect(commented.items.length).toBeGreaterThan(0)
     for (const p of commented.items) { expect(p.myLatestComment).not.toBeNull(); expect(p.myCommentCount).toBeGreaterThan(0); expect(p.bookmarkedAt).toBeNull() }
+    const liked = await api.myPosts({ tab: 'LIKED' })
+    expect(liked.items.length).toBeGreaterThan(0)
+    for (let i = 1; i < liked.items.length; i++) expect(liked.items[i - 1].likedAt! >= liked.items[i].likedAt!).toBe(true)
+    expect(saved.items.every((p) => p.likedAt === null)).toBe(true)
     const sum = await api.myPostsSummary()
-    expect(sum).toEqual({ writtenCount: written.totalItems, commentedCount: commented.totalItems, bookmarkedCount: saved.totalItems })
+    expect(sum).toEqual({ writtenCount: written.totalItems, commentedCount: commented.totalItems, bookmarkedCount: saved.totalItems, likedCount: liked.totalItems })
     expect(await codeOf(api.myPosts({ tab: 'NOPE' as never }))).toBe('INVALID_INPUT')
+  })
+  it('좋아요한 글: 좋아요를 끄면 다음에 부를 때 빠짐 (hotfix-v1 20)', async () => {
+    const before = await api.myPosts({ tab: 'LIKED' })
+    const first = before.items[0]
+    await api.setLike(first.id, false)
+    const after = await api.myPosts({ tab: 'LIKED' })
+    expect(after.items.some((p) => p.id === first.id)).toBe(false)
+    expect((await api.myPostsSummary()).likedCount).toBe(before.totalItems - 1)
   })
   it('글 카드 매퍼: 앱 id · 한글 카테고리 · ms 시각', async () => {
     const d = (await api.list({ category: 'REVIEW' })).items[0]

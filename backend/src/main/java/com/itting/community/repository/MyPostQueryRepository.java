@@ -16,7 +16,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
- * 내 활동(내가 쓴 글, 댓글 단 글, 저장한 글)을 읽는 쿼리({@code docs/api/08-community.md}의 {@code GET /api/v1/me/posts}).
+ * 내 활동(내가 쓴 글, 댓글 단 글, 저장한 글, 좋아요한 글)을 읽는 쿼리({@code docs/api/08-community.md}의 {@code GET /api/v1/me/posts}).
  * 삭제된 글은 어느 탭에도 없다. 시각은 UTC의 날짜 · 시각으로 주고받는다.
  *
  * <p>순서가 같으면 글 id가 큰 것이 먼저다.
@@ -40,6 +40,12 @@ public class MyPostQueryRepository {
 	private static final String BOOKMARKED_FROM = """
 			FROM post_bookmark b JOIN post p ON p.id = b.post_id
 			WHERE b.user_id = :me AND p.status = 'PUBLIC'
+			""";
+
+	/** 내가 좋아요를 누른 공개 글. */
+	private static final String LIKED_FROM = """
+			FROM post_like l JOIN post p ON p.id = l.post_id
+			WHERE l.user_id = :me AND p.status = 'PUBLIC'
 			""";
 
 	private final NamedParameterJdbcTemplate jdbc;
@@ -78,15 +84,25 @@ public class MyPostQueryRepository {
 				count("SELECT COUNT(*) " + where, params));
 	}
 
-	/** 카테고리로 거르지 않은 세 탭의 글 수. */
-	public record Summary(long writtenCount, long commentedCount, long bookmarkedCount) {
+	/** 좋아요한 글을 최근에 좋아요를 누른 글부터. */
+	public Page findLiked(Long me, PostCategory category, int offset, int limit) {
+		MapSqlParameterSource params = params(me, category, offset, limit);
+		String where = LIKED_FROM + categoryFilter(category);
+		return new Page(jdbc.queryForList("SELECT p.id " + where
+				+ " ORDER BY l.created_at DESC, p.id DESC LIMIT :limit OFFSET :offset", params, Long.class),
+				count("SELECT COUNT(*) " + where, params));
+	}
+
+	/** 카테고리로 거르지 않은 네 탭의 글 수. */
+	public record Summary(long writtenCount, long commentedCount, long bookmarkedCount, long likedCount) {
 	}
 
 	public Summary summarize(Long me) {
 		MapSqlParameterSource params = new MapSqlParameterSource("me", me);
 		return new Summary(count("SELECT COUNT(*) " + WRITTEN_FROM, params),
 				count("SELECT COUNT(DISTINCT p.id) " + COMMENTED_FROM, params),
-				count("SELECT COUNT(*) " + BOOKMARKED_FROM, params));
+				count("SELECT COUNT(*) " + BOOKMARKED_FROM, params),
+				count("SELECT COUNT(*) " + LIKED_FROM, params));
 	}
 
 	/** @return 글 id → 내가 저장한 시각. 저장하지 않은 글은 담지 않는다 */
@@ -96,6 +112,19 @@ public class MyPostQueryRepository {
 			return result;
 		}
 		jdbc.query("SELECT post_id, created_at FROM post_bookmark WHERE user_id = :me AND post_id IN (:ids)",
+				Map.of("me", me, "ids", postIds), rs -> {
+					result.put(rs.getLong("post_id"), instant(rs, "created_at"));
+				});
+		return result;
+	}
+
+	/** @return 글 id → 내가 좋아요를 누른 시각. 누르지 않은 글은 담지 않는다 */
+	public Map<Long, Instant> findLikedAt(Long me, Collection<Long> postIds) {
+		Map<Long, Instant> result = new HashMap<>();
+		if (postIds.isEmpty()) {
+			return result;
+		}
+		jdbc.query("SELECT post_id, created_at FROM post_like WHERE user_id = :me AND post_id IN (:ids)",
 				Map.of("me", me, "ids", postIds), rs -> {
 					result.put(rs.getLong("post_id"), instant(rs, "created_at"));
 				});

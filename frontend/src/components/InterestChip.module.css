@@ -8,3 +8,6 @@
 .lg { height: 32px; padding: 0 12px; font-size: 15px; }
 .shared { box-shadow: inset 0 0 0 1.5px currentColor; }
 .check { margin-right: 3px; font-size: 12px; }
+/* 방노트 (hotfix-v1 15): 겹치는 칩은 굵은 테두리 + 굵은 글자로 진하게, 겹치지 않는 칩은 흐리게(글자는 읽을 수 있을 만큼) */
+.strong { box-shadow: inset 0 0 0 2px currentColor; font-weight: 700; filter: saturate(1.25) brightness(.94); }
+.dim { opacity: .5; }

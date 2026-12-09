@@ -42,7 +42,7 @@
 | 커뮤니티 | 들어올 때 | `GET /api/v1/posts`, `GET /api/v1/posts/highlights`, `GET /api/v1/me/posts/summary` | 안내 문구와 배너, 시간 표기, 사진이 없는 글의 일러스트, 내가 신고한 글 접기 |
 | 커뮤니티 | 탭, "내 관심사만", 관심사 칩, 정렬, 검색어, 페이지를 바꿀 때 | `GET /api/v1/posts` | 입력이 멈춘 뒤에 부르기, 결과가 없을 때의 "필터 초기화" |
 | 커뮤니티, 글 상세, 댓글 단 글 | 북마크 아이콘 | `PUT /api/v1/posts/{postId}/bookmark`, `DELETE /api/v1/posts/{postId}/bookmark` | 아이콘 바로 바꾸기 |
-| 글 상세 | 열 때 | `GET /api/v1/posts/{postId}`, `POST /api/v1/posts/{postId}/views`, `GET /api/v1/posts/{postId}/comments`, `GET /api/v1/posts/{postId}/related-posts` | 대표 사진과 일러스트, 작성일을 날짜로 쓰기, 삭제되거나 가려진 글의 안내 화면 |
+| 글 상세 | 열 때 | `GET /api/v1/posts/{postId}`, `POST /api/v1/posts/{postId}/views`, `GET /api/v1/posts/{postId}/comments`, `GET /api/v1/posts/{postId}/related-posts` | 본문 위 사진 썸네일, 작성일을 날짜로 쓰기, 삭제되거나 가려진 글의 안내 화면 |
 | 글 상세 | "댓글 10개 더 보기" | `GET /api/v1/posts/{postId}/comments`에 `cursor`를 붙인다 | 이어 붙이기 |
 | 글 상세 | 좋아요 | `PUT /api/v1/posts/{postId}/like`, `DELETE /api/v1/posts/{postId}/like` | 수 바로 바꾸기 |
 | 글 상세 | 댓글이나 답글 "등록" | `POST /api/v1/posts/{postId}/comments` | 빈 입력 막기, "@닉네임" 그리기 |
@@ -55,7 +55,7 @@
 | 글쓰기 | "등록하기" | `POST /api/v1/posts` | 필수 항목이 찰 때까지 버튼 끄기, 저장 전 취소의 확인 |
 | 글 수정 | 열 때 | `GET /api/v1/posts/{postId}` | 지금 값으로 채우기 |
 | 글 수정 | "수정 완료" | `PATCH /api/v1/posts/{postId}` | 글 상세로 가기 |
-| 내가 쓴 글 · 댓글 단 글 · 저장한 글 | 들어올 때, 탭이나 페이지를 바꿀 때 | `GET /api/v1/me/posts`, `GET /api/v1/me/posts/summary` | "가려진 글" 표시, "11월 9일 저장", "외 N개", 빈 상태 |
+| 내가 쓴 글 · 댓글 단 글 · 저장한 글 · 좋아요한 글 | 들어올 때, 탭이나 페이지를 바꿀 때 | `GET /api/v1/me/posts`, `GET /api/v1/me/posts/summary` | "가려진 글" 표시, "11월 9일 저장", "외 N개", 빈 상태 |
 | 신고 팝업 | "신고하기" | `POST /api/v1/reports` | 대상에 맞는 제목, "기타"의 입력칸, 완료 토스트, "이미 신고했어요" |
 
 글의 작성자나 댓글의 작성자를 눌렀을 때의 프로필 팝업은 [`GET /api/v1/users/{userId}/profile`](00-common.md#get-apiv1usersuseridprofile)을, "땅굴 놀러 가기"는 작성자의 id로 [`GET /api/v1/users/{userId}/burrow`](05-explore-visit.md#get-apiv1usersuseridburrow)를 부른다. 관심사 태그의 목록은 [`GET /api/v1/interest-categories`](00-common.md#get-apiv1interest-categories)가 준다. "모임 보기"는 [모임 상세](07-meetup.md#get-apiv1meetupsmeetupid)로 간다.
@@ -81,6 +81,7 @@
 | `viewCount` | 숫자 | 조회수 | `post.view_count` |
 | `likeCount` | 숫자 | 좋아요 수 | 계산: 그 글의 `post_like` 줄 수 |
 | `commentCount` | 숫자 | 댓글 수. 댓글과 답글을 더한다 | 계산: [수를 세는 법](#수를-세는-법) |
+| `bookmarkCount` | 숫자 | 저장된 수. 이 글을 저장한 사람의 수 | 계산: [수를 세는 법](#수를-세는-법) |
 | `isBookmarked` | 참/거짓 | 내가 저장했는지 | 계산: `post_bookmark`에 내 줄이 있는지 |
 | `isHidden` | 참/거짓 | 신고로 가려진 글인지. 내가 쓴 글 목록에서만 `true`가 온다 | 계산: `post.status`가 `HIDDEN`인지 |
 | `isReportedByMe` | 참/거짓 | 내가 신고한 글인지. `true`면 프론트엔드가 접어서 보여 준다 | 계산: `report`에 내가 이 글을 신고한 줄이 있는지 |
@@ -107,6 +108,7 @@
   "viewCount": 87,
   "likeCount": 12,
   "commentCount": 5,
+  "bookmarkCount": 3,
   "isBookmarked": false,
   "isHidden": false,
   "isReportedByMe": false
@@ -165,6 +167,7 @@
 |---|---|
 | 댓글 수 | 그 글의 댓글과 답글 가운데 `DELETED`가 아닌 것. 가려진 댓글은 센다 |
 | 좋아요 수 | 그 글이나 댓글에 눌린 좋아요 |
+| 저장된 수 | 그 글의 `post_bookmark` 줄 수. 목록은 글마다가 아니라 목록 전체를 한 번에 센다 |
 | 인기 점수 | 최근 7일 동안 그 글이 받은 좋아요의 수. 인기순 정렬, 이번 주 인기 글 TOP5, 다음 읽을 글이 쓴다 |
 
 - 인기 점수에는 좋아요만 센다. 댓글과 저장은 세지 않는다.
@@ -297,6 +300,7 @@ GET /api/v1/posts?category=PROMOTION&isMyInterestsOnly=true&interestCategoryId=3
         "viewCount": 87,
         "likeCount": 12,
         "commentCount": 5,
+        "bookmarkCount": 3,
         "isBookmarked": false,
         "isHidden": false,
         "isReportedByMe": false
@@ -500,6 +504,7 @@ GET /api/v1/posts/204
 | `viewCount` | 숫자 | 조회수 | `post.view_count` |
 | `likeCount` | 숫자 | 좋아요 수 | 계산: 그 글의 `post_like` 줄 수 |
 | `commentCount` | 숫자 | 댓글 수. 댓글과 답글을 더한다 | 계산: [수를 세는 법](#수를-세는-법) |
+| `bookmarkCount` | 숫자 | 저장된 수. 이 글을 저장한 사람의 수 | 계산: [수를 세는 법](#수를-세는-법) |
 | `isLiked` | 참/거짓 | 내가 좋아요를 눌렀는지 | 계산: `post_like`에 내 줄이 있는지 |
 | `isBookmarked` | 참/거짓 | 내가 저장했는지 | 계산: `post_bookmark`에 내 줄이 있는지 |
 | `isMine` | 참/거짓 | 내가 쓴 글인지 | 계산: `post.author_id`가 요청한 사람인지 |
@@ -559,6 +564,7 @@ GET /api/v1/posts/204
     "viewCount": 87,
     "likeCount": 12,
     "commentCount": 5,
+    "bookmarkCount": 3,
     "isLiked": true,
     "isBookmarked": false,
     "isMine": false,
@@ -818,6 +824,7 @@ GET /api/v1/posts/204/related-posts
         "viewCount": 143,
         "likeCount": 21,
         "commentCount": 8,
+        "bookmarkCount": 3,
         "isBookmarked": true,
         "isHidden": false,
         "isReportedByMe": false
@@ -956,13 +963,14 @@ PUT /api/v1/posts/204/bookmark
 | 이름 | 타입 | 설명 | 값이 오는 곳 |
 |---|---|---|---|
 | `isBookmarked` | 참/거짓 | 항상 `true` | 계산: `post_bookmark`에 내 줄이 있는지 |
+| `bookmarkCount` | 숫자 | 저장한 뒤의 저장된 수 | 계산: [수를 세는 법](#수를-세는-법) |
 
 ### 응답 예시
 
 ```json
 {
   "success": true,
-  "data": { "isBookmarked": true },
+  "data": { "isBookmarked": true, "bookmarkCount": 3 },
   "error": null
 }
 ```
@@ -1001,13 +1009,14 @@ DELETE /api/v1/posts/204/bookmark
 | 이름 | 타입 | 설명 | 값이 오는 곳 |
 |---|---|---|---|
 | `isBookmarked` | 참/거짓 | 항상 `false` | 계산: `post_bookmark`에 내 줄이 있는지 |
+| `bookmarkCount` | 숫자 | 취소한 뒤의 저장된 수 | 계산: [수를 세는 법](#수를-세는-법) |
 
 ### 응답 예시
 
 ```json
 {
   "success": true,
-  "data": { "isBookmarked": false },
+  "data": { "isBookmarked": false, "bookmarkCount": 2 },
   "error": null
 }
 ```
@@ -1434,16 +1443,16 @@ DELETE /api/v1/comments/901/like
 
 ## GET /api/v1/me/posts
 
-내 활동의 글 목록을 준다. 내가 쓴 글, 댓글 단 글, 저장한 글 화면에 들어올 때와 카테고리 탭이나 페이지를 바꿀 때 부른다.
+내 활동의 글 목록을 준다. 내가 쓴 글, 댓글 단 글, 저장한 글, 좋아요한 글 화면에 들어올 때와 카테고리 탭이나 페이지를 바꿀 때 부른다.
 
 - 로그인: 필요
-- 명세: 저장한 글 2 · 3 · 7, 내가 쓴 글 2 · 3 · 7, 댓글 단 글 2 ~ 4 · 7
+- 명세: 저장한 글 2 · 3 · 7, 좋아요한 글 2 · 3 · 7, 내가 쓴 글 2 · 3 · 7, 댓글 단 글 2 ~ 4 · 7
 
 ### 요청
 
 | 위치 | 이름 | 타입 | 필수 | 설명 |
 |---|---|---|---|---|
-| 쿼리 | `tab` | enum | ✓ | `WRITTEN`(내가 쓴 글), `COMMENTED`(댓글 단 글), `BOOKMARKED`(저장한 글) 가운데 하나 |
+| 쿼리 | `tab` | enum | ✓ | `WRITTEN`(내가 쓴 글), `COMMENTED`(댓글 단 글), `BOOKMARKED`(저장한 글), `LIKED`(좋아요한 글) 가운데 하나 |
 | 쿼리 | `category` | enum | | `PROMOTION`, `REVIEW`, `FREE` 가운데 하나. 보내지 않으면 전체다 |
 | 쿼리 | `page` | 숫자 | | 페이지 번호. 1부터 세고 보내지 않으면 1 |
 | 쿼리 | `size` | 숫자 | | 한 페이지의 글 수. 1 ~ 50. 보내지 않으면 20 |
@@ -1459,6 +1468,7 @@ GET /api/v1/me/posts?tab=COMMENTED&category=PROMOTION&page=1&size=20
 | `items` | 목록 | 그 탭의 글. [글 카드](#글-카드)의 값에 아래 값을 더한 것이다 | |
 | `items[].canEdit` | 참/거짓 | 지금 이 글을 고칠 수 있는지. 내가 쓴 글의 더보기(⋯)가 쓴다 | 계산: 내 글이고 가려지지 않았는지 |
 | `items[].bookmarkedAt` | 시각 | 내가 저장한 시각. `tab`이 `BOOKMARKED`일 때만 주고 그 밖에는 `null` | `post_bookmark.created_at` |
+| `items[].likedAt` | 시각 | 내가 좋아요를 누른 시각. `tab`이 `LIKED`일 때만 주고 그 밖에는 `null` | `post_like.created_at` |
 | `items[].myLatestComment` | 객체 | 그 글에 내가 단 가장 최근의 댓글이나 답글. `tab`이 `COMMENTED`일 때만 주고 그 밖에는 `null` | |
 | `items[].myLatestComment.id` | 숫자 | 그 댓글의 id. 글 상세에서 이 댓글의 자리로 간다 | `comment.id` |
 | `items[].myLatestComment.content` | 문자열 | 그 댓글의 본문 | `comment_version.content`. 번호가 가장 큰 버전 |
@@ -1477,11 +1487,13 @@ GET /api/v1/me/posts?tab=COMMENTED&category=PROMOTION&page=1&size=20
 | `WRITTEN` | 내가 쓴 글. 가려진 글도 `isHidden`이 `true`인 채로 준다 | 새로 쓴 글부터 |
 | `COMMENTED` | 내가 댓글이나 답글을 단 공개 글. 글 하나에 한 줄이다. 내 댓글이 모두 지워진 글은 없다 | 내가 가장 최근에 댓글을 단 글부터 |
 | `BOOKMARKED` | 내가 저장한 공개 글 | 최근에 저장한 글부터 |
+| `LIKED` | 내가 좋아요를 누른 공개 글 | 최근에 좋아요를 누른 글부터 |
 
 - 페이지 방식이다.
 - "외 N개"의 N은 `myCommentCount`에서 1을 뺀 값이다. 프론트엔드가 뺀다.
 - 가려진 내 글은 `canEdit`이 `false`다. 열어 보거나 지울 수는 있다.
-- 가려지거나 삭제된 글은 저장한 글과 댓글 단 글에서 빠진다. 저장한 줄은 지우지 않으므로 관리자가 글을 복구하면 다시 나온다.
+- 가려지거나 삭제된 글은 저장한 글, 좋아요한 글, 댓글 단 글에서 빠진다. 저장 · 좋아요 줄은 지우지 않으므로 관리자가 글을 복구하면 다시 나온다.
+- 좋아요한 글 화면에서 좋아요를 취소하면 저장한 글 화면의 저장 취소처럼 프론트엔드가 그 카드를 목록에서 바로 뺀다([`DELETE /api/v1/posts/{postId}/like`](#delete-apiv1postspostidlike)).
 - 이 목록에는 검색이 없다.
 
 ### 응답 예시
@@ -1514,11 +1526,13 @@ GET /api/v1/me/posts?tab=COMMENTED&category=PROMOTION&page=1&size=20
         "viewCount": 88,
         "likeCount": 13,
         "commentCount": 6,
+        "bookmarkCount": 3,
         "isBookmarked": false,
         "isHidden": false,
         "isReportedByMe": false,
         "canEdit": false,
         "bookmarkedAt": null,
+        "likedAt": null,
         "myLatestComment": { "id": 907, "content": "감사합니다. 방금 신청했어요." },
         "myCommentCount": 2
       }
@@ -1538,10 +1552,10 @@ GET /api/v1/me/posts?tab=COMMENTED&category=PROMOTION&page=1&size=20
 
 ## GET /api/v1/me/posts/summary
 
-내 활동의 개수를 준다. 커뮤니티와 내가 쓴 글 · 댓글 단 글 · 저장한 글 화면의 "내 활동"이 쓴다.
+내 활동의 개수를 준다. 커뮤니티와 내가 쓴 글 · 댓글 단 글 · 저장한 글 · 좋아요한 글 화면의 "내 활동"이 쓴다.
 
 - 로그인: 필요
-- 명세: 커뮤니티 14, 저장한 글 1, 내가 쓴 글 1, 댓글 단 글 1
+- 명세: 커뮤니티 14, 저장한 글 1, 좋아요한 글 1, 내가 쓴 글 1, 댓글 단 글 1
 
 ### 요청
 
@@ -1558,18 +1572,19 @@ GET /api/v1/me/posts/summary
 | `writtenCount` | 숫자 | 내가 쓴 글의 수. 가려진 글도 센다 | 계산: [`GET /api/v1/me/posts`](#get-apiv1meposts)의 `tab=WRITTEN`에 드는 글 수 |
 | `commentedCount` | 숫자 | 댓글 단 글의 수 | 계산: `tab=COMMENTED`에 드는 글 수 |
 | `bookmarkedCount` | 숫자 | 저장한 글의 수 | 계산: `tab=BOOKMARKED`에 드는 글 수 |
+| `likedCount` | 숫자 | 좋아요한 글의 수 | 계산: `tab=LIKED`에 드는 글 수 |
 
 ### 주는 방식
 
 - 카테고리로 거르지 않은 전체의 수다.
-- 글을 쓰거나, 댓글을 달거나, 저장을 바꾼 뒤에는 프론트엔드가 다시 부른다.
+- 글을 쓰거나, 댓글을 달거나, 저장이나 좋아요를 바꾼 뒤에는 프론트엔드가 다시 부른다.
 
 ### 응답 예시
 
 ```json
 {
   "success": true,
-  "data": { "writtenCount": 4, "commentedCount": 11, "bookmarkedCount": 7 },
+  "data": { "writtenCount": 4, "commentedCount": 11, "bookmarkedCount": 7, "likedCount": 9 },
   "error": null
 }
 ```
@@ -1826,7 +1841,8 @@ API는 자기 영역의 데이터만 바꾸는 것이 원칙이다. 신고는 �
 - **글에 연결하는 모임의 에러 코드**: `MEETUP_NOT_FOUND`는 [07 모임](07-meetup.md)의 에러 코드를 그대로 쓴다. 응답의 `code`는 같고, `message`는 "없는 모임입니다."다. `MEETUP_NOT_LINKABLE`만 커뮤니티의 에러 코드다(KAN-65).
 - **시작 시각이 같은 모임의 순서**: `GET /api/v1/me/linkable-meetups`에서 시작 시각이 같으면 모임 홍보는 id가 작은 것부터, 모임 후기와 자유는 id가 큰 것부터 준다. 시각 순서와 같은 방향으로 맞췄다(KAN-65).
 - **연결을 검사한 뒤 저장하기 전에 모임이 바뀌면**: 모임을 잠그지 않는다. 검사한 뒤 글을 저장하기 전에 모임이 모집 완료가 되거나 취소돼도 그대로 연결하고, 그사이 삭제되면 글 상세의 `meetup`이 `null`이다. 글을 쓴 뒤 모임의 상태가 바뀌어도 연결은 그대로라는 규칙과 결과가 같고, 모임 행을 잠그면 모임 수정 · 신청과 서로 기다리게 된다(KAN-65).
-- **내 활동**: 내가 쓴 글, 댓글 단 글, 저장한 글을 API 하나(`tab`)로 주고, 개수는 따로 준다.
+- **내 활동**: 내가 쓴 글, 댓글 단 글, 저장한 글, 좋아요한 글을 API 하나(`tab`)로 주고, 개수는 따로 준다. 좋아요한 글은 hotfix-v1 20에서 더했다.
+- **저장된 수**: 글 카드 · 글 상세 · 저장 응답에 `bookmarkCount`를 준다. 저장 수를 목록 카드와 글 상세 액션 레일에 보여 주려고 hotfix-v1 20에서 더했다. 인기 점수에는 여전히 세지 않는다.
 - **글 카드**: 조회수를 모든 목록의 카드에 담았다. 본문 미리보기는 앞 100자를 준다.
 - **인기 글과 관심사**: 이번 주 인기 글 TOP5와 많이 이야기하는 관심사를 API 하나로 준다. 점수가 0인 글과 글이 없는 대분류는 주지 않는다.
 - **다음 읽을 글**: 태그의 대분류가 하나라도 같은 공개 글에서 고른다. 태그가 없는 글이면 모든 공개 글에서 고른다.

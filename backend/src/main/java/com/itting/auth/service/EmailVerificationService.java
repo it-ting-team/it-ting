@@ -61,6 +61,10 @@ public class EmailVerificationService {
 		if (userRepository.existsByEmail(email)) {
 			throw new BusinessException(AuthErrorCode.EMAIL_DUPLICATED);
 		}
+		// 같은 주소로 Google 가입(또는 연동)한 계정이 있으면 이메일 계정을 따로 만들지 않고 Google로 로그인하게 안내한다.
+		if (userRepository.existsByGoogleEmail(email)) {
+			throw new BusinessException(AuthErrorCode.EMAIL_GOOGLE_ACCOUNT);
+		}
 		String key = key(email);
 		Instant now = Instant.now(clock);
 		if (!emailVerificationRepository.reserveSend(key, now, properties.resendInterval())) {

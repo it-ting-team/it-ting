@@ -4,6 +4,7 @@
  *       · data/meetupStore.ts(탈퇴를 막는 예정 모임, 읽기만)
  * Google 확인 기록(서버 Redis, 세션에 묶임, 10분)은 이 모듈의 메모리
  */
+import { WITHDRAW_DETAIL_MAX } from './mappers'
 import { badRequest, conflict, emptyPage, invalidInput, mockRead, mockWrite, notFound, paginate } from '../mock/server'
 import { toAppId, toDtoId } from '../common/ids'
 import {
@@ -170,8 +171,12 @@ export const mock: SettingsApi = {
     const hosting = hostingMeetups()
     return { canWithdraw: hosting.length === 0, hostingMeetups: hosting, isGoogleVerified: !hasPw() && !!validVerification('WITHDRAW') }
   }, { signal }),
-  withdraw: ({ password, reason }) => mockWrite(() => {
-    if (reason != null && !(reason in REASON_LABEL)) throw invalidInput({ reason: '목록에 없는 탈퇴 사유입니다.' })
+  withdraw: ({ password, reason, reasonDetail }) => mockWrite(() => {
+    if (reason == null) throw invalidInput({ reason: '탈퇴 사유를 골라 주세요.' })
+    if (!(reason in REASON_LABEL)) throw invalidInput({ reason: '목록에 없는 탈퇴 사유입니다.' })
+    const detail = reason === 'ETC' ? (reasonDetail ?? '').trim() : ''
+    if (reason === 'ETC' && !detail) throw invalidInput({ reasonDetail: '기타 사유를 써 주세요.' })
+    if ([...detail].length > WITHDRAW_DETAIL_MAX) throw invalidInput({ reasonDetail: '200자 이하로 써야 합니다.' })
     if (hasPw()) {
       if (!password) throw invalidInput({ password: '비밀번호를 입력해야 합니다.' })
       if (password !== accountStore.get().password) throw badRequest('CURRENT_PASSWORD_MISMATCH', '비밀번호가 맞지 않습니다.')
@@ -179,7 +184,7 @@ export const mock: SettingsApi = {
       throw conflict('GOOGLE_VERIFICATION_REQUIRED', 'Google 확인을 먼저 받아야 합니다.')
     }
     if (hostingMeetups().length) throw conflict('HOSTING_MEETUP_EXISTS', '내가 연 예정 모임이 있습니다.')
-    withdrawAccount(reason ? REASON_LABEL[reason] : null)
+    withdrawAccount(REASON_LABEL[reason]) // 목의 사유 모음(leaveLog)은 사유 이름만 센다. 기타 글은 서버(user_withdrawal.reason_detail)만 남김
     pushSubStore.set({ list: [] })
     setBrowserPush(false)
     verification = null

@@ -30,9 +30,6 @@ export default function DecorPanel({ worn, setWorn, dirty, saving, onCancel, onS
         <h2 className="display">두더지 꾸미기</h2>
         <button className={s.closeBtn} onClick={leave} aria-label="꾸미기 닫기"><CloseIcon size={18} /></button>
       </div>
-      <div className={s.segment} role="tablist" style={{ gridTemplateColumns: '1fr' }}>
-        <button role="tab" aria-selected className={s.segOn}>두더지</button>
-      </div>
       <div className={s.decorBody}>
         <MoleDresser worn={worn} onChange={setWorn} compact />
       </div>

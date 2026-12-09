@@ -13,7 +13,7 @@ import { approach, createRenderer, destroyRenderer, quality, startLoop, testPara
 import { createMoleDress, handHiddenInChat, loadAccessories, type MoleDress } from './moleDress'
 import {
   CAM_PRESETS, CAM_SECONDS, CUSHION_AHEAD, DRINK_EVERY, EMPTY_MARK, FIRST_TALK, MAX_SEATED, SEAT_MIN_MS, SIT_Y, ease, firstDrinkAt, fovFor, idlePhase,
-  initialSeated, presetFor, seatToVacate, seatsFor, tagPoint, talkDelayAfterDrink, type CamPreset, type PresetName, type Seat,
+  initialSeated, presetFor, seatOrder, seatToVacate, seatsFor, tagPoint, talkDelayAfterDrink, type CamPreset, type PresetName, type Seat,
 } from './chatRoomLayout'
 
 /*
@@ -244,7 +244,7 @@ export function mountChatRoom(el: HTMLElement, init: ChatRoomInit): ChatRoomHand
     actors.delete(a.id)
   }
   const meIdOf = () => members.find((m) => m.me)?.id ?? ''
-  const seatOf = (id: string): Seat | undefined => seatsFor(seated.length)[seated.indexOf(id)]
+  const seatOf = (id: string): Seat | undefined => seatsFor(seated.length)[seatOrder(seated, meIdOf()).indexOf(id)]
 
   /** seated 에 맞춰 두더지 만들기 · 자리 옮기기 · 내보내기 · 카메라 · 손 소품 숨김 · "+N" */
   function sync(opts: { initial?: boolean } = {}) {
@@ -257,7 +257,7 @@ export function mountChatRoom(el: HTMLElement, init: ChatRoomInit): ChatRoomHand
     let leaving = false
     for (const a of actors.values()) if (!seated.includes(a.id) && a.state !== 'leaving') { a.state = 'leaving'; a.stateT = 0; leaving = true }
     // 앉는 사람
-    seated.forEach((id, i) => {
+    seatOrder(seated, meIdOf()).forEach((id, i) => {
       const seat = layout[i]
       const member = members.find((m) => m.id === id)
       if (!member) return

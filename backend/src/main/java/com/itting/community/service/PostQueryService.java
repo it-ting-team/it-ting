@@ -117,6 +117,7 @@ public class PostQueryService {
 				row.viewCount(),
 				queryRepository.countLikes(ids).getOrDefault(postId, 0L),
 				queryRepository.countComments(ids).getOrDefault(postId, 0L),
+				queryRepository.countBookmarks(ids).getOrDefault(postId, 0L),
 				queryRepository.findLiked(userId, ids).contains(postId),
 				queryRepository.findBookmarked(userId, ids).contains(postId),
 				mine,
@@ -161,6 +162,7 @@ public class PostQueryService {
 				queryRepository.findInterestCategories(postIds);
 		Map<Long, Long> likes = queryRepository.countLikes(postIds);
 		Map<Long, Long> comments = queryRepository.countComments(postIds);
+		Map<Long, Long> bookmarks = queryRepository.countBookmarks(postIds);
 		Set<Long> bookmarked = queryRepository.findBookmarked(userId, postIds);
 		Set<Long> reported = queryRepository.findReported(userId, postIds);
 		return rows.values().stream()
@@ -172,6 +174,7 @@ public class PostQueryService {
 						row.viewCount(),
 						likes.getOrDefault(row.id(), 0L),
 						comments.getOrDefault(row.id(), 0L),
+						bookmarks.getOrDefault(row.id(), 0L),
 						bookmarked.contains(row.id()),
 						row.status() == PostStatus.HIDDEN,
 						reported.contains(row.id())))

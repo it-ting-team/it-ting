@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from '@/lib/nav'
+import Footer from '../../components/Footer'
 import Avatar from '../../components/Avatar'
 import Modal from '../../components/Modal'
+import ImageViewer from '../../components/ImageViewer'
 import ProfilePopup from '../../components/ProfilePopup'
 import { ConfirmDialog, EmptyMole, Toast } from '../../components/Feedback'
 import ConnectionStrip from '../../components/ConnectionStrip'
@@ -60,14 +62,16 @@ export default function Chat({ requests }: { requests?: boolean }) {
   const pickFilter = (f: Filter) => { setFilter(f); if (requests) navigate('/chat') }
   const openProfile = (p: Person) => { if (p.id !== GONE_ID && p.id !== myId) setProfile(p) }
 
+  // 대화 영역은 지금처럼 헤더 아래 화면을 채우고, 푸터는 그 아래 (페이지를 내리면 보임, hotfix-v1 26)
   return (
+    <>
     <main className={s.page}>
       <PageSign className={s.sign}>채팅</PageSign>
       <div className={requests ? s.gridReq : s.grid}>
         <section className={s.list} aria-label="대화 목록">
           <label className={s.search}>
             <SearchIcon size={17} />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="대화 검색" aria-label="대화 검색" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="채팅방 검색" aria-label="채팅방 검색" />
           </label>
           <div className={s.filters} role="tablist" aria-label="대화 종류">
             {([['all', '전체'], ['dm', '1:1'], ['group', '모임']] as const).map(([k, l]) => (
@@ -109,6 +113,8 @@ export default function Chat({ requests }: { requests?: boolean }) {
       <ProfilePopup user={profile} onClose={() => setProfile(null)} />
       <Toast open={!!toast} onClose={() => setToast(null)} title={toast ?? ''} />
     </main>
+    <Footer />
+    </>
   )
 }
 
@@ -117,7 +123,7 @@ export default function Chat({ requests }: { requests?: boolean }) {
 const meGuest = (id: string = ME_ID, name: string = USERS[ME_ID]?.nickname ?? '나'): TeaGuest => ({ id, name, worn: getMyWorn(), me: true })
 const guestOf = (p: Person, myId: string): TeaGuest => (p.id === myId ? meGuest(myId, p.nickname) : { id: p.id, name: p.nickname, worn: p.worn ?? [], gone: p.id === GONE_ID })
 
-/** 이름 첫 글자 타일 (03 Chat List Item) */
+/** 이름 첫 글자 타일 (03 Chat List Item). 모임 대화방만 — 사람은 Avatar (hotfix-v1 27) */
 function Initial({ text, tone, size = 44 }: { text: string; tone: string; size?: number }) {
   return <span className={s.initial} style={{ width: size, height: size, background: `var(--tone-${tone}-bg)`, color: `var(--tone-${tone}-fg)` }} aria-hidden>{text.slice(0, 1)}</span>
 }
@@ -126,7 +132,8 @@ function ListItem({ room, active, myId }: { room: ChatRoomItem; active: boolean;
   return (
     <li>
       <Link to={`/chat/${room.id}`} className={active ? s.convOn : s.conv} aria-current={active ? 'page' : undefined}>
-        <Initial text={room.title} tone={toneOf(room.title)} />
+        {/* 1:1 은 상대의 사진 · 두더지 (명세 00 4), 모임 대화방은 모임 이름 첫 글자 (hotfix-v1 27) */}
+        {room.kind === 'dm' ? <Avatar size={44} src={room.counterpart?.photo} empty={!room.counterpart || room.counterpart.id === GONE_ID} /> : <Initial text={room.title} tone={toneOf(room.title)} />}
         <span className={s.convBody}>
           <span className={s.convTop}>
             <strong>{room.title}</strong>
@@ -289,7 +296,7 @@ function RoomView({ room, onProfile, onToast }: { room: ChatRoomVM; onProfile: (
               <button className={s.who} onClick={() => onProfile(partner)} disabled={partner.id === GONE_ID} aria-label={partner.id === GONE_ID ? undefined : `${partner.nickname} 프로필 보기`}>
                 <Avatar size={42} src={partner.photo} />
                 <span className={s.headText}>
-                  <h2 className="display">{partner.nickname}</h2>
+                  <h2 className="nick-text">{partner.nickname}</h2>
                   {partner.id !== GONE_ID && <p>{shortAffOf(partner)} · 겹치는 관심사 {room.sharedInterests.length}개</p>}
                 </span>
               </button>
@@ -298,7 +305,8 @@ function RoomView({ room, onProfile, onToast }: { room: ChatRoomVM; onProfile: (
           ) : null}
         </header>
 
-        {meetup && <NoticeBar room={room} onToast={onToast} />}
+        {/* 공지 둘레도 대화 배경색 (카카오톡처럼 공지가 대화 배경 위에 뜸, hotfix-v1 34) */}
+        {meetup && <div className={s.noticeZone}><NoticeBar room={room} onToast={onToast} /></div>}
         {!room.readOnly && <ConnectionStrip />}
 
         <div className={s.messages} ref={scroller} aria-live="polite" aria-relevant="additions" onScroll={(e) => { if (e.currentTarget.scrollTop < 40) loadOlder() }}>
@@ -473,6 +481,8 @@ function NoticeBar({ room, onToast }: { room: ChatRoomVM; onToast: (t: string) =
 function Message({ m, room, myId, onProfile, onRetry, onDiscard }: {
   m: ChatMessage; room: ChatRoomVM; myId: string; onProfile: (p: Person) => void; onRetry: (clientId: string) => void; onDiscard: (clientId: string) => void
 }) {
+  // 보낸 사진을 누르면 서비스 안에서 크게 봄 (새 탭으로 열지 않음, hotfix-v1 18)
+  const [viewing, setViewing] = useState<number | null>(null)
   if (isNoticeMessage(m)) {
     const start = room.kind === 'dm' && m.type === 'ACCEPTED'
     return (
@@ -497,8 +507,11 @@ function Message({ m, room, myId, onProfile, onRetry, onDiscard }: {
         {m.images.length > 0 && (
           <div className={s.msgRow}>
             <div className={s.pics} data-status={m.status}>
-              {m.images.map((i) => <a key={i.id} href={i.url} target="_blank" rel="noreferrer"><img src={i.url} alt="보낸 사진" /></a>)}
+              {m.images.map((i, k) => (
+                <button key={i.id} type="button" onClick={() => setViewing(k)} aria-label={`보낸 사진 ${k + 1} 크게 보기`}><img src={i.url} alt="" /></button>
+              ))}
             </div>
+            <ImageViewer images={m.images.map((i, k) => ({ url: i.url, alt: `보낸 사진 ${k + 1}` }))} index={viewing} onClose={() => setViewing(null)} />
             {!m.text && !m.card && time}
           </div>
         )}
@@ -595,7 +608,7 @@ function Requests({ onProfile, onToast, count }: { onProfile: (p: Person) => voi
               </button>
             ))}
           </div>
-          <p>{dir === 'received' ? '수락하면 바로 대화방이 열려요. 거절해도 상대에게 따로 알림이 가지 않아요.' : '보낸 지 5일이 지나면 사라져요. 그 전에는 언제든 취소할 수 있어요.'}</p>
+          <p>{dir === 'received' ? <>수락하면 바로 대화방이 열려요.<br />거절해도 상대에게 따로 알림이 가지 않아요.</> : <>보낸 지 5일이 지나면 사라져요.<br />그 전에는 언제든 취소할 수 있어요.</>}</p>
         </div>
         <div className={s.reqList} aria-busy={rq.isFetching}>
           {rq.isPending && <SkeletonRows count={3} label="요청을 불러오는 중" />}
@@ -608,7 +621,7 @@ function Requests({ onProfile, onToast, count }: { onProfile: (p: Person) => voi
                 tabIndex={0} aria-current={focus?.id === r.id ? 'true' : undefined} aria-label={`${u.nickname}님 ${r.direction === 'received' ? '받은' : '보낸'} 요청 · ${agoChat(r.at)}`}
                 onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setPicked(r.id) } }}>
                 <div className={s.reqTop}>
-                  <Initial text={u.nickname} tone={toneOf(r.shared[0] ?? u.id)} size={42} />
+                  <Avatar size={42} src={u.photo} empty={u.id === GONE_ID} />
                   <div className={s.reqWho}>
                     <p><strong>{u.nickname}</strong><em>대화 요청</em></p>
                     <small>{shortAffOf(u)}</small>
@@ -642,7 +655,7 @@ function Requests({ onProfile, onToast, count }: { onProfile: (p: Person) => voi
           <>
             <button className={s.sideWho} onClick={() => onProfile(who)} aria-label={`${who.nickname} 프로필 보기`}>
               <span className={s.sideMole}><Avatar size={76} src={who.photo} /></span>
-              <strong className="display">{who.nickname}</strong>
+              <strong className="nick-text">{who.nickname}</strong>
               <span>{shortAffOf(who)}</span>
             </button>
             <div className={s.sideIntro}><strong>자기소개</strong><p>{who.intro || '아직 작성한 자기소개가 없어요.'}</p></div>
