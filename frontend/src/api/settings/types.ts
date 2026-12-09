@@ -66,4 +66,5 @@ export interface WithdrawalCheckDto {
 /** 탈퇴 사유 (글은 프론트가 가짐: mappers WITHDRAW_REASONS) */
 export type WithdrawReason = 'NOT_USING' | 'COURSE_ENDED' | 'NO_MATCH' | 'INCONVENIENT' | 'UNPLEASANT' | 'ETC'
 /** POST /me/withdraw 요청. password 는 비밀번호 계정만, reason 은 고르지 않았으면 null. "동의" 체크는 보내지 않는다 */
-export interface WithdrawRequest { password?: string; reason: WithdrawReason | null }
+/** POST /me/withdraw — reason 은 필수, reasonDetail 은 reason 이 ETC 일 때 1 ~ 200자 (hotfix-v1 36) */
+export interface WithdrawRequest { password?: string; reason: WithdrawReason; reasonDetail?: string }

@@ -51,6 +51,8 @@ export const toNoticePage = (d: PageDto<NoticeSummaryDto>): NoticePageVM => ({ r
 
 /* ===== 탈퇴 ===== */
 /** 탈퇴 사유 여섯 가지 (명세 10 회원 탈퇴 2). 글은 프론트가 갖고 서버에는 코드로 */
+/** 탈퇴 사유 "기타" 글의 최대 길이 (서버 user_withdrawal.reason_detail VARCHAR(200)) */
+export const WITHDRAW_DETAIL_MAX = 200
 export const WITHDRAW_REASONS: readonly { code: WithdrawReason; label: string }[] = [
   { code: 'NOT_USING', label: '자주 쓰지 않아요' },
   { code: 'COURSE_ENDED', label: 'SSAFY 과정이 끝났어요' },

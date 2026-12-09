@@ -87,7 +87,7 @@ public class MyAccountController {
 	}
 
 	@Operation(summary = "회원 탈퇴",
-			description = "탈퇴한다. 되돌릴 수 없다. 비밀번호가 있는 계정은 password를 보내야 하고(없으면 400 INVALID_INPUT, 틀리면 "
+			description = "탈퇴한다. 되돌릴 수 없다. 탈퇴 사유 reason은 반드시 고르고, ETC면 reasonDetail(1 ~ 200자)을 함께 보낸다(어기면 400 INVALID_INPUT). 비밀번호가 있는 계정은 password를 보내야 하고(없으면 400 INVALID_INPUT, 틀리면 "
 					+ "400 CURRENT_PASSWORD_MISMATCH), 비밀번호가 없는 계정(Google로만 가입)은 이 세션의 Google 확인이 있어야 한다"
 					+ "(없거나 10분이 지났으면 409 GOOGLE_VERIFICATION_REQUIRED). 내가 연 예정 모임이 있으면 409 HOSTING_MEETUP_EXISTS다. "
 					+ "통과하면 예정 모임의 신청 · 참여 취소, 대화방 나가기, 대화 요청 · 찜 · 좋아요 · 저장 · 단골 · 내 땅굴 · 프로필 · 받은 알림 "
@@ -95,7 +95,7 @@ public class MyAccountController {
 	@PostMapping("/withdraw")
 	public ApiResult<Void> withdraw(@Parameter(hidden = true) @AuthenticationPrincipal Long userId,
 			@Valid @RequestBody(required = false) WithdrawRequest body, HttpServletRequest request) {
-		withdrawalService.withdraw(userId, body == null ? new WithdrawRequest(null, null) : body, request);
+		withdrawalService.withdraw(userId, body == null ? new WithdrawRequest(null, null, null) : body, request);
 		return ApiResult.ok();
 	}
 

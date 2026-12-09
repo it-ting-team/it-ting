@@ -73,6 +73,11 @@ class WithdrawalApiTests {
 
 	private static final String WITHDRAW = "/api/v1/me/withdraw";
 
+	/** 비밀번호 없이 사유만 보내는 본문(Google로만 가입한 계정, 비밀번호 검사를 보는 경우). */
+	private static final String REASON_ONLY = """
+			{ "reason": "NOT_USING" }
+			""";
+
 	private static final String HELD_NICKNAME = "맡아둔이름";
 
 	@Autowired
@@ -269,7 +274,7 @@ class WithdrawalApiTests {
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
 		withdraw(me.session(), """
-				{ "password": "%s" }
+				{ "password": "%s", "reason": "NOT_USING" }
 				""".formatted(PASSWORD)).andExpect(status().isUnauthorized());
 
 		// 계정은 탈퇴 상태이고 로그인에 쓰는 값은 비었다.
@@ -335,7 +340,7 @@ class WithdrawalApiTests {
 		community.flush();
 
 		withdraw(me.session(), """
-				{ "password": "%s" }
+				{ "password": "%s", "reason": "NOT_USING" }
 				""".formatted(PASSWORD)).andExpect(status().isOk());
 		community.flush();
 
@@ -381,7 +386,7 @@ class WithdrawalApiTests {
 		community.flush();
 
 		withdraw(me.session(), """
-				{ "password": "%s" }
+				{ "password": "%s", "reason": "NOT_USING" }
 				""".formatted(PASSWORD)).andExpect(status().isOk());
 		community.flush();
 
@@ -412,7 +417,7 @@ class WithdrawalApiTests {
 		community.flush();
 
 		withdraw(me.session(), """
-				{ "password": "%s" }
+				{ "password": "%s", "reason": "NOT_USING" }
 				""".formatted(PASSWORD)).andExpect(status().isOk());
 		community.flush();
 
@@ -426,7 +431,7 @@ class WithdrawalApiTests {
 		long me = googleMember();
 		Cookie session = googleLogin();
 
-		withdraw(session, null)
+		withdraw(session, REASON_ONLY)
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.error.code").value("GOOGLE_VERIFICATION_REQUIRED"));
 		verifyWithdraw(session);
@@ -455,17 +460,45 @@ class WithdrawalApiTests {
 	}
 
 	@Test
-	void 탈퇴_사유는_고르지_않아도_된다() throws Exception {
-		long me = member("withdraw-noreason@example.com", "사유없음");
-		Cookie session = community.login(mockMvc, "withdraw-noreason@example.com");
+	void 기타_사유는_글을_앞뒤_공백을_빼고_함께_남긴다() throws Exception {
+		long me = member("withdraw-etc@example.com", "기타사유");
+		Cookie session = community.login(mockMvc, "withdraw-etc@example.com");
 
 		withdraw(session, """
-				{ "password": "%s", "reason": null }
+				{ "password": "%s", "reason": "ETC", "reasonDetail": "  알림이 너무 많아요  " }
 				""".formatted(PASSWORD)).andExpect(status().isOk());
 		community.flush();
 
-		assertThat(jdbcTemplate.queryForMap("SELECT reason FROM user_withdrawal WHERE user_id = ?", me))
-				.containsEntry("reason", null);
+		assertThat(jdbcTemplate.queryForMap("SELECT reason, reason_detail FROM user_withdrawal WHERE user_id = ?", me))
+				.containsEntry("reason", "ETC").containsEntry("reason_detail", "알림이 너무 많아요");
+	}
+
+	@Test
+	void 기타가_아닌_사유에_보낸_글은_남기지_않는다() throws Exception {
+		long me = member("withdraw-detail-ignored@example.com", "글무시");
+		Cookie session = community.login(mockMvc, "withdraw-detail-ignored@example.com");
+
+		withdraw(session, """
+				{ "password": "%s", "reason": "INCONVENIENT", "reasonDetail": "버튼이 작아요" }
+				""".formatted(PASSWORD)).andExpect(status().isOk());
+		community.flush();
+
+		assertThat(jdbcTemplate.queryForMap("SELECT reason, reason_detail FROM user_withdrawal WHERE user_id = ?", me))
+				.containsEntry("reason", "INCONVENIENT").containsEntry("reason_detail", null);
+	}
+
+	@Test
+	void 기타_글은_200자까지_쓸_수_있다() throws Exception {
+		long me = member("withdraw-etc-max@example.com", "기타최대");
+		Cookie session = community.login(mockMvc, "withdraw-etc-max@example.com");
+
+		withdraw(session, """
+				{ "password": "%s", "reason": "ETC", "reasonDetail": "%s" }
+				""".formatted(PASSWORD, "가".repeat(200))).andExpect(status().isOk());
+		community.flush();
+
+		assertThat(jdbcTemplate.queryForObject("SELECT reason_detail FROM user_withdrawal WHERE user_id = ?",
+				String.class, me)).hasSize(200);
 	}
 
 	// POST /api/v1/me/withdraw: 실패
@@ -488,19 +521,77 @@ class WithdrawalApiTests {
 	}
 
 	@Test
+	void 탈퇴_사유를_고르지_않으면_400_INVALID_INPUT이고_아무것도_바뀌지_않는다() throws Exception {
+		long me = member("withdraw-noreason@example.com", "사유없음");
+		Cookie session = community.login(mockMvc, "withdraw-noreason@example.com");
+		Map<String, Object> before = accountOf(me);
+
+		withdraw(session, """
+				{ "password": "%s", "reason": null }
+				""".formatted(PASSWORD))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.error.fields[0].field").value("reason"));
+		withdraw(session, """
+				{ "password": "%s" }
+				""".formatted(PASSWORD))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.fields[0].field").value("reason"));
+		withdraw(session, null).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.error.fields[0].field").value("reason"));
+
+		assertStillMember(me, session, before);
+	}
+
+	@Test
+	void 기타인데_글이_없거나_비었으면_400_INVALID_INPUT이다() throws Exception {
+		long me = member("withdraw-etc-empty@example.com", "기타빈글");
+		Cookie session = community.login(mockMvc, "withdraw-etc-empty@example.com");
+		Map<String, Object> before = accountOf(me);
+
+		withdraw(session, """
+				{ "password": "%s", "reason": "ETC" }
+				""".formatted(PASSWORD))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.error.fields[0].field").value("reasonDetail"));
+		withdraw(session, """
+				{ "password": "%s", "reason": "ETC", "reasonDetail": "   " }
+				""".formatted(PASSWORD))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.fields[0].field").value("reasonDetail"));
+
+		assertStillMember(me, session, before);
+	}
+
+	@Test
+	void 기타_글이_200자를_넘으면_400_INVALID_INPUT이다() throws Exception {
+		long me = member("withdraw-etc-long@example.com", "기타긴글");
+		Cookie session = community.login(mockMvc, "withdraw-etc-long@example.com");
+		Map<String, Object> before = accountOf(me);
+
+		withdraw(session, """
+				{ "password": "%s", "reason": "ETC", "reasonDetail": "%s" }
+				""".formatted(PASSWORD, "가".repeat(201)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.error.fields[0].field").value("reasonDetail"));
+
+		assertStillMember(me, session, before);
+	}
+
+	@Test
 	void 비밀번호_계정이_비밀번호를_보내지_않으면_400_INVALID_INPUT이다() throws Exception {
 		long me = member("withdraw-nopass@example.com", "비번없음");
 		Cookie session = community.login(mockMvc, "withdraw-nopass@example.com");
 		Map<String, Object> before = accountOf(me);
 
-		withdraw(session, null).andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
-				.andExpect(jsonPath("$.error.fields[0].field").value("password"));
-		withdraw(session, "{}").andExpect(status().isBadRequest())
+		withdraw(session, REASON_ONLY).andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
 				.andExpect(jsonPath("$.error.fields[0].field").value("password"));
 		withdraw(session, """
-				{ "password": "", "reason": "ETC" }
+				{ "password": "", "reason": "NOT_USING" }
 				""").andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
 				.andExpect(jsonPath("$.error.fields[0].field").value("password"));
@@ -515,13 +606,13 @@ class WithdrawalApiTests {
 		Map<String, Object> before = accountOf(me);
 
 		withdraw(session, """
-				{ "password": "wrong1234!" }
+				{ "password": "wrong1234!", "reason": "NOT_USING" }
 				""").andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.success").value(false))
 				.andExpect(jsonPath("$.error.code").value("CURRENT_PASSWORD_MISMATCH"));
 		// BCrypt가 보는 길이(72바이트)를 넘는 값은 비교하지 않고 틀린 것으로 본다.
 		withdraw(session, """
-				{ "password": "%s" }
+				{ "password": "%s", "reason": "NOT_USING" }
 				""".formatted(PASSWORD + "a".repeat(80))).andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.error.code").value("CURRENT_PASSWORD_MISMATCH"));
 
@@ -535,20 +626,20 @@ class WithdrawalApiTests {
 		Cookie session = googleLogin();
 		Cookie other = googleLogin();
 
-		withdraw(session, null).andExpect(status().isConflict())
+		withdraw(session, REASON_ONLY).andExpect(status().isConflict())
 				.andExpect(jsonPath("$.error.code").value("GOOGLE_VERIFICATION_REQUIRED"));
 
 		// 다른 목적(LINK)의 확인과 다른 세션의 확인은 세지 않는다.
 		verifications.save(sessionId(session), GoogleOAuthPurpose.LINK, new GoogleAccount(googleSub(GOOGLE_EMAIL), GOOGLE_EMAIL));
-		withdraw(session, null).andExpect(status().isConflict())
+		withdraw(session, REASON_ONLY).andExpect(status().isConflict())
 				.andExpect(jsonPath("$.error.code").value("GOOGLE_VERIFICATION_REQUIRED"));
 		verifyWithdraw(other);
-		withdraw(session, null).andExpect(status().isConflict())
+		withdraw(session, REASON_ONLY).andExpect(status().isConflict())
 				.andExpect(jsonPath("$.error.code").value("GOOGLE_VERIFICATION_REQUIRED"));
 
 		verifyWithdraw(session);
 		clock.advance(Duration.ofMinutes(10).plusSeconds(1));
-		withdraw(session, null).andExpect(status().isConflict())
+		withdraw(session, REASON_ONLY).andExpect(status().isConflict())
 				.andExpect(jsonPath("$.error.code").value("GOOGLE_VERIFICATION_REQUIRED"));
 
 		assertStillMember(me, session, before);
@@ -566,7 +657,7 @@ class WithdrawalApiTests {
 		Map<String, Object> before = accountOf(me.userId());
 
 		withdraw(me.session(), """
-				{ "password": "%s", "reason": "ETC" }
+				{ "password": "%s", "reason": "NOT_USING" }
 				""".formatted(PASSWORD))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.success").value(false))
@@ -589,14 +680,14 @@ class WithdrawalApiTests {
 		long hosting = community.insertMeetup(me, "내가 연 모임", now.plus(Duration.ofDays(2)), 4, null);
 		verifyWithdraw(session);
 
-		withdraw(session, null).andExpect(status().isConflict())
+		withdraw(session, REASON_ONLY).andExpect(status().isConflict())
 				.andExpect(jsonPath("$.error.code").value("HOSTING_MEETUP_EXISTS"));
 		assertThat(verifications.find(sessionId(session), GoogleOAuthPurpose.WITHDRAW)).isPresent();
 		check(session).andExpect(jsonPath("$.data.canWithdraw").value(false))
 				.andExpect(jsonPath("$.data.isGoogleVerified").value(true));
 
 		community.cancelMeetup(hosting);
-		withdraw(session, null).andExpect(status().isOk());
+		withdraw(session, REASON_ONLY).andExpect(status().isOk());
 		community.flush();
 
 		assertThat(jdbcTemplate.queryForObject("SELECT status FROM `user` WHERE id = ?", String.class, me))
@@ -606,7 +697,7 @@ class WithdrawalApiTests {
 	@Test
 	void 탈퇴는_로그인하지_않으면_401이고_온보딩과_새_학기를_마치지_않은_계정은_403이다() throws Exception {
 		withdraw(null, """
-				{ "password": "%s" }
+				{ "password": "%s", "reason": "NOT_USING" }
 				""".formatted(PASSWORD))
 				.andExpect(status().isUnauthorized())
 				.andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
@@ -614,7 +705,7 @@ class WithdrawalApiTests {
 		long notOnboarded = testUsers.createEmailUser("withdraw-new@example.com", PASSWORD);
 		Cookie newcomer = community.login(mockMvc, "withdraw-new@example.com");
 		withdraw(newcomer, """
-				{ "password": "%s" }
+				{ "password": "%s", "reason": "NOT_USING" }
 				""".formatted(PASSWORD))
 				.andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.error.code").value("ONBOARDING_INCOMPLETE"));
@@ -622,7 +713,7 @@ class WithdrawalApiTests {
 		Member old = members.onboard("withdraw-term@example.com", "새학기전");
 		onboarding.openNewTerm();
 		withdraw(old.session(), """
-				{ "password": "%s" }
+				{ "password": "%s", "reason": "NOT_USING" }
 				""".formatted(PASSWORD))
 				.andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.error.code").value("NEW_TERM_INCOMPLETE"));

@@ -52,6 +52,15 @@
 .eye { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border-radius: 6px; display: grid; place-items: center; color: var(--ink-400); }
 .eye:hover { background: var(--surface-item); color: var(--ink-700); }
 .fieldMsg { margin-top: 6px; font-size: 12px; color: var(--alert); }
+/* 탈퇴 사유 "기타" 글 칸 (hotfix-v1 36) */
+.reasonDetail { position: relative; margin-top: 8px; }
+.reasonDetailInput {
+  display: block; width: 100%; min-height: 84px; padding: 12px 16px 26px; border: 1px solid var(--line-strong); border-radius: 8px;
+  background: #fff; outline: none; resize: vertical; font: inherit; font-size: 14px; line-height: 1.5; color: var(--ink-900);
+}
+.reasonDetailInput:focus { border-color: var(--brown-600); }
+.reasonDetailInput[aria-invalid='true'] { border-color: var(--alert); }
+.reasonDetailCount { position: absolute; right: 12px; bottom: 8px; font-size: 11px; color: var(--ink-500); }
 .fieldHint { margin-top: 6px; font-size: 12px; color: var(--ink-500); }
 .fieldOk { margin-top: 6px; font-size: 12px; color: var(--green-ink); }
 .divider { height: 1px; background: var(--line); margin: 18px 0; }
