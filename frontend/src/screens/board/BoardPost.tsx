@@ -101,8 +101,8 @@ function PostView({ p, viewed }: { p: PostDetailVM; viewed: number | null }) {
           <button type="button" onClick={() => commentsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} aria-label={`댓글 ${p.comments}개 보기`}>
             <span><ChatIcon size={18} /></span><em>{p.comments}</em>
           </button>
-          <button type="button" className={p.bookmarked ? s.railOn : undefined} aria-pressed={p.bookmarked} disabled={p.hidden} onClick={onSave}>
-            <span><BookmarkIcon on={p.bookmarked} size={18} /></span><em>저장</em>
+          <button type="button" className={p.bookmarked ? s.railOn : undefined} aria-pressed={p.bookmarked} disabled={p.hidden} onClick={onSave} aria-label={`저장 ${p.saves}개`}>
+            <span><BookmarkIcon on={p.bookmarked} size={18} /></span><em>{p.saves}</em>
           </button>
           <button type="button" onClick={share} disabled={p.hidden}><span><ShareIcon /></span><em>공유</em></button>
         </nav>

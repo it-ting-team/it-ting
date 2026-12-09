@@ -18,7 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 내 활동(내가 쓴 글, 댓글 단 글, 저장한 글)과 그 개수를 준다({@code docs/api/08-community.md}). 데이터를 바꾸지 않는다.
+ * 내 활동(내가 쓴 글, 댓글 단 글, 저장한 글, 좋아요한 글)과 그 개수를 준다({@code docs/api/08-community.md}). 데이터를 바꾸지 않는다.
  * 글 카드는 글 목록과 같은 것({@link PostQueryService})을 쓴다.
  */
 @Service
@@ -48,10 +48,13 @@ public class MyPostQueryService {
 			case WRITTEN -> myPostQueryRepository.findWritten(userId, category, offset, size);
 			case COMMENTED -> myPostQueryRepository.findCommented(userId, category, offset, size);
 			case BOOKMARKED -> myPostQueryRepository.findBookmarked(userId, category, offset, size);
+			case LIKED -> myPostQueryRepository.findLiked(userId, category, offset, size);
 		};
 		List<Long> ids = result.ids();
 		Map<Long, Instant> bookmarkedAt = tab == MyPostTab.BOOKMARKED
 				? myPostQueryRepository.findBookmarkedAt(userId, ids) : Map.of();
+		Map<Long, Instant> likedAt = tab == MyPostTab.LIKED
+				? myPostQueryRepository.findLikedAt(userId, ids) : Map.of();
 		Map<Long, MyComments> myComments = tab == MyPostTab.COMMENTED
 				? myPostQueryRepository.findMyComments(userId, ids) : Map.of();
 		Map<Long, Body> bodies = commentQueryRepository.findBodies(myComments.values().stream()
@@ -62,7 +65,7 @@ public class MyPostQueryService {
 				.map(card -> {
 					MyComments mine = myComments.get(card.id());
 					return MyPostCardResponse.of(card, canEdit(userId, card), bookmarkedAt.get(card.id()),
-							latestComment(mine, bodies), mine == null ? 0 : mine.count());
+							likedAt.get(card.id()), latestComment(mine, bodies), mine == null ? 0 : mine.count());
 				})
 				.toList();
 		long totalPages = (result.totalItems() + size - 1) / size;
@@ -71,7 +74,8 @@ public class MyPostQueryService {
 
 	public MyPostSummaryResponse getSummary(Long userId) {
 		MyPostQueryRepository.Summary summary = myPostQueryRepository.summarize(userId);
-		return new MyPostSummaryResponse(summary.writtenCount(), summary.commentedCount(), summary.bookmarkedCount());
+		return new MyPostSummaryResponse(summary.writtenCount(), summary.commentedCount(), summary.bookmarkedCount(),
+				summary.likedCount());
 	}
 
 	/** 내 글이고 가려지지 않았으면 고칠 수 있다. */

@@ -16,7 +16,7 @@ import { COMMUNITY_ERRORS } from './errors'
 import {
   POST_CATEGORY_CODE, POST_SORT_CODE, interestCategoryIdOf, toCommentThread, toHighlights, toLinkedMeetup, toMyPostCard, toMySummary,
   toPostCard, toPostDetail, toPostWriteRequest, toComment,
-  type CommentThreadVM, type CommentVM, type MyPostCardVM, type PostCardVM, type PostDetailVM, type PostFormValue, type PostSortLabel,
+  type CommentThreadVM, type CommentVM, type MyPostCardVM, type MySummaryVM, type PostCardVM, type PostDetailVM, type PostFormValue, type PostSortLabel,
 } from './mappers'
 import { reportBody } from './real'
 import type { CommentUpdatedDto, LikeStateDto, MyPostsTab, ReportTargetType } from './types'
@@ -265,7 +265,7 @@ export function usePostActions(postId: string) {
     removePost,
     /** 글 좋아요 (PUT · DELETE /like) */
     setLike: (on: boolean) => run.mutate({
-      call: () => communityApi.setLike(dto, on), errors: COMMUNITY_ERRORS, errorTitle: '좋아요를 반영하지 못했어요', invalidate: [],
+      call: () => communityApi.setLike(dto, on), errors: COMMUNITY_ERRORS, errorTitle: '좋아요를 반영하지 못했어요', invalidate: [communityKeys.me],
       patches: [patch<PostDetailVM>(detailKey, (o) => ({ ...o, liked: on, likes: Math.max(0, o.likes + (on ? 1 : -1)) }))],
     }, { onSuccess: (r) => { const x = r as LikeStateDto; setDetail((o) => ({ ...o, liked: x.isLiked, likes: x.likeCount })) } }),
     /** 댓글 고치기: 그 자리에서 바로 바꾸고 실패하면 되돌림 */
@@ -291,8 +291,25 @@ export function useBookmark() {
     invalidate: [communityKeys.me],
     patches: [
       // 저장한 글 목록(bookmarkedAt 이 있는 줄)에서 끄면 바로 빠짐 (08 저장한 글 4)
-      ...postPatches(id, (c) => ({ ...c, bookmarked: on }), (d) => ({ ...d, bookmarked: on }), on ? undefined : (x) => x.bookmarkedAt != null),
-      patch<{ mine: number; commented: number; saved: number }>(communityKeys.summary, (o) => ({ ...o, saved: Math.max(0, o.saved + (on ? 1 : -1)) })),
+      ...postPatches(id, (c) => ({ ...c, bookmarked: on, saves: Math.max(0, c.saves + (on ? 1 : -1)) }), (d) => ({ ...d, bookmarked: on, saves: Math.max(0, d.saves + (on ? 1 : -1)) }),
+        on ? undefined : (x) => x.bookmarkedAt != null),
+      patch<MySummaryVM>(communityKeys.summary, (o) => ({ ...o, saved: Math.max(0, o.saved + (on ? 1 : -1)) })),
+    ],
+  }, { onError: () => onFail?.() })
+}
+
+/**
+ * 좋아요한 글 목록에서 좋아요 취소 (hotfix-v1 20): 저장한 글의 저장 취소처럼 목록에서 바로 빼고, 실패하면 되돌림
+ * onFail: 화면이 먼저 띄운 완료 토스트를 거둘 때
+ */
+export function useUnlikeFromList() {
+  const run = useOptimistic()
+  return (id: string, onFail?: () => void) => run.mutate({
+    call: () => communityApi.setLike(toDtoId(id), false), errors: COMMUNITY_ERRORS, errorTitle: '좋아요를 취소하지 못했어요',
+    invalidate: [communityKeys.me],
+    patches: [
+      ...postPatches(id, (c) => ({ ...c, likes: Math.max(0, c.likes - 1) }), (d) => ({ ...d, liked: false, likes: Math.max(0, d.likes - 1) }), (x) => x.likedAt != null),
+      patch<MySummaryVM>(communityKeys.summary, (o) => ({ ...o, liked: Math.max(0, o.liked - 1) })),
     ],
   }, { onError: () => onFail?.() })
 }

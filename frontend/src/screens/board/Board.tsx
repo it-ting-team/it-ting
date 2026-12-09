@@ -8,12 +8,12 @@ import { ChevronLeft } from '../../components/Icons'
 import type { PostCategory } from '../../data/types'
 import type { Person } from '../../api/common'
 import {
-  useBookmark, useDeletePost, useMyPosts, usePostList, type MyPostCardVM, type MyPostsParams, type PostCardVM, type PostSortLabel,
+  useBookmark, useDeletePost, useUnlikeFromList, useMyPosts, usePostList, type MyPostCardVM, type MyPostsParams, type PostCardVM, type PostSortLabel,
 } from '../../api/community'
 import { ErrorState, SkeletonRows } from '../../components/AsyncState'
 import {
   ACTIVITY_LABEL, ActivityWidget, BOARD_CATS, CatTabs, GuideBanner, HotWidget, InterestWidget, MoreMenu, MyCommentLine, PAGE_SIZE, PostCard,
-  SaveToggle, SearchBox, WriteButton, POST_DELETED_TOAST, SAVE_TOAST, UNSAVE_TOAST, useArrivalToast, type ActivityKind,
+  SaveToggle, SearchBox, WriteButton, POST_DELETED_TOAST, SAVE_TOAST, UNSAVE_TOAST, UNLIKE_TOAST, UnlikeToggle, useArrivalToast, type ActivityKind,
 } from './parts'
 import s from './Board.module.css'
 
@@ -144,10 +144,10 @@ export function BoardList() {
   )
 }
 
-const TAB: Record<ActivityKind, MyPostsParams['tab']> = { mine: 'WRITTEN', commented: 'COMMENTED', saved: 'BOOKMARKED' }
+const TAB: Record<ActivityKind, MyPostsParams['tab']> = { mine: 'WRITTEN', commented: 'COMMENTED', saved: 'BOOKMARKED', liked: 'LIKED' }
 
 /**
- * 저장한 글 · 내가 쓴 글 · 댓글 단 글 (명세 08) — GET /me/posts?tab=…
+ * 저장한 글 · 좋아요한 글 · 내가 쓴 글 · 댓글 단 글 (명세 08) — GET /me/posts?tab=…
  * 카테고리 탭, 20개씩, 검색 없음. 오른쪽에 인기 글 · 관심사 · 내 활동 · 글쓰기
  */
 export function BoardActivity({ kind }: { kind: ActivityKind }) {
@@ -162,9 +162,13 @@ export function BoardActivity({ kind }: { kind: ActivityKind }) {
   const total = res.data?.totalPages ?? 1
   const cur = res.data?.page ?? page
   const bookmark = useBookmark()
+  const unlike = useUnlikeFromList()
   const remove = useDeletePost()
 
   const right = (p: MyPostCardVM) => {
+    if (kind === 'liked') {
+      return <UnlikeToggle onToggle={() => { setToast(UNLIKE_TOAST); unlike(p.id, () => setToast(null)) }} />
+    }
     if (kind !== 'mine') {
       return <SaveToggle on={p.bookmarked} onToggle={() => { const on = !p.bookmarked; setToast(on ? SAVE_TOAST : UNSAVE_TOAST); bookmark(p.id, on, () => setToast(null)) }} />
     }
@@ -177,7 +181,7 @@ export function BoardActivity({ kind }: { kind: ActivityKind }) {
     )
   }
 
-  const empty = { saved: '저장한 글이 없어요', mine: '아직 쓴 글이 없어요', commented: '댓글 단 글이 없어요' }[kind]
+  const empty = { saved: '저장한 글이 없어요', liked: '좋아요한 글이 없어요', mine: '아직 쓴 글이 없어요', commented: '댓글 단 글이 없어요' }[kind]
 
   return (
     <div className={s.wrap}>

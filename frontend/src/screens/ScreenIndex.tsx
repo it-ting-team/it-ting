@@ -51,6 +51,7 @@ const GROUPS: { title: string; items: [string, string, string, boolean?][] }[] =
     ['저장한 글', '/board/saved', 'F8-02', true],
     ['내가 쓴 글 (가려진 글 포함)', '/board/mine', 'F8-09', true],
     ['댓글 단 글', '/board/commented', 'F8-11', true],
+    ['좋아요한 글', '/board/liked', 'F8-hotfix20', true],
     ['삭제된 글 안내', '/board/p28', '00 공통 21', true],
     ['가려진 글 안내', '/board/p27', '00 공통 21', true],
   ] },

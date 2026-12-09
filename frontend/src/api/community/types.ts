@@ -10,7 +10,7 @@ export type PostCategoryCode = 'PROMOTION' | 'REVIEW' | 'FREE'
 /** GET /posts 의 sort: 최신순 · 인기순(최근 7일 좋아요) · 댓글순(댓글 + 답글) */
 export type PostSort = 'LATEST' | 'POPULAR' | 'MOST_COMMENTED'
 /** GET /me/posts 의 tab: 내가 쓴 글 · 댓글 단 글 · 저장한 글 */
-export type MyPostsTab = 'WRITTEN' | 'COMMENTED' | 'BOOKMARKED'
+export type MyPostsTab = 'WRITTEN' | 'COMMENTED' | 'BOOKMARKED' | 'LIKED'
 
 /** 글에 붙인 관심사 대분류 { id, name } */
 export interface InterestCategoryRefDto { id: Id; name: string }
@@ -31,6 +31,8 @@ export interface PostCardDto {
   likeCount: number
   /** 댓글 + 답글 (삭제 빼고, 가려진 것은 셈) */
   commentCount: number
+  /** 저장된 수 (hotfix-v1 20) */
+  bookmarkCount: number
   isBookmarked: boolean
   /** 신고로 가려짐. 내가 쓴 글 목록에서만 true 가 온다 */
   isHidden: boolean
@@ -117,6 +119,8 @@ export interface PostDetailDto {
   viewCount: number
   likeCount: number
   commentCount: number
+  /** 저장된 수 (hotfix-v1 20) */
+  bookmarkCount: number
   isLiked: boolean
   isBookmarked: boolean
   isMine: boolean
@@ -132,7 +136,7 @@ export interface ViewCountDto { viewCount: number }
 /** PUT · DELETE /posts/{postId}/like, /comments/{commentId}/like */
 export interface LikeStateDto { isLiked: boolean; likeCount: number }
 /** PUT · DELETE /posts/{postId}/bookmark */
-export interface BookmarkStateDto { isBookmarked: boolean }
+export interface BookmarkStateDto { isBookmarked: boolean; bookmarkCount: number }
 
 /* ===== 댓글 ===== */
 /** 댓글의 모양 (댓글 · 답글 공통) */
@@ -190,13 +194,15 @@ export interface MyPostCardDto extends PostCardDto {
   canEdit: boolean
   /** BOOKMARKED 일 때만, 그 밖에는 null */
   bookmarkedAt: UtcInstant | null
+  /** LIKED 일 때만, 그 밖에는 null (hotfix-v1 20) */
+  likedAt: UtcInstant | null
   /** COMMENTED 일 때만, 그 밖에는 null */
   myLatestComment: { id: Id; content: string } | null
   /** COMMENTED 가 아니면 0 */
   myCommentCount: number
 }
 /** GET /me/posts/summary (카테고리로 거르지 않은 전체 수) */
-export interface MyPostsSummaryDto { writtenCount: number; commentedCount: number; bookmarkedCount: number }
+export interface MyPostsSummaryDto { writtenCount: number; commentedCount: number; bookmarkedCount: number; likedCount: number }
 
 /* ===== 사진 ===== */
 /** POST /images 응답 (201) */
