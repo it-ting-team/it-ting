@@ -1,9 +1,10 @@
 package com.itting.global.ratelimit;
 
 import com.itting.global.error.BusinessException;
-import com.itting.global.error.CommonErrorCode;
 import com.itting.global.ratelimit.RateLimitProperties.Rule;
+import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -48,7 +49,7 @@ public class RateLimiter {
 			return;
 		}
 		if (hit(name, subject, rule) > rule.limit()) {
-			throw new BusinessException(CommonErrorCode.TOO_MANY_REQUESTS);
+			throw blocked(name, subject, rule);
 		}
 	}
 
@@ -63,7 +64,7 @@ public class RateLimiter {
 		}
 		String count = redis.opsForValue().get(key(name, subject));
 		if (count != null && Long.parseLong(count) >= rule.limit()) {
-			throw new BusinessException(CommonErrorCode.TOO_MANY_REQUESTS);
+			throw blocked(name, subject, rule);
 		}
 	}
 
@@ -79,6 +80,16 @@ public class RateLimiter {
 		if (properties.enabled()) {
 			redis.delete(key(name, subject));
 		}
+	}
+
+	/**
+	 * 막는 응답. 언제 다시 받는지({@code Retry-After})는 키가 사라질 때까지 남은 시간이다. 그사이 키가 사라졌거나 남은 시간을
+	 * 읽지 못하면 기간 전체를 적는다.
+	 */
+	private BusinessException blocked(String name, String subject, Rule rule) {
+		Long remaining = redis.getExpire(key(name, subject), TimeUnit.MILLISECONDS);
+		Duration retryAfter = remaining != null && remaining > 0 ? Duration.ofMillis(remaining) : rule.window();
+		return BusinessException.tooManyRequests(retryAfter);
 	}
 
 	private long hit(String name, String subject, Rule rule) {

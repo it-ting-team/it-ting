@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.itting.global.scheduling.JobLock;
 import com.itting.meetup.domain.Meetup;
 import com.itting.meetup.repository.MeetupParticipationRepository;
 import com.itting.meetup.repository.MeetupRepository;
@@ -20,6 +21,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class MeetupReminderJob {
 
 	private static final Duration CATCH_UP = Duration.ofMinutes(5);
+
+	/** 서버가 여러 대일 때 한 서버만 돌게 하는 잠금의 이름({@link JobLock}). */
+	static final String LOCK_NAME = "meetup-reminder";
+
+	/** 보통 1초 안에 끝난다. 서버가 죽어 잠금이 남아도 이 시간이 지나면 풀린다. */
+	private static final Duration LOCK_TTL = Duration.ofMinutes(5);
 	private static final List<Reminder> REMINDERS =
 			List.of(new Reminder(Duration.ofHours(24), "24H"), new Reminder(Duration.ofHours(1), "1H"));
 
@@ -27,20 +34,24 @@ public class MeetupReminderJob {
 	private final MeetupParticipationRepository participation;
 	private final NotificationService notifications;
 	private final TransactionTemplate transactions;
+	private final JobLock jobLock;
 	private final Clock clock;
 
 	public MeetupReminderJob(MeetupRepository meetups, MeetupParticipationRepository participation,
-			NotificationService notifications, PlatformTransactionManager transactionManager, Clock clock) {
+			NotificationService notifications, PlatformTransactionManager transactionManager, JobLock jobLock,
+			Clock clock) {
 		this.meetups = meetups;
 		this.participation = participation;
 		this.notifications = notifications;
 		this.transactions = new TransactionTemplate(transactionManager);
+		this.jobLock = jobLock;
 		this.clock = clock;
 	}
 
 	@Scheduled(fixedDelay = 60_000, initialDelay = 60_000)
 	public void sendDueReminders() {
-		sendDueReminders(clock.instant());
+		// 다른 서버가 돌리고 있으면 이번 회는 건너뛴다. 놓친 알림은 5분 안이면 다음 회가 보낸다.
+		jobLock.runExclusively(LOCK_NAME, LOCK_TTL, () -> sendDueReminders(clock.instant()));
 	}
 
 	void sendDueReminders(Instant now) {

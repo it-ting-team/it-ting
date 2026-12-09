@@ -6,7 +6,7 @@
 
 | 문서 | 테이블 |
 |---|---|
-| [계정 · 프로필 · 관심사 · 질문](account.md) | `user`, `user_withdrawal`, `user_profile`, `user_suspension`, `user_visit`, `interest_category`, `interest`, `user_interest`, `intro_question`, `user_answer`, `generation`, `mattermost_webhook` |
+| [계정 · 프로필 · 관심사 · 질문](account.md) | `user`, `user_withdrawal`, `user_profile`, `user_suspension`, `admin_role_history`, `user_visit`, `interest_category`, `interest`, `user_interest`, `intro_question`, `user_answer`, `generation`, `mattermost_webhook` |
 | [들판 · 땅굴 입구 · 방명록 · 단골 · 추천](burrow.md) | `term`, `campus`, `campus_floor`, `burrow`, `burrow_entrance`, `guestbook_entry`, `regular_burrow`, `daily_recommendation`, `daily_recommendation_member` |
 | [채팅](chat.md) | `chat_request`, `chat_room`, `chat_room_member`, `chat_message`, `chat_message_image` |
 | [모임](meetup.md) | `meetup`, `meetup_application`, `meetup_application_history`, `meetup_like` |
@@ -55,7 +55,7 @@
 
 - **켜고 끄는 관계**(`user_interest`, `regular_burrow`, `meetup_like`, `post_like`, `comment_like`, `post_bookmark`): 지운 줄이 남아 있으면 다시 켤 때 기본키에 걸린다. 끄면 줄을 지운다.
 - **상태나 다른 시각이 그 역할을 하는 테이블**: `user`는 `status`와 `user_withdrawal`, `chat_request`와 `meetup_application`은 `status`, `chat_room_member`는 `left_at`으로 안다.
-- **지우지 않는 기록**(`post_version`, `comment_version`, `report`, `report_action`, `user_suspension`, `user_withdrawal`, `user_visit`, `chat_message`, `intro_question`, `daily_recommendation`, `daily_recommendation_member`), **기간이 지나면 정리하는 줄**(`notification`은 30일, `activity_event`는 1년), **지우면 줄을 바로 지우는 글**(`guestbook_entry`. 시간이 지나도 지우지 않는다).
+- **지우지 않는 기록**(`post_version`, `comment_version`, `report`, `report_action`, `user_suspension`, `admin_role_history`, `user_withdrawal`, `user_visit`, `chat_message`, `intro_question`, `daily_recommendation`, `daily_recommendation_member`), **기간이 지나면 정리하는 줄**(`notification`은 30일, `activity_event`는 1년), **지우면 줄을 바로 지우는 글**(`guestbook_entry`. 시간이 지나도 지우지 않는다).
 - **탈퇴하면 실제로 지우는 개인 정보**(`user_profile`, `user_interest`, `user_answer`, `burrow`, `burrow_entrance`, `push_subscription`, `notification_setting`, 받은 `notification`).
 
 ## 전체 관계
@@ -104,7 +104,7 @@ erDiagram
     user ||--o{ notification : ""
 ```
 
-지표용 기록 `activity_event` · `weekly_metric`과 딸린 작은 테이블 13개(`meetup_application_history` 포함)(`user_withdrawal`, `user_suspension`, `user_visit`, `daily_recommendation_member`, `chat_message_image`, `post_version`, `comment_version`, `post_image`, `uploaded_image`, `notification_setting`, `push_subscription`, `notice`)는 그림에서 뺐다. 영역별 그림은 각 문서에 있다.
+지표용 기록 `activity_event` · `weekly_metric`과 딸린 작은 테이블 14개(`meetup_application_history` 포함)(`user_withdrawal`, `user_suspension`, `admin_role_history`, `user_visit`, `daily_recommendation_member`, `chat_message_image`, `post_version`, `comment_version`, `post_image`, `uploaded_image`, `notification_setting`, `push_subscription`, `notice`)는 그림에서 뺐다. 영역별 그림은 각 문서에 있다.
 
 ## 설계하며 정한 것
 

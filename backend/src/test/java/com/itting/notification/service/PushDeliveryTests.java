@@ -251,8 +251,9 @@ class PushDeliveryTests {
 	}
 
 	@Test
-	void 한_브라우저가_실패해도_다음_브라우저로_보내고_줄은_남긴다() throws Exception {
-		subscribe(receiver, FakePushServer.refusedUrl("/push/down"), Browser.create());
+	void 한_브라우저가_실패해도_다음_브라우저로_보내고_키가_틀린_줄만_지운다() throws Exception {
+		String down = FakePushServer.refusedUrl("/push/down");
+		subscribe(receiver, down, Browser.create());
 		jdbcTemplate.update("""
 				INSERT INTO push_subscription (user_id, endpoint, p256dh, auth, created_at)
 				VALUES (?, ?, 'AAAA', 'AAAA', UTC_TIMESTAMP(6))
@@ -266,7 +267,9 @@ class PushDeliveryTests {
 		assertThat(decryptItem(healthy, server.receivedBy("/push/healthy").getFirst()).get("type").asString())
 				.isEqualTo("POST_LIKED");
 		assertThat(server.receivedBy("/push/broken-keys")).as("키가 틀린 구독은 보내지 않는다").isEmpty();
-		assertThat(remainingSubscriptionIds()).hasSize(3);
+		await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(remainingEndpoints())
+				.as("키가 틀린 구독은 지우고, 닿지 못한 구독은 남긴다")
+				.containsExactlyInAnyOrder(down, server.url("/push/healthy")));
 	}
 
 	@Test
@@ -415,6 +418,11 @@ class PushDeliveryTests {
 
 	private List<Long> remainingSubscriptionIds() {
 		return jdbcTemplate.queryForList("SELECT id FROM push_subscription WHERE user_id = ?", Long.class, receiver);
+	}
+
+	private List<String> remainingEndpoints() {
+		return jdbcTemplate.queryForList("SELECT endpoint FROM push_subscription WHERE user_id = ?", String.class,
+				receiver);
 	}
 
 	private JsonNode decryptItem(Browser browser, Received received) {

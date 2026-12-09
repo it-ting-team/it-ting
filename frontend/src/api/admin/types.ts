@@ -77,9 +77,41 @@ export interface AdminUserDto {
   currentSuspension: AdminSuspensionDto | null
   /** 최근 것부터. 지금 정지 중인 것도 들어 있다 */
   suspensions: AdminSuspensionDto[]
+  /** 관리자가 프로필 사진을 지운 기록. 최근 것부터 */
+  profileImageRemovals: ProfileImageRemovalDto[]
+}
+/** 관리자가 프로필 사진을 지운 기록 하나 */
+export interface ProfileImageRemovalDto {
+  id: Id
+  reason: string
+  removedBy: ReportAdminDto
+  removedAt: UtcInstant
 }
 /** POST /admin/users/{userId}/suspensions 요청. 기간은 늘 7일 */
 export interface SuspensionCreateRequest { reason: SuspensionReason; note: string | null }
+
+/* ===== 운영자 (명세 11-admin.md "운영자", KAN-112) ===== */
+/** 운영자 한 명. 화면에서 지정한 운영자만 grantedBy · grantedAt 이 있다 (DB에서 직접 지정했으면 null) */
+export interface OperatorDto {
+  user: UserDisplayDto
+  /** 가입 이메일, 없으면 Google 이메일 */
+  email: string | null
+  isMe: boolean
+  grantedBy: ReportAdminDto | null
+  grantedAt: UtcInstant | null
+}
+/** GET /admin/operators */
+export interface OperatorListDto { operators: OperatorDto[] }
+/** POST /admin/operators/candidate 응답. 이메일이 정확히 같은 계정 하나 */
+export interface OperatorCandidateDto {
+  userId: Id
+  /** 프로필이 없는 계정은 null */
+  user: UserDisplayDto | null
+  email: string | null
+  isOperator: boolean
+  /** 이미 운영자이거나, 온보딩을 마치지 않았거나, 정지 중이면 false */
+  canGrant: boolean
+}
 
 /* ===== 공지 (명세 11-admin.md, KAN-98). 목록과 한 건 읽기는 설정 영역의 GET /notices 를 쓴다 ===== */
 /** POST /admin/notices · PUT /admin/notices/{noticeId} 요청. 제목 1 ~ 100자, 본문 1 ~ 5000자 (줄바꿈만 있는 글) */

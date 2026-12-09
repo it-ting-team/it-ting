@@ -5,6 +5,9 @@
  *   실험 아티팩트 1~2차 때는 추천 묶음이 기본이었음. 선택은 localStorage 에 기억 (막혀 있으면 이 탭에서만)
  * - 장면은 다시 만들지 않음: 이펙트 쪽(three/interestFx)이 구독해서 그리는 것만 바꿈
  * - 측정용 주소 손잡이: ?fx=0 (모두 끔) · ?fx=all (모두 켬) · ?fx=rec (추천). 저장값보다 먼저
+ * - 2026-12-09 사용자 요청: 땅굴(room) 이펙트는 고정 (ROOM_FX_ON 만 켜고 나머지는 끔). 땅굴 화면의 이펙트 패널은 없앴고,
+ *   저장값 · 주소 손잡이 · setFx 로도 바뀌지 않음. 끈 이펙트의 그리기 코드(three/interestFx/roomFx.ts 등)는 다시 켤 수 있게 남겨 둠.
+ *   탐색 들판(field) 이펙트는 그대로 패널에서 켜고 끔
  */
 
 export type FxArea = 'room' | 'field'
@@ -59,6 +62,18 @@ export const FX_DEFS: FxDef[] = [
 export const AIM_LABEL: Record<1 | 2 | 3, string> = { 1: '말 걸 거리', 2: '내향인도 편하게', 3: '니치 찾기' }
 
 type FxState = Record<FxId, boolean>
+
+/**
+ * 땅굴 이펙트 고정값 (2026-12-09 사용자 요청): 입장 이름표 · 관심사 카드 · 나와 같은 관심사 · 누르면 관심사 톡 ·
+ * 인사하면 겹치는 관심사 · 말 걸어도 돼요 반딧불만 켬. 관심사 한 줄 요약 · 관심사 숨결 · 가장 드문 관심사 · 두더지가 알아챔 ·
+ * 대표 관심사 빛줄기는 끔. (함께 정한 🎨 땅굴 색 다양하게는 lib/roomLookLab.ts 에서 늘 켬)
+ */
+export const ROOM_FX_ON: ReadonlySet<FxId> = new Set<FxId>(['r_rollcall', 'r_card', 'r_shared', 'r_poke', 'r_greet', 'r_talk'])
+/** 땅굴 이펙트를 고정값으로 덮어씀 */
+const fixRoom = (s: FxState): FxState => {
+  for (const d of FX_DEFS) if (d.area === 'room') s[d.id] = ROOM_FX_ON.has(d.id)
+  return s
+}
 const KEY = 'digul.fx.v1'
 /** 처음 들어왔을 때 (저장값 없음): 모두 꺼짐 */
 const offState = (): FxState => Object.fromEntries(FX_DEFS.map((d) => [d.id, false])) as FxState
@@ -72,23 +87,25 @@ const forced = (): 'none' | 'all' | 'rec' | null => {
 
 /**
  * 저장값 + 기본값. 저장값에 없는 이펙트(나중에 새로 생긴 것)는 기본값(꺼짐)으로 채움 → 처음 들어온 사람과 같은 규칙.
- * 없어진 이펙트 키·잘못된 값은 버림
+ * 없어진 이펙트 키·잘못된 값은 버림. 땅굴 이펙트는 저장값과 상관없이 고정값 (ROOM_FX_ON)
  */
 export function mergeSaved(raw: string | null): FxState {
   const base = offState()
-  if (!raw) return base
-  try {
-    const saved = JSON.parse(raw) as Record<string, unknown>
-    for (const d of FX_DEFS) if (typeof saved?.[d.id] === 'boolean') base[d.id] = saved[d.id] as boolean
-  } catch { /* 깨진 값 → 기본 */ }
-  return base
+  if (raw) {
+    try {
+      const saved = JSON.parse(raw) as Record<string, unknown>
+      for (const d of FX_DEFS) if (typeof saved?.[d.id] === 'boolean') base[d.id] = saved[d.id] as boolean
+    } catch { /* 깨진 값 → 기본 */ }
+  }
+  return fixRoom(base)
 }
 
 const read = (): FxState => {
   const f = forced()
-  if (f) return Object.fromEntries(FX_DEFS.map((d) => [d.id, f === 'all' ? true : f === 'rec' ? d.rec : false])) as FxState
+  // 주소 손잡이도 들판만 바꿈 (땅굴은 고정값)
+  if (f) return fixRoom(Object.fromEntries(FX_DEFS.map((d) => [d.id, f === 'all' ? true : f === 'rec' ? d.rec : false])) as FxState)
   try { return mergeSaved(localStorage.getItem(KEY)) } catch { /* 저장소 없음 */ }
-  return offState()
+  return mergeSaved(null)
 }
 
 let state = read()
@@ -99,8 +116,9 @@ export const getFx = () => state
 export const fxOn = (id: FxId) => !!state[id]
 export const fxVersion = () => version
 export function subscribeFx(fn: () => void) { subs.add(fn); return () => { subs.delete(fn) } }
+/** 이펙트 켜고 끄기 (땅굴 이펙트는 고정값이라 patch 에 있어도 그대로) */
 export function setFx(patch: Partial<FxState>) {
-  state = { ...state, ...patch }
+  state = fixRoom({ ...state, ...patch })
   version++
   try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* 이 탭에서만 */ }
   subs.forEach((f) => f())
@@ -120,7 +138,7 @@ export function setLantern(sub: string | null) {
 }
 
 export type FxPreset = 'all' | 'rec' | 'none'
-/** 한 영역(땅굴·탐색)의 이펙트를 묶음으로 */
+/** 한 영역의 이펙트를 묶음으로 (땅굴은 고정값이라 실제로는 탐색 들판만 바뀜) */
 export function applyPreset(area: FxArea, p: FxPreset) {
   setFx(Object.fromEntries(FX_DEFS.filter((d) => d.area === area).map((d) => [d.id, p === 'all' ? true : p === 'rec' ? d.rec : false])))
 }

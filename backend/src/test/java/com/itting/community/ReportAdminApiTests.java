@@ -1,6 +1,7 @@
 package com.itting.community;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -289,6 +290,80 @@ class ReportAdminApiTests {
 	}
 
 	@Test
+	void 글을_삭제하면_함께_지워진_댓글과_답글의_신고도_문제없음으로_닫힌다() throws Exception {
+		long postId = steps.insertPost(author, "FREE", "글", "본문", Instant.now());
+		long commentId = steps.comment(postId, first, null, "PUBLIC");
+		long replyId = steps.comment(postId, second, commentId, "PUBLIC");
+		long alreadyDeleted = steps.comment(postId, third, null, "DELETED");
+		steps.insertReport(fourth, "POST", postId);
+		steps.insertReport(fourth, "COMMENT", commentId);
+		steps.insertReport(fifth, "COMMENT", commentId);
+		steps.insertReport(fourth, "COMMENT", replyId);
+		steps.insertReport(fourth, "COMMENT", alreadyDeleted);
+		long otherPost = steps.insertPost(author, "FREE", "다른 글", "본문", Instant.now());
+		long otherComment = steps.comment(otherPost, first, null, "PUBLIC");
+		steps.insertReport(fourth, "COMMENT", otherComment);
+
+		handle("POST", postId, "DELETE", "홍보 글").andExpect(status().isOk());
+		steps.flush();
+
+		assertThat(openReports("COMMENT", commentId)).isZero();
+		assertThat(openReports("COMMENT", replyId)).isZero();
+		assertThat(openReports("COMMENT", alreadyDeleted)).as("그 전에 지워져 있던 댓글의 신고는 그대로다").isEqualTo(1);
+		assertThat(openReports("COMMENT", otherComment)).as("다른 글의 댓글 신고는 그대로다").isEqualTo(1);
+		assertThat(jdbcTemplate.queryForList("""
+				SELECT a.action_type, a.reason, a.admin_id, a.target_owner_id FROM report_action a
+				JOIN report r ON r.id = a.report_id
+				WHERE r.target_type = 'COMMENT' ORDER BY a.id
+				""")).hasSize(3).allSatisfy(row -> assertThat(row).containsEntry("action_type", "REPORT_DISMISSED")
+						.containsEntry("reason", "홍보 글").containsEntry("admin_id", adminId))
+				.extracting(row -> row.get("target_owner_id")).containsExactly(first, first, second);
+		// 댓글을 쓴 사람의 "신고로 삭제된 횟수"는 늘지 않는다. 글을 쓴 사람만 1이다.
+		assertThat(count("SELECT COUNT(*) FROM report_action WHERE action_type = 'REPORT_ACTIONED' AND target_owner_id = ?",
+				first)).isZero();
+		assertThat(count("SELECT COUNT(*) FROM report_action WHERE action_type = 'REPORT_ACTIONED' AND target_owner_id = ?",
+				author)).isEqualTo(1);
+		// 열린 목록에는 손대지 않은 두 대상만 남는다.
+		mockMvc.perform(get(TARGETS).cookie(admin))
+				.andExpect(jsonPath("$.data.items.length()").value(2))
+				.andExpect(jsonPath("$.data.items[*].targetId").value(containsInAnyOrder((int) alreadyDeleted,
+						(int) otherComment)));
+	}
+
+	@Test
+	void 댓글을_삭제하면_함께_지워진_답글의_신고도_닫히고_답글을_삭제할_때는_다른_신고가_그대로다() throws Exception {
+		long postId = steps.insertPost(author, "FREE", "글", "본문", Instant.now());
+		long commentId = steps.comment(postId, author, null, "PUBLIC");
+		long replyId = steps.comment(postId, first, commentId, "PUBLIC");
+		long sibling = steps.comment(postId, second, commentId, "PUBLIC");
+		long otherComment = steps.comment(postId, third, null, "PUBLIC");
+		steps.insertReport(fourth, "COMMENT", replyId);
+		steps.insertReport(fourth, "COMMENT", sibling);
+		steps.insertReport(fourth, "COMMENT", commentId);
+		steps.insertReport(fourth, "COMMENT", otherComment);
+
+		// 답글 하나만 지우면 다른 신고는 그대로다.
+		handle("COMMENT", replyId, "DELETE", "욕설").andExpect(status().isOk());
+		steps.flush();
+		assertThat(openReports("COMMENT", sibling)).isEqualTo(1);
+		assertThat(openReports("COMMENT", commentId)).isEqualTo(1);
+		assertThat(count("SELECT COUNT(*) FROM report_action")).isEqualTo(1);
+
+		// 맨 위 댓글을 지우면 남아 있던 답글의 신고도 닫힌다. 다른 댓글의 신고는 그대로다.
+		handle("COMMENT", commentId, "DELETE", "도배").andExpect(status().isOk());
+		steps.flush();
+		assertThat(statusOf("comment", sibling)).isEqualTo("DELETED");
+		assertThat(openReports("COMMENT", sibling)).isZero();
+		assertThat(openReports("COMMENT", otherComment)).isEqualTo(1);
+		assertThat(jdbcTemplate.queryForMap("""
+				SELECT a.action_type, a.reason, a.target_owner_id FROM report_action a
+				JOIN report r ON r.id = a.report_id WHERE r.target_id = ?
+				""", sibling)).containsEntry("action_type", "REPORT_DISMISSED").containsEntry("reason", "도배")
+				.containsEntry("target_owner_id", second);
+		assertThat(count("SELECT COUNT(*) FROM report_action")).as("이미 닫힌 답글 신고에는 기록이 더 생기지 않는다").isEqualTo(3);
+	}
+
+	@Test
 	void 가려진_방명록_글을_복구하거나_지울_수_있고_지운_뒤에도_쓴_사람을_안다() throws Exception {
 		long burrowId = steps.insertBurrow(first);
 		long restored = steps.insertGuestbook(burrowId, author, "HIDDEN");
@@ -401,6 +476,11 @@ class ReportAdminApiTests {
 
 	private String statusOf(String table, long id) {
 		return jdbcTemplate.queryForObject("SELECT status FROM " + table + " WHERE id = ?", String.class, id);
+	}
+
+	private long openReports(String targetType, long targetId) {
+		return count("SELECT COUNT(*) FROM report WHERE target_type = ? AND target_id = ? AND status = 'RECEIVED'",
+				targetType, targetId);
 	}
 
 	private long count(String sql, Object... args) {

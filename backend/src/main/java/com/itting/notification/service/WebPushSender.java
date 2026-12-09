@@ -76,7 +76,8 @@ class WebPushSender {
 	 * @param payload 암호화하기 전의 내용
 	 * @return 푸시 서비스가 답한 HTTP 상태 코드. 성공은 보통 201, 없는 구독은 404나 410이다
 	 * @throws IllegalStateException 푸시를 보낼 준비가 되지 않았다
-	 * @throws IllegalArgumentException 보낼 수 없는 주소(https가 아니거나 서버 안쪽)이거나 구독의 키가 틀렸다
+	 * @throws InvalidPushKeysException 구독의 키가 쓸 수 없는 모양이다. 다시 보내도 같으므로 부른 쪽이 그 구독을 지운다
+	 * @throws IllegalArgumentException 보낼 수 없는 주소다(https가 아니거나 서버 안쪽)
 	 * @throws IOException 푸시 서비스에 닿지 못했다
 	 * @throws InterruptedException 기다리다 끊겼다
 	 */
@@ -87,6 +88,10 @@ class WebPushSender {
 		}
 		URI endpoint = URI.create(subscription.getEndpoint());
 		checkDestination(endpoint);
+		if (!PushSubscriptionKeys.isPublicKey(subscription.getP256dh())
+				|| !PushSubscriptionKeys.isAuthSecret(subscription.getAuth())) {
+			throw new InvalidPushKeysException();
+		}
 		byte[] body = WebPushEncryption.encrypt(payload, WebPushKeys.decodeBase64Url(subscription.getP256dh()),
 				WebPushKeys.decodeBase64Url(subscription.getAuth()));
 		HttpRequest request = HttpRequest.newBuilder(endpoint)

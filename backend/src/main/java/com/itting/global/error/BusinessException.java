@@ -1,5 +1,6 @@
 package com.itting.global.error;
 
+import java.time.Duration;
 import java.util.List;
 
 import com.itting.global.response.ApiError;
@@ -11,6 +12,7 @@ import com.itting.global.response.ApiError;
  * throw new BusinessException(MeetupErrorCode.MEETUP_NOT_FOUND);
  * throw new BusinessException(AuthErrorCode.ACCOUNT_SUSPENDED, new SuspensionDetail(reason, endsAt));
  * throw BusinessException.invalidInput("generation", "고를 수 있는 기수가 아닙니다.");
+ * throw BusinessException.tooManyRequests(Duration.ofSeconds(40));
  * }</pre>
  */
 public class BusinessException extends RuntimeException {
@@ -20,6 +22,8 @@ public class BusinessException extends RuntimeException {
 	private final Object detail;
 
 	private final List<ApiError.FieldError> fields;
+
+	private final Duration retryAfter;
 
 	public BusinessException(ErrorCode errorCode) {
 		this(errorCode, null);
@@ -33,10 +37,25 @@ public class BusinessException extends RuntimeException {
 	}
 
 	private BusinessException(ErrorCode errorCode, Object detail, List<ApiError.FieldError> fields) {
+		this(errorCode, detail, fields, null);
+	}
+
+	private BusinessException(ErrorCode errorCode, Object detail, List<ApiError.FieldError> fields,
+			Duration retryAfter) {
 		super(errorCode.code());
 		this.errorCode = errorCode;
 		this.detail = detail;
 		this.fields = fields;
+		this.retryAfter = retryAfter;
+	}
+
+	/**
+	 * 요청 제한에 걸렸다({@code 429 TOO_MANY_REQUESTS}). 응답에 {@code Retry-After} 헤더가 붙는다.
+	 *
+	 * @param retryAfter 이 시간이 지나면 다시 받는다. 정확히 모르면 가장 길게 잡은 값을 준다
+	 */
+	public static BusinessException tooManyRequests(Duration retryAfter) {
+		return new BusinessException(CommonErrorCode.TOO_MANY_REQUESTS, null, null, retryAfter);
 	}
 
 	/**
@@ -58,6 +77,11 @@ public class BusinessException extends RuntimeException {
 
 	public Object getDetail() {
 		return detail;
+	}
+
+	/** 요청 제한에 걸렸을 때만, 언제 다시 받는지. 그 밖에는 null. */
+	public Duration getRetryAfter() {
+		return retryAfter;
 	}
 
 	/** 입력 오류일 때만 어느 필드가 왜 틀렸는지. 그 밖에는 null. */

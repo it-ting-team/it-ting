@@ -114,7 +114,8 @@ export default function Landing() {
     <div ref={track} className={s.track} data-reduce={reduce || undefined}>
       <div className={s.stage} data-sec={sec}>
         {/* 04 밭 */}
-        <div className={s.layer} style={{ opacity: sec === 3 ? 1 : 0, ...fade }}>
+        {/* 숨은 층은 투명도만 0 이라 inert 로 Tab · 화면 읽기에서 뺌 (KAN-120) */}
+        <div className={s.layer} style={{ opacity: sec === 3 ? 1 : 0, ...fade }} inert={sec !== 3}>
           <div className={s.fieldZoom} style={fieldTf}>
             <FieldView label="두더지가 사는 밭" paused={pauseHidden && sec === 2} />
           </div>
@@ -124,7 +125,7 @@ export default function Landing() {
         {/* 03 방 */}
         {/* 방은 보여 주기만 함: 마우스를 받으면 3D 방의 휠 확대가 스크롤을 막아 다음 구간으로 못 넘어감 (2026-11-20).
             미리 찍은 방 그림(loadingStill)은 지금 3D 방과 크기·벽지가 달라 바뀌는 순간 방이 움직여 보여서 쓰지 않음 */}
-        <div className={`${s.layer} ${s.roomLayer}`} style={{ opacity: sec === 2 ? 1 : 0, pointerEvents: 'none', ...fade }}>
+        <div className={`${s.layer} ${s.roomLayer}`} style={{ opacity: sec === 2 ? 1 : 0, pointerEvents: 'none', ...fade }} inert={sec !== 2}>
           <RoomView ownerId="landing" interests={ROOM_INTERESTS} label="관심사로 꾸민 땅굴 방" still paused={pauseHidden && sec !== 2} onLoaded={() => setRoomOn(true)} />
           <div className={s.shadeLeft} />
           <div className={s.pinBox} style={{ top: `${PIN_BOX.top * 100}%`, height: `${PIN_BOX.h * 100}%` }}>

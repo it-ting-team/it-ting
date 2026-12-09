@@ -21,6 +21,8 @@ export interface MyBurrowVM {
   campusFloorId: string
   /** 안 썼으면 '' */
   intro: string
+  /** 프로필 사진으로 쓰는 사진의 앱 id. 없으면 null (주소는 owner.photo) */
+  profileImageId: string | null
   /** 앱 관심사 이름 (고른 순서, 첫 번째가 대표 관심사 → 땅굴 무드) */
   interests: string[]
   /** 저장돼 있는 관심사의 (이름 → 서버 id). 내 정보 수정이 전부터 골라 둔 관심사를 원래 id 로 저장하는 데 쓴다 */
@@ -41,7 +43,7 @@ export function toMyBurrow(d: MyBurrowDto): MyBurrowVM {
   return {
     burrowId: toAppId(d.burrowId), owner,
     nickname: d.owner.nickname ?? '', campus: d.owner.campusName ?? '', gen: d.owner.generation, floor: d.owner.floor ?? 0,
-    campusFloorId: toAppId(d.campusFloorId), intro: d.intro ?? '', interests, interestIds: Object.fromEntries(d.interests.map((i) => [i.name, i.id])),
+    campusFloorId: toAppId(d.campusFloorId), intro: d.intro ?? '', profileImageId: d.profileImageId == null ? null : toAppId(d.profileImageId), interests, interestIds: Object.fromEntries(d.interests.map((i) => [i.name, i.id])),
     answers: [...d.answers].sort((a, b) => a.slot - b.slot).map((a) => ({ slot: a.slot, questionId: toAppId(a.introQuestionId), question: a.question, answer: a.answer })),
     worn, regularCount: d.regularCount, guestbookCount: d.guestbookCount,
     entrance: { termId: toAppId(d.entrance.termId), campusFloorId: toAppId(d.entrance.campusFloorId), slot: d.entrance.slot },
@@ -61,6 +63,9 @@ export interface ProfileDraft {
    */
   savedInterestIds?: Record<string, Id>
   qna: { qid: string; a: string }[]
+  /** 프로필 사진: 올린 사진의 앱 id 와 주소. 없으면 둘 다 null. 빼면(undefined) 저장할 때 사진을 건드리지 않는다 */
+  photoId?: string | null
+  photoUrl?: string | null
 }
 
 /** 캠퍼스 이름 + 층 → 캠퍼스-층 id (GET /campuses 목록에서). 없으면 null */
@@ -76,6 +81,7 @@ export function toProfileUpdate(d: ProfileDraft, catalog: InterestCatalog, campu
     interestIds: interestIdsOf(d.interests, catalog, d.savedInterestIds),
     answers: d.qna.map((x) => ({ introQuestionId: toDtoId(x.qid), answer: x.a.trim() })),
     intro: d.intro.trim() || null, // 앞뒤 공백을 지우고, 비었으면 null (명세 04, 서버도 같은 규칙)
+    ...(d.photoId !== undefined ? { profileImageId: d.photoId ? toDtoId(d.photoId) : null } : {}),
   }
 }
 

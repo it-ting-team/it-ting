@@ -77,7 +77,7 @@ public class MyBurrowService {
 				GuestbookEntryStatus.PUBLIC);
 
 		return new MyBurrowResponse(burrow.getId(), userDisplayService.get(userId),
-				profile.getCampusFloorId(), profile.getIntro(), interestTagService.getMyTags(userId), answers,
+				profile.getCampusFloorId(), profile.getIntro(), profile.getProfileImageId(), interestTagService.getMyTags(userId), answers,
 				regularBurrowRepository.countByBurrowId(burrow.getId()), guestbookCount,
 				new MyBurrowResponse.EntranceResponse(entrance.getTermId(), entrance.getCampusFloorId(),
 						entrance.getSlot()));

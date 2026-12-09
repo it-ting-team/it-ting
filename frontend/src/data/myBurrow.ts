@@ -63,6 +63,13 @@ function syncHome(campus: string, floor: number) {
   if (campus !== MY_FLOOR.campus || floor !== MY_FLOOR.floor) moveMyBurrow(campus, floor)
   else { ME_HOME.campus = campus; ME_HOME.floor = floor }
 }
+/** 내 프로필 사진 (목). 올린 사진의 주소가 이 탭에서만 살아 있어(object URL) 저장해 두지 않는다 */
+let myPhoto: { id: string; url: string } | null = null
+export const getMyPhoto = () => myPhoto
+export function setMyPhoto(p: { id: string; url: string } | null) {
+  myPhoto = p
+  USERS[ME_ID].photo = p?.url ?? null
+}
 export function setMyProfile(p: Partial<MyProfile>) {
   const next = { ...getMyProfile(), ...p }
   save(PROFILE_KEY, next)

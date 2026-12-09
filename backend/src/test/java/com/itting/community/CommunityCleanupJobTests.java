@@ -169,6 +169,18 @@ class CommunityCleanupJobTests {
 	}
 
 	@Test
+	void 프로필_사진으로_쓰는_사진은_오래돼도_남는다() {
+		Image profile = storedImage(now.minus(Duration.ofDays(30)));
+		jdbcTemplate.update("UPDATE user_profile SET profile_image_id = ?, profile_image_url = ? WHERE user_id = ?",
+				profile.id(), profile.url(), author);
+
+		job.runOnce();
+
+		assertThat(imageExists(profile.id())).isTrue();
+		assertThat(Files.exists(profile.file())).isTrue();
+	}
+
+	@Test
 	void 글을_고쳐_뗀_사진은_지워지고_글과_채팅_메시지에_붙은_사진은_오래돼도_남는다() {
 		long post = steps.insertPost(author, "FREE", "글", "본문", now.minus(Duration.ofDays(30)));
 		Image detached = storedImage(now.minus(Duration.ofDays(3)));

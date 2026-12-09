@@ -34,6 +34,8 @@ export interface User {
   visitorsNow?: number
   /** 두더지가 낀 액세서리 id (data/moleItems, 부위마다 1개 최대 4개) */
   worn?: string[]
+  /** 프로필 사진의 주소 (사용자 표시의 profileImageUrl). 없으면 두더지로 그린다 */
+  photo?: string | null
 }
 
 export interface GuestbookEntry {

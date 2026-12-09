@@ -9,7 +9,6 @@ import com.itting.auth.domain.AuthErrorCode;
 import com.itting.auth.repository.SignupRepository;
 import com.itting.generation.service.GenerationService;
 import com.itting.global.error.BusinessException;
-import com.itting.global.error.CommonErrorCode;
 import com.itting.user.repository.UserRepository;
 import org.springframework.stereotype.Service;
 
@@ -67,7 +66,8 @@ public class SsafyVerificationService {
 		}
 		switch (signupRepository.reserveSsafySend(signupToken, now, properties.resendInterval())) {
 			case NO_RECORD -> throw new BusinessException(AuthErrorCode.SIGNUP_EXPIRED);
-			case TOO_SOON -> throw new BusinessException(CommonErrorCode.TOO_MANY_REQUESTS);
+			// 남은 시간을 따로 읽지 않고 간격 전체를 알린다. 실제로는 그보다 일찍 다시 받을 수 있다.
+			case TOO_SOON -> throw BusinessException.tooManyRequests(properties.resendInterval());
 			case RESERVED -> {
 			}
 		}

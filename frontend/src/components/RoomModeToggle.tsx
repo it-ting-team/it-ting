@@ -18,7 +18,8 @@ export default function RoomModeToggle({ style, onPick, exploreTo = '/burrow/exp
 }) {
   const { pathname } = useLocation()
   return (
-    <nav className={styles.toggle} style={style} aria-label="땅굴 보기 방식">
+    // data-tour: 내 땅굴 둘러보기 2단계 강조 (KAN-115)
+    <nav className={styles.toggle} style={style} aria-label="땅굴 보기 방식" data-tour="mode-toggle">
       <NavLink to={homeTo} end onClick={(e) => onPick?.('/burrow', e)} className={({ isActive }) => (isActive ? `${styles.seg} ${styles.on}` : styles.seg)}>
         <HomeIcon size={15} /> {homeLabel}
       </NavLink>

@@ -17,7 +17,9 @@
  * 결과는 localStorage 에 기억(digul.tier.v1) → 다음 방문부터는 처음부터 그 단계. 바뀌면 onLowTierChange 로 알려서 탐색 들판은 그 자리에서 바꿈.
  * 기억이 없으면(첫 방문) 논리 프로세서가 4개 이하인 PC 는 weak 로 시작 (navigator.hardwareConcurrency).
  * 실험실(lib/lowLab.ts tier)로 덮어쓸 수 있음.
- * GPU 로 감지됐는데 처음 2초가 느려 저사양으로 내려간 적이 있으면(engine.ts) 그것도 3일 동안 기억.
+ * GPU 로 감지됐는데 처음 2초가 느리면(engine.ts, isSlowStart) 이 탭에서만 저사양 (gpuSlowThisTab). 기억하지 않음:
+ *   새로 열거나 새로고침하면 고화질로 다시 잰다 (KAN-114. 예전엔 localStorage downAt 으로 3일 기억 → 접속한 순간 잠깐 바빴던
+ *   PC 가 3일 동안 저사양으로 보였음. 옛 downAt 은 읽을 때 버림)
  */
 import { graphicsTier } from './graphicsTier'
 import { getLab } from './lowLab'
@@ -30,14 +32,12 @@ interface Stored {
   low?: 'strong' | 'weak'
   /** 정할 때 쓴 값 (장면 무게로 나눈 메가픽셀당 ms) */
   score?: number
-  /** GPU 로 감지됐지만 느려서 저사양으로 내린 시각 (ms, Date.now) */
-  downAt?: number
   at: number
 }
 
 const KEY = 'digul.tier.v1'
-/** GPU 인데 느려서 내린 것을 기억하는 기간 */
-const DOWN_KEEP_MS = 3 * 24 * 3600 * 1000
+/** GPU 인데 처음 2초가 느리다고 보는 프레임 간격 중앙값 (ms) */
+const SLOW_MEDIAN_MS = 50
 /**
  * 장면 무게: 같은 기기에서 배경 한 번 그리기의 메가픽셀당 ms 가 장면마다 다름 (재질·물체 수). 이 값으로 나눠 "들판 기준"으로 맞춤.
  * 측정 (docs/rendering-experiments-3.md 2번): 탐색 들판 hole · 땅굴 room · 옛 밭 field
@@ -50,7 +50,14 @@ const KIND_WEIGHT: Record<string, number> = { hole: 1, room: 1, field: 1 }
 const WEAK_MIN = 50, WEAK_SECOND = 110
 
 const read = (): Stored | null => {
-  try { const r = localStorage.getItem(KEY); return r ? (JSON.parse(r) as Stored) : null } catch { return null }
+  try {
+    const r = localStorage.getItem(KEY)
+    if (!r) return null
+    // 옛 기록의 downAt(GPU 인데 느렸던 시각, 3일 기억)은 버림 → 다음에 쓸 때 저장값에서도 빠짐 (KAN-114)
+    const s = JSON.parse(r) as Stored & { downAt?: number }
+    delete s.downAt
+    return s
+  } catch { return null }
 }
 const write = (s: Stored) => { try { localStorage.setItem(KEY, JSON.stringify(s)) } catch { /* 막혀 있으면 이 탭에서만 */ } }
 
@@ -65,7 +72,7 @@ function forced(): 'strong' | 'weak' | null {
 
 /** 지금 단계 */
 export function deviceTier(): DeviceTier {
-  if (graphicsTier() === 'gpu' && !gpuWasSlow()) return 'gpu'
+  if (graphicsTier() === 'gpu' && !gpuSlowThisTab()) return 'gpu'
   return lowTier()
 }
 
@@ -90,17 +97,29 @@ export function onLowTierChange(cb: (t: 'strong' | 'weak') => void): () => void 
   return () => { subs.delete(cb) }
 }
 
-/** GPU 로 감지됐지만 최근에 느려서 저사양으로 내린 적이 있음 (engine.ts 가 처음부터 low 로) */
-export function gpuWasSlow(): boolean {
-  if (getLab().force !== 'auto') return false
-  const at = stored?.downAt
-  return !!at && Date.now() - at < DOWN_KEEP_MS
+/** 이 탭에서 GPU 인데 처음 2초가 느려 저사양으로 내렸는지 (탭을 닫을 때까지. 앱 안에서 화면을 옮겨도 그대로) */
+let slowThisTab = false
+
+/** GPU 로 감지됐지만 이 탭에서 느려서 저사양으로 내림 (engine.ts 가 다음 장면도 처음부터 low 로) */
+export function gpuSlowThisTab(): boolean {
+  return slowThisTab
 }
 
-/** engine.ts: GPU 인데 처음 2초가 느려 저사양으로 내림 → 기억 */
+/** engine.ts: GPU 인데 처음 2초가 느려 저사양으로 내림 → 이 탭에서만 (저장하지 않음) */
 export function noteGpuSlow() {
-  stored = { ...(stored ?? { v: 1, at: 0 }), v: 1, downAt: Date.now(), at: Date.now() }
-  write(stored)
+  slowThisTab = true
+}
+
+/**
+ * 처음 2초의 rAF 간격(ms)으로 느린지 판정: 중앙값이 50ms 를 넘으면 느림 (KAN-114).
+ * 평균이면 빠른 PC 도 한 번 1.35초 넘게 멈추면(데이터 받기·미니맵 그리기) 넘어서, 몇 번의 긴 멈춤에 흔들리지 않는 중앙값을 씀
+ */
+export function isSlowStart(intervals: number[]): boolean {
+  if (!intervals.length) return false
+  const a = [...intervals].sort((x, y) => x - y)
+  const m = a.length >> 1
+  const median = a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2
+  return median > SLOW_MEDIAN_MS
 }
 
 /**

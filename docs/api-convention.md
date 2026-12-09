@@ -145,6 +145,7 @@ POST /api/v1/email-verifications/check
 로그인 없이 부르는 API 가운데 메일을 보내거나 비밀번호를 받는 것은 횟수를 제한한다. 넘으면 `429`와 `TOO_MANY_REQUESTS`로 답하고, 기간이 지나면 다시 받는다. 기준은 [가입 · 로그인 API의 요청 제한](api/02-auth.md#요청-제한)에 있다. 행동 기록을 받는 API도 IP마다 제한한다([행동 기록 API](api/12-activity.md)).
 
 - 횟수는 Redis에 센다(`itting:rate:<이름>:<대상>`). 처음 센 때부터 기간이 지나면 0부터 다시 센다.
+- `429` 응답에는 `Retry-After` 헤더로 언제 다시 받는지를 초 단위의 정수로 알린다(1 이상, 올림). 본문은 다른 에러와 같다. 정확한 시간을 모르는 곳은 가장 길게 잡은 값을 적으므로 그보다 일찍 다시 받을 수 있다. 서비스에서는 `BusinessException.tooManyRequests(Duration)`으로 던진다.
 - IP는 서버가 본 요청 주소다. 테스트 · 운영 서버에서는 프록시가 알려 준 주소를 쓴다. IPv6은 앞 64비트가 같으면 같은 곳으로 본다.
 - 새 API에 제한을 걸 때는 `global/ratelimit/RateLimiter`를 쓰고, 기준 값은 `itting.rate-limit`(`application.yml`)에 둔다.
 - 영역마다 따로 정한 제한(인증 코드 재전송 간격 등)은 그 영역의 문서에 있다.

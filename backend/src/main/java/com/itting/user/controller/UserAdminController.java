@@ -2,6 +2,7 @@ package com.itting.user.controller;
 
 import com.itting.global.response.ApiResult;
 import com.itting.user.dto.AdminUserResponse;
+import com.itting.user.dto.ProfileImageRemovalRequest;
 import com.itting.user.dto.SuspensionCreateRequest;
 import com.itting.user.dto.SuspensionLiftRequest;
 import com.itting.user.service.UserAdminService;
@@ -50,6 +51,16 @@ public class UserAdminController {
 	public ApiResult<AdminUserResponse> suspend(@Parameter(hidden = true) @AuthenticationPrincipal Long adminId,
 			@PathVariable Long userId, @Valid @RequestBody SuspensionCreateRequest request) {
 		return ApiResult.ok(userAdminService.suspend(adminId, userId, request.reason(), request.note()));
+	}
+
+	@Operation(summary = "프로필 사진 지우기",
+			description = "그 사람의 프로필 사진을 없애고 사유를 남긴다. 그 사람은 두더지로만 보인다. 정지와는 따로다.")
+	@PostMapping("/{userId}/profile-image-removals")
+	@ResponseStatus(HttpStatus.CREATED)
+	public ApiResult<AdminUserResponse> removeProfileImage(
+			@Parameter(hidden = true) @AuthenticationPrincipal Long adminId, @PathVariable Long userId,
+			@Valid @RequestBody ProfileImageRemovalRequest request) {
+		return ApiResult.ok(userAdminService.removeProfileImage(adminId, userId, request.reason()));
 	}
 
 	@Operation(summary = "정지 해제", description = "끝나기 전의 정지를 사유를 남기고 해제한다. 해제하면 바로 로그인할 수 있다.")
