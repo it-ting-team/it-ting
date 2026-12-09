@@ -206,7 +206,7 @@ function VisitBurrowView({ b }: { b: BurrowVM }) {
       {/* 대화 요청 팝업 (Figma 495:13898): 두더지 · 제목 · 50자 입력칸(글자 수) · 빠른 멘트 3개 · 주황 "요청 보내기" */}
       <Modal open={reqOpen} onClose={() => setReqOpen(false)} width={460} labelledBy="req-title">
         <div className={s.requestModal}>
-          <MoundMole className={s.reqMole} width={84} height={67} />
+          <MoundMole className={s.reqMole} />
           <h2 id="req-title" className="display">대화 요청하기</h2>
           <div className={s.reqField}>
             <textarea value={reqMsg} maxLength={CHAT_REQUEST_MAX} onChange={(e) => setReqMsg(e.target.value)} aria-label="첫 인사" aria-describedby="req-count"

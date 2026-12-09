@@ -88,11 +88,11 @@ interface Props {
  * 구도는 roomScene 과 같음 (three/roomFrame.ts ROOM_FRAME): 4:3 그림, 가로 가운데 = focusX.
  */
 /**
- * 로딩 그림: 흙더미에서 고개를 내민 두더지 (벡터로 그림. 예전 mole-mound.png 는 흰 배경에서 잘라 낸 작은 그림이라
+ * 로딩 그림: 흙더미 구멍에서 고개를 내민 확정 두더지 (MoundMole, KAN-117. 예전 mole-mound.png 는 흰 배경에서 잘라 낸 작은 그림이라
  * 어두운 배경에서 가장자리에 흰 테두리가 보였음, 2026-11-12 사용자 제보). 머리만 통통 움직임 (.loaderHead)
  */
 function LoaderMole() {
-  return <MoundMole width={132} height={106} headClass={styles.loaderHead} />
+  return <MoundMole width={132} height={86} headClass={styles.loaderHead} />
 }
 
 export default function RoomView({ ownerId, focusX = 0.5, interests, wallpaper, hostName, hostWorn, worn, children, label, still, loader = true, onLoaded, mailbox = false, onMailbox, hostBubble, furniture, paused, loadingStill = false, fx, style: styleIn }: Props) {
