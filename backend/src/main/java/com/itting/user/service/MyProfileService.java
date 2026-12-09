@@ -209,7 +209,7 @@ public class MyProfileService {
 		}
 		String url = null;
 		if (next != null) {
-			if (!imageUsageService.usable(userId, null, List.of(next))) {
+			if (!imageUsageService.claim(userId, null, List.of(next))) {
 				throw BusinessException.invalidInput("profileImageId", "프로필 사진으로 쓸 수 없는 사진입니다.");
 			}
 			url = imageUsageService.urlsOf(List.of(next)).get(next);

@@ -35,4 +35,9 @@ public interface UserProfileRepository extends JpaRepository<UserProfile, Long> 
 	@Query("SELECT p.profileImageId FROM UserProfile p WHERE p.profileImageId IN :imageIds")
 	Set<Long> findProfileImageIdsIn(@Param("imageIds") Collection<Long> imageIds);
 
+	/** {@link #findProfileImageIdsIn}와 같되 잠금 읽기라 방금 커밋된 것도 보인다. */
+	@Query(value = "SELECT profile_image_id FROM user_profile WHERE profile_image_id IN (:imageIds) FOR SHARE",
+			nativeQuery = true)
+	Set<Long> findProfileImageIdsInForShare(@Param("imageIds") Collection<Long> imageIds);
+
 }

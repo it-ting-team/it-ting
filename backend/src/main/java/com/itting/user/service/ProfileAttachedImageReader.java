@@ -28,4 +28,12 @@ class ProfileAttachedImageReader implements AttachedImageReader {
 		return userProfileRepository.findProfileImageIdsIn(imageIds);
 	}
 
+	@Override
+	public Set<Long> findAttachedForShare(Collection<Long> imageIds) {
+		if (imageIds.isEmpty()) {
+			return Set.of();
+		}
+		return userProfileRepository.findProfileImageIdsInForShare(imageIds);
+	}
+
 }
