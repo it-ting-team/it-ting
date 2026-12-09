@@ -42,7 +42,7 @@
 | 커뮤니티 | 들어올 때 | `GET /api/v1/posts`, `GET /api/v1/posts/highlights`, `GET /api/v1/me/posts/summary` | 안내 문구와 배너, 시간 표기, 사진이 없는 글의 일러스트, 내가 신고한 글 접기 |
 | 커뮤니티 | 탭, "내 관심사만", 관심사 칩, 정렬, 검색어, 페이지를 바꿀 때 | `GET /api/v1/posts` | 입력이 멈춘 뒤에 부르기, 결과가 없을 때의 "필터 초기화" |
 | 커뮤니티, 글 상세, 댓글 단 글 | 북마크 아이콘 | `PUT /api/v1/posts/{postId}/bookmark`, `DELETE /api/v1/posts/{postId}/bookmark` | 아이콘 바로 바꾸기 |
-| 글 상세 | 열 때 | `GET /api/v1/posts/{postId}`, `POST /api/v1/posts/{postId}/views`, `GET /api/v1/posts/{postId}/comments`, `GET /api/v1/posts/{postId}/related-posts` | 대표 사진과 일러스트, 작성일을 날짜로 쓰기, 삭제되거나 가려진 글의 안내 화면 |
+| 글 상세 | 열 때 | `GET /api/v1/posts/{postId}`, `POST /api/v1/posts/{postId}/views`, `GET /api/v1/posts/{postId}/comments`, `GET /api/v1/posts/{postId}/related-posts` | 본문 위 사진 썸네일, 작성일을 날짜로 쓰기, 삭제되거나 가려진 글의 안내 화면 |
 | 글 상세 | "댓글 10개 더 보기" | `GET /api/v1/posts/{postId}/comments`에 `cursor`를 붙인다 | 이어 붙이기 |
 | 글 상세 | 좋아요 | `PUT /api/v1/posts/{postId}/like`, `DELETE /api/v1/posts/{postId}/like` | 수 바로 바꾸기 |
 | 글 상세 | 댓글이나 답글 "등록" | `POST /api/v1/posts/{postId}/comments` | 빈 입력 막기, "@닉네임" 그리기 |

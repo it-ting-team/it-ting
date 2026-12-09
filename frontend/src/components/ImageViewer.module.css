@@ -1,0 +1,22 @@
+/* 사진 크게 보기 (components/ImageViewer, hotfix-v1 18) */
+.backdrop {
+  position: fixed; inset: 0; z-index: 120;
+  background: rgba(20, 13, 8, .86);
+  display: grid; place-items: center; padding: 56px 16px;
+  animation: fade .16s ease-out;
+}
+.box { position: relative; display: grid; place-items: center; max-width: 100%; max-height: 100%; outline: none !important; }
+.img { display: block; max-width: min(1100px, calc(100vw - 32px)); max-height: calc(100vh - 112px); object-fit: contain; border-radius: 6px; user-select: none; }
+.close, .nav {
+  position: fixed; display: grid; place-items: center; border-radius: 50%;
+  color: #fff; background: rgba(255, 255, 255, .14);
+}
+.close:hover, .nav:hover { background: rgba(255, 255, 255, .26); }
+.close:focus-visible, .nav:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.close { top: 14px; right: 14px; width: 40px; height: 40px; }
+.nav { top: 50%; width: 44px; height: 44px; transform: translateY(-50%); }
+.prev { left: 14px; }
+.next { right: 14px; }
+.count { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); margin: 0; padding: 4px 12px; border-radius: 999px; background: rgba(0, 0, 0, .45); color: #fff; font-size: 13px; font-variant-numeric: tabular-nums; }
+@keyframes fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .backdrop { animation: none; } }

@@ -137,7 +137,8 @@
 .plus:disabled { opacity: .45; cursor: default; }
 /* 보낸 사진 (메시지 하나에 3장까지) */
 .pics { display: flex; gap: 6px; flex-wrap: wrap; max-width: 300px; }
-.pics a { display: block; width: 96px; height: 96px; border-radius: 12px; overflow: hidden; background: #efdfcf; border: 1px solid #efdccb; }
+.pics button { display: block; width: 96px; height: 96px; padding: 0; border-radius: 12px; overflow: hidden; background: #efdfcf; border: 1px solid #efdccb; cursor: zoom-in; }
+.pics button:focus-visible { outline: 2px solid var(--cta); outline-offset: 2px; }
 .pics img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pics[data-status='sending'] { opacity: .62; }
 .msgMine .pics { justify-content: flex-end; }

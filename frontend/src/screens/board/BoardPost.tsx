@@ -17,9 +17,10 @@ import {
 import { DetailSkeleton, ErrorState, QueryGate } from '../../components/AsyncState'
 import { clock, monthDay } from '../../lib/time'
 import {
-  ALREADY_REPORTED_TOAST, BookmarkIcon, COMMENT_MAX, CatPill, GonePage, HeartFill, MoreMenu, POST_DELETED_TOAST, Photo, SAVE_TOAST, ShareIcon,
-  UNSAVE_TOAST, Who, affLine, ago, bigOf, dateLabel, isGone, useArrivalToast, type MenuItem,
+  ALREADY_REPORTED_TOAST, BookmarkIcon, COMMENT_MAX, GonePage, HeartFill, MoreMenu, POST_DELETED_TOAST, Photo, SAVE_TOAST, ShareIcon,
+  UNSAVE_TOAST, Who, ago, bigOf, dateLabel, isGone, useArrivalToast, type MenuItem,
 } from './parts'
+import ImageViewer from '../../components/ImageViewer'
 import s from './Board.module.css'
 
 /**
@@ -55,6 +56,7 @@ function PostView({ p, viewed }: { p: PostDetailVM; viewed: number | null }) {
   const [toast, setToast] = useArrivalToast()
   const [dialog, setDialog] = useState<'delete' | 'report' | null>(null)
   const [unfold, setUnfold] = useState(false)
+  const [viewing, setViewing] = useState<number | null>(null)
   const [profile, setProfile] = useState<Person | null>(null)
   const commentsRef = useRef<HTMLElement>(null)
   const act = usePostActions(p.id)
@@ -80,18 +82,12 @@ function PostView({ p, viewed }: { p: PostDetailVM; viewed: number | null }) {
     try { await navigator.clipboard.writeText(window.location.href); setToast({ title: '링크를 복사했어요', desc: '붙여 넣어 글을 나눠 보세요' }) }
     catch { setToast({ title: '링크를 복사하지 못했어요', desc: '주소창의 주소를 복사해 주세요' }) }
   }
-  const hero = p.images[0]
   const m = p.meetup
+  // 사진 크게 보기에는 주소가 있는 사진만 (목 데이터의 색 자리표시는 빼고)
+  const viewable = p.images.filter((ph) => ph.url).map((ph, i) => ({ url: ph.url as string, alt: `사진 ${i + 1}` }))
 
   return (
     <div className={s.wrap}>
-      {/* 2 대표 사진: 첫 사진을 폭 전체로, 없으면 관심사 일러스트 */}
-      <div className={hero ? s.heroPhoto : s.hero} style={hero ? { background: `var(--tone-${hero.tone}-bg)` } : undefined}>
-        {hero?.url ? <img src={hero.url} alt="" /> : hero ? <span className={s.heroLabel}>사진 영역 · 글쓴이가 올린 대표 사진</span> : (
-          <span className={s.heroArt} aria-hidden><span>{bigOf(main ?? '')?.emoji ?? '🌱'}</span></span>
-        )}
-      </div>
-
       <div className={s.detail}>
         {/* 3 액션 레일: 좋아요 · 댓글 · 저장 · 공유. 스크롤해도 따라옴. 가려진 글에는 좋아요 · 저장을 못 함 */}
         <nav className={s.rail} aria-label="글 반응">
@@ -111,10 +107,9 @@ function PostView({ p, viewed }: { p: PostDetailVM; viewed: number | null }) {
           {p.hidden && (
             <p className={s.hiddenNote}>신고로 가려진 글이에요. 다른 사람에게는 보이지 않고, 수정할 수 없어요. 열어 보거나 삭제할 수는 있어요.</p>
           )}
-          {/* 4 위치 · 카테고리 */}
+          {/* 4 게시판으로 돌아가기 (카테고리 라벨은 두지 않음, hotfix-v1 19) */}
           <p className={s.crumb}>
             <Link to="/board"><ChevronLeft size={14} /> 게시판</Link>
-            <Link to={`/board?cat=${encodeURIComponent(p.category)}`}><CatPill cat={p.category} /></Link>
           </p>
           {folded ? (
             <div className={s.foldedPost}>
@@ -135,10 +130,10 @@ function PostView({ p, viewed }: { p: PostDetailVM; viewed: number | null }) {
                     {p.sharedInterests.map((i) => <InterestChip key={i} label={`✓ ${i}`} tone={toneOf(i)} shared />)}
                   </p>
                   <p className={s.authorSub}>
-                    {[affLine(p.author), dateLabel(p.createdAt)].filter(Boolean).join(' · ')}
+                    {/* 날짜 · 조회수만 (소속은 프로필에서, 겹치는 관심사는 닉네임 옆 칩으로, hotfix-v1 19) */}
+                    {dateLabel(p.createdAt)}
                     {p.edited && <span className={s.edited}>수정됨</span>}
                     {` · 조회 ${views}`}
-                    {p.sharedInterests.length > 0 && ` · 나와 겹치는 관심사 ${p.sharedInterests.length}개`}
                   </p>
                 </div>
                 {!p.mine && !isGone(p.author) && (
@@ -146,16 +141,22 @@ function PostView({ p, viewed }: { p: PostDetailVM; viewed: number | null }) {
                 )}
                 <MoreMenu items={menu} label="작성자 더보기" />
               </div>
-              <div className={s.body}>
-                {p.content.split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}
-              </div>
-              {p.images.length > 1 && (
-                <div className={s.morePhotos}>
-                  {p.images.slice(1).map((ph, i) => (
-                    <span key={ph.id || i} style={{ background: `var(--tone-${ph.tone}-bg)` }}>{ph.url ? <img src={ph.url} alt={`사진 ${i + 2}`} /> : `사진 ${i + 2}`}</span>
+              {/* 2 사진: 제목 · 작성자 아래, 본문 위에 작은 정사각 썸네일로. 누르면 사진 크게 보기 (hotfix-v1 18) */}
+              {p.images.length > 0 && (
+                <div className={s.postPhotos}>
+                  {p.images.map((ph, i) => ph.url ? (
+                    <button key={ph.id || i} type="button" style={{ background: `var(--tone-${ph.tone}-bg)` }}
+                      onClick={() => setViewing(viewable.findIndex((v) => v.url === ph.url))} aria-label={`사진 ${i + 1} 크게 보기`}>
+                      <img src={ph.url} alt="" />
+                    </button>
+                  ) : (
+                    <span key={ph.id || i} style={{ background: `var(--tone-${ph.tone}-bg)` }}>사진 {i + 1}</span>
                   ))}
                 </div>
               )}
+              <div className={s.body}>
+                {p.content.split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}
+              </div>
               {/* 8 글에 나온 모임: 지금의 모집 상태 (모임이 삭제되면 카드 없음) */}
               {m && (
                 <div className={s.meetup}>
@@ -214,6 +215,7 @@ function PostView({ p, viewed }: { p: PostDetailVM; viewed: number | null }) {
       <Footer />
 
       <ProfilePopup user={profile} onClose={() => setProfile(null)} />
+      <ImageViewer images={viewable} index={viewing} onClose={() => setViewing(null)} />
       <ConfirmDialog open={dialog === 'delete'} onClose={() => setDialog(null)}
         onConfirm={() => act.removePost.mutate(undefined, { onSuccess: () => nav('/board', { state: { toast: POST_DELETED_TOAST } }) })}
         title="게시물을 삭제할까요?" desc="게시물에 달린 댓글과 답글도 함께 사라지고 되돌릴 수 없어요." />

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent
 import { Link, useNavigate, useParams, useSearchParams } from '@/lib/nav'
 import Avatar from '../../components/Avatar'
 import Modal from '../../components/Modal'
+import ImageViewer from '../../components/ImageViewer'
 import ProfilePopup from '../../components/ProfilePopup'
 import { ConfirmDialog, EmptyMole, Toast } from '../../components/Feedback'
 import ConnectionStrip from '../../components/ConnectionStrip'
@@ -472,6 +473,8 @@ function NoticeBar({ room, onToast }: { room: ChatRoomVM; onToast: (t: string) =
 function Message({ m, room, myId, onProfile, onRetry, onDiscard }: {
   m: ChatMessage; room: ChatRoomVM; myId: string; onProfile: (p: Person) => void; onRetry: (clientId: string) => void; onDiscard: (clientId: string) => void
 }) {
+  // 보낸 사진을 누르면 서비스 안에서 크게 봄 (새 탭으로 열지 않음, hotfix-v1 18)
+  const [viewing, setViewing] = useState<number | null>(null)
   if (isNoticeMessage(m)) {
     const start = room.kind === 'dm' && m.type === 'ACCEPTED'
     return (
@@ -496,8 +499,11 @@ function Message({ m, room, myId, onProfile, onRetry, onDiscard }: {
         {m.images.length > 0 && (
           <div className={s.msgRow}>
             <div className={s.pics} data-status={m.status}>
-              {m.images.map((i) => <a key={i.id} href={i.url} target="_blank" rel="noreferrer"><img src={i.url} alt="보낸 사진" /></a>)}
+              {m.images.map((i, k) => (
+                <button key={i.id} type="button" onClick={() => setViewing(k)} aria-label={`보낸 사진 ${k + 1} 크게 보기`}><img src={i.url} alt="" /></button>
+              ))}
             </div>
+            <ImageViewer images={m.images.map((i, k) => ({ url: i.url, alt: `보낸 사진 ${k + 1}` }))} index={viewing} onClose={() => setViewing(null)} />
             {!m.text && !m.card && time}
           </div>
         )}

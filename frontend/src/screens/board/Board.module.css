@@ -54,7 +54,7 @@ button.cardWho:hover span { text-decoration: underline; }
 .gone { color: var(--ink-400) !important; cursor: default; }
 .cardSide { display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 10px; flex: none; }
 .thumb { width: 104px; height: 82px; border-radius: 8px; display: grid; place-items: center; font-size: 36px; overflow: hidden; }
-.thumb img, .nextArt img, .photoSlot img, .heroPhoto img, .morePhotos img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb img, .nextArt img, .photoSlot img, .postPhotos img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .counts { margin-top: auto; display: inline-flex; align-items: center; gap: 10px; font-size: 12px; color: var(--ink-500); }
 .counts > span { display: inline-flex; align-items: center; gap: 3px; }
 .save, .saveOn { width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; color: var(--ink-400); }
@@ -123,19 +123,8 @@ button.cardWho:hover span { text-decoration: underline; }
 .gonePage :global(.btn) { gap: 4px; }
 
 /* ---- 글 상세 (확정 시안 B) ---- */
-.hero, .heroPhoto { position: relative; height: 380px; overflow: hidden; display: grid; place-items: center; }
-.hero {
-  background:
-    radial-gradient(circle at 12% 30%, #8ab35a 0 3px, transparent 4px) 0 0 / 140px 110px,
-    radial-gradient(circle at 70% 70%, #8ab35a 0 2.5px, transparent 3.5px) 0 0 / 180px 130px,
-    radial-gradient(circle at 40% 55%, rgba(60, 30, 15, .35) 0 2px, transparent 3px) 0 0 / 90px 80px,
-    linear-gradient(180deg, #b0703f 0%, #9b5d33 60%, #7f4a2a 100%);
-}
-.heroArt { width: 150px; height: 150px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 240, 220, .14); border: 3px solid rgba(255, 240, 220, .55); margin-bottom: 90px; }
-.heroArt span { font-size: 68px; filter: drop-shadow(0 4px 6px rgba(60, 30, 10, .35)); }
-.heroLabel { position: absolute; right: 32px; bottom: 120px; font-size: 12px; color: var(--ink-500); }
-.detail { position: relative; width: min(860px, calc(100% - 40px)); margin: -110px auto 0; display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 16px; align-items: start; }
-.rail { position: sticky; top: calc(var(--header-h) + 130px); margin-top: 120px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.detail { position: relative; width: min(860px, calc(100% - 40px)); margin: 28px auto 0; display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 16px; align-items: start; }
+.rail { position: sticky; top: calc(var(--header-h) + 24px); margin-top: 8px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .rail button { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--ink-500); }
 .rail button span { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #fffaf5; border: 1px solid var(--line-strong); color: var(--ink-700); box-shadow: var(--shadow-card); }
 .rail button em { font-style: normal; }
@@ -159,8 +148,12 @@ button.authorNick:hover { text-decoration: underline; }
 .visit { flex: none; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-strong); background: #fffaf5; display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-display); font-size: 13px; color: var(--ink-800); }
 .visit:hover { background: var(--surface-item); }
 .body { padding: 22px 0 8px; display: flex; flex-direction: column; gap: 18px; font-size: 16px; line-height: 1.85; color: var(--ink-800); overflow-wrap: anywhere; white-space: pre-wrap; }
-.morePhotos { display: flex; gap: 10px; margin: 6px 0 4px; }
-.morePhotos span { width: 160px; height: 120px; border-radius: 10px; overflow: hidden; display: grid; place-items: center; font-size: 12px; color: var(--ink-500); }
+/* 글 사진: 본문 위 작은 정사각 썸네일, 누르면 사진 크게 보기 (hotfix-v1 18) */
+.postPhotos { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+.postPhotos > button, .postPhotos > span { width: 96px; height: 96px; border-radius: 10px; overflow: hidden; display: grid; place-items: center; padding: 0; font-size: 12px; color: var(--ink-500); }
+.postPhotos > button { cursor: zoom-in; }
+.postPhotos > button:hover img { filter: brightness(.94); }
+.postPhotos > button:focus-visible { outline: 2px solid var(--cta); outline-offset: 2px; }
 .foldedPost { margin: 18px 0 8px; padding: 28px; border-radius: 12px; background: var(--surface-item); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .foldedPost strong { font-size: 18px; color: var(--ink-700); }
 .foldedPost p { font-size: 13px; color: var(--ink-500); }
