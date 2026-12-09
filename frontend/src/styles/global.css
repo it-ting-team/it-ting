@@ -83,17 +83,17 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   box-shadow: var(--shadow-card);
 }
 
-/* 페이지 제목 나무 팻말 (2026-11-11 Figma: 게시판·모임·내 모임·저장한 글·설정 제목 222×60) */
+/* 화면 제목 나무 팻말 (components/PageSign.tsx, Figma 채팅 1308:13332 · 모임 494:13712: 225×75 나무 판 그림 + Do Hyeon 28px, KAN-121) */
 .page-sign:not(template) {
-  display: inline-grid; place-items: center;
-  min-width: 222px; height: 60px; padding: 0 34px;
-  font-family: var(--font-display); font-weight: 400; font-size: 28px; color: var(--ink-900);
-  background:
-    radial-gradient(120% 90% at 30% 30%, rgba(255, 240, 220, .55), transparent 60%),
-    linear-gradient(180deg, #f8dcbb, #f1cba2);
-  border: 1px solid #e9bf95;
-  border-radius: 46% 50% 44% 52% / 52% 48% 56% 50%;
-  box-shadow: inset 0 -3px 0 rgba(196, 140, 92, .25), 0 3px 8px rgba(120, 70, 30, .1);
+  position: relative; isolation: isolate;
+  display: grid; place-items: center; width: fit-content; align-self: flex-start;
+  min-width: 225px; height: 75px; padding: 0 44px;
+  font-family: var(--font-display); font-weight: 400; font-size: 28px; line-height: 40px; letter-spacing: -0.02em;
+  color: var(--ink-900); white-space: nowrap;
+}
+.page-sign-board:not(template) {
+  position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%;
+  object-fit: fill; transform: scaleY(-1); pointer-events: none; user-select: none;
 }
 
 .count-badge:not(template) {
