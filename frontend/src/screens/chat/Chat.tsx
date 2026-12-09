@@ -70,7 +70,7 @@ export default function Chat({ requests }: { requests?: boolean }) {
         <section className={s.list} aria-label="대화 목록">
           <label className={s.search}>
             <SearchIcon size={17} />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="대화 검색" aria-label="대화 검색" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="채팅방 검색" aria-label="채팅방 검색" />
           </label>
           <div className={s.filters} role="tablist" aria-label="대화 종류">
             {([['all', '전체'], ['dm', '1:1'], ['group', '모임']] as const).map(([k, l]) => (
