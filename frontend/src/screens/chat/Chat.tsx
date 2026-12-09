@@ -304,7 +304,8 @@ function RoomView({ room, onProfile, onToast }: { room: ChatRoomVM; onProfile: (
           ) : null}
         </header>
 
-        {meetup && <NoticeBar room={room} onToast={onToast} />}
+        {/* 공지 둘레도 대화 배경색 (카카오톡처럼 공지가 대화 배경 위에 뜸, hotfix-v1 34) */}
+        {meetup && <div className={s.noticeZone}><NoticeBar room={room} onToast={onToast} /></div>}
         {!room.readOnly && <ConnectionStrip />}
 
         <div className={s.messages} ref={scroller} aria-live="polite" aria-relevant="additions" onScroll={(e) => { if (e.currentTarget.scrollTop < 40) loadOlder() }}>

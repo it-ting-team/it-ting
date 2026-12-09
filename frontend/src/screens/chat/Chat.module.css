@@ -67,6 +67,7 @@
 .headBtn { flex: none; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-strong); font-size: 12px; color: var(--ink-700); background: var(--surface); }
 .headBtn:hover { background: #fbefe3; }
 
+.noticeZone { flex: none; display: flow-root; background: #f8efe6; }
 .notice {
   flex: none; margin: 12px 16px 0; padding: 12px 14px; border-radius: 10px; border: 1px solid #ecd2bc; background: #fff8f1;
   display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.5; color: var(--ink-900);
