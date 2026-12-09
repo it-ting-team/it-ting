@@ -184,7 +184,7 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
           </div>
 
           <div className={s.profile}>
-            <Avatar size={64} empty src={b.owner.photo} />
+            <Avatar size={64} circle src={b.owner.photo} />
             <div>
               <p className={`display ${s.nick}`}>{b.nickname}</p>
               <p className={s.aff}>{affiliationOf(b.campus, b.gen ?? null, b.floor)}</p>
