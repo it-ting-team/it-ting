@@ -136,7 +136,7 @@ flowchart TD
 
 ### 남은 일
 
-- 기존 예약 작업 3개(`NotificationCleanupJob`, `MeetupApplicationDeadlineJob`, `MeetupReminderJob`)에도 `JobLock`을 붙이기. 서버를 여러 대로 늘리기 전에 한다(B)
+- ~~기존 예약 작업 3개(`NotificationCleanupJob`, `MeetupApplicationDeadlineJob`, `MeetupReminderJob`)에도 `JobLock`을 붙이기~~ → KAN-109에서 붙임
 - 정리 대상이 많아지면 `post.deleted_at`, `comment.deleted_at`, `uploaded_image.created_at` 색인
 
 ### 검토 순서

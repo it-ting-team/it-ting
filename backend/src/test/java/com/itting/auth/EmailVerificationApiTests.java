@@ -4,6 +4,7 @@ import static com.itting.support.SignupSteps.lastCookieHeader;
 import static com.itting.support.SignupSteps.newEmail;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -92,7 +93,9 @@ class EmailVerificationApiTests {
 		clock.advance(Duration.ofSeconds(59));
 		steps.sendEmailCode(email)
 				.andExpect(status().isTooManyRequests())
-				.andExpect(jsonPath("$.error.code").value("TOO_MANY_REQUESTS"));
+				.andExpect(jsonPath("$.error.code").value("TOO_MANY_REQUESTS"))
+				// 남은 시간이 아니라 재전송 간격 전체를 알린다.
+				.andExpect(header().string("Retry-After", "60"));
 
 		clock.advance(Duration.ofSeconds(1));
 		steps.sendEmailCode(email).andExpect(status().isCreated());

@@ -663,8 +663,11 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
    | `DISMISS` | 그대로 둔다 | `REPORT_DISMISSED`로 닫는다 |
 
 5. 닫은 신고마다 `report.status`를 `RESOLVED`로 바꾸고 `report_action`에 한 줄을 남긴다(누가, 무엇을, 왜, 대상을 쓴 사람).
+6. `DELETE`로 글을 지웠으면 **함께 지워진 댓글 · 답글에 열려 있던 신고도 닫는다.** 댓글을 지웠으면 함께 지워진 답글의 신고를 닫는다(KAN-109).
+   - `REPORT_DISMISSED`로 닫고, 사유는 글 · 댓글을 지운 사유를 그대로 적는다. 관리자가 그 댓글을 판단해 지운 것이 아니므로 댓글을 쓴 사람의 `ownerHistory.actionedCount`는 늘지 않는다.
+   - 이번 처리로 지워진 것만이다. 그 전에 작성자가 스스로 지운 댓글의 신고와, 작성자가 스스로 지운 글에 달린 댓글의 신고는 열린 채 남고 관리자가 `DISMISS`로 닫는다.
 
-1 ~ 5는 한 트랜잭션이다.
+1 ~ 6은 한 트랜잭션이다.
 
 - 복구나 문제없음으로 닫은 뒤에는 신고 수를 0부터 다시 센다. 닫은 신고는 가리는 기준(3명)에 세지 않는다([신고](08-community.md#post-apiv1reports)).
 - 같은 사람은 닫힌 뒤에도 그 대상을 다시 신고할 수 없다.

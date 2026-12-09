@@ -65,7 +65,7 @@ public class PushSubscriptionService {
 				status -> pushSubscriptionRepository.deleteByIdAndUserId(pushSubscriptionId, userId));
 	}
 
-	/** 푸시 서비스가 없는 구독이라고 답한 줄을 지운다. 푸시를 보내다 알게 된 줄이라 누구의 것인지는 따지지 않는다. */
+	/** 푸시 서비스가 없는 구독이라고 답했거나 키가 틀려 쓸 수 없는 줄을 지운다. 푸시를 보내다 알게 된 줄이라 누구의 것인지는 따지지 않는다. */
 	void remove(Long pushSubscriptionId) {
 		transactionTemplate.executeWithoutResult(
 				status -> pushSubscriptionRepository.deleteBySubscriptionId(pushSubscriptionId));

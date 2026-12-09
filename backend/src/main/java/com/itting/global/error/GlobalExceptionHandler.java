@@ -1,5 +1,6 @@
 package com.itting.global.error;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -51,7 +52,20 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(BusinessException.class)
 	ResponseEntity<ApiResult<Void>> handleBusiness(BusinessException e) {
 		ErrorCode code = e.getErrorCode();
-		return respond(code, null, e.getFields(), e.getDetail());
+		ResponseEntity<ApiResult<Void>> response = respond(code, null, e.getFields(), e.getDetail());
+		if (e.getRetryAfter() == null) {
+			return response;
+		}
+		return ResponseEntity.status(response.getStatusCode())
+				.headers(response.getHeaders())
+				.header(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfterSeconds(e.getRetryAfter())))
+				.body(response.getBody());
+	}
+
+	/** {@code Retry-After}에 적을 초. 올림하고, 1보다 작으면 1이다(0이면 바로 다시 보내라는 뜻이 된다). */
+	static long retryAfterSeconds(Duration retryAfter) {
+		long seconds = retryAfter.toMillis() / 1000 + (retryAfter.toMillis() % 1000 == 0 ? 0 : 1);
+		return Math.max(1, seconds);
 	}
 
 	/** {@code @Valid @RequestBody}, {@code @Valid @ModelAttribute}의 검증 실패. */

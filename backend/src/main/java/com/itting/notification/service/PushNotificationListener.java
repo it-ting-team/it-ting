@@ -33,8 +33,8 @@ import tools.jackson.databind.json.JsonMapper;
  * <li>내용은 알림 목록의 한 줄({@link NotificationItemResponse})과 같은 모양의 JSON이다. 문구와 눌렀을 때 갈 주소는
  * 프론트엔드의 서비스 워커가 만든다. 새 메시지 알림도 메시지 내용은 담지 않는다.
  * <li>메시지마다 푸시를 하나씩 보낸다. 푸시를 덮어쓰는 {@code Topic}을 붙이지 않는다.
- * <li>푸시 서비스가 {@code 404}나 {@code 410}으로 답하면 없는 구독이므로 그 줄을 지운다. 그 밖의 실패는 로그만 남기고
- * 다시 보내지 않는다.
+ * <li>푸시 서비스가 {@code 404}나 {@code 410}으로 답하면 없는 구독이므로 그 줄을 지운다. 저장된 키가 쓸 수 없는 모양이어도
+ * 지운다(검사가 생기기 전에 등록된 줄, {@link PushSubscriptionKeys}). 그 밖의 실패는 로그만 남기고 다시 보내지 않는다.
  * <li>키가 설정되지 않았으면 아무것도 하지 않는다.
  * </ul>
  *
@@ -163,6 +163,11 @@ class PushNotificationListener {
 			Thread.currentThread().interrupt();
 			return false;
 		}
+		catch (InvalidPushKeysException e) {
+			pushSubscriptionService.remove(id);
+			log.info("구독의 키가 올바르지 않아 등록을 지웠습니다. pushSubscriptionId={}", id);
+			count("invalid");
+		}
 		catch (IOException | GeneralSecurityException | RuntimeException e) {
 			log.warn("푸시를 보내지 못했습니다. pushSubscriptionId={}, 원인={}", id, e.getClass().getSimpleName());
 			count("error");
@@ -172,7 +177,7 @@ class PushNotificationListener {
 
 	/**
 	 * 푸시 한 건의 결과를 센다({@code itting.push.send}). {@code result}는 success, expired(없는 구독이라 지움),
-	 * rejected(푸시 서비스가 받지 않음), error(보내지 못함)다.
+	 * invalid(키가 틀려 지움), rejected(푸시 서비스가 받지 않음), error(보내지 못함)다.
 	 */
 	private void count(String result) {
 		MeterRegistry registry = meterRegistry;
