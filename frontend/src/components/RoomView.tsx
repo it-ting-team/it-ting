@@ -181,11 +181,12 @@ export default function RoomView({ ownerId, focusX = 0.5, interests, wallpaper, 
     a.hidden = !(r && shownRef.current)
   }
   useEffect(placeMailbox, [shown])
-  // 자리 잡음: 3D 가 보이거나(shown) 정지 그림으로 바뀜(gaveUp && !ready). 한 번만
+  // 자리 잡음: 3D 가 보이고(shown) 입장 연출까지 끝났거나, 정지 그림으로 바뀜(gaveUp && !ready). 한 번만
+  const [introOver, setIntroOver] = useState(false)
   const settledRef = useRef(false)
   const latestSettled = useRef(onSettled)
   latestSettled.current = onSettled
-  const settled = shown || (gaveUp && !ready)
+  const settled = (shown && introOver) || (gaveUp && !ready)
   useEffect(() => {
     if (!settled || settledRef.current) return
     settledRef.current = true
@@ -244,6 +245,7 @@ export default function RoomView({ ownerId, focusX = 0.5, interests, wallpaper, 
             h.still?.then((ok) => { if (ok && handle.current === h) setStillUp(true) })
             h.onHostScreen?.((p) => { if (handle.current !== h) return; hostAt.current = p; placeHost() })
             mbAt.current = null; placeMailbox()
+            if (h.onIntroDone) h.onIntroDone(() => { if (handle.current === h) setIntroOver(true) }); else setIntroOver(true)
             if (markMailbox) h.onMailboxScreen?.((r) => { if (handle.current !== h) return; mbAt.current = r; placeMailbox() })
             ;(h.loaded ?? Promise.resolve()).then(() => { if (handle.current !== h) return; setLoaded(true); latestLoaded.current?.() })
           }}

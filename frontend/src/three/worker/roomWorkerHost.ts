@@ -30,6 +30,8 @@ export function mountRoomWorker(container: HTMLElement, opts: RoomSceneOptions, 
   let hostLast: HostScreen | null = null
   let mbCb: ((r: ScreenRect | null) => void) | null = null
   let mbLast: ScreenRect | null = null
+  let introCb: (() => void) | null = null
+  let introOver = false
   const cleanupInputs: (() => void)[] = []
   const switchToFallback = (why: string) => {
     if (!alive || impl) return
@@ -40,12 +42,14 @@ export function mountRoomWorker(container: HTMLElement, opts: RoomSceneOptions, 
     impl = fallback()
     if (hostCb) impl.onHostScreen?.(hostCb)
     if (mbCb) impl.onMailboxScreen?.(mbCb)
+    if (introCb) impl.onIntroDone?.(introCb)
   }
   worker.onmessage = (e) => {
     const m = e.data
     if (m.type === 'frames') (window as unknown as { __sceneFrames?: number }).__sceneFrames = m.n
     else if (m.type === 'host') { hostLast = m.p; hostCb?.(m.p) }
     else if (m.type === 'mailbox') { mbLast = m.r; mbCb?.(m.r) }
+    else if (m.type === 'introDone') { introOver = true; introCb?.() }
     else if (m.type === 'error') {
       console.warn('[3D worker]', m.message)
       if (!ready) switchToFallback(m.message)
@@ -93,8 +97,9 @@ export function mountRoomWorker(container: HTMLElement, opts: RoomSceneOptions, 
     setFrozen(on) { if (impl) impl.setFrozen?.(on); else call('setFrozen', on) },
     onHostScreen(cb) { hostCb = cb; if (impl) impl.onHostScreen?.(cb); else cb?.(hostLast) },
     onMailboxScreen(cb) { mbCb = cb; if (impl) impl.onMailboxScreen?.(cb); else cb?.(mbLast) },
+    onIntroDone(cb) { introCb = cb; if (impl) impl.onIntroDone?.(cb); else if (introOver) cb?.() },
     dispose() {
-      hostCb = null; mbCb = null
+      hostCb = null; mbCb = null; introCb = null
       if (impl) { impl.dispose(); alive = false; return }
       post({ type: 'dispose' })
       alive = false
