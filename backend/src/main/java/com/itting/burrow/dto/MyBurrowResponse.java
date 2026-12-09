@@ -15,6 +15,7 @@ public record MyBurrowResponse(
 		@Schema(description = "땅굴 주인인 나의 사용자 표시") UserDisplayResponse owner,
 		@Schema(description = "프로필의 캠퍼스-층 id. 내 정보 수정에서 지금 값을 고른 채로 열 때 쓴다", example = "12") Long campusFloorId,
 		@Schema(description = "자기소개. 쓰지 않았으면 null", nullable = true) String intro,
+		@Schema(description = "프로필 사진으로 쓰는 사진의 id. 사진이 없으면 null. 사진의 주소는 owner.profileImageUrl", example = "12", nullable = true) Long profileImageId,
 		@Schema(description = "내 관심사 태그. 고른 순서이고 첫 번째가 대표 관심사다. isShared는 모두 false") List<InterestTagResponse> interests,
 		@Schema(description = "자기소개 질문과 답변 3개. 자리 순서") List<AnswerResponse> answers,
 		@Schema(description = "내 땅굴을 단골로 담은 사람 수", example = "7") long regularCount,

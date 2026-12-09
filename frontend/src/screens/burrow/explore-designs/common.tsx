@@ -132,7 +132,7 @@ export function SignCard({ base, r, onEnter, extra }: { base: ExploreBase; r: Re
   return (
     <div className={x.signCard} role="group" aria-label={r.mine ? '내 땅굴 안내판' : `${r.user.nickname}님의 땅굴 안내판`}>
       <div className={x.signOwner}>
-        <Avatar size={40} />
+        <Avatar size={40} src={r.user.photo} />
         <div>
           <strong>{r.mine ? '내 땅굴' : `${r.user.nickname}님의 땅굴`}</strong>
           <small>{r.mine ? `${floorLabel(base.floor)} · ${r.seat}번 자리` : `같은 관심사 ${shared.length}개`}</small>
@@ -151,7 +151,7 @@ export function SignCard({ base, r, onEnter, extra }: { base: ExploreBase; r: Re
 export function OwnerPanel({ base, r, open, setOpen, title }: { base: ExploreBase; r: Resident | undefined; open: boolean; setOpen: (v: boolean) => void; title?: string }) {
   const owner = r?.user
   const shared = base.shared(r)
-  if (!open) return <button className={s.reopen} onClick={() => setOpen(true)}><span className="display">땅굴 정보</span><Avatar size={22} /></button>
+  if (!open) return <button className={s.reopen} onClick={() => setOpen(true)}><span className="display">땅굴 정보</span><Avatar size={22} src={owner?.photo} /></button>
   return (
     <aside className={s.roomInfo} aria-label="땅굴 주인 정보">
       <div className={s.panelHead}>
@@ -161,7 +161,7 @@ export function OwnerPanel({ base, r, open, setOpen, title }: { base: ExploreBas
       {owner ? (
         <>
           <div className={s.profile}>
-            <Avatar size={64} />
+            <Avatar size={64} src={owner.photo} />
             <div>
               <p className={`display ${s.nick}`}>{owner.nickname} {owner.online && !r?.mine && <small className={s.online}>● 접속 중</small>}</p>
               <p className={s.aff}>{affOf(owner)}</p>

@@ -1,6 +1,8 @@
 package com.itting.user.repository;
 
+import java.util.Collection;
 import java.util.Optional;
+import java.util.Set;
 
 import com.itting.user.domain.UserProfile;
 import jakarta.persistence.LockModeType;
@@ -28,5 +30,14 @@ public interface UserProfileRepository extends JpaRepository<UserProfile, Long> 
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("DELETE FROM UserProfile p WHERE p.userId = :userId")
 	int deleteByUserIdNow(@Param("userId") Long userId);
+
+	/** 이 사진들 가운데 누군가의 프로필 사진으로 쓰이는 것의 id. */
+	@Query("SELECT p.profileImageId FROM UserProfile p WHERE p.profileImageId IN :imageIds")
+	Set<Long> findProfileImageIdsIn(@Param("imageIds") Collection<Long> imageIds);
+
+	/** {@link #findProfileImageIdsIn}와 같되 잠금 읽기라 방금 커밋된 것도 보인다. */
+	@Query(value = "SELECT profile_image_id FROM user_profile WHERE profile_image_id IN (:imageIds) FOR SHARE",
+			nativeQuery = true)
+	Set<Long> findProfileImageIdsInForShare(@Param("imageIds") Collection<Long> imageIds);
 
 }

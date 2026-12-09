@@ -12,7 +12,18 @@ public record AdminUserResponse(
 		@Schema(description = "사용자 표시. 탈퇴한 사람은 id와 isWithdrawn만 값이 있다") UserDisplayResponse user,
 		@Schema(description = "관리자인지. 관리자는 정지할 수 없다", example = "false") boolean isAdmin,
 		@Schema(description = "지금 정지 중이면 그 기록. 아니면 null") Suspension currentSuspension,
-		@Schema(description = "정지 기록. 최근 것부터. 지금 정지 중인 것도 들어 있다") List<Suspension> suspensions) {
+		@Schema(description = "정지 기록. 최근 것부터. 지금 정지 중인 것도 들어 있다") List<Suspension> suspensions,
+		@Schema(description = "관리자가 프로필 사진을 지운 기록. 최근 것부터") List<ProfileImageRemoval> profileImageRemovals) {
+
+	/**
+	 * 관리자가 프로필 사진을 지운 기록 하나.
+	 */
+	public record ProfileImageRemoval(
+			@Schema(description = "기록의 id", example = "3") Long id,
+			@Schema(description = "지운 사유", example = "다른 사람의 사진을 올림") String reason,
+			@Schema(description = "지운 관리자") AdminName removedBy,
+			@Schema(description = "지운 시각", example = "2026-12-09T03:00:00Z") Instant removedAt) {
+	}
 
 	/**
 	 * 정지 기록 하나.

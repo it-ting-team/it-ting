@@ -286,7 +286,7 @@ function RoomView({ room, onProfile, onToast }: { room: ChatRoomVM; onProfile: (
           ) : partner ? (
             <>
               <button className={s.who} onClick={() => onProfile(partner)} disabled={partner.id === GONE_ID} aria-label={partner.id === GONE_ID ? undefined : `${partner.nickname} 프로필 보기`}>
-                <Avatar size={42} />
+                <Avatar size={42} src={partner.photo} />
                 <span className={s.headText}>
                   <h2 className="display">{partner.nickname}</h2>
                   {partner.id !== GONE_ID && <p>{shortAffOf(partner)} · 겹치는 관심사 {room.sharedInterests.length}개</p>}
@@ -339,7 +339,7 @@ function RoomView({ room, onProfile, onToast }: { room: ChatRoomVM; onProfile: (
               {room.members.map((x) => (
                 <li key={x.person.id}>
                   <button onClick={() => { setInfo(false); onProfile(x.person) }} disabled={x.isMe || x.person.id === GONE_ID}>
-                    <Avatar size={30} /> {x.person.nickname}
+                    <Avatar size={30} src={x.person.photo} /> {x.person.nickname}
                     {x.isHost && <em className={s.hostTag}>주최</em>}
                     {x.isMe && <em className={s.meTag}>나</em>}
                   </button>
@@ -489,7 +489,7 @@ function Message({ m, room, myId, onProfile, onRetry, onDiscard }: {
   return (
     <div className={mine ? s.msgMine : s.msg}>
       {!mine && (
-        <button className={s.msgAvatar} onClick={() => onProfile(m.author)} disabled={m.authorId === GONE_ID} aria-label={`${m.author.nickname} 프로필 보기`}><Avatar size={32} /></button>
+        <button className={s.msgAvatar} onClick={() => onProfile(m.author)} disabled={m.authorId === GONE_ID} aria-label={`${m.author.nickname} 프로필 보기`}><Avatar size={32} src={m.author.photo} /></button>
       )}
       <div className={s.msgCol}>
         {!mine && room.kind === 'group' && <span className={s.author}>{m.author.nickname}{host && ' · 주최'}</span>}
@@ -640,7 +640,7 @@ function Requests({ onProfile, onToast, count }: { onProfile: (p: Person) => voi
         {who ? (
           <>
             <button className={s.sideWho} onClick={() => onProfile(who)} aria-label={`${who.nickname} 프로필 보기`}>
-              <span className={s.sideMole}><Avatar size={76} /></span>
+              <span className={s.sideMole}><Avatar size={76} src={who.photo} /></span>
               <strong className="display">{who.nickname}</strong>
               <span>{shortAffOf(who)}</span>
             </button>

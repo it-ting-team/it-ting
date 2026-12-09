@@ -13,7 +13,7 @@ import org.hibernate.validator.constraints.UniqueElements;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
- * {@code PATCH /api/v1/me/profile}의 본문. 다섯 값의 키를 모두 보낸다. 바꾸지 않은 값도 지금 값을 담는다.
+ * {@code PATCH /api/v1/me/profile}의 본문. 프로필 사진을 뺀 다섯 값의 키를 모두 보낸다. 바꾸지 않은 값도 지금 값을 담는다.
  * 두더지는 받지 않는다({@code PATCH /api/v1/me/mole}).
  *
  * @param nickname 닉네임. 앞뒤 공백은 지운다. 규칙은 온보딩과 같다
@@ -22,6 +22,8 @@ import tools.jackson.databind.annotation.JsonDeserialize;
  * @param answers 질문과 답변. 보낸 순서가 자리 순서다
  * @param intro 자기소개. 키가 빠지면 null이고, {@code "intro": null}이면 빈 {@link Optional}이다({@link KeyRequiredStringDeserializer}).
  *        앞뒤 공백을 지우고, 지운 뒤 비었으면 빈 {@link Optional}(비움)로 본다
+ * @param profileImageId 프로필 사진으로 쓸 올린 사진의 id. 키가 빠지면 null(그대로 둠), {@code "profileImageId": null}이면 빈
+ *        {@link Optional}(사진을 없앰)이다({@link KeyOptionalLongDeserializer})
  */
 public record ProfileUpdateRequest(
 		@Schema(description = "닉네임. 한글 · 영어 · 숫자로 1 ~ 12자", example = "두더지왕", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -36,7 +38,10 @@ public record ProfileUpdateRequest(
 		@Schema(description = "자기소개. 150자 이하. 쓰지 않았으면 null. null이나 공백뿐이면 비운다", example = "달리기와 음악을 좋아하는 14기입니다.", nullable = true, requiredMode = Schema.RequiredMode.REQUIRED, implementation = String.class)
 		@JsonDeserialize(using = KeyRequiredStringDeserializer.class)
 		@NotNull(message = "필수 값입니다. 쓰지 않았으면 null을 보내세요.", payload = Unwrapping.Skip.class)
-		Optional<@CodePointLength(max = 150, message = "150자 이하로 써야 합니다.") String> intro) {
+		Optional<@CodePointLength(max = 150, message = "150자 이하로 써야 합니다.") String> intro,
+		@Schema(description = "프로필 사진으로 쓸 사진의 id(POST /api/v1/images가 준 imageId). 보내지 않으면 그대로 두고, null이면 사진을 없앤다", example = "12", nullable = true, implementation = Long.class)
+		@JsonDeserialize(using = KeyOptionalLongDeserializer.class)
+		Optional<Long> profileImageId) {
 
 	public ProfileUpdateRequest {
 		if (nickname != null) {

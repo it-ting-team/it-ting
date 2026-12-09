@@ -50,10 +50,11 @@
 | 화면 | API | 받는 값 |
 |---|---|---|
 | 꾸미기 모드 · 두더지 탭의 "저장하기" | `PATCH /api/v1/me/mole` | 두더지 아이템 네 부위 |
-| 내 정보 수정의 "저장하기" | `PATCH /api/v1/me/profile` | `nickname`, `campusFloorId`, `interestIds`, `answers`, `intro` |
+| 내 정보 수정의 "저장하기" | `PATCH /api/v1/me/profile` | `nickname`, `campusFloorId`, `interestIds`, `answers`, `intro`, `profileImageId`(선택) |
 
 - 방을 꾸미는 값을 저장하는 API는 없다. 가구와 무드는 관심사로 정해져 있어 사용자가 고르지 않는다([내 땅굴을 그리는 값](#내-땅굴을-그리는-값)).
 - 두 API 모두 받는 값을 전부 필수로 받는다. 바꾸지 않은 값도 지금 값을 담아 보내고, 하나라도 빠지면 `400`과 `INVALID_INPUT`이다. 보낸 것만 바꾸는 방식은 쓰지 않는다.
+- 프로필 사진(`profileImageId`)만 다르다. 키를 보내지 않으면 사진을 그대로 두고, `null`을 보내면 사진을 없앤다. 사진 파일은 [`POST /api/v1/images`](08-community.md#post-apiv1images)로 먼저 올린다(KAN-113).
 - 화면이 값을 모두 갖고 있으므로 다 받는다. 빠뜨린 값이 조용히 지나가지 않고 바로 드러난다.
 - 관심사 고르기의 "고르기 완료"와 질문 다시 고르기는 저장이 아니다. 프론트엔드의 화면 상태만 바뀌고, 내 정보 수정의 "저장하기"에서 한 번에 저장한다.
 - 내 정보를 저장하면 응답으로 바뀐 내 땅굴 전체를, 두더지를 저장하면 저장한 두더지 아이템을 준다. 프론트엔드는 다시 조회하지 않고 이 값으로 화면을 바꾼다.
@@ -101,6 +102,7 @@ GET /api/v1/me/burrow
 | `owner` | 객체 | 땅굴 주인인 나의 [사용자 표시](00-common.md#사용자-표시). 닉네임, 두더지 아이템, 캠퍼스 · 기수 · 층이 들어 있다 | |
 | `campusFloorId` | 숫자 | 프로필의 캠퍼스-층 id. 내 정보 수정에서 지금 값을 고른 채로 열 때 쓴다 | `user_profile.campus_floor_id` |
 | `intro` | 문자열 | 자기소개. 쓰지 않았으면 `null` | `user_profile.intro` |
+| `profileImageId` | 숫자 | 프로필 사진으로 쓰는 사진의 id. 사진이 없으면 `null`. 사진의 주소는 `owner.profileImageUrl`이다 | `user_profile.profile_image_id` |
 | `interests` | 목록 | 내 [관심사 태그](00-common.md#관심사-태그). 고른 순서이고 첫 번째가 대표 관심사다. 내 관심사라 `isShared`는 모두 `false`다 | |
 | `answers` | 목록 | 자기소개 질문과 답변 3개. 자리 순서다 | |
 | `answers[].slot` | 숫자 | 보이는 자리. 1 ~ 3 | `user_answer.slot` |
@@ -140,6 +142,7 @@ GET /api/v1/me/burrow
     },
     "campusFloorId": 12,
     "intro": null,
+    "profileImageId": null,
     "interests": [
       { "id": 12, "code": "running", "name": "러닝", "interestCategoryId": 3, "isShared": false },
       { "id": 47, "code": "indie_music", "name": "인디 음악", "interestCategoryId": 1, "isShared": false },
@@ -233,7 +236,7 @@ PATCH /api/v1/me/mole
 
 ### 요청
 
-다섯 값을 모두 보낸다. 바꾸지 않은 값도 지금 값을 담는다. 하나라도 빠지면 `400`과 `INVALID_INPUT`이다.
+프로필 사진을 뺀 다섯 값을 모두 보낸다. 바꾸지 않은 값도 지금 값을 담는다. 하나라도 빠지면 `400`과 `INVALID_INPUT`이다. `profileImageId`만 보내지 않아도 된다.
 
 | 위치 | 이름 | 타입 | 필수 | 설명 |
 |---|---|---|---|---|
@@ -244,6 +247,7 @@ PATCH /api/v1/me/mole
 | 본문 | `answers[].introQuestionId` | 숫자 | ✓ | 질문의 id. 세 질문이 서로 달라야 한다 |
 | 본문 | `answers[].answer` | 문자열 | ✓ | 답변. 10 ~ 50자 |
 | 본문 | `intro` | 문자열 | ✓ | 자기소개. 150자 이하(이모지도 한 자로 센다). 쓰지 않았으면 `null`을 보낸다. 앞뒤 공백을 지우고, `null`이거나 지운 뒤 비었으면 자기소개를 비운다. 줄바꿈은 그대로 둔다 |
+| 본문 | `profileImageId` | 숫자 | | 프로필 사진으로 쓸 사진의 id. [`POST /api/v1/images`](08-community.md#post-apiv1images)가 준 `imageId`다. 키를 보내지 않으면 사진을 그대로 두고, `null`을 보내면 사진을 없앤다. 내가 올린 사진이어야 하고, 글 · 채팅 메시지 · 다른 프로필에 이미 쓰인 사진은 쓸 수 없다 |
 
 ```text
 PATCH /api/v1/me/profile
@@ -259,7 +263,8 @@ PATCH /api/v1/me/profile
     { "introQuestionId": 8, "answer": "주말마다 한강에서 십 킬로미터씩 달려요" },
     { "introQuestionId": 21, "answer": "출퇴근용으로 산 접이식 자전거가 최고예요" }
   ],
-  "intro": "달리기와 음악을 좋아하는 14기입니다."
+  "intro": "달리기와 음악을 좋아하는 14기입니다.",
+  "profileImageId": 12
 }
 ```
 
@@ -282,6 +287,7 @@ PATCH /api/v1/me/profile
 | `interestIds` | `user_interest`. 빠진 관심사의 줄은 지우고, 새 관심사는 줄을 만들고, 모든 줄의 `sort_order`를 보낸 순서(1부터)로 맞춘다 |
 | `answers`의 n번째 | `user_answer`에서 `slot`이 n인 줄의 `intro_question_id`와 `answer` |
 | `intro` | `user_profile.intro`. `null`이나 빈 문자열이면 비운다 |
+| `profileImageId` | `user_profile.profile_image_id`와 `profile_image_url`(그 사진의 주소). 사진을 바꾸거나 없애면 옛 사진의 `uploaded_image` 줄을 바로 지우고, 커밋한 뒤 파일을 지운다. 옛 사진이 글이나 채팅 메시지에도 붙어 있으면(같은 사진을 동시에 두 곳에 붙인 경우) 프로필에서만 떼고 줄과 파일은 남긴다. 지금 사진의 id를 그대로 보내면 아무것도 바꾸지 않는다 |
 
 관심사를 빼도 그 관심사의 분야에 딸린 질문과 답변은 그대로 둔다. 서버는 질문의 분야가 내 관심사의 분야인지 검사하지 않는다([온보딩 API](03-onboarding.md#명세에-없어-이-문서에서-정한-것)).
 
@@ -295,6 +301,7 @@ PATCH /api/v1/me/profile
 | `owner` | 객체 | 저장한 뒤의 내 [사용자 표시](00-common.md#사용자-표시) | |
 | `campusFloorId` | 숫자 | 저장한 뒤의 캠퍼스-층 id | `user_profile.campus_floor_id` |
 | `intro` | 문자열 | 저장한 뒤의 자기소개. 없으면 `null` | `user_profile.intro` |
+| `profileImageId` | 숫자 | 저장한 뒤의 프로필 사진 id. 없으면 `null` | `user_profile.profile_image_id` |
 | `interests` | 목록 | 저장한 뒤의 내 [관심사 태그](00-common.md#관심사-태그) | |
 | `answers` | 목록 | 저장한 뒤의 질문과 답변 3개. 안의 값은 내 땅굴 조회와 같다 | |
 | `regularCount` | 숫자 | 단골 수 | 계산: 내 땅굴 조회와 같다 |
@@ -322,6 +329,7 @@ PATCH /api/v1/me/profile
     },
     "campusFloorId": 15,
     "intro": "달리기와 음악을 좋아하는 14기입니다.",
+    "profileImageId": 12,
     "interests": [
       { "id": 47, "code": "indie_music", "name": "인디 음악", "interestCategoryId": 1, "isShared": false },
       { "id": 12, "code": "running", "name": "러닝", "interestCategoryId": 3, "isShared": false },
@@ -530,12 +538,13 @@ DELETE /api/v1/guestbook-entries/204
 
 ## 구현 단계로 넘기는 것
 
-- 프로필 사진을 올리는 API(올리는 곳이 명세의 보류한 결정이다)
+없음.
 
 ## 구현하며 정한 것
 
 - **방명록 목록의 `page` · `size`**(KAN-45): `page`는 1 이상, `size`는 1 ~ 20. 벗어나면 `400`. 글이 있는 페이지를 넘으면 빈 목록으로 `200`이다. 화면은 5개씩만 쓰고, 너무 큰 `size`로 한 번에 다 읽지 못하게 한다.
 - **자기소개의 공백**(KAN-45): 앞뒤 공백을 지우고, 지운 뒤 비었으면 비운다. 공백뿐인 자기소개가 "아직 작성한 자기소개가 없어요" 대신 빈 칸으로 보이지 않게 한다. 150자는 답변처럼 문자 단위로 센다.
 - **빠진 키와 `null`**(KAN-45): 두더지의 네 부위와 `intro`는 키가 빠지면 `400`, `null`이면 "없음" · "비움"이다. 서버는 둘을 구분해 읽는다.
+- **프로필 사진**(KAN-113): 사진 파일은 `POST /api/v1/images`로 올리고 내 정보 저장에 `profileImageId`로 붙인다. 따로 올리는 API를 두지 않았다. `profileImageId`만 키가 빠져도 `400`이 아니다(그대로 둠). 먼저 만든 화면이 사진을 지우지 않게 하려는 것이다. 쓸 수 없는 사진이면 `400 INVALID_INPUT`이고 `fields`에 `profileImageId`가 온다. 옛 사진은 24시간 정리를 기다리지 않고 바로 지운다. 고르기만 하고 저장하지 않은 사진은 24시간 정리가 지운다.
 - **비게 된 입구 자리 번호**(KAN-44, KAN-45): 다음 번호는 그 들판의 가장 큰 번호 + 1이다. 가운데 빈 번호는 다시 쓰지 않는다([DB 설계](../db/burrow.md#burrow_entrance)).
 - **답변을 저장하는 방법**(KAN-45): 지금 답변 3줄을 지우고 보낸 순서대로 다시 넣는다. 두 자리의 질문을 서로 바꿔도 `UNIQUE(user_id, intro_question_id)`에 걸리지 않는다.
