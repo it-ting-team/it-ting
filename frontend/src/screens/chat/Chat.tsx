@@ -4,7 +4,6 @@ import Avatar from '../../components/Avatar'
 import Modal from '../../components/Modal'
 import ProfilePopup from '../../components/ProfilePopup'
 import { ConfirmDialog, EmptyMole, Toast } from '../../components/Feedback'
-import MoundMole from '../../components/MoundMole'
 import ConnectionStrip from '../../components/ConnectionStrip'
 import { CalendarIcon, ChatIcon, CloseIcon, CompassIcon, HomeIcon, PenIcon, PinIcon, PlusIcon, SearchIcon, SendIcon } from '../../components/Icons'
 import { ErrorState, SkeletonRows } from '../../components/AsyncState'
@@ -95,7 +94,7 @@ export default function Chat({ requests }: { requests?: boolean }) {
           <>
             <TeaRoom mode="empty" guests={[meGuest()]} />
             <section className={`${s.panel} ${s.emptyPanel}`}>
-              <EmptyMole message="아직 고른 대화가 없어요" art={<MoundMole />}>
+              <EmptyMole message="아직 고른 대화가 없어요">
                 <p className={s.emptyText}>왼쪽 목록에서 대화를 골라주세요. 아직 대화가 없다면 땅굴을 둘러보다가 마음에 드는 두더지에게 대화를 요청해 보세요.</p>
                 <div className={s.emptyActions}>
                   <Link to="/burrow/explore" className="btn btn-cta"><CompassIcon size={16} /> 땅굴 둘러보기</Link>
