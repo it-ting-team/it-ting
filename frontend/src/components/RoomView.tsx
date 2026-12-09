@@ -10,16 +10,22 @@ import styles from './RoomView.module.css'
 import MoundMole from './MoundMole'
 import SceneBoundary from './SceneBoundary'
 import { useReducedMotion } from '../lib/useReducedMotion'
+import MoleActions, { type MoleActionsHandle } from './MoleActions'
+import greetIcon from '../assets/mole-actions/greet.svg'
+import lookIcon from '../assets/mole-actions/look.svg'
+import scratchIcon from '../assets/mole-actions/scratch.svg'
+import drinkIcon from '../assets/mole-actions/drink.svg'
 
 // three.js 는 무거워서 땅굴 화면에 들어올 때만 따로 불러온다 (별도 청크)
 const RoomCanvas = lazy(() => import('../three/RoomCanvas'))
 
-// 리액션 버튼 (three.js 청크와 따로 두려고 여기 적음. 종류는 src/three/moleActor.ts REACTIONS 와 같게)
+// 두더지 행동 (내 두더지를 누르면 머리 위 반원으로 펼쳐지는 휠, KAN-118. 왼쪽부터 순서대로).
+// three.js 청크와 따로 두려고 여기 적음. 종류는 src/three/moleActor.ts REACTIONS 와 같게. 아이콘은 확정본 그대로 (assets/mole-actions)
 const REACTIONS = [
-  { kind: 'greet', label: '인사', emoji: '👋' },
-  { kind: 'look', label: '두리번', emoji: '👀' },
-  { kind: 'scratch', label: '헛발질', emoji: '🐾' },
-  { kind: 'drink', label: '커피', emoji: '☕' },
+  { kind: 'greet', label: '인사', icon: greetIcon },
+  { kind: 'look', label: '두리번', icon: lookIcon },
+  { kind: 'scratch', label: '헛발질', icon: scratchIcon },
+  { kind: 'drink', label: '커피', icon: drinkIcon },
 ] as const
 
 interface Props {
@@ -159,6 +165,8 @@ export default function RoomView({ ownerId, focusX = 0.5, interests, wallpaper, 
     if (on) a.dataset.on = ''; else delete a.dataset.on
   }
   useEffect(placeHost, [shown])
+  // 내 두더지 행동 휠: 자리·누름은 3D 장면이 알려 줌 (onMoleScreen · onMoleTap)
+  const actions = useRef<MoleActionsHandle>(null)
   // loadingStill 이면 그림을 3D 아래에 계속 둠 (3D 가 0.6초에 걸쳐 나타나는 동안 비지 않게. 방 바깥은 둘 다 투명)
   const placeholder = loader ? (gaveUp && !ready) || loadingStill : !ready
   return (
@@ -197,9 +205,10 @@ export default function RoomView({ ownerId, focusX = 0.5, interests, wallpaper, 
           className={loader ? `${styles.canvas} ${canvasOn ? styles.canvasIn : styles.canvasHidden}` : styles.canvas}
           label={label ?? '땅굴 방 모습'}
           paused={paused}
-          overlay={hostBubble != null && (
-            <div ref={anchor} className={styles.hostAnchor}>{hostBubble}</div>
-          )}
+          overlay={<>
+            {hostBubble != null && <div ref={anchor} className={styles.hostAnchor}>{hostBubble}</div>}
+            <MoleActions ref={actions} actions={REACTIONS} enabled={shown} onPick={(k) => handle.current?.react?.(k)} />
+          </>}
           onReady={(h) => {
             handle.current = h; setReady(true)
             syncStyle(h as RoomSceneHandle)
@@ -208,20 +217,13 @@ export default function RoomView({ ownerId, focusX = 0.5, interests, wallpaper, 
             hostAt.current = null; placeHost()
             h.still?.then((ok) => { if (ok && handle.current === h) setStillUp(true) })
             h.onHostScreen?.((p) => { if (handle.current !== h) return; hostAt.current = p; placeHost() })
+            h.onMoleScreen?.((p) => { if (handle.current === h) actions.current?.place(p) })
+            h.onMoleTap?.(() => { if (handle.current === h) actions.current?.toggle() })
             ;(h.loaded ?? Promise.resolve()).then(() => { if (handle.current !== h) return; setLoaded(true); latestLoaded.current?.() })
           }}
         />
       </Suspense>
       </SceneBoundary>
-      {shown && (
-        <div className={styles.reactions} role="toolbar" aria-label="두더지 리액션">
-          {REACTIONS.map((r) => (
-            <button key={r.kind} className={styles.reaction} onClick={() => handle.current?.react?.(r.kind)} title={r.label}>
-              <span aria-hidden>{r.emoji}</span>{r.label}
-            </button>
-          ))}
-        </div>
-      )}
       {placeholder && hostBubble != null && (
         <div className={styles.hostStatic} style={{ left: `${(focusX - 0.01) * 100}%` }}>{hostBubble}</div>
       )}

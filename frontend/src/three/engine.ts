@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { RoomStyle } from '../data/roomStyle'
 import type { StyleTargetInfo } from './roomStyle'
+import type { MoleScreen } from '../lib/moleHit'
 import { graphicsTier } from '../lib/graphicsTier'
 import { testParam } from '../lib/testParam'
 import { getLab, type LabState } from '../lib/lowLab'
@@ -144,7 +145,16 @@ export interface SceneHandle {
    * (집주인이 안 보임·입장 연출 중·집주인 리액션 말풍선이 떠 있음). 바뀔 때만 부름, 등록하면 지금 값을 바로 한 번 부름
    */
   onHostScreen?(cb: ((p: HostScreen | null) => void) | null): void
+  /**
+   * 내 두더지 화면 자리 알림 (땅굴 장면만, KAN-118 행동 휠): 머리 꼭대기 + 몸 사각형, 장면 컨테이너 기준 px. null = 숨김
+   * (안 보임·천장에서 떨어지는 중). 1px 넘게 바뀔 때만 부름, 등록하면 지금 값을 바로 한 번 부름
+   */
+  onMoleScreen?(cb: ((p: MoleScreen | null) => void) | null): void
+  /** 내 두더지를 누름 (화면 좌표 판정, lib/moleHit.ts). 누르면 걷지 않고 이것만 부름 */
+  onMoleTap?(cb: (() => void) | null): void
 }
+
+export type { MoleScreen }
 
 /** 집주인 두더지 머리 꼭대기의 화면 위치 (장면 컨테이너 기준 px) */
 export interface HostScreen { x: number; y: number }
