@@ -3,7 +3,7 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import { isApiError, isNotFound } from '../api/client'
 import { errorToastStore } from '../api/queryClient'
 import { EmptyMole, Toast } from './Feedback'
-import mound from '../assets/mole-mound.png'
+import MoundMole from './MoundMole'
 import s from './AsyncState.module.css'
 
 /**
@@ -78,7 +78,7 @@ export function ErrorState({ error, onRetry, retrying, compact, title = '불러�
   const msg = isApiError(error) ? error.message : '연결이 고르지 않거나 서버가 잠깐 쉬고 있어요. 조금 뒤에 다시 시도해 주세요.'
   return (
     <div className={compact ? `${s.error} ${s.errorCompact}` : s.error} role="alert">
-      <img src={mound} alt="" width={compact ? 48 : 72} height={compact ? 48 : 72} />
+      <MoundMole width={compact ? 55 : 83} height={compact ? 36 : 54} />
       <strong className="display">{title}</strong>
       <p>{msg}</p>
       {onRetry && <button type="button" className="btn btn-line btn-sm" onClick={onRetry} disabled={retrying}>{retrying ? '다시 불러오는 중…' : '다시 시도'}</button>}
