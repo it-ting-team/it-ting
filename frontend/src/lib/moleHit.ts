@@ -36,27 +36,46 @@ export function pickMole(x: number, y: number, mine: MoleTarget | null, host: Mo
 
 /** 버튼 각도(도). 화면 좌표(아래가 +y)라 270° = 바로 위. 왼쪽부터 인사 · 두리번 · 헛발질 · 커피 (KAN-118 목업) */
 export const WHEEL_ANGLES = [200, 245, 295, 340] as const
-/** 반원 반지름(px), 구름 지름(px), 화면 가장자리 여백(px), 머리 꼭대기에서 반원 가운데까지(px) */
-export const WHEEL = { radius: 96, size: 76, margin: 8, lift: 14 } as const
+/**
+ * 반지름(px): 두더지가 보통 크기일 때 radius, 확대해서 머리가 넓어지면 maxRadius 까지 늘림. 구름 지름(px), 화면 가장자리 여백(px)
+ * hug: 머리 반쪽 폭(몸 사각형 반쪽 폭 × hug)만큼은 양 끝 버튼이 머리를 가리지 않게 비켜 둠
+ */
+export const WHEEL = { radius: 96, maxRadius: 150, size: 76, margin: 8, hug: .9 } as const
+
+/** 반원 가운데에서 각 버튼 가운데까지 방향 (반지름 1). CSS 에서 반지름(--r)을 곱해 씀 */
+export const WHEEL_DIRS = WHEEL_ANGLES.map((a) => {
+  const r = (a * Math.PI) / 180
+  return { x: +Math.cos(r).toFixed(4), y: +Math.sin(r).toFixed(4) }
+})
+/** 가장 아래 버튼(양 끝)이 반원 가운데보다 얼마나 아래인지 (반지름 1, 음수 = 위). 머리 꼭대기가 이 높이 */
+export const WHEEL_LOW = Math.max(...WHEEL_DIRS.map((d) => d.y))
+/** 양 끝 버튼이 가운데에서 옆으로 얼마나 떨어지는지 (반지름 1) */
+const SIDE = Math.max(...WHEEL_DIRS.map((d) => Math.abs(d.x)))
 
 /** 반원 가운데에서 각 버튼 가운데까지 (px) */
-export const WHEEL_OFFSETS = WHEEL_ANGLES.map((a) => {
-  const r = (a * Math.PI) / 180
-  return { x: Math.round(WHEEL.radius * Math.cos(r)), y: Math.round(WHEEL.radius * Math.sin(r)) }
-})
+export function wheelOffsets(radius: number): { x: number; y: number }[] {
+  return WHEEL_DIRS.map((d) => ({ x: Math.round(radius * d.x), y: Math.round(radius * d.y) }))
+}
+/** 반지름: 양 끝 버튼이 머리 옆에 붙되 머리를 가리지 않을 만큼. 두더지가 화면에서 커지면(창 크기·확대) 함께 늘어남 */
+export function wheelRadius(p: MoleScreen): number {
+  const half = Math.max(0, (p.box.x1 - p.box.x0) / 2) * WHEEL.hug
+  return Math.round(Math.min(WHEEL.maxRadius, Math.max(WHEEL.radius, (half + WHEEL.size / 2) / SIDE)))
+}
 
 /**
- * 반원 가운데 자리. 머리 꼭대기(head) 조금 위에 두고, 버튼이 화면(w × h) 밖으로 나가면 안쪽으로 밀어 넣음.
- * 화면이 휠보다 좁으면 가운데에 둠
+ * 휠 자리: 반원 가운데(x, y)와 반지름 r. 양 끝 버튼(인사 · 커피)이 머리 꼭대기(p.x, p.y) 높이 양옆에 오게 두고,
+ * 버튼이 화면(w × h) 밖으로 나가면 안쪽으로 밀어 넣음. 화면이 휠보다 좁으면 가운데에 둠
  */
-export function wheelCenter(head: { x: number; y: number }, w: number, h: number): { x: number; y: number } {
+export function wheelLayout(p: MoleScreen, w: number, h: number): { x: number; y: number; r: number } {
+  const r = wheelRadius(p)
+  const offs = wheelOffsets(r)
   const half = WHEEL.size / 2, m = WHEEL.margin
-  const xs = WHEEL_OFFSETS.map((o) => o.x), ys = WHEEL_OFFSETS.map((o) => o.y)
+  const xs = offs.map((o) => o.x), ys = offs.map((o) => o.y)
   const lo = m + half - Math.min(...xs), hi = w - m - half - Math.max(...xs)
-  const x = lo > hi ? w / 2 : Math.min(Math.max(head.x, lo), hi)
+  const x = lo > hi ? w / 2 : Math.min(Math.max(p.x, lo), hi)
   const top = m + half - Math.min(...ys), bottom = h - m - half - Math.max(...ys)
-  const y = top > bottom ? h / 2 : Math.min(Math.max(head.y - WHEEL.lift, top), bottom)
-  return { x, y }
+  const y = top > bottom ? h / 2 : Math.min(Math.max(p.y - Math.round(WHEEL_LOW * r), top), bottom)
+  return { x, y, r }
 }
 
 /** 두 화면 위치가 1px 넘게 다른지 (바뀔 때만 알리려고) */

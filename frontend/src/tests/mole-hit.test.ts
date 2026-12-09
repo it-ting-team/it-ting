@@ -2,7 +2,7 @@
  * 두더지 행동 휠 (KAN-118): 두더지 누름 판정(화면 좌표)과 휠 자리 (lib/moleHit.ts)
  */
 import { describe, expect, it } from 'vitest'
-import { inBox, moleScreenChanged, pickMole, wheelCenter, WHEEL, WHEEL_OFFSETS, type MoleTarget } from '../lib/moleHit'
+import { inBox, moleScreenChanged, pickMole, wheelLayout, wheelOffsets, wheelRadius, WHEEL, type MoleScreen, type MoleTarget } from '../lib/moleHit'
 
 const target = (x0: number, y0: number, x1: number, y1: number, depth: number): MoleTarget => ({ box: { x0, y0, x1, y1 }, depth })
 
@@ -39,31 +39,54 @@ describe('두더지 누름 판정', () => {
 
 describe('휠 자리', () => {
   const half = WHEEL.size / 2
+  /** 머리 꼭대기 (x, y), 몸 사각형 폭 w px */
+  const mole = (x: number, y: number, w = 110): MoleScreen => ({ x, y, box: { x0: x - w / 2, y0: y, x1: x + w / 2, y1: y + w * 1.6 } })
+  const buttons = (p: MoleScreen, W = 1000, H = 800) => {
+    const c = wheelLayout(p, W, H)
+    return wheelOffsets(c.r).map((o) => ({ x: c.x + o.x, y: c.y + o.y }))
+  }
 
-  it('버튼은 왼쪽부터 순서대로, 모두 머리보다 위', () => {
-    const xs = WHEEL_OFFSETS.map((o) => o.x)
+  it('버튼은 왼쪽부터 순서대로', () => {
+    const xs = buttons(mole(500, 400)).map((b) => b.x)
     expect(xs).toEqual([...xs].sort((a, b) => a - b))
-    for (const o of WHEEL_OFFSETS) expect(o.y).toBeLessThan(0)
   })
 
-  it('화면 가운데면 머리 바로 위', () => {
-    expect(wheelCenter({ x: 500, y: 400 }, 1000, 800)).toEqual({ x: 500, y: 400 - WHEEL.lift })
+  it('양 끝(인사 · 커피)은 머리 꼭대기 높이 양옆, 가운데 둘은 머리보다 위 (KAN-118 후속: 휠이 머리에서 떨어져 떠 있던 문제)', () => {
+    const p = mole(500, 400)
+    const [greet, look, scratch, drink] = buttons(p)
+    for (const b of [greet, drink]) expect(Math.abs(b.y - p.y)).toBeLessThanOrEqual(1)
+    expect(greet.x).toBeLessThan(p.x)
+    expect(drink.x).toBeGreaterThan(p.x)
+    for (const b of [look, scratch]) expect(b.y + half).toBeLessThan(p.y) // 머리를 가리지 않음
+  })
+
+  it('보통 크기는 반지름 96px, 두더지가 화면에서 커지면 반지름도 늘어 양 끝이 머리를 가리지 않음 (최대 maxRadius)', () => {
+    expect(wheelRadius(mole(500, 400))).toBe(WHEEL.radius)
+    for (const w of [110, 200, 260, 320]) {
+      const p = mole(500, 400, w)
+      const r = wheelRadius(p)
+      const [greet] = wheelOffsets(r)
+      if (r < WHEEL.maxRadius) expect(-greet.x - half).toBeGreaterThanOrEqual((w / 2) * WHEEL.hug - 1)
+    }
+    expect(wheelRadius(mole(500, 400, 260))).toBeGreaterThan(WHEEL.radius)
+    expect(wheelRadius(mole(500, 400, 2000))).toBe(WHEEL.maxRadius)
   })
 
   it('화면 가장자리면 버튼이 다 보이게 안쪽으로 밀어 넣음', () => {
     const w = 1000, h = 800
-    for (const head of [{ x: 10, y: 20 }, { x: 990, y: 20 }]) {
-      const c = wheelCenter(head, w, h)
-      for (const o of WHEEL_OFFSETS) {
-        expect(c.x + o.x - half).toBeGreaterThanOrEqual(WHEEL.margin)
-        expect(c.x + o.x + half).toBeLessThanOrEqual(w - WHEEL.margin)
-        expect(c.y + o.y - half).toBeGreaterThanOrEqual(WHEEL.margin)
+    for (const p of [mole(10, 20), mole(990, 20), mole(500, 790)]) {
+      for (const b of buttons(p, w, h)) {
+        expect(b.x - half).toBeGreaterThanOrEqual(WHEEL.margin)
+        expect(b.x + half).toBeLessThanOrEqual(w - WHEEL.margin)
+        expect(b.y - half).toBeGreaterThanOrEqual(WHEEL.margin)
+        expect(b.y + half).toBeLessThanOrEqual(h - WHEEL.margin)
       }
     }
   })
 
   it('화면이 휠보다 좁으면 가운데', () => {
-    expect(wheelCenter({ x: 10, y: 10 }, 100, 80)).toEqual({ x: 50, y: 40 })
+    const c = wheelLayout(mole(10, 10), 100, 80)
+    expect([c.x, c.y]).toEqual([50, 40])
   })
 
   it('1px 넘게 바뀔 때만 알림', () => {
