@@ -1406,6 +1406,9 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
       if (Math.abs(camera.position.distanceTo(controls.target) - zoomGoal) > 1e-3) return true
       return bubbles.some((b) => b.who && clock < b.until + .3)
     },
+    // 저사양에서 쉬는 동안: 멈추지 않고 낮은 fps(강 15 · 약 10)로 계속 그려 두더지 숨쉬기가 끊기지 않게 (KAN-121).
+    // 실험실 I(쉬는 중 숨쉬기)를 끄면 예전처럼 멈춤
+    restFps: () => (q.level === 'low' && q.lab?.I && (mole || host) ? q.idleFps : 0),
     downgrade(nq) {
       renderer.setPixelRatio(nq.pixelRatio)
       controls.dampingFactor = damping()
