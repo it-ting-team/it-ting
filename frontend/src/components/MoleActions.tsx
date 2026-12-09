@@ -71,7 +71,7 @@ export default function MoleActions<K extends string>({ ref, actions, enabled, o
         k.style.transform = `translate3d(${Math.round(b.x0)}px, ${Math.round(b.y0)}px, 0)`
         k.style.width = `${Math.round(b.x1 - b.x0)}px`; k.style.height = `${Math.round(b.y1 - b.y0)}px`
         k.dataset.on = ''
-      } else delete k.dataset.on
+      } else { delete k.dataset.on; k.style.width = k.style.height = '0px' } // 크기 0: 둘러보기(data-tour)가 숨은 두더지를 강조하지 않게
     }
     const w = wheel.current, l = layer.current
     if (w && l && p) {
@@ -147,7 +147,7 @@ export default function MoleActions<K extends string>({ ref, actions, enabled, o
 
   return (
     <div ref={layer} className={styles.layer}>
-      <button ref={key} type="button" className={styles.moleKey} aria-label="내 두더지: 눌러서 행동 고르기"
+      <button ref={key} type="button" className={styles.moleKey} data-tour="mole" aria-label="내 두더지: 눌러서 행동 고르기"
         aria-haspopup="menu" aria-expanded={!!open} aria-controls={open ? menuId : undefined}
         onClick={() => flip('key')} />
       {open && <div className={styles.backdrop} aria-hidden onPointerDown={(e) => { e.preventDefault(); setOpen(null) }} />}

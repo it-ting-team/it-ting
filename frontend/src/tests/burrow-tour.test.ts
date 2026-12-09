@@ -160,6 +160,15 @@ describe('둘러보기 화면', () => {
     expect(rings()).toEqual(['mailbox', 'regulars', 'roomnote'])
   })
 
+  it('내 두더지가 화면에 있으면 3단계에 함께 강조하고 행동 안내를 적음 (KAN-118)', () => {
+    target('mole', { x: 700, y: 420, w: 90, h: 120 })
+    render(h(BurrowTour, { onEnd: () => {} }))
+    fireEvent.click(screen.getByRole('button', { name: '다음 안내' }))
+    fireEvent.click(screen.getByRole('button', { name: '다음 안내' }))
+    expect(rings()).toEqual(['regulars', 'roomnote', 'mole'])
+    expect(screen.getByText('두더지를 누르면 인사·두리번 같은 행동을 할 수 있어요')).toBeTruthy()
+  })
+
   it('건너뛰기 · Esc 는 건너뜀(skipped), 한 번만 알림. 닫히면 inert 를 풂', () => {
     const onEnd = vi.fn()
     const { unmount } = render(h(BurrowTour, { onEnd }))

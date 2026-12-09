@@ -6,12 +6,12 @@
  */
 
 /** data-tour 표시 이름 */
-export type TourTarget = 'gnb' | 'mode-toggle' | 'mailbox' | 'regulars' | 'roomnote'
+export type TourTarget = 'gnb' | 'mode-toggle' | 'mailbox' | 'regulars' | 'roomnote' | 'mole'
 
 export interface TourSpot { target: TourTarget; text: string }
 export interface TourStep { spots: TourSpot[] }
 
-/** 단계와 설명 (테스트 서버 확인 목록 2026-12 · 단골 문구는 명세 04 "숫자만"에 맞춤, 2026-12-09 사용자) */
+/** 단계와 설명 (테스트 서버 확인 목록 2026-12 · 단골 문구는 명세 04 "숫자만"에 맞춤, 2026-12-09 사용자 · 3단계 내 두더지는 KAN-118) */
 export const TOUR_STEPS: readonly TourStep[] = [
   { spots: [{ target: 'gnb', text: '게시판·모임·채팅에서 친구들과 이야기를 나눌 수 있어요' }] },
   { spots: [{ target: 'mode-toggle', text: '탐색에서 다른 두더지의 땅굴로 놀러 갈 수 있어요' }] },
@@ -20,6 +20,8 @@ export const TOUR_STEPS: readonly TourStep[] = [
       { target: 'mailbox', text: '친구들이 남긴 방명록을 볼 수 있어요' },
       { target: 'regulars', text: '내 땅굴을 단골로 담은 친구가 몇 명인지 볼 수 있어요' },
       { target: 'roomnote', text: '방노트를 접었다 펼 수 있어요' },
+      // 내 두더지: 행동 휠(KAN-118)의 두더지 버튼(components/MoleActions.tsx). 천장에서 떨어지는 중 · 화면 밖이면 크기 0 이라 빠짐
+      { target: 'mole', text: '두더지를 누르면 인사·두리번 같은 행동을 할 수 있어요' },
     ],
   },
 ]
