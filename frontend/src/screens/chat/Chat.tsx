@@ -288,7 +288,7 @@ function RoomView({ room, onProfile, onToast }: { room: ChatRoomVM; onProfile: (
               <button className={s.who} onClick={() => onProfile(partner)} disabled={partner.id === GONE_ID} aria-label={partner.id === GONE_ID ? undefined : `${partner.nickname} 프로필 보기`}>
                 <Avatar size={42} src={partner.photo} />
                 <span className={s.headText}>
-                  <h2 className="display">{partner.nickname}</h2>
+                  <h2 className="nick-text">{partner.nickname}</h2>
                   {partner.id !== GONE_ID && <p>{shortAffOf(partner)} · 겹치는 관심사 {room.sharedInterests.length}개</p>}
                 </span>
               </button>
@@ -641,7 +641,7 @@ function Requests({ onProfile, onToast, count }: { onProfile: (p: Person) => voi
           <>
             <button className={s.sideWho} onClick={() => onProfile(who)} aria-label={`${who.nickname} 프로필 보기`}>
               <span className={s.sideMole}><Avatar size={76} src={who.photo} /></span>
-              <strong className="display">{who.nickname}</strong>
+              <strong className="nick-text">{who.nickname}</strong>
               <span>{shortAffOf(who)}</span>
             </button>
             <div className={s.sideIntro}><strong>자기소개</strong><p>{who.intro || '아직 작성한 자기소개가 없어요.'}</p></div>

@@ -191,7 +191,7 @@ function VisitBurrowView({ b }: { b: BurrowVM }) {
       </RoomView>
 
       {/* 방노트 (탐색과 같은 부품: RoomNote). 땅굴 놀러가기 버튼은 없음(이미 이 땅굴 안), 방명록은 우체통 창 안으로 */}
-      <NotePanel panel={note} title={`${owner.nickname}님 땅굴`}>
+      <NotePanel panel={note} title={<><span className="nick-text">{owner.nickname}</span>님 땅굴</>}>
         <RoomNoteBody owner={owner} shared={shared} onReport={() => setReportOpen(true)} />
       </NotePanel>
 

@@ -33,7 +33,7 @@ export function useNotePanel(initialOpen: boolean) {
 export type NotePanelState = ReturnType<typeof useNotePanel>
 
 /** 펼친 사이드바(머리글 + 안쪽만 스크롤) 또는 접힌 "방노트" 버튼 */
-export function NotePanel({ panel, title, children }: { panel: NotePanelState; title: string; children: ReactNode }) {
+export function NotePanel({ panel, title, children }: { panel: NotePanelState; title: ReactNode; children: ReactNode }) {
   return panel.open ? (
     <aside className={`${s.roomInfo} ${s.noteAside}`} aria-label="방노트">
       <div className={s.panelHead}>
@@ -63,7 +63,7 @@ export function RoomNoteBody({ owner, shared, mine = false, onReport, intro = tr
       <div className={s.profile}>
         <Avatar size={64} circle src={owner.photo} />
         <div>
-          <p className={`display ${s.nick}`}>{owner.nickname}</p>
+          <p className={`nick-text ${s.nick}`}>{owner.nickname}</p>
           <p className={s.aff}>{affOf(owner)}</p>
         </div>
         {onReport && (

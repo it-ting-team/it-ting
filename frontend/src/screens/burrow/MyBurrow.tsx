@@ -186,7 +186,7 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
           <div className={s.profile}>
             <Avatar size={64} circle src={b.owner.photo} />
             <div>
-              <p className={`display ${s.nick}`}>{b.nickname}</p>
+              <p className={`nick-text ${s.nick}`}>{b.nickname}</p>
               <p className={s.aff}>{affiliationOf(b.campus, b.gen ?? null, b.floor)}</p>
             </div>
             <button className={s.penBtn} onClick={() => setMode('edit')} aria-label="내 정보 수정" title="내 정보 수정"><PenIcon size={16} /></button>
