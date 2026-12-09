@@ -10,7 +10,7 @@ import { ME_ID, toneOf } from '../../data/mock'
 import { MAX_PICK, interestCatOf, subOf, toSubIds } from '../../data/interests'
 import { placeWords } from '../../data/roomPlanV38'
 import { tileUrl, wallpaperOf } from '../../data/wallpapers'
-import { ANSWER_MAX, ANSWER_MIN, answerOk, questionOf, questionTag, recommendedQuestions, type Question } from '../../data/questions'
+import { ANSWER_HINT, ANSWER_MAX, ANSWER_MIN, answerOk, questionOf, questionTag, recommendedQuestions, type Question } from '../../data/questions'
 import { MIN_PICK, MOOD_NAMES, NICK_MAX, interestFurnitureCount, leadCategory } from '../../data/myBurrow'
 import { NO_SAVED_ROOM, roomLookOf } from '../../data/roomLook'
 import type { Category } from '../../data/types'
@@ -358,11 +358,11 @@ function IntroStep(p: { questions?: Question[]; loading: boolean; error: unknown
             return (
               <div key={id} className={s.field}>
                 <div className={s.qHead}>
-                  <label htmlFor={`ob-q${i}`}>Q{i + 1}. [{questionTag(q)}] {q.text}</label>
+                  <label htmlFor={`ob-q${i}`}>Q{i + 1}. {questionTag(q) && `[${questionTag(q)}] `}{q.text}</label>
                   <button className={s.swap} onClick={() => { toggle(id); listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }}>목록에서 다시 고르기</button>
                 </div>
                 <div className={s.areaWrap}>
-                  <textarea id={`ob-q${i}`} value={a} placeholder={`예) ${q.ex}`}
+                  <textarea id={`ob-q${i}`} value={a} placeholder={ANSWER_HINT}
                     onChange={(e) => p.setAnswers({ ...p.answers, [id]: clampText(e.target.value, ANSWER_MAX) })} />
                   <span className={s.counter}>{lengthOf(a)} / {ANSWER_MAX}</span>
                 </div>

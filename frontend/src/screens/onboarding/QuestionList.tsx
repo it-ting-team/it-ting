@@ -42,7 +42,7 @@ export default function QuestionList({ questions, picks, selected, max, onToggle
           return (
             <li key={q.id}>
               <button className={on ? s.rowOn : off ? `${s.row} ${s.rowOff}` : s.row} aria-pressed={on} onClick={() => onToggle(q)} disabled={off}>
-                <span className={q.kind === 'tmi' ? s.tagTmi : s.tag}>{questionTag(q)}</span>
+                {questionTag(q) && <span className={q.kind === 'tmi' ? s.tagTmi : s.tag}>{questionTag(q)}</span>}
                 <span className={s.text}>{q.text}</span>
                 <span className={on ? s.stateOn : s.state}>{on ? '✓ 골랐어요' : '+ 고르기'}</span>
               </button>

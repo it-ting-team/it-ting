@@ -6,7 +6,7 @@ import { ChevronLeft, CloseIcon, PlusIcon } from '../../components/Icons'
 import { toneOf } from '../../data/mock'
 import { MAX_PICK } from '../../data/interests'
 import { keepLead, makeLead } from '../../data/leadInterest'
-import { ANSWER_MAX, ANSWER_MIN, answerOk, questionOf, questionTag, type Question } from '../../data/questions'
+import { ANSWER_HINT, ANSWER_MAX, ANSWER_MIN, answerOk, questionOf, questionTag, type Question } from '../../data/questions'
 import { MIN_PICK, NICK_MAX } from '../../data/myBurrow'
 import { errorText, isApiError, toastApiError } from '../../api'
 import { useCampuses } from '../../api/common'
@@ -224,10 +224,10 @@ export default function MyInfoEdit({ initial, focusIntro, onCancel, onSaved, onD
                 <div key={i} className={m.qaItem}>
                   <div className={m.qaQ}>
                     <Avatar size={24} empty />
-                    <p><small>{q && q.ex ? questionTag(q) : ''}</small>{q?.text}</p>
+                    <p><small>{q ? questionTag(q) : ''}</small>{q?.text}</p>
                     <button onClick={() => setQSlot(i)} disabled={!questions.data} aria-label={`Q${i + 1} 질문 바꾸기`} title="질문 바꾸기">↻</button>
                   </div>
-                  <textarea className={m.qaA} value={x.a} placeholder={q?.ex ? `예) ${q.ex}` : ''} aria-label={`Q${i + 1} 답변`}
+                  <textarea className={m.qaA} value={x.a} placeholder={ANSWER_HINT} aria-label={`Q${i + 1} 답변`}
                     onFocus={() => setFocusQ(i)} onBlur={() => setFocusQ(null)}
                     onChange={(e) => set({ qna: d.qna.map((y, j) => (j === i ? { ...y, a: clampText(e.target.value, ANSWER_MAX) } : y)) })} />
                   {focusQ === i && <span className={m.qaCount}>{lengthOf(x.a)} / {ANSWER_MAX}</span>}
