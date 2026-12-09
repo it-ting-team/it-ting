@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { clampText, lengthOf, nicknameCharsMessage } from '../../lib/validation'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from '@/lib/nav'
 import logo from '../../assets/logo.svg'
-import MoleDresser, { MolePreview, MoleWithItems, WornChips } from '../../components/MoleDresser'
+import MoleDresser, { MolePreview, WornChips } from '../../components/MoleDresser'
+import Avatar from '../../components/Avatar'
 import { DEFAULT_WORN, MAX_WORN, MOLE_ITEMS, MOLE_PARTS, blockedBy } from '../../data/moleItems'
 import RoomView from '../../components/RoomView'
 import { ErrorState, SkeletonLines } from '../../components/AsyncState'
@@ -377,7 +378,7 @@ function IntroStep(p: { questions?: Question[]; loading: boolean; error: unknown
           <p className={s.sideLabel}>내 땅굴에선 이렇게 보여요</p>
           <div className={s.profileCard}>
             <div className={s.profileTop}>
-              <MoleWithItems size={52} radius={12} worn={p.worn} />
+              <Avatar size={52} circle />
               <div><strong>{p.name}</strong><span>관심사 {p.picks.length}개</span></div>
             </div>
             <dl className={s.qnaBox}>
@@ -523,7 +524,7 @@ function PreviewStep({ name, worn, picks, qna, onRepick, onConfirm, busy }: { na
         <section className={s.infoCard}>
           <h2>땅굴 정보</h2>
           <div className={s.profileTop}>
-            <MoleWithItems size={64} radius={12} worn={worn} />
+            <Avatar size={64} circle />
             <div><strong>{name}님의 땅굴</strong><small className={s.aff}>{aff}</small><span>관심사 가구 {total}개</span></div>
           </div>
           <dl className={s.qnaFull}>

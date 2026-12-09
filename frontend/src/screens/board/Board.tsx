@@ -12,10 +12,11 @@ import {
 } from '../../api/community'
 import { ErrorState, SkeletonRows } from '../../components/AsyncState'
 import {
-  ACTIVITY_LABEL, ActivityWidget, BOARD_CATS, CatTabs, GuideBanner, HotWidget, InterestWidget, MoreMenu, MyCommentLine, PAGE_SIZE, PostCard,
+  ACTIVITY_LABEL, ActivityWidget, BOARD_CATS, CatTabs, HotWidget, InterestWidget, MoreMenu, MyCommentLine, PAGE_SIZE, PostCard,
   SaveToggle, SearchBox, WriteButton, POST_DELETED_TOAST, SAVE_TOAST, UNSAVE_TOAST, useArrivalToast, type ActivityKind,
 } from './parts'
 import s from './Board.module.css'
+import PageSign from '../../components/PageSign'
 
 export { BoardPost } from './BoardPost'
 export { BoardWrite, BoardEdit } from './BoardWrite'
@@ -84,7 +85,7 @@ export function BoardList() {
         <section className={s.boardCard}>
           <header className={s.boardHead}>
             <div>
-              <h1 className="display">게시판</h1>
+              <PageSign>게시판</PageSign>
               <p>땅굴 밖에서 디굴디굴 나누는 이야기예요.</p>
             </div>
             <WriteButton />
@@ -133,7 +134,6 @@ export function BoardList() {
           <SearchBox value={kw} onChange={setKw} />
           <HotWidget />
           <InterestWidget value={interest} onPick={(t) => set({ interest: t })} />
-          <GuideBanner />
           <ActivityWidget />
         </aside>
       </div>
@@ -184,7 +184,7 @@ export function BoardActivity({ kind }: { kind: ActivityKind }) {
       <div className={s.layout}>
         <section className={s.subBoard}>
           <Link to="/board" className={s.backLink}><ChevronLeft size={16} /> 게시판으로 돌아가기</Link>
-          <h1 className="page-sign">{ACTIVITY_LABEL[kind]}</h1>
+          <PageSign>{ACTIVITY_LABEL[kind]}</PageSign>
           <div className={s.filterBar}>
             <CatTabs value={cat} onChange={(c) => { setCat(c); setPage(1) }} />
           </div>
