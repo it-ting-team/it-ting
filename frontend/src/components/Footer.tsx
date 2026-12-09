@@ -3,7 +3,7 @@ import { CONTACT_EMAIL, ContactLink } from './Contact'
 
 /**
  * 00 공통 3 푸터: 서비스 정보, 이용약관 · 개인정보처리방침 링크(00 공통 23 약관 전문 화면), 문의 메일 주소(00 공통 22, 주소가 없으면 숨김).
- * 모임 · 커뮤니티 · 알림처럼 스크롤하는 화면 맨 아래에 둔다
+ * 모임 · 커뮤니티 · 알림 · 채팅 화면 맨 아래에 둔다 (채팅은 화면을 채운 대화 영역 아래, hotfix-v1 26)
  */
 export default function Footer() {
   return (

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from '@/lib/nav'
+import Footer from '../../components/Footer'
 import Avatar from '../../components/Avatar'
 import Modal from '../../components/Modal'
 import ImageViewer from '../../components/ImageViewer'
@@ -60,7 +61,9 @@ export default function Chat({ requests }: { requests?: boolean }) {
   const pickFilter = (f: Filter) => { setFilter(f); if (requests) navigate('/chat') }
   const openProfile = (p: Person) => { if (p.id !== GONE_ID && p.id !== myId) setProfile(p) }
 
+  // 대화 영역은 지금처럼 헤더 아래 화면을 채우고, 푸터는 그 아래 (페이지를 내리면 보임, hotfix-v1 26)
   return (
+    <>
     <main className={s.page}>
       <h1 className={`display ${s.sign}`}>채팅</h1>
       <div className={requests ? s.gridReq : s.grid}>
@@ -109,6 +112,8 @@ export default function Chat({ requests }: { requests?: boolean }) {
       <ProfilePopup user={profile} onClose={() => setProfile(null)} />
       <Toast open={!!toast} onClose={() => setToast(null)} title={toast ?? ''} />
     </main>
+    <Footer />
+    </>
   )
 }
 
