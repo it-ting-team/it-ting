@@ -606,7 +606,7 @@ function Requests({ onProfile, onToast, count }: { onProfile: (p: Person) => voi
               </button>
             ))}
           </div>
-          <p>{dir === 'received' ? '수락하면 바로 대화방이 열려요. 거절해도 상대에게 따로 알림이 가지 않아요.' : '보낸 지 5일이 지나면 사라져요. 그 전에는 언제든 취소할 수 있어요.'}</p>
+          <p>{dir === 'received' ? <>수락하면 바로 대화방이 열려요.<br />거절해도 상대에게 따로 알림이 가지 않아요.</> : <>보낸 지 5일이 지나면 사라져요.<br />그 전에는 언제든 취소할 수 있어요.</>}</p>
         </div>
         <div className={s.reqList} aria-busy={rq.isFetching}>
           {rq.isPending && <SkeletonRows count={3} label="요청을 불러오는 중" />}
