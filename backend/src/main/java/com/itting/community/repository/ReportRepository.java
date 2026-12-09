@@ -1,5 +1,6 @@
 package com.itting.community.repository;
 
+import java.util.Collection;
 import java.util.List;
 
 import com.itting.community.domain.Report;
@@ -43,6 +44,19 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
 			""")
 	List<Report> findAllForUpdate(@Param("targetType") ReportTargetType targetType, @Param("targetId") Long targetId,
 			@Param("status") ReportStatus status);
+
+	/**
+	 * 여러 대상의 아직 닫지 않은 신고를 트랜잭션이 끝날 때까지 잠그고 준다(id 순). 글 · 댓글을 지울 때 함께 지워진 댓글 · 답글의
+	 * 신고를 닫는 데 쓴다.
+	 */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("""
+			SELECT r FROM Report r
+			WHERE r.targetType = :targetType AND r.targetId IN :targetIds AND r.status = :status
+			ORDER BY r.id
+			""")
+	List<Report> findAllForUpdateIn(@Param("targetType") ReportTargetType targetType,
+			@Param("targetIds") Collection<Long> targetIds, @Param("status") ReportStatus status);
 
 	boolean existsByTargetTypeAndTargetId(ReportTargetType targetType, Long targetId);
 

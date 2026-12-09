@@ -1,6 +1,7 @@
 package com.itting.community.repository;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import com.itting.community.domain.Comment;
@@ -27,6 +28,14 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
 	 */
 	@Query(value = "SELECT status FROM comment WHERE id = :id FOR UPDATE", nativeQuery = true)
 	Optional<String> lockStatus(@Param("id") Long id);
+
+	/** 글의 댓글과 답글 가운데 삭제되지 않은 것의 id. 글을 지우기 전에 불러, 함께 지워지는 댓글을 안다. */
+	@Query(value = "SELECT id FROM comment WHERE post_id = :postId AND status <> 'DELETED'", nativeQuery = true)
+	List<Long> findLiveIdsOfPost(@Param("postId") Long postId);
+
+	/** 맨 위 댓글에 달린 답글 가운데 삭제되지 않은 것의 id. 댓글을 지우기 전에 불러, 함께 지워지는 답글을 안다. */
+	@Query(value = "SELECT id FROM comment WHERE parent_id = :parentId AND status <> 'DELETED'", nativeQuery = true)
+	List<Long> findLiveIdsOfParent(@Param("parentId") Long parentId);
 
 	/** 맨 위 댓글에 달린 답글 가운데 삭제되지 않은 것을 모두 삭제한다. 댓글을 지울 때 함께 부른다. */
 	@Modifying(flushAutomatically = true)
