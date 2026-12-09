@@ -682,3 +682,124 @@
   - 12: `r_shared`를 `FX_DEFS`에서 빼고 `roomFx.ts`의 가구 빛 · "나도 ○○" 배지 · 미리 그리기를 지움(관심사 카드 · 인사가 쓰는 겹침 계산은 둠). 남은 이펙트 8개. dev의 켜고 끄기 코드(`ROOM_FX_ON` · 저장값 · 묶음)는 이 브랜치대로 없앰. 테스트 `interest-fx` · `room-effects-fixed`를 맞춤.
   - 33: `smoothIdleSway`와 그 테스트를 지움. `trimLoopSeams` 수정 · 테스트는 둠.
   - 게시판: `GuideBanner`는 dev대로 지우고 좋아요한 글(`liked`, `UnlikeToggle`)은 둠.
+
+## 결과
+
+### 한눈에 보기
+
+```mermaid
+flowchart TD
+    A["운영 사용 중 나온 고칠 것 36개"] --> B["기록 · 결정(이 문서)"]
+    B --> C{"어디를 바꾸나"}
+    C -- "FE만(33개)" --> D["화면 · 문구 · 3D · 이펙트 정리"]
+    C -- "BE + FE + 문서(3개: 2 · 20 · 36)" --> E["API · 마이그레이션 · 통합 테스트"]
+    D --> G["항목마다 커밋"]
+    E --> G
+    G --> H["origin/dev(KAN-118 · KAN-121) 합침"]
+    H --> I["실제 모드 로컬 화면 확인 · 코드 리뷰"]
+    I --> J["hotfix → main PR, 같은 브랜치 → dev PR"]
+```
+
+2번(같은 이메일의 Google 계정과 이메일 계정):
+
+```mermaid
+sequenceDiagram
+    actor U as 사용자
+    participant FE as 프론트엔드
+    participant BE as 백엔드
+    participant G as Google
+    U->>FE: 회원가입 1에서 코드 받기(a@x)
+    FE->>BE: POST /email-verifications
+    BE-->>FE: 409 EMAIL_GOOGLE_ACCOUNT (a@x를 Google 이메일로 쓰는 계정 있음)
+    U->>FE: 이메일 로그인(a@x)
+    FE->>BE: POST /sessions
+    BE-->>FE: 401 LOGIN_GOOGLE_ACCOUNT (이메일 계정 없음 + Google 계정 있음)
+    U->>FE: Google로 계속하기(처음 쓰는 Google 계정, 이메일 b@x)
+    FE->>BE: GET /oauth/google
+    BE->>G: 인증
+    G-->>BE: 콜백(sub, b@x)
+    BE-->>FE: b@x로 가입한 이메일 계정 있음 → /login?error=GOOGLE_EMAIL_ACCOUNT_EXISTS
+```
+
+```mermaid
+erDiagram
+    user {
+        BIGINT id PK
+        VARCHAR google_email "인덱스 idx_user_google_email 추가"
+    }
+    post_like {
+        BIGINT post_id PK
+        BIGINT user_id PK
+        DATETIME created_at "인덱스 idx_post_like_user_created(user_id, created_at) 추가"
+    }
+    user_withdrawal {
+        BIGINT id PK
+        BIGINT user_id
+        VARCHAR reason "API에서 필수"
+        VARCHAR reason_detail "새 칼럼, ETC일 때만"
+    }
+    user ||--o{ post_like : "누름"
+    user ||--o| user_withdrawal : "탈퇴 기록"
+```
+
+새 테이블은 없다. 칼럼 하나(`user_withdrawal.reason_detail`)와 인덱스 둘을 더했다.
+
+### 바꾼 것
+
+| 항목 | 커밋 | 내용 |
+|---|---|---|
+| 2 | `63c7b3a` | 에러 코드 `EMAIL_GOOGLE_ACCOUNT`(409) · `LOGIN_GOOGLE_ACCOUNT`(401) · `GOOGLE_EMAIL_ACCOUNT_EXISTS`(로그인 화면 `error`만), `V20261209_1358`, 화면 문구 |
+| 36 | `868e563` | `reason` 필수, `reasonDetail`(ETC면 앞뒤 공백 뺀 1 ~ 200자), `V20261210_0024`, 탈퇴 화면 글 칸 |
+| 20 | `025661d` | `GET /me/posts?tab=LIKED`(`likedAt`), 요약 `likedCount`, 카드 · 상세 · 저장 PUT/DELETE의 `bookmarkCount`, `V20261209_2344`, 좋아요한 글 화면 · 저장 수 |
+| 1 · 3 ~ 19 · 21 ~ 35 | `51becf1` ~ `4cdd9cb` | 프론트엔드만. 항목마다 커밋 하나(위 "한 것" 절) |
+| 합침 | `2fcf275` | `origin/dev`(KAN-118 · KAN-121). 정한 것은 위 절 |
+
+문서: `docs/api/02 · 05 · 07 · 08 · 10`, `docs/db/account · community · meetup`, `docs/spec/00 · 01 · 02 · 04 · 05 · 06 · 07 · 08 · 09 · 10`.
+
+### 확인한 것
+
+- 백엔드 `./gradlew build` 통과, 테스트 1,018개.
+- 프론트엔드 `tsc` 통과, `lint` 오류 0(경고 56개는 원래 있던 것), `vitest` 884개 통과.
+- 실제 모드 로컬 화면(백엔드 jar + 전용 MySQL · Redis, `NEXT_PUBLIC_API_MODE=real`, Google은 로컬 가짜 서버로 흉내):
+
+| 항목 | 한 것 | 결과 |
+|---|---|---|
+| 2 | Google로만 가입한 주소로 이메일 로그인 | 통과. "Google로 가입한 계정이에요…" |
+| 2 · 3 | 회원가입 1에서 같은 주소(대소문자 다르게)로 코드 받기, "Google로 계속하기" 버튼 | 통과. "Google로 가입한 이메일이에요…" |
+| 2 | 이메일 계정 주소를 쓰는 처음 보는 Google 계정으로 로그인 | 통과. `/login?error=GOOGLE_EMAIL_ACCOUNT_EXISTS` → "이 이메일로 가입한 계정이 있어요…" |
+| 20 | 글 좋아요 · 저장 → 상세 · 좋아한 글 화면 · 내 활동 | 통과. 상세 레일 1 · 1, 카드의 저장 수, 내 활동 "좋아요한 글 1" |
+| 7 | 내 정보 수정에서 ★로 대표 바꾸고 저장 | 통과. DB `user_interest.sort_order` 1이 고른 관심사 |
+| 11 | 탐색 보기 | 통과. "마을 탐험 · 마을지도" 둘, 마을지도가 실제 계정 4명 · 겹치는 관심사 수로 그려짐 |
+| 16 | 캠퍼스-층 고르기 | 통과. 층 검색 · "현재 층으로" 없음 |
+| 22 | 빈 모임 만들기 누르기 | 통과. 맨 아래 "만들 수 없는 이유", 기타가 맨 뒤, 주소 찾기 없음. 지난 시각 흐리기는 확인 시각(새벽 1시)에 흐릴 시각이 없어 단위 테스트로만 확인 |
+| 27 · 28 · 29 · 31 | 받은 채팅 요청 | 통과. 두더지 얼굴, 안내 줄바꿈, 판자 라벨, "채팅방 검색" |
+| 32 | 요청 수락 뒤 찻방 | 통과. "나"가 오른쪽 |
+| 29 · 30 | 설정 › 알림 설정 | 통과. 판자 라벨, 땅굴 · 게시판 · 모임 · 채팅 · 공지 |
+| 36 | 탈퇴: 기타 + 빈 글 → 버튼 꺼짐, 앞뒤 공백 있는 글로 탈퇴 | 통과. `user_withdrawal`에 `ETC` · 공백 뺀 글, 계정 `WITHDRAWN`, `/start`로 |
+
+  - 1(문의 메일 복사)은 문의 주소 빌드 값이 로컬에 없어 화면에 나오지 않는다. 단위 테스트로만 확인.
+  - 18(사진 썸네일 · 뷰어)은 사진 올리기를 로컬에서 하지 않았다. 목 모드와 단위 테스트로 확인.
+- 로컬 코드 리뷰(`origin/dev` 대비, 백엔드 · 문서 · 프론트엔드): P0 0건, P1 0건. 리뷰 중 `vitest`가 한 번 1개 실패했다가 다시 돌리니 884개 모두 통과(부하에 흔들리는 테스트로 봄).
+- `git merge-tree --write-tree HEAD origin/dev`(`73a864b`) · `origin/main`(`2d77cb3`): 충돌 없음
+
+### 계획과 달라진 점
+
+- 23은 명세대로 동작하고 있었다. 안내 문구만 "삭제" · "취소"로 나눴다.
+- 30은 "땅굴 알림이 없다"는 전제와 달리 방명록 알림이 있어, 탭은 두고 순서만 바꿨다(사용자 결정).
+- 33은 원인이 둘이었다. `trimLoopSeams`가 여러 트랙이 함께 쓰는 시간 배열을 여러 번 당기던 버그는 고쳤고, `mole_idle` 클립 자체의 8° 튐은 팀 결정으로 Blender에서 고친다(dev를 합칠 때 코드 보정 `smoothIdleSway`를 뺌).
+- 12 · 29는 dev(KAN-121)의 결정을 따랐다(`r_shared` 끔, `PageSign` 사용).
+
+### 남은 일
+
+- `mole_idle` 클립의 8° 튐: Blender에서 클립 정리(팀).
+- 좁은 화면(800×600)에서 채팅 입력칸이 아래로 밀리는 문제: 이번 작업 전부터 있던 것. 따로 티켓으로.
+- 내 정보 수정의 ★ 버튼 읽기 이름이 "농구을(를) 대표 관심사로"처럼 조사가 어색하다(화면 읽기 프로그램에서만 들림).
+
+### 검토 순서
+
+1. 이 문서의 "한눈에 보기" 표와 각 항목
+2. 마이그레이션 3개 → `docs/db/account.md` · `community.md`
+3. 2: `AuthErrorCode` → `EmailVerificationService` · `UserService` · `LoginService` · `GoogleOAuthService` · `SessionController` → 테스트
+4. 20: `MyPostQueryRepository` · `PostQueryService` · `PostReactionService` → `MyPostApiTests` · `PostReactionApiTests`
+5. 36: `WithdrawRequest` · `WithdrawalService` · `UserWithdrawal` → `WithdrawalApiTests`
+6. 프론트엔드: 항목 커밋 순서대로
