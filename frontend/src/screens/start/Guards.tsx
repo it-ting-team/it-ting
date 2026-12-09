@@ -43,9 +43,10 @@ export function GuestLanding({ children }: { children: ReactNode }) {
   useEffect(() => { if (!LOGIN_FREE) void refetch() }, [refetch])
   if (LOGIN_FREE) return <>{children}</>
   if (me.isPending || me.isFetching || !me.isFetchedAfterMount) {
-    if (me.isError && !me.isFetching) return <>{children}</>
     return <div className={s.gateWait} role="status" aria-busy="true" aria-label="로그인 확인 중" />
   }
+  // 다시 불러오지 못했으면 받아 둔 값이 남아 있어도 이동하지 않는다
+  if (me.isError) return <>{children}</>
   if (me.data) return <Navigate to={me.data.nextStep === 'ONBOARDING' ? '/onboarding/name' : '/burrow'} replace />
   return <>{children}</>
 }
