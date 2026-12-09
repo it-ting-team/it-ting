@@ -7,6 +7,15 @@ import Providers from './providers'
 
 export const metadata: Metadata = {
   title: '디굴디굴',
+  // 파비콘: 로그인 로고 두더지(assets/auth/logo-mole.svg)로 만든 public/ 파일 (KAN-117).
+  // 탭은 favicon.ico(16·32px) · icon.svg(벡터), 휴대폰 홈 화면은 apple-touch-icon.png(180px, 페이지 바탕색 배경)
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: '16x16 32x32' },
+      { url: '/icon.svg', type: 'image/svg+xml' },
+    ],
+    apple: { url: '/apple-touch-icon.png', sizes: '180x180' },
+  },
 }
 
 export const viewport: Viewport = {
