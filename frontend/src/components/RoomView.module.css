@@ -45,6 +45,8 @@
 }
 .hostAnchor[data-on] { opacity: 1; visibility: visible; transition: opacity .25s var(--ease-out); }
 .hostAnchor > * { pointer-events: auto; }
+/* 우체통 자리 표시 (둘러보기가 재는 곳, KAN-115). 보이지 않고 누르기도 막지 않음 */
+.mailboxAnchor { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; }
 /* 3D 를 못 쓸 때: 예전 자리 (방 가운데쯤) */
 .hostStatic { position: absolute; top: 52%; z-index: 5; width: 0; height: 0; }
 .canvasIn { opacity: 1; transition: opacity .6s var(--ease-out); }

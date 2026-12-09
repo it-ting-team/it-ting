@@ -15,6 +15,7 @@ import { createMoleActor, loadMoleGltf, REACTIONS, type FurnitureData, type Mole
 import { clearPath, planPath, type Rect as NavRect } from './roomPath'
 import { loadAccessories } from './moleDress'
 import { blobShadow } from './roomLook'
+import { rectFromNdc, screenRectMoved, type ScreenRect } from './screenRect'
 import { approach, createRenderer, destroyRenderer, frameCamera, quality, startLoop, testParam, type HostScreen, type SceneHandle } from './engine'
 import { createBackdrop, toDynamicLayer } from './staticBackdrop'
 import { createSharpBaker, type SharpBaker } from './sharpBake'
@@ -456,6 +457,16 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     }
   }
   let markLoaded = () => {}
+  /*
+   * 입장 연출(천장 구멍 · 두더지 · 가구 낙하)이 끝남 → onIntroDone (둘러보기는 이 뒤에 시작, KAN-115).
+   * 연출을 하지 않으면(모션 줄이기 · 정지 그림 · 모델 실패) 모델을 다 불러온 때가 끝
+   */
+  let introCb: (() => void) | null = null, introOver = false, modelsIn = false
+  const checkIntro = () => {
+    if (introOver || !modelsIn || holeT >= 0 || seqT >= 0) return
+    introOver = true
+    introCb?.()
+  }
   const loaded = new Promise<void>((r) => { markLoaded = r })
 
   // 관심사 → 가구 배치 (data/roomPlan.ts). 진짜 모델이 있는 행의 glb 만 받음
@@ -772,7 +783,8 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     if (disposed) return
     loop.ready()
     markLoaded()
-  }).catch((err) => { console.warn('[3D] 땅굴 모델을 못 불러왔어요', err); markLoaded() })
+    modelsIn = true; checkIntro()
+  }).catch((err) => { console.warn('[3D] 땅굴 모델을 못 불러왔어요', err); markLoaded(); modelsIn = true; checkIntro() })
 
   /*
    * 가구 낙하 (furniture_drop_spec.md): FURN_T0 부터 계획의 start 순서대로. 시작 전에는 숨김.
@@ -977,6 +989,26 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     if (hostSent && (p === null) === (hostLast === null) && (!p || !hostLast || (Math.abs(p.x - hostLast.x) < 1 && Math.abs(p.y - hostLast.y) < 1))) return
     hostLast = p; hostSent = true
     hostCb(p)
+  }
+  /*
+   * 우체통 화면 사각형 → onMailboxScreen (둘러보기에서 우체통을 밝게 뚫어 강조, KAN-115).
+   * 모델(0.30×0.26×0.40m)을 감싸는 상자(가로 · 깊이 ±0.2m, 바닥 ~ 깃발을 올린 높이 0.48m)의 8개 꼭짓점을 카메라로 화면에 옮김.
+   * 집주인 위치와 같이 프레임마다 계산하고 1px 넘게 바뀔 때만 알림 (창 크기가 바뀌면 resize → 카메라 다시 맞춤 → 다음 프레임에서 새 값)
+   */
+  let mbCb: ((r: ScreenRect | null) => void) | null = null
+  let mbLast: ScreenRect | null = null, mbSent = false
+  const mbCorners = Array.from({ length: 8 }, () => new THREE.Vector3())
+  const reportMailbox = () => {
+    if (!mbCb) return
+    let r: ScreenRect | null = null
+    if (mailbox && mailbox.root.visible) {
+      const p = mailbox.root.position
+      mbCorners.forEach((v, i) => v.set(p.x + (i & 1 ? .2 : -.2), p.y + (i & 2 ? .48 : 0), p.z + (i & 4 ? .2 : -.2)).project(camera))
+      r = rectFromNdc(mbCorners, W, H)
+    }
+    if (mbSent && !screenRectMoved(r, mbLast)) return
+    mbLast = r; mbSent = true
+    mbCb(r)
   }
   const hint = document.createElement('div')
   Object.assign(hint.style, { position: 'absolute', left: '0', top: '0', pointerEvents: 'none', zIndex: '4', font: '500 13px/1 Pretendard, system-ui, sans-serif', padding: '7px 10px', borderRadius: '8px', background: 'rgba(62,42,31,.88)', color: '#fbf4ec', transform: 'translate(-50%, calc(-100% - 14px))', opacity: '0', transition: 'opacity .12s', whiteSpace: 'nowrap' })
@@ -1287,6 +1319,7 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
         if (holeT > HOLE_CLOSE + .7 && holeObj) { holeT = -1; holeMixer.stopAllAction(); holeObj.visible = false }
       }
       if (seqT >= 0 || popping > 0) { stepDrops(dt); styler?.update() }
+      checkIntro()
       mailboxDirty = !!mailbox && mailbox.update(dt, t)
       stepDust(dt)
       stepLook(dt)
@@ -1298,6 +1331,7 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
       }
       drawBubbles(t)
       reportHost()
+      reportMailbox()
       draw(full)
     },
     // 저사양에서 루프를 멈춰도 되는지: 두더지 동작·구멍·가구 낙하·먼지·줌·카메라 감속·패널 이동·말풍선이 모두 끝났을 때
@@ -1341,7 +1375,7 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     setFocusX(x) {
       focusTarget = x
       // 루프가 안 도는 환경(헤드리스·숨은 탭)에서도 최종 위치는 맞게
-      if (document.hidden) { focus = x; applyFrame(); reportHost() }
+      if (document.hidden) { focus = x; applyFrame(); reportHost(); reportMailbox() }
       loop.wake()
     },
     setMailbox(hasNew) {
@@ -1380,6 +1414,8 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
       return renderer.domElement.toDataURL('image/png')
     },
     onHostScreen(cb) { hostCb = cb; hostSent = false; reportHost() },
+    onMailboxScreen(cb) { mbCb = cb; mbSent = false; reportMailbox() },
+    onIntroDone(cb) { introCb = cb; if (introOver) cb?.() },
     react(kind) {
       if (!mole) return
       loop.wake()
@@ -1402,7 +1438,7 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     },
     dispose() {
       disposed = true
-      hostCb = null
+      hostCb = null; mbCb = null; introCb = null
       loop.stop()
       controls.dispose()
       unbindKeys()

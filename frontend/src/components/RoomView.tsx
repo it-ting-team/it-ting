@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { RoomSceneHandle } from '../three/roomScene'
 import type { HostScreen } from '../three/engine'
+import type { ScreenRect } from '../three/screenRect'
 import { ROOM_FRAME } from '../three/roomFrame'
 import { stillFor } from '../three/stills'
 import type { FurnChoice } from '../data/myBurrow'
@@ -50,6 +51,16 @@ interface Props {
   loader?: boolean
   /** 3D 가 다 차려짐 (loader 와 같이 씀) */
   onLoaded?: () => void
+  /**
+   * 방이 화면에 자리 잡음: 3D 가 다 차려졌거나, 3D 를 못 써서 정지 그림으로 바뀜 (한 번만).
+   * 내 땅굴 둘러보기가 이때 시작함 (KAN-115)
+   */
+  onSettled?: () => void
+  /**
+   * 우체통이 화면에 보이는 자리에 보이지 않는 표시(data-tour="mailbox")를 둠. 3D 장면이 알려 주는 사각형(SceneHandle.onMailboxScreen)으로
+   * ref 를 직접 옮겨서 React 렌더가 없음. 3D 를 못 쓰면 숨김. 내 땅굴 둘러보기가 이 표시를 재서 강조함 (KAN-115)
+   */
+  markMailbox?: boolean
   /** 방명록 우체통: 새 방명록이 있음 (깃발 올림·편지·발광). 바뀌면 장면을 다시 만들지 않고 바꿈 */
   mailbox?: boolean
   /** 우체통을 누름 → 방명록 전체 보기 */
@@ -95,7 +106,7 @@ function LoaderMole() {
   return <MoundMole width={132} height={86} headClass={styles.loaderHead} />
 }
 
-export default function RoomView({ ownerId, focusX = 0.5, interests, wallpaper, hostName, hostWorn, worn, children, label, still, loader = true, onLoaded, mailbox = false, onMailbox, hostBubble, furniture, paused, loadingStill = false, fx, style: styleIn }: Props) {
+export default function RoomView({ ownerId, focusX = 0.5, interests, wallpaper, hostName, hostWorn, worn, children, label, still, loader = true, onLoaded, onSettled, markMailbox = false, mailbox = false, onMailbox, hostBubble, furniture, paused, loadingStill = false, fx, style: styleIn }: Props) {
   const diverse = lookDiverse()
   const style = diverse ? styleIn ?? null : null
   const [ready, setReady] = useState(false)
@@ -159,6 +170,28 @@ export default function RoomView({ ownerId, focusX = 0.5, interests, wallpaper, 
     if (on) a.dataset.on = ''; else delete a.dataset.on
   }
   useEffect(placeHost, [shown])
+  // 우체통 자리 표시: 장면 기준 사각형을 그대로 (overlay 는 장면과 같은 자리). 3D 가 보일 때만
+  const mbAnchor = useRef<HTMLDivElement>(null)
+  const mbAt = useRef<ScreenRect | null>(null)
+  const placeMailbox = () => {
+    const a = mbAnchor.current
+    if (!a) return
+    const r = mbAt.current
+    if (r) Object.assign(a.style, { transform: `translate3d(${Math.round(r.x)}px, ${Math.round(r.y)}px, 0)`, width: `${Math.round(r.w)}px`, height: `${Math.round(r.h)}px` })
+    a.hidden = !(r && shownRef.current)
+  }
+  useEffect(placeMailbox, [shown])
+  // 자리 잡음: 3D 가 보이고(shown) 입장 연출까지 끝났거나, 정지 그림으로 바뀜(gaveUp && !ready). 한 번만
+  const [introOver, setIntroOver] = useState(false)
+  const settledRef = useRef(false)
+  const latestSettled = useRef(onSettled)
+  latestSettled.current = onSettled
+  const settled = (shown && introOver) || (gaveUp && !ready)
+  useEffect(() => {
+    if (!settled || settledRef.current) return
+    settledRef.current = true
+    latestSettled.current?.()
+  }, [settled])
   // loadingStill 이면 그림을 3D 아래에 계속 둠 (3D 가 0.6초에 걸쳐 나타나는 동안 비지 않게. 방 바깥은 둘 다 투명)
   const placeholder = loader ? (gaveUp && !ready) || loadingStill : !ready
   return (
@@ -197,8 +230,11 @@ export default function RoomView({ ownerId, focusX = 0.5, interests, wallpaper, 
           className={loader ? `${styles.canvas} ${canvasOn ? styles.canvasIn : styles.canvasHidden}` : styles.canvas}
           label={label ?? '땅굴 방 모습'}
           paused={paused}
-          overlay={hostBubble != null && (
-            <div ref={anchor} className={styles.hostAnchor}>{hostBubble}</div>
+          overlay={(hostBubble != null || markMailbox) && (
+            <>
+              {hostBubble != null && <div ref={anchor} className={styles.hostAnchor}>{hostBubble}</div>}
+              {markMailbox && <div ref={mbAnchor} className={styles.mailboxAnchor} data-tour="mailbox" aria-hidden hidden />}
+            </>
           )}
           onReady={(h) => {
             handle.current = h; setReady(true)
@@ -208,6 +244,9 @@ export default function RoomView({ ownerId, focusX = 0.5, interests, wallpaper, 
             hostAt.current = null; placeHost()
             h.still?.then((ok) => { if (ok && handle.current === h) setStillUp(true) })
             h.onHostScreen?.((p) => { if (handle.current !== h) return; hostAt.current = p; placeHost() })
+            mbAt.current = null; placeMailbox()
+            if (h.onIntroDone) h.onIntroDone(() => { if (handle.current === h) setIntroOver(true) }); else setIntroOver(true)
+            if (markMailbox) h.onMailboxScreen?.((r) => { if (handle.current !== h) return; mbAt.current = r; placeMailbox() })
             ;(h.loaded ?? Promise.resolve()).then(() => { if (handle.current !== h) return; setLoaded(true); latestLoaded.current?.() })
           }}
         />

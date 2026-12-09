@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { RoomStyle } from '../data/roomStyle'
 import type { StyleTargetInfo } from './roomStyle'
+import type { ScreenRect } from './screenRect'
 import { graphicsTier } from '../lib/graphicsTier'
 import { testParam } from '../lib/testParam'
 import { getLab, type LabState } from '../lib/lowLab'
@@ -144,6 +145,13 @@ export interface SceneHandle {
    * (집주인이 안 보임·입장 연출 중·집주인 리액션 말풍선이 떠 있음). 바뀔 때만 부름, 등록하면 지금 값을 바로 한 번 부름
    */
   onHostScreen?(cb: ((p: HostScreen | null) => void) | null): void
+  /**
+   * 방명록 우체통이 화면에 보이는 사각형 알림 (땅굴만, 둘러보기 강조용 KAN-115). 장면 컨테이너 기준 px, null = 우체통 없음 · 카메라 뒤.
+   * 카메라가 움직이거나 창 크기가 바뀌어 1px 넘게 달라질 때만 부름, 등록하면 지금 값을 바로 한 번 부름
+   */
+  onMailboxScreen?(cb: ((r: ScreenRect | null) => void) | null): void
+  /** 입장 연출(천장 구멍 · 두더지 · 가구 낙하)이 끝나면 한 번 부름 (땅굴만, KAN-115). 이미 끝났거나 연출이 없으면 등록할 때 바로 부름 */
+  onIntroDone?(cb: (() => void) | null): void
 }
 
 /** 집주인 두더지 머리 꼭대기의 화면 위치 (장면 컨테이너 기준 px) */
