@@ -1,6 +1,5 @@
 /* 설정 F10 (2026-11-16 명세): 왼쪽 메뉴 228 + 본문 840, 위에 "설정" 나무 팻말 */
 .page { width: min(1102px, calc(100% - 48px)); margin: 0 auto; padding: 48px 0 90px; }
-.sign { margin-left: 174px; }
 .wrap { margin-top: 56px; display: grid; grid-template-columns: 228px minmax(0, 1fr); gap: 34px; align-items: start; }
 
 /* 왼쪽 메뉴 */

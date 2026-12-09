@@ -62,7 +62,7 @@ export default function Settings() {
 
   return (
     <main className={s.page}>
-      <h1 className={`page-sign ${s.sign}`}>설정</h1>
+      <h1 className="page-sign">설정</h1>
       <div className={s.wrap}>
         <nav className={s.menu} aria-label="설정 메뉴">
           <div className={s.menuGroup}>

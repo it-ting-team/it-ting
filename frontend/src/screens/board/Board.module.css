@@ -115,7 +115,6 @@ button.cardWho:hover span { text-decoration: underline; }
 .subBoard { min-width: 0; }
 .backLink { display: flex; width: fit-content; align-items: center; gap: 2px; font-size: 14px; color: var(--ink-700); margin-bottom: 16px; }
 .backLink:hover { color: var(--accent); }
-.subBoard h1:global(.page-sign) { font-size: 28px; }
 .subBoard .filterBar { border-bottom: 0; }
 
 /* ---- 대상 없음 ---- */

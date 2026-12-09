@@ -393,7 +393,8 @@
 
 /* 내 모임 */
 .back { margin-bottom: 4px; }
-.myTitle { font-size: 30px; margin: 6px 0 4px; }
+/* 판자 라벨 (page-sign, hotfix-v1 29): "‹ 모임" 아래 줄에 따로 */
+.myTitle:global(.page-sign) { display: grid; width: fit-content; margin: 12px 0 18px; }
 .tCnt { font-family: var(--font-body); font-size: 12px; color: var(--accent); margin-left: 2px; }
 .tabLead { margin-top: 14px; font-size: 12px; color: var(--ink-500); }
 .rows { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; }

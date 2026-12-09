@@ -65,7 +65,7 @@ export default function Chat({ requests }: { requests?: boolean }) {
   return (
     <>
     <main className={s.page}>
-      <h1 className={`display ${s.sign}`}>채팅</h1>
+      <h1 className={`page-sign ${s.sign}`}>채팅</h1>
       <div className={requests ? s.gridReq : s.grid}>
         <section className={s.list} aria-label="대화 목록">
           <label className={s.search}>

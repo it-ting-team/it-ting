@@ -194,7 +194,7 @@ export function MyMeetups() {
   return (
     <>
       <Link to="/meetups" className={s.back}><ChevronLeft size={16} /> 모임</Link>
-      <h1 className={`display ${s.myTitle}`}>내 모임</h1>
+      <h1 className={`page-sign ${s.myTitle}`}>내 모임</h1>
       <div className={s.tabs} role="tablist">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab.id === t.id} className={tab.id === t.id ? s.tOn : s.t} onClick={() => setTab(t.id)}>
