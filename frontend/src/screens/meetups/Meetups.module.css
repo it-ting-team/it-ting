@@ -90,7 +90,8 @@
 .crumb { font-size: 13px; color: var(--ink-400); }
 .crumb a:hover { color: var(--accent); }
 .crumb span { color: var(--ink-700); }
-.titleRow { margin-top: 24px; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+/* 제목 줄 폭 = 아래 .columns 의 최대 폭(760 + 32 + 340) → 찜 · 공유 버튼의 오른쪽 끝이 오른쪽 행동 카드의 끝과 같은 선 (hotfix-v1 24) */
+.titleRow { margin-top: 24px; max-width: 1132px; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .recruit { font-size: 13px; color: var(--green-ink); font-weight: 600; }
 .titleRow h1 { font-size: 36px; margin-top: 4px; }
 .titleMeta { margin-top: 4px; color: var(--ink-500); }
