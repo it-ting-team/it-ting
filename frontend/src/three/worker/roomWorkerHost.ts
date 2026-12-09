@@ -1,4 +1,4 @@
-import type { HostScreen, SceneHandle } from '../engine'
+import type { HostScreen, MoleScreen, SceneHandle } from '../engine'
 import type { ScreenRect } from '../screenRect'
 import type { RoomSceneOptions } from '../roomScene'
 import { getLab } from '../../lib/lowLab'
@@ -8,7 +8,8 @@ import { shortcutAllowed } from '../../lib/a11y'
  * D 땅굴을 Worker 에서 그리기 — 메인 스레드 쪽 (시험판).
  * 캔버스를 만들어 OffscreenCanvas 로 Worker(roomWorker.ts)에 넘기고, 입력·크기를 메시지로 보낸다.
  * Worker 를 못 만들거나 시작하다 실패하면 원래대로 메인 스레드에서 그림 (fallback).
- * 시험판 한계: 리액션 말풍선·가구 이름표가 안 보임, 마우스 커서 모양이 안 바뀜 (집주인 머리 위 위치 · 우체통 화면 사각형은 메시지로 받아 onHostScreen · onMailboxScreen 으로 넘김)
+ * 시험판 한계: 리액션 말풍선·가구 이름표가 안 보임, 마우스 커서 모양이 안 바뀜 (집주인 머리 위 위치 · 우체통 화면 사각형은 메시지로 받아 onHostScreen · onMailboxScreen 으로,
+ * 내 두더지 화면 자리·누름은 onMoleScreen · onMoleTap 으로 넘김)
  */
 export const workerRenderSupported = () =>
   typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' &&
@@ -28,6 +29,9 @@ export function mountRoomWorker(container: HTMLElement, opts: RoomSceneOptions, 
 
   let hostCb: ((p: HostScreen | null) => void) | null = null
   let hostLast: HostScreen | null = null
+  let moleCb: ((p: MoleScreen | null) => void) | null = null
+  let moleLast: MoleScreen | null = null
+  let tapCb: (() => void) | null = null
   let mbCb: ((r: ScreenRect | null) => void) | null = null
   let mbLast: ScreenRect | null = null
   let introCb: (() => void) | null = null
@@ -41,6 +45,8 @@ export function mountRoomWorker(container: HTMLElement, opts: RoomSceneOptions, 
     canvas.remove()
     impl = fallback()
     if (hostCb) impl.onHostScreen?.(hostCb)
+    if (moleCb) impl.onMoleScreen?.(moleCb)
+    if (tapCb) impl.onMoleTap?.(tapCb)
     if (mbCb) impl.onMailboxScreen?.(mbCb)
     if (introCb) impl.onIntroDone?.(introCb)
   }
@@ -48,6 +54,8 @@ export function mountRoomWorker(container: HTMLElement, opts: RoomSceneOptions, 
     const m = e.data
     if (m.type === 'frames') (window as unknown as { __sceneFrames?: number }).__sceneFrames = m.n
     else if (m.type === 'host') { hostLast = m.p; hostCb?.(m.p) }
+    else if (m.type === 'mole') { moleLast = m.p; moleCb?.(m.p) }
+    else if (m.type === 'moleTap') tapCb?.()
     else if (m.type === 'mailbox') { mbLast = m.r; mbCb?.(m.r) }
     else if (m.type === 'introDone') { introOver = true; introCb?.() }
     else if (m.type === 'error') {
@@ -96,10 +104,12 @@ export function mountRoomWorker(container: HTMLElement, opts: RoomSceneOptions, 
     setWorn(ids) { if (impl) impl.setWorn?.(ids); else call('setWorn', ids) },
     setFrozen(on) { if (impl) impl.setFrozen?.(on); else call('setFrozen', on) },
     onHostScreen(cb) { hostCb = cb; if (impl) impl.onHostScreen?.(cb); else cb?.(hostLast) },
+    onMoleScreen(cb) { moleCb = cb; if (impl) impl.onMoleScreen?.(cb); else cb?.(moleLast) },
+    onMoleTap(cb) { tapCb = cb; if (impl) impl.onMoleTap?.(cb) },
     onMailboxScreen(cb) { mbCb = cb; if (impl) impl.onMailboxScreen?.(cb); else cb?.(mbLast) },
     onIntroDone(cb) { introCb = cb; if (impl) impl.onIntroDone?.(cb); else if (introOver) cb?.() },
     dispose() {
-      hostCb = null; mbCb = null; introCb = null
+      hostCb = null; moleCb = null; tapCb = null; mbCb = null; introCb = null
       if (impl) { impl.dispose(); alive = false; return }
       post({ type: 'dispose' })
       alive = false
