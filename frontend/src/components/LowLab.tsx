@@ -16,7 +16,7 @@ const ITEMS: { k: BoolKey; name: string; where: string; tip: string }[] = [
   { k: 'A', name: 'A 배경 한 번 + 두더지만', where: '탐색하기·땅굴', tip: '움직이지 않는 것은 한 번만 그리고 두더지(떨어지는 가구)만 다시 그림' },
   { k: 'B', name: 'B 스톱모션', where: '모두', tip: '일부러 fps를 낮춤 (점토 인형극 느낌)' },
   { k: 'C', name: 'C 카메라 고정', where: '땅굴', tip: '방 돌리기·확대 끔 → 부분 그리기가 늘 적용' },
-  { k: 'I', name: 'I 가끔 숨쉬기', where: '모두', tip: '쉬는 중 4초마다 1.2초만 움직임' },
+  { k: 'I', name: 'I 쉬는 중 숨쉬기', where: '모두', tip: '땅굴은 쉬는 동안 낮은 fps 로 계속 움직임, 그 밖은 4초마다 1.2초만' },
   { k: 'G', name: 'G 3D 창 작게', where: '모두', tip: '3D를 액자 크기로 (그릴 픽셀 약 절반)' },
   { k: 'H', name: 'H 가볍게 보기 버튼', where: '모두', tip: '왼쪽 위 버튼으로 3D를 멈춤' },
   { k: 'F', name: 'F 단순한 두더지', where: '모두', tip: '가벼운 재질, 액세서리 끔' },

@@ -15,6 +15,7 @@ import {
 } from '../../api/meetups'
 import { ErrorState, SkeletonCards } from '../../components/AsyncState'
 import s from './Meetups.module.css'
+import PageSign from '../../components/PageSign'
 
 const PAGE_SIZES: readonly MeetupPageSize[] = [6, 12, 24]
 const SORTS = ['가까운 날짜순', '최신등록순', '인기순', '인원순'] as const
@@ -76,7 +77,7 @@ export function MeetupList() {
 
   return (
     <>
-      <h1 className="page-sign">모임</h1>
+      <PageSign>모임</PageSign>
       <div className={s.listTools}>
         <label className={s.search}><SearchIcon size={18} /><input value={q} onChange={(e) => { setQ(e.target.value); reset() }} placeholder="모임 이름, 소개 검색" aria-label="모임 검색" /></label>
         <div className={s.ddRow}>
@@ -194,7 +195,7 @@ export function MyMeetups() {
   return (
     <>
       <Link to="/meetups" className={s.back}><ChevronLeft size={16} /> 모임</Link>
-      <h1 className={`display ${s.myTitle}`}>내 모임</h1>
+      <PageSign className={s.myTitle}>내 모임</PageSign>
       <div className={s.tabs} role="tablist">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab.id === t.id} className={tab.id === t.id ? s.tOn : s.t} onClick={() => setTab(t.id)}>

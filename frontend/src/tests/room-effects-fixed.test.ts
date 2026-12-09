@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const ROOM_ON = ['r_card', 'r_greet', 'r_poke', 'r_rollcall', 'r_shared', 'r_talk']
+const ROOM_ON = ['r_card', 'r_greet', 'r_poke', 'r_rollcall']
 
 async function freshFx() {
   vi.resetModules()

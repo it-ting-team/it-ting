@@ -240,13 +240,18 @@ export interface LoopCallbacks {
   downgrade?(q: Quality): void
   /** 지금 최대 fps (0 = 제한 없음). q.maxFps 와 둘 다 있으면 낮은 쪽. 예: 찻방은 저사양에서 숨쉬기·두리번만 할 때 낮춤 */
   maxFps?(): number
+  /**
+   * 쉬는 동안(busy 거짓) 멈추지 않고 이 fps 로 계속 그림 (0 = 멈춤, 기본). q.idleStop 일 때만 뜻이 있음.
+   * 땅굴 저사양: 멈췄다가 4초마다 1.2초 깨우면 두더지 숨쉬기가 멈췄다 "뽕" 하고 이어져서, 낮은 fps 로 쭉 이어지게 (KAN-121)
+   */
+  restFps?(): number
 }
 
 /**
  * requestAnimationFrame 루프. 마운트하자마자 첫 프레임은 동기로 그린다
  * (헤드리스 브라우저에서는 rAF가 거의 안 돌아서). 탭이 숨으면 멈춘다.
  * - q.maxFps: 그 간격보다 빨리 온 rAF는 건너뜀 (사이 시간에 메인 스레드가 입력·UI를 처리)
- * - q.idleStop: busy() 가 거짓이고 입력이 없는 상태가 q.idleAfter 초 지나면 멈춤.
+ * - q.idleStop: busy() 가 거짓이고 입력이 없는 상태가 q.idleAfter 초 지나면 멈춤. cb.restFps 가 0 보다 크면 멈추지 않고 그 fps 로 계속 그림.
  *   캔버스 위 누르기·끌기·휠, wake() 호출(키 조종·리액션·액세서리·focusX), 크기 변경, 탭 다시 보임에 다시 시작
  * - high 품질이면 ready() 뒤 2초 동안 프레임 간격을 모아 중앙값이 50ms를 넘으면 low 로 내림 (cb.downgrade, isSlowStart)
  */
@@ -255,6 +260,8 @@ export function startLoop(container: HTMLElement, cb: LoopCallbacks, q: Quality)
   let awakeUntil = 0
   // H 가볍게 보기: 얼리면 깨우지 않음. I 숨쉬기 타이머
   let frozen = false, breathTimer = 0
+  // 쉬는 중인데 멈추지 않고 cb.restFps 로 계속 그리는 중
+  let resting = false
   // 자동 내리기 측정: ready() 시각, 지난 rAF 시각, 모은 간격 합·목록
   let probeFrom = -1, probePrev = 0, probeSum = 0
   let probeGaps: number[] = []
@@ -285,8 +292,8 @@ export function startLoop(container: HTMLElement, cb: LoopCallbacks, q: Quality)
     if (!running) return
     raf = requestAnimationFrame(tick)
     probe(now)
-    const cap = cb.maxFps?.() || 0
-    const fps = cap && q.maxFps ? Math.min(cap, q.maxFps) : cap || q.maxFps
+    const caps = [cb.maxFps?.() || 0, q.maxFps, resting ? cb.restFps?.() || 0 : 0].filter((x) => x > 0)
+    const fps = caps.length ? Math.min(...caps) : 0
     if (fps && now - last < 1000 / fps - 4) return // fps 제한 (rAF 간격 흔들림 4ms 여유)
     // rAF 의 now(프레임 시작 시각)는 play() 때 잰 performance.now() 보다 이를 수 있음 → 음수 dt 막기.
     // (음수가 들어가면 가구 낙하 타이머가 0 → 음수로 가서 다시 안 돌고, 가구가 숨은 채로 남았음. 2026-11-12 온보딩 → 내 땅굴)
@@ -296,8 +303,8 @@ export function startLoop(container: HTMLElement, cb: LoopCallbacks, q: Quality)
     cb.frame(dt, t)
     countFrame()
     if (q.idleStop) {
-      if (cb.busy?.()) awakeUntil = Math.max(awakeUntil, now + q.idleAfter * 1000)
-      else if (now > awakeUntil) pause()
+      if (cb.busy?.()) { awakeUntil = Math.max(awakeUntil, now + q.idleAfter * 1000); resting = false }
+      else if (now > awakeUntil) { if (cb.restFps?.()) resting = true; else pause() }
     }
   }
   const play = () => {
@@ -322,6 +329,7 @@ export function startLoop(container: HTMLElement, cb: LoopCallbacks, q: Quality)
   const wake = () => {
     if (!alive) return
     awakeUntil = Math.max(awakeUntil, performance.now() + q.idleAfter * 1000)
+    resting = false
     play()
   }
   const onVis = () => (document.hidden ? pause() : wake())
