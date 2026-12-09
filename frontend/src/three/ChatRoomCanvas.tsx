@@ -6,7 +6,7 @@ import { mountChatRoom, type ChatMember, type ChatRoomHandle, type ChatRoomUi } 
  * - 방(roomKey)이 바뀌면 새로 만듦. 같은 방에서 참여자·꾸민 것이 바뀌면 setMembers 로 (두더지 퐁/쏙 · 카메라 이동)
  * - speak = {id, n}: n 이 바뀔 때마다 그 사람이 말함 (메시지 보냄 · 받음)
  */
-export default function ChatRoomCanvas({ roomKey, members, spoke, speak, ui, className, onPick, onOverflow, onReady }: {
+export default function ChatRoomCanvas({ roomKey, members, spoke, speak, ui, className, onPick, onOverflow, onReady, onFail }: {
   roomKey: string
   members: ChatMember[]
   spoke: Record<string, number>
@@ -16,11 +16,13 @@ export default function ChatRoomCanvas({ roomKey, members, spoke, speak, ui, cla
   onPick(id: string): void
   onOverflow(n: number): void
   onReady(): void
+  /** 장면을 못 만듦 (WebGL 없음) → 화면이 로딩을 거두고 2D 찻방 그림으로 */
+  onFail?(): void
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const h = useRef<ChatRoomHandle | null>(null)
-  const latest = useRef({ members, spoke, ui, onPick, onOverflow, onReady })
-  latest.current = { members, spoke, ui, onPick, onOverflow, onReady }
+  const latest = useRef({ members, spoke, ui, onPick, onOverflow, onReady, onFail })
+  latest.current = { members, spoke, ui, onPick, onOverflow, onReady, onFail }
   useEffect(() => {
     const el = ref.current
     if (!el) return
@@ -31,7 +33,8 @@ export default function ChatRoomCanvas({ roomKey, members, spoke, speak, ui, cla
         onPick: (id) => latest.current.onPick(id), onOverflow: (n) => latest.current.onOverflow(n), onReady: () => latest.current.onReady(),
       })
     } catch (err) {
-      console.warn('[3D] 채팅방을 만들지 못했어요', err) // WebGL 없음 → 2D 찻방 그림 그대로
+      console.warn('[3D] 채팅방을 만들지 못했어요', err) // WebGL 없음 → 2D 찻방 그림으로
+      latest.current.onFail?.()
       return
     }
     h.current = handle

@@ -59,3 +59,23 @@
   font-family: var(--font-display); font-size: 14px; cursor: pointer;
 }
 .moreBtn:hover, .moreBtn:focus-visible { background: rgba(62, 42, 31, 1); }
+
+/* 3D 가 준비되는 동안: 확정 두더지(머리만 통통) + "불러오는 중..." (KAN-117, 로딩 그림은 RoomView 와 같은 두더지) */
+.loader {
+  position: absolute; left: 50%; top: 50%; z-index: 3; transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+}
+.loader svg { overflow: visible; }
+.loaderHead { animation: teaLoaderBob 1.1s ease-in-out infinite; }
+.loaderText {
+  font-family: var(--font-display); font-size: 15px; color: var(--ink-700);
+  padding: 6px 14px; border-radius: 999px; background: rgba(251, 244, 236, .92); box-shadow: 0 3px 10px rgba(40, 22, 10, .18);
+}
+.loaderDots b { font-weight: inherit; animation: teaLoaderDot 1.2s infinite; }
+.loaderDots b:nth-child(2) { animation-delay: .2s; }
+.loaderDots b:nth-child(3) { animation-delay: .4s; }
+@keyframes teaLoaderBob { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-6px); } 70% { transform: translateY(1px); } }
+@keyframes teaLoaderDot { 0%, 60%, 100% { opacity: .2; } 30% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .loaderHead, .loaderDots b { animation: none; }
+}
