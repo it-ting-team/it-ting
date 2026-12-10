@@ -14,6 +14,7 @@
 import { useEffect } from 'react'
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query'
 import { areaMode } from '../config'
+import { sessionGeneration } from '../queryClient'
 import { patch, useOptimistic } from '../optimistic'
 import { useMockStoreSync } from '../storeSync'
 import { toDtoId } from '../common/ids'
@@ -140,21 +141,25 @@ export function useUnreadGuestbookNotices() {
 
 /**
  * 방명록을 열면 안 읽은 새 방명록 알림을 읽음으로 (일괄 API 가 없어 하나씩). 우체통 캐시에서는 바로 빼고,
- * 끝나면 빨간 점 · 팝업 · 목록을 서버 값으로 맞춤. 실패하면 알리지 않고(명세 04 내 땅굴 8) 다시 받아 우체통이 다시 켜짐.
+ * 끝나면 빨간 점 · 팝업 · 목록을 서버에서 다시 받음. 실패하면 알리지 않고(명세 04 내 땅굴 8) 다시 받아 우체통이 다시 켜짐.
+ * - 안 읽은 수는 응답 값을 쓰지 않고 다시 받음: 여러 요청은 입력 순서와 다르게 끝나 응답마다 그때의 값이라,
+ *   어느 응답을 써도 실시간 소식이 준 최종 값을 오래된 값으로 덮을 수 있음 (PR #126 Codex 리뷰 P1)
+ * - 응답이 오기 전에 세션이 바뀌었으면(로그아웃 · 다른 계정) 캐시를 건드리지 않음. useSessionMutation 과 같은 보호 (Codex 리뷰 P2)
  * 돌려주는 Promise 는 실패한 id 목록으로 끝남 (던지지 않음)
  */
 export function useReadGuestbookNotices() {
   const qc = useQueryClient()
   return async (ids: readonly Id[]): Promise<Id[]> => {
     if (!ids.length) return []
+    const gen = sessionGeneration()
     const gone = new Set(ids.map(String))
     for (const x of gone) guestbookReadSent.add(x)
     qc.setQueryData<Id[]>(notificationKeys.guestbookUnread(), (o) => o?.filter((x) => !gone.has(String(x))))
     const res = await Promise.allSettled(ids.map((id) => notificationsApi.read(id)))
     const failed = ids.filter((_, i) => res[i].status === 'rejected')
     for (const x of failed) guestbookReadSent.delete(String(x))
-    const last = [...res].reverse().find((r): r is PromiseFulfilledResult<NotificationUnreadDto> => r.status === 'fulfilled')
-    if (last) qc.setQueryData<NotificationUnreadDto>(notificationKeys.unread(), last.value)
+    if (gen !== sessionGeneration()) return []
+    void qc.invalidateQueries({ queryKey: notificationKeys.unread() })
     void qc.invalidateQueries({ queryKey: notificationKeys.popup() })
     void qc.invalidateQueries({ queryKey: notificationKeys.lists() })
     if (failed.length) void qc.invalidateQueries({ queryKey: notificationKeys.guestbookUnread() })

@@ -14,7 +14,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 // 목 서버를 지연 없이 (api/config.ts 가 주소의 ?api= 를 읽음). 모듈을 불러오기 전에 둠
 window.history.replaceState(null, '', '/?api=fast&rt=quiet')
 const { useMailboxLight } = await import('../screens/burrow/useMailboxLight')
-const { notificationsApi, notificationKeys } = await import('../api/notifications')
+const { notificationsApi, notificationKeys, useReadGuestbookNotices } = await import('../api/notifications')
+const { newSession } = await import('../api/queryClient')
 const { pushMockNotification } = await import('../api/notifications/mock')
 const { mockGuestbookActors } = await import('../api/explore/mock')
 const { burrowKeys } = await import('../api/burrow')
@@ -129,6 +130,42 @@ describe('내 땅굴 우체통: 실시간', () => {
     expect(h.result.current).toBe(false)
     h.rerender({ open: false })
     expect(h.result.current).toBe(false)
+  })
+})
+
+describe('읽음 뒤 알림 캐시 (PR #126 Codex 리뷰)', () => {
+  const hookFor = () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: qc }, children)
+    const h = renderHook(() => useReadGuestbookNotices(), { wrapper })
+    return { qc, markRead: h.result.current }
+  }
+
+  it('P1: 늦게 끝난 읽음 응답의 오래된 안 읽은 수로 덮지 않고 서버 값을 다시 받음', async () => {
+    const { qc, markRead } = hookFor()
+    // 실시간 소식이 이미 0 을 줌. 읽음 응답은 입력 순서와 다르게 끝나 오래된 1 이 섞임
+    qc.setQueryData(notificationKeys.unread(), { unreadCount: 0, hasUnread: false })
+    vi.spyOn(notificationsApi, 'read')
+      .mockResolvedValueOnce({ unreadCount: 0, hasUnread: false })
+      .mockResolvedValueOnce({ unreadCount: 1, hasUnread: true })
+    await act(async () => { await markRead([101, 102]) })
+    expect(qc.getQueryData(notificationKeys.unread())).toEqual({ unreadCount: 0, hasUnread: false })
+    expect(qc.getQueryState(notificationKeys.unread())?.isInvalidated).toBe(true)
+  })
+
+  it('P2: 응답이 오기 전에 세션이 바뀌면(로그아웃 · 다른 계정) 새 세션의 알림 캐시를 건드리지 않음', async () => {
+    const { qc, markRead } = hookFor()
+    qc.setQueryData(notificationKeys.unread(), { unreadCount: 3, hasUnread: true })
+    let resolve!: (v: { unreadCount: number; hasUnread: boolean }) => void
+    vi.spyOn(notificationsApi, 'read').mockReturnValue(new Promise((r) => { resolve = r }))
+    const inv = vi.spyOn(qc, 'invalidateQueries')
+    const done = markRead([201])
+    newSession()
+    resolve({ unreadCount: 9, hasUnread: true })
+    await act(async () => { await done })
+    expect(qc.getQueryData(notificationKeys.unread())).toEqual({ unreadCount: 3, hasUnread: true })
+    expect(qc.getQueryState(notificationKeys.unread())?.isInvalidated).toBe(false)
+    expect(inv).not.toHaveBeenCalled()
   })
 })
 
