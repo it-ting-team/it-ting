@@ -6,7 +6,7 @@ import Pagination from '../../components/Pagination'
 import InterestChip from '../../components/InterestChip'
 import { ChevronLeft, SearchIcon } from '../../components/Icons'
 import { MEETUP_CATEGORIES, meetupToneOf } from '../../data/meetupCategory'
-import { TODAY, ddayOf, hourLabel, placeLine } from '../../data/meetupStore'
+import { today, ddayOf, hourLabel, placeLine } from '../../data/meetupStore'
 import { ActionToast, Dropdown, ManageModal, type MToast, MY_LABEL, RangePicker, dot, fullDate } from './parts'
 import { patch, useOptimistic } from '../../api'
 import {
@@ -25,13 +25,13 @@ const MODES = ['전체', '오프라인', '온라인'] as const
 
 /** 이번 주 = 오늘부터 이번 주 일요일까지, 이번 주말 = 이번 주 토요일과 일요일 */
 function weekRange(kind: '이번 주' | '이번 주말'): [string, string] {
-  const [y, m, d] = TODAY.split('-').map(Number)
+  const [y, m, d] = today().split('-').map(Number)
   const t = new Date(y, m - 1, d)
   const toSun = (7 - t.getDay()) % 7
   const iso = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`
   const sun = new Date(y, m - 1, d + toSun)
   const sat = new Date(y, m - 1, d + toSun - 1)
-  return kind === '이번 주' ? [TODAY, iso(sun)] : [iso(sat < t ? t : sat), iso(sun)]
+  return kind === '이번 주' ? [today(), iso(sun)] : [iso(sat < t ? t : sat), iso(sun)]
 }
 
 /**
@@ -62,7 +62,7 @@ export function MeetupList() {
   useEffect(() => { const t = setTimeout(() => setKeyword(q.trim()), 300); return () => clearTimeout(t) }, [q])
 
   // 거르기 · 정렬 · 페이지는 서버가 함 (api/meetups.ts, 목 서버도 같은 규칙). 바꾸면 이전 목록을 보여 주다가 바꿔 낌
-  const r = range ?? (date === '오늘' ? [TODAY, TODAY] : date === '이번 주' || date === '이번 주말' ? weekRange(date) : null)
+  const r = range ?? (date === '오늘' ? [today(), today()] : date === '이번 주' || date === '이번 주말' ? weekRange(date) : null)
   const query: MeetupSearchQuery = {
     keyword: keyword.slice(0, 50) || undefined,
     categories: cats.length ? cats.map((id) => MEETUP_CATEGORIES.find((c) => c.id === id)!.code) : undefined,
