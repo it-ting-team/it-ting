@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { demoParamsOn } from '../../lib/testParam'
 import { useNavigate, useSearchParams } from '@/lib/nav'
 import { CATEGORY_OF_KIND, NOTICE_KINDS, type NoticeKind } from '../../data/notifications'
 import { NoticeRow } from '../../components/NotificationPopover'
@@ -30,7 +31,7 @@ export default function Notifications() {
   const { unreadCount, query: unreadQ } = useUnreadNotifications()
   const read = useReadNotification()
   const { readAll } = useReadAllNotifications()
-  const demoEmpty = !!params.get('empty')
+  const demoEmpty = demoParamsOn() && !!params.get('empty') // 시연 손잡이: 운영에서는 듣지 않음 (KAN-123)
   const shown = demoEmpty ? [] : q.data ?? []
   const unread = demoEmpty ? 0 : unreadCount
 
