@@ -111,7 +111,7 @@ export interface HoleFieldOptions {
   startSeat: number
   worn: string[]
   events: HoleFieldEvents
-  /** 관심사 이펙트 (three/interestFx/fieldFx.ts, docs/interest-effects.md): 자리마다 대표 관심사·겹침·드문 정도·접속 */
+  /** 관심사 이펙트 (three/interestFx/fieldFx.ts, docs/interest-effects.md): 자리마다 대표 관심사·겹침·접속 */
   fx?: HoleFx[]
   /** 이 층의 작물 테마 id (v3.11 themes 9종: pumpkin · apple · strawberry · sweetpotato · carrot · corn · tomato · sunflower · bread). 없으면 호박 */
   crop?: string

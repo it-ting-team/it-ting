@@ -4,7 +4,7 @@ import NotFound from '../../components/NotFound'
 import { roomLookOf } from '../../data/roomLook'
 import { Navigate, useConsumeArrivalToast, useNavigate, useParams, useSearchParams } from '@/lib/nav'
 import RoomView from '../../components/RoomView'
-import { getMyWorn } from '../../data/moleItems'
+import { useMyWorn } from '../../data/moleItems'
 import RoomModeToggle from '../../components/RoomModeToggle'
 import Modal from '../../components/Modal'
 import { ReportDialog, TOAST, Toast } from '../../components/Feedback'
@@ -21,6 +21,7 @@ import {
   ALREADY_RECEIVED_TEXT, EXPLORE_ERRORS, exploreHrefOf, exploreKeys, useSendChatRequest, useVisitActions, useVisitBurrow, type BurrowVM,
 } from '../../api/explore'
 import { BURROW_ERRORS, burrowKeys, useDeleteGuestbookEntry, useGuestbookEntries } from '../../api/burrow'
+import { useInterestCountsForRoom } from '../../api/onboarding'
 import { ErrorState, QueryGate, Skeleton, SkeletonLines } from '../../components/AsyncState'
 import s from './Burrow.module.css'
 import { CHAT_REQUEST_MAX, GUESTBOOK_MAX } from '../../lib/validation'
@@ -104,6 +105,8 @@ function VisitBurrowView({ b }: { b: BurrowVM }) {
   const [fx] = useState(() => ({ viewer: shared }))
   // 방 모습: 관심사로 계산 (명세: 가구는 세부 관심사마다 하나로 정해져 있고 고르지 않음, 무드는 대표 관심사). 내 땅굴과 같은 함수 (data/roomLook.ts)
   const look = useMemo(() => roomLookOf(owner.id, owner.interests), [owner.id, owner.interests])
+  useInterestCountsForRoom() // 관심사 카드의 고른 사람 수 (서버 userCount, KAN-123)
+  const myWorn = useMyWorn()
 
   /** 방명록 남기기: 글 수를 먼저 올리고, 끝나면 첫 페이지를 다시 받음 (새 글이 맨 위). 실패하면 입력값을 되돌림 */
   const submitGb = () => {
@@ -172,7 +175,7 @@ function VisitBurrowView({ b }: { b: BurrowVM }) {
   return (
     <main className={s.page}>
       <RoomView ownerId={owner.id} interests={owner.interests} wallpaper={look.wallpaper} furniture={look.furniture} style={look.style}
-        hostName={owner.nickname} hostWorn={owner.worn} worn={getMyWorn()} focusX={panelOpen ? 0.403 : 0.5} label={`${owner.nickname}의 땅굴`}
+        hostName={owner.nickname} hostWorn={owner.worn} worn={myWorn} focusX={panelOpen ? 0.403 : 0.5} label={`${owner.nickname}의 땅굴`}
         mailbox={b.guestbookCount > 0} onMailbox={() => setAllOpen(true)} fx={fx}
         hostBubble={b.chat.status === 'CHATTING' && b.chat.chatRoomId
           ? <Link className={s.speech} to={`/chat/${b.chat.chatRoomId}`}><ChatIcon size={16} /> 대화하기</Link>

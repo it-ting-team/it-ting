@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import RoomModeToggle from '../../../components/RoomModeToggle'
 import { type Resident } from '../../../data/field'
 import { useRegularOwnerIds, type FieldPlace, type FieldVM } from '../../../api/explore'
@@ -7,9 +7,8 @@ import { EmptyField, ExploreOverlays, ExploreTools, FieldGate, HomeButton, Owner
 import { FieldArt } from './FieldArt'
 import { MyHoleMark } from '../myHole'
 import { FIELD_BOUNDS, LADDER, MAP_COLORS, cellKey, nearestInDir, route, type Dir } from './fieldGeo'
-import { isRare } from './match'
 import { Mole2D } from './parts'
-import { getMyWorn } from '../../../data/moleItems'
+import { useMyWorn } from '../../../data/moleItems'
 import { HomeIcon } from '../../../components/Icons'
 import s from '../Burrow.module.css'
 import rv from '../../../components/RoomView.module.css'
@@ -45,7 +44,7 @@ function MapView({ field: fieldIn, home }: { field: FieldVM; home: FieldPlace | 
   const { field, bySeat, floor } = base
   const v = useVillage(field)
   const regulars = useRegularOwnerIds() // GET /me/regular-burrows
-  const worn = useMemo(() => getMyWorn(), [])
+  const worn = useMyWorn() // GET /me/burrow 가 늦게 와도 받은 모습으로 (KAN-123)
   const [panelOpen, setPanelOpen] = useState(base.params.get('panel') !== 'closed')
   const [seat, setSeat] = useState(base.startSeat)
   const [walking, setWalking] = useState(false)
@@ -333,7 +332,6 @@ function MapView({ field: fieldIn, home }: { field: FieldVM; home: FieldPlace | 
                 {!r.mine && sh.length > 0 && <i className={b.badge} data-one={sh.length === 1 ? '' : undefined} aria-hidden title={`같은 관심사 ${sh.length}개`}>{sh.length}</i>}
                 <span className={b.name}>
                   {r.mine ? <MyHoleMark /> : r.user.nickname}
-                  {!r.mine && sh[0] && isRare(sh[0]) && <em className={b.rare}>✦ {sh[0]}</em>}
                 </span>
               </button>
             )
