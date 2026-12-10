@@ -13,7 +13,7 @@ import { ME_ID, USERS, toneOf } from '../../data/mock'
 import { useUserProfile } from '../../api/onboarding'
 import { catNameOf } from '../../data/meetupStore'
 import { meetupToneOf } from '../../data/meetupCategory'
-import { getMyWorn } from '../../data/moleItems'
+import { useMyWorn } from '../../data/moleItems'
 import { shortAffOf } from '../../data/field'
 import type { User } from '../../data/types'
 import { agoChat, chatListTime, clock, dayDivider, monthDay } from '../../lib/time'
@@ -47,6 +47,7 @@ export default function Chat({ requests }: { requests?: boolean }) {
   const { roomId } = useParams()
   const navigate = useNavigate()
   const myId = useMyId()
+  const myWorn = useMyWorn()
   const [filter, setFilter] = useState<Filter>('all')
   const [q, setQ] = useState('')
   const [profile, setProfile] = useState<User | null>(null)
@@ -97,7 +98,7 @@ export default function Chat({ requests }: { requests?: boolean }) {
           <RoomPane key={roomId} roomId={roomId} onProfile={openProfile} onToast={setToast} />
         ) : (
           <>
-            <TeaRoom mode="empty" guests={[meGuest()]} />
+            <TeaRoom mode="empty" guests={[meGuest(myWorn)]} />
             <section className={`${s.panel} ${s.emptyPanel}`}>
               <EmptyMole message="아직 고른 대화가 없어요">
                 <p className={s.emptyText}>왼쪽 목록에서 대화를 골라주세요. 아직 대화가 없다면 땅굴을 둘러보다가 마음에 드는 두더지에게 대화를 요청해 보세요.</p>
@@ -120,8 +121,8 @@ export default function Chat({ requests }: { requests?: boolean }) {
 
 /** 내 두더지 (찻방). 내 프로필 · 두더지는 내 땅굴 영역의 값 (명세: GET /users/{내 id}/profile) */
 // 실제 모드의 내 id · 닉네임은 RoomView 가 GET /me · GET /users/{내 id}/profile 로 넘김, 모습은 getMyWorn (실제 모드는 AppShell MyWornSync 가 서버 값으로 맞춤)
-const meGuest = (id: string = ME_ID, name: string = USERS[ME_ID]?.nickname ?? '나'): TeaGuest => ({ id, name, worn: getMyWorn(), me: true })
-const guestOf = (p: Person, myId: string): TeaGuest => (p.id === myId ? meGuest(myId, p.nickname) : { id: p.id, name: p.nickname, worn: p.worn ?? [], gone: p.id === GONE_ID })
+const meGuest = (worn: string[], id: string = ME_ID, name = '나'): TeaGuest => ({ id, name, worn, me: true })
+const guestOf = (p: Person, myId: string, worn: string[]): TeaGuest => (p.id === myId ? meGuest(worn, myId, p.nickname) : { id: p.id, name: p.nickname, worn: p.worn ?? [], gone: p.id === GONE_ID })
 
 /** 이름 첫 글자 타일 (03 Chat List Item). 모임 대화방만 — 사람은 Avatar (hotfix-v1 27) */
 function Initial({ text, tone, size = 44 }: { text: string; tone: string; size?: number }) {
@@ -165,11 +166,12 @@ export function roomPaneView(q: { data?: unknown; error: unknown; isPending: boo
 /** 대화방 불러오기 · 없음 · 오류 */
 function RoomPane({ roomId, onProfile, onToast }: { roomId: string; onProfile: (p: Person) => void; onToast: (t: string) => void }) {
   const room = useChatRoom(roomId)
+  const myWorn = useMyWorn()
   const view = roomPaneView(room)
   if (view === 'room' && room.data) return <RoomView room={room.data} onProfile={onProfile} onToast={onToast} />
   return (
     <>
-      <TeaRoom mode="empty" guests={[meGuest()]} />
+      <TeaRoom mode="empty" guests={[meGuest(myWorn)]} />
       <section className={`${s.panel} ${view === 'loading' ? '' : s.emptyPanel}`}>
         {view === 'loading' ? <SkeletonRows count={4} label="대화를 불러오는 중" /> : view === 'notFound' ? (
           <EmptyMole message="없는 대화예요">
@@ -190,9 +192,11 @@ const toPendingMessage = (p: PendingMessage, me: Person): ChatMessage => ({
 function RoomView({ room, onProfile, onToast }: { room: ChatRoomVM; onProfile: (p: Person) => void; onToast: (t: string) => void }) {
   const navigate = useNavigate()
   const myId = useMyId()
-  // 실제 모드: 목 사용자(USERS)에 내가 없으므로 내 프로필(GET /users/{내 id}/profile)로. 받기 전에도 id 는 내 id (보내는 중 메시지가 오른쪽에)
-  const myProfile = useUserProfile(USERS[myId] ? null : myId)
-  const me: Person = useMemo(() => USERS[myId] ?? { ...USERS[ME_ID], ...(myProfile.data?.person ?? {}), id: myId }, [myId, myProfile.data])
+  const myWorn = useMyWorn()
+  // 실제 모드: 목 사용자(USERS)에 내가 없으므로 내 프로필(GET /users/{내 id}/profile)로. 받기 전에는 소속 · 관심사가 빈 "나"
+  // (예전에는 목 사용자 '닉네임'의 소속 · 관심사를 빌려 썼음, KAN-123). 받기 전에도 id 는 내 id (보내는 중 메시지가 오른쪽에)
+  const myProfile = useUserProfile(USERS[myId] || !myId ? null : myId)
+  const me: Person = useMemo(() => USERS[myId] ?? { id: myId, nickname: '나', affiliation: '', intro: '', interests: [], ...(myProfile.data?.person ?? {}) }, [myId, myProfile.data])
   const run = useOptimistic()
   const msgsQ = useChatMessages(room.id)
   const pending = useOutbox(room.id)
@@ -240,8 +244,8 @@ function RoomView({ room, onProfile, onToast }: { room: ChatRoomVM; onProfile: (
   // 사용자별 마지막으로 말한 시각 (찻방 3D: 6명 초과일 때 누가 앉을지)
   const spoke = useMemo(() => { const r: Record<string, number> = {}; for (const m of msgs) if (!isNoticeMessage(m)) r[m.authorId] = Math.max(r[m.authorId] ?? 0, m.at); return r }, [msgs])
   const guests = useMemo<TeaGuest[]>(() => (room.kind === 'group'
-    ? [...room.members].sort((a, b) => Number(b.isMe) - Number(a.isMe)).map((x) => (x.isMe ? meGuest(myId, me.nickname) : guestOf(x.person, myId)))
-    : [meGuest(myId, me.nickname), ...(partner ? [guestOf(partner, myId)] : [])]), [room, partner, myId, me.nickname])
+    ? [...room.members].sort((a, b) => Number(b.isMe) - Number(a.isMe)).map((x) => (x.isMe ? meGuest(myWorn, myId, me.nickname) : guestOf(x.person, myId, myWorn)))
+    : [meGuest(myWorn, myId, me.nickname), ...(partner ? [guestOf(partner, myId, myWorn)] : [])]), [room, partner, myId, me.nickname, myWorn])
   const pickGuest = (id: string) => {
     const p = room.kind === 'group' ? room.members.find((x) => x.person.id === id)?.person : partner?.id === id ? partner : undefined
     if (p) onProfile(p)
