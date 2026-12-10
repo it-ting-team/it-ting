@@ -38,7 +38,7 @@ export interface MyBurrowDto {
   answers: MyBurrowAnswerDto[]
   /** 내 땅굴을 단골로 담은 사람 수 (누구인지는 주지 않음) */
   regularCount: number
-  /** 방명록 글 수 (가려진 글 뺌). 1 이상이면 우체통 깃발을 올림 */
+  /** 방명록 글 수 (가려진 글 뺌). 우체통은 이 값이 아니라 안 읽은 방명록 알림으로 켬 (KAN-122) */
   guestbookCount: number
   entrance: MyBurrowEntranceDto
 }

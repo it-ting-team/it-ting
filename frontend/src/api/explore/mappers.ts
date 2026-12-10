@@ -110,7 +110,7 @@ export interface BurrowVM {
   owner: Person
   /** 나와 겹치는 관심사 이름 (isShared) */
   shared: string[]
-  /** 방명록 글 수 → 우체통 깃발 */
+  /** 방명록 글 수 */
   guestbookCount: number
   isRegular: boolean
   chat: { status: ChatStatus; chatRoomId: string | null }
