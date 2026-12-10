@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react'
 /**
  * 두더지 꾸미기 액세서리 43개 (3D 핸드오프 accessories v1.2, 규칙은 같은 핸드오프 docs/accessories_v1_2.md)
  * - 부위 4곳(머리·얼굴·목·손)마다 하나씩, 최대 4개
@@ -122,7 +123,19 @@ export function getMyWorn(): string[] {
   try { const v = JSON.parse(sessionStorage.getItem(WORN_KEY) ?? 'null'); if (Array.isArray(v)) return (myWorn = v.filter((x) => typeof x === 'string')) } catch { /* 저장소를 못 쓰면 기본값 */ }
   return (myWorn = DEFAULT_WORN)
 }
+const wornListeners = new Set<() => void>()
 export function setMyWorn(ids: string[]) {
   myWorn = ids
   try { sessionStorage.setItem(WORN_KEY, JSON.stringify(ids)) } catch { /* 무시 */ }
+  wornListeners.forEach((f) => f())
+}
+/** 로그아웃 · 탈퇴 뒤 (lib/signOut afterSignOut): 같은 탭에서 다음 사람이 앞 계정의 모습을 보지 않게 (KAN-123) */
+export function resetMyWorn() {
+  myWorn = null
+  try { sessionStorage.removeItem(WORN_KEY) } catch { /* 무시 */ }
+  wornListeners.forEach((f) => f())
+}
+/** 화면용: 내 두더지 모습. 실제 모드에서 GET /me/burrow(MyWornSync)가 늦게 와도 받은 값으로 다시 그림 (KAN-123) */
+export function useMyWorn(): string[] {
+  return useSyncExternalStore((f) => { wornListeners.add(f); return () => { wornListeners.delete(f) } }, getMyWorn, getMyWorn)
 }

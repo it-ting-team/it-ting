@@ -14,7 +14,7 @@ import { DROP_LEN, DROP_SPAN, FURNITURE_CATALOG, SLOTS, planRoom } from '../data
 import { CATEGORIES } from '../data/mock'
 import { DEFAULT_WALLPAPER, wallpaperForCategory } from '../data/wallpapers'
 import { roomLookOf } from '../data/roomLook'
-import { MIN_PICK, furnitureCandidates, wordChoices, isRare, leadCategory, moodWallpaper, pruneChoice, ssafyCount } from '../data/myBurrow'
+import { MIN_PICK, furnitureCandidates, wordChoices, leadCategory, moodWallpaper, pruneChoice } from '../data/myBurrow'
 
 const subsOfCat = (cat: string) => INTEREST_SUBS.filter((s) => s.category === cat)
 const nameOf = (id: string) => subOf(id)!.name_ko
@@ -186,14 +186,6 @@ describe('가구 고르기 → 단어 고르기 (v3.8, 꾸미기 소품 탭은 5
   })
 })
 
-describe('통하는 취향 (F3 분야 팝업 3: 고른 사람 5명 이하)', () => {
-  it('목 인원수를 1/100 로 줄여 SSAFY 규모로, 최소 1명', () => {
-    expect(ssafyCount(30)).toBe(1)
-    expect(ssafyCount(540)).toBe(5)
-    expect(isRare(540)).toBe(true)
-    expect(isRare(560)).toBe(false)
-  })
-})
 
 describe('카탈로그와 슬롯이 서로 맞음 (planRoom 이 기대는 것)', () => {
   it('모든 행·슬롯 id 가 하나뿐', () => {

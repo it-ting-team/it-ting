@@ -69,12 +69,15 @@ interface State {
 /* ===== 시간 (Asia/Seoul 기준, lib/time.ts) ===== */
 const HOUR = 3_600_000
 const REAL = areaMode('meetups') === 'real'
-/** 모임 화면의 "오늘" (YYYY-MM-DD, 서울). 실제 모드는 진짜 오늘 (명세 07 API: 오늘 · 이번 주 · D-day 는 프론트가 계산), 목 모드는 목 데이터의 오늘 */
-export const TODAY = REAL ? seoulYmd(Date.now()) : MOCK_TODAY
-/** 모임 화면의 지금. 실제 모드는 페이지를 연 시각, 목 모드는 목 데이터의 오늘 정오 (서울) */
-export const NOW = REAL ? Date.now() : ymdMs(TODAY, 12)
-/** 검사하는 그 순간의 지금 (양식 검사용, hotfix-v1 22). 실제 모드는 Date.now() — 페이지를 오래 열어 둬도 기준이 늦어지지 않음. 목 모드는 NOW */
-export const nowMs = () => (REAL ? Date.now() : NOW)
+/** 목 모드의 지금: 목 데이터의 오늘 정오 (서울). 목 데이터의 신청 시각 등도 이것을 기준으로 둠 */
+const MOCK_NOW = ymdMs(MOCK_TODAY, 12)
+/**
+ * 모임 화면의 "오늘" (YYYY-MM-DD, 서울). 실제 모드는 부를 때마다 진짜 오늘 (명세 07 API: 오늘 · 이번 주 · D-day 는 프론트가 계산), 목 모드는 목 데이터의 오늘.
+ * 예전에는 페이지를 연 날로 고정한 상수라, 탭을 자정 넘어 열어 두면 D-day · 오늘 · 이번 주 · 달력 오늘이 하루 밀렸음 (KAN-123)
+ */
+export const today = (): string => (REAL ? seoulYmd(Date.now()) : MOCK_TODAY)
+/** 지금 (ms). 실제 모드는 Date.now() — 페이지를 오래 열어 둬도 기준이 늦어지지 않음 (hotfix-v1 22, KAN-123). 목 모드는 목 데이터의 오늘 정오 */
+export const nowMs = () => (REAL ? Date.now() : MOCK_NOW)
 /** 고른 날짜 + 시작 시간이 지금보다 앞이거나 같은지 (명세 07 API startsAt: 지금보다 뒤여야 한다) */
 export function startNotFuture(ymd: string, start: string, now = nowMs()) {
   if (!ymd || !start) return false
@@ -121,7 +124,7 @@ export function deadlineLabel(iso: string) {
   const hh = p.h % 12 === 0 ? 12 : p.h % 12
   return `${p.m}월 ${p.d}일 ${ap} ${hh}시${p.mi ? ` ${p.mi}분` : ''}`
 }
-export const daysLeft = (ymd: string) => ymdDiff(TODAY, ymd)
+export const daysLeft = (ymd: string) => ymdDiff(today(), ymd)
 export function ddayOf(ymd: string) {
   const n = daysLeft(ymd)
   return n === 0 ? 'D-DAY' : n > 0 ? `D-${n}` : `D+${-n}`
@@ -176,7 +179,7 @@ function init(): State {
     members[m.id] = [...new Set(m.memberIds)].filter((u) => u !== m.hostId && u !== ME_ID)
     if (m.hostId === ME_ID) my[m.id] = { st: 'host' }
     else if (m.myStatus === '참여 확정') my[m.id] = { st: 'joined' }
-    else if (m.myStatus === '신청 대기') my[m.id] = { st: 'pending', note: m.myNote, at: NOW - 2 * HOUR }
+    else if (m.myStatus === '신청 대기') my[m.id] = { st: 'pending', note: m.myNote, at: MOCK_NOW - 2 * HOUR }
   }
   // 지난 모임 기록
   my.p1 = { st: 'joined' }; my.p2 = { st: 'joined' }; my.p4 = { st: 'joined' }
@@ -187,11 +190,11 @@ function init(): State {
     alerts: [],
     applicants: {
       m3: [
-        { userId: 'yerin', msg: '저도 요즘 소설 위주로 읽고 있어요. 같이 이야기 나눠요!', at: NOW - HOUR },
-        { userId: 'yejin', msg: '처음이라 떨리지만 참여해 보고 싶어요.', at: NOW - 20 * HOUR },
-        { userId: 'mingu', msg: '', at: NOW - 22 * HOUR },
+        { userId: 'yerin', msg: '저도 요즘 소설 위주로 읽고 있어요. 같이 이야기 나눠요!', at: MOCK_NOW - HOUR },
+        { userId: 'yejin', msg: '처음이라 떨리지만 참여해 보고 싶어요.', at: MOCK_NOW - 20 * HOUR },
+        { userId: 'mingu', msg: '', at: MOCK_NOW - 22 * HOUR },
       ],
-      x4: [{ userId: 'seoyeon', msg: '오락실 너무 좋아요. 펌프 같이 해요!', at: NOW - 3 * HOUR }],
+      x4: [{ userId: 'seoyeon', msg: '오락실 너무 좋아요. 펌프 같이 해요!', at: MOCK_NOW - 3 * HOUR }],
     },
     appLog: {},
   }
@@ -213,8 +216,8 @@ export const membersOf = (id: string, s = state) => s.members[id] ?? []
 /** 확정 인원 (주최자 포함) */
 export const confirmedOf = (m: MeetupX, s = state) => 1 + membersOf(m.id, s).length
 export const leftOf = (m: MeetupX, s = state) => Math.max(0, m.capacity - confirmedOf(m, s))
-export const isPast = (m: MeetupX) => startMs(m) <= NOW
-export const deadlinePassed = (m: MeetupX) => !!m.deadline && isoMs(m.deadline) <= NOW
+export const isPast = (m: MeetupX) => startMs(m) <= nowMs()
+export const deadlinePassed = (m: MeetupX) => !!m.deadline && isoMs(m.deadline) <= nowMs()
 export type Recruit = 'open' | 'closed' | 'past' | 'cancelled'
 export function recruitOf(m: MeetupX, s = state): Recruit {
   if (m.cancelled) return 'cancelled'
@@ -234,9 +237,9 @@ export function myOf(id: string, s = state): Mine | undefined {
 export const recruitClosedByTime = (m: MeetupX) => (m.deadline ? deadlinePassed(m) : isPast(m))
 export const canReapply = (r?: Mine) => !r || r.st === 'withdrawn'
 /** 참여 취소(모임 나가기) — data/chat.ts canQuitMeetup 과 같은 규칙: 주최자 아님 · 시작 24시간 전까지 */
-export function canQuit(m: MeetupX) { return m.hostId !== ME_ID && startMs(m) - NOW >= 24 * HOUR }
+export function canQuit(m: MeetupX) { return m.hostId !== ME_ID && startMs(m) - nowMs() >= 24 * HOUR }
 /** 수정은 시작 12시간 전까지 */
-export const canEdit = (m: MeetupX) => startMs(m) - NOW >= 12 * HOUR
+export const canEdit = (m: MeetupX) => startMs(m) - nowMs() >= 12 * HOUR
 /** 취소·삭제는 시작 전까지 */
 export const canCancel = (m: MeetupX) => !isPast(m) && !m.cancelled
 

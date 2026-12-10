@@ -7,7 +7,7 @@ import { floorLabel, type FieldData, type Floor, type Resident } from '../../dat
 import { useMyInterests } from '../../api/burrow'
 import { FieldArt } from './explore-designs/FieldArt'
 import { FIELD_BOUNDS, LADDER, MAP_COLORS, buildVillage, camFootprint, camTarget, layoutNow, loadLayout, type Layout, type Village } from './explore-designs/fieldGeo'
-import { matchScore, sharedWith } from './explore-designs/match'
+import { sharedWith } from './explore-designs/match'
 import { MY_HOLE_EMOJI, MyHoleMark } from './myHole'
 import m from './Minimap.module.css'
 import { fxOn } from '../../lib/fxLab'
@@ -375,7 +375,7 @@ function VillageModal({ open, onClose, field, floor, v, bySeat, regulars, myInte
     shared: (r) => sharedOf(r, myInterests).length > 0,
   }
   const count = (f: Filter) => others.filter(test[f]).length
-  const list = others.filter(test[filter]).sort((a, b) => (filter === 'shared' ? matchScore(b.user, myInterests) - matchScore(a.user, myInterests) : a.seat - b.seat))
+  const list = others.filter(test[filter]).sort((a, b) => (filter === 'shared' ? sharedOf(b, myInterests).length - sharedOf(a, myInterests).length || a.seat - b.seat : a.seat - b.seat))
   const pick = (e: React.MouseEvent) => {
     const el = svg.current, ctm = el?.getScreenCTM()
     if (!el || !ctm || !v) return

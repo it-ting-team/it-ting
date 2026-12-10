@@ -9,7 +9,7 @@ import ProfilePopup from '../../components/ProfilePopup'
 import { ChevronLeft, ChevronRight } from '../../components/Icons'
 import { meetupToneOf } from '../../data/meetupCategory'
 import type { User } from '../../data/types'
-import { type MeetupX, TODAY, ddayOf, hourLabel, placeLine, startMs } from '../../data/meetupStore'
+import { type MeetupX, today, ddayOf, hourLabel, placeLine, startMs } from '../../data/meetupStore'
 import { isNotFound, patch, useOptimistic } from '../../api'
 import {
   MEETUP_ERRORS, meetupCalls, meetupKeys, useMeetupApplications, useMeetupCalendar, useMyMeetupSummary,
@@ -62,7 +62,8 @@ export function useOutside(ref: React.RefObject<HTMLElement | null>, open: boole
 
 /* ===== 날짜 ===== */
 export const ymdOf = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
-export const TODAY_PARTS = (() => { const [y, m, d] = TODAY.split('-').map(Number); return { y, m, d } })()
+/** 오늘의 연 · 월 · 일 (부를 때마다 계산, KAN-123) */
+export const todayParts = () => { const [y, m, d] = today().split('-').map(Number); return { y, m, d } }
 export function shiftMonth(y: number, m: number, by: number) { const t = new Date(y, m - 1 + by, 1); return { y: t.getFullYear(), m: t.getMonth() + 1 } }
 export function monthCells(y: number, m: number) {
   const first = new Date(y, m - 1, 1).getDay()
@@ -80,7 +81,7 @@ export const fullDate = (ymd: string) => { const { m, d, w } = dateParts(ymd); r
 export function RangePicker({ value, onApply, onReset, onClose }: {
   value: [string, string] | null; onApply: (r: [string, string]) => void; onReset: () => void; onClose: () => void
 }) {
-  const [ym, setYm] = useState(() => { const [y, m] = (value?.[0] ?? TODAY).split('-').map(Number); return { y, m } })
+  const [ym, setYm] = useState(() => { const [y, m] = (value?.[0] ?? today()).split('-').map(Number); return { y, m } })
   const [a, setA] = useState<string | null>(value?.[0] ?? null)
   const [b, setB] = useState<string | null>(value?.[1] ?? null)
   const ref = useRef<HTMLDivElement>(null)
@@ -89,7 +90,7 @@ export function RangePicker({ value, onApply, onReset, onClose }: {
     if (!a || b) { setA(ymd); setB(null); return }
     if (ymd < a) { setB(a); setA(ymd) } else setB(ymd)
   }
-  const isPrevBlocked = ym.y === TODAY_PARTS.y && ym.m <= TODAY_PARTS.m
+  const isPrevBlocked = ym.y === todayParts().y && ym.m <= todayParts().m
   return (
     <div className={s.range} ref={ref} role="dialog" aria-label="날짜 직접 설정">
       <div className={s.rangeHead}>
@@ -108,8 +109,8 @@ export function RangePicker({ value, onApply, onReset, onClose }: {
           const inRange = a && end && ymd >= a && ymd <= end
           const edge = ymd === a || ymd === b
           return (
-            <button key={d} type="button" disabled={ymd < TODAY} onClick={() => pick(ymd)}
-              className={`${s.rgDay} ${inRange ? s.rgIn : ''} ${edge ? s.rgEdge : ''} ${ymd === TODAY ? s.rgToday : ''} ${i % 7 === 0 ? s.sun : ''}`}
+            <button key={d} type="button" disabled={ymd < today()} onClick={() => pick(ymd)}
+              className={`${s.rgDay} ${inRange ? s.rgIn : ''} ${edge ? s.rgEdge : ''} ${ymd === today() ? s.rgToday : ''} ${i % 7 === 0 ? s.sun : ''}`}
               aria-pressed={!!edge}>{d}</button>
           )
         })}
@@ -133,12 +134,12 @@ export const MY_LABEL: Partial<Record<MeetupMyStatus, { label: string; cls: stri
 export function CalendarModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const sum = useMyMeetupSummary()
   const [scope, setScope] = useState<MeetupCalendarScope>('MINE')
-  const [ym, setYm] = useState({ y: TODAY_PARTS.y, m: TODAY_PARTS.m })
-  const [day, setDay] = useState<string>(TODAY)
+  const [ym, setYm] = useState({ y: todayParts().y, m: todayParts().m })
+  const [day, setDay] = useState<string>(today())
   const firstMine = sum.data?.upcoming[0]?.meetup.date
   // 열 때마다 기본 보기(내 모임) · 이번 달 · 가장 가까운 내 모임 날로
   const [touched, setTouched] = useState(false)
-  useEffect(() => { if (open) { setScope('MINE'); setYm({ y: TODAY_PARTS.y, m: TODAY_PARTS.m }); setDay(firstMine ?? TODAY); setTouched(false) } }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) { setScope('MINE'); setYm({ y: todayParts().y, m: todayParts().m }); setDay(firstMine ?? today()); setTouched(false) } }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
   // 요약이 늦게 오면 (팝업을 먼저 연 경우) 날을 고르기 전까지 가장 가까운 내 모임 날로
   useEffect(() => { if (open && !touched && firstMine) setDay(firstMine) }, [firstMine]) // eslint-disable-line react-hooks/exhaustive-deps
   const cal = useMeetupCalendar({ year: ym.y, month: ym.m, scope }, open)
@@ -146,7 +147,7 @@ export function CalendarModal({ open, onClose }: { open: boolean; onClose: () =>
   const goMonth = (by: number) => {
     const next = shiftMonth(ym.y, ym.m, by)
     setYm(next)
-    setDay(next.y === TODAY_PARTS.y && next.m === TODAY_PARTS.m ? TODAY : `${next.y}-${String(next.m).padStart(2, '0')}-01`)
+    setDay(next.y === todayParts().y && next.m === todayParts().m ? today() : `${next.y}-${String(next.m).padStart(2, '0')}-01`)
     setTouched(true)
   }
   const all = cal.data?.items ?? []
@@ -175,8 +176,8 @@ export function CalendarModal({ open, onClose }: { open: boolean; onClose: () =>
               const list = byDay(ymd)
               return (
                 <button key={d} type="button" onClick={() => { setDay(ymd); setTouched(true) }} aria-pressed={ymd === day}
-                  className={`${s.bcDay} ${ymd === day ? s.bcOn : ''} ${ymd < TODAY ? s.bcPast : ''} ${i % 7 === 0 ? s.sun : ''}`}>
-                  <span className={ymd === TODAY ? s.bcToday : s.bcNum}>{d}</span>
+                  className={`${s.bcDay} ${ymd === day ? s.bcOn : ''} ${ymd < today() ? s.bcPast : ''} ${i % 7 === 0 ? s.sun : ''}`}>
+                  <span className={ymd === today() ? s.bcToday : s.bcNum}>{d}</span>
                   {list.slice(0, 2).map(({ meetup: m }) => <em key={m.id} style={{ background: `var(--tone-${meetupToneOf(m.category)}-bg)`, color: `var(--tone-${meetupToneOf(m.category)}-fg)` }}>{m.sign ?? m.title}</em>)}
                   {list.length > 2 && <small>+{list.length - 2}</small>}
                 </button>

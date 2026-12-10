@@ -17,12 +17,14 @@ import {
   BURROW_ERRORS, burrowKeys, useDeleteGuestbookEntry, useGuestbookEntries, useMyBurrow, useUpdateMole, type MyBurrowVM,
 } from '../../api/burrow'
 import { useReport } from '../../api/community'
+import { useInterestCountsForRoom } from '../../api/onboarding'
 import GuestbookModal, { type GuestbookReportDone } from './GuestbookModal'
 import UnsavedDialog from './UnsavedDialog'
 import MyInfoEdit, { INTRO_MAX } from './MyInfoEdit'
 import { lengthOf } from '../../lib/validation'
 import DecorPanel from './DecorPanel'
 import BurrowTour from './BurrowTour'
+import { useMailboxLight } from './useMailboxLight'
 import { DECOR_HINT_MS, markTourSeen, shouldShowTour } from '../../lib/burrowTour'
 import { useGpuPopupOpen } from '../../lib/gpuNotice'
 import s from './Burrow.module.css'
@@ -39,7 +41,8 @@ const MY_FX = {}
  * 3 땅굴을 화면 전체에. 가구 · 무드는 API 없이 관심사로 정함 (가구는 세부 관심사마다 정해진 하나 = 맨 앞 단어, 무드는 대표 관심사의 대분류). 가구를 누르면 관심사 이름 말풍선
  * 4 내 정보 카드: 닉네임, 캠퍼스 · 기수 · 층, 자기소개, 관심사 태그 / 7 관심사 아래 질문 3개와 답변(펼친 채로)
  * 5 연필 → 내 정보 수정 (카드가 수정 패널로, PATCH /me/profile) / 6 자기소개가 없으면 안내 + "자기소개 쓰기" → 내 정보 수정
- * 8 우체통(방명록): 글이 하나라도 있으면(guestbookCount ≥ 1) 깃발 · 편지 · 빛, 없으면 꺼짐. 누르면 방명록 전체 보기
+ * 8 우체통(방명록): 안 읽은 새 방명록 알림(GUESTBOOK_ENTRY_CREATED)이 있을 때만 깃발 · 편지 · 빛 (KAN-122, useMailboxLight).
+ *   방에 있는 동안 새 글 알림이 오면 바로 켜짐. 방명록 전체 보기를 열면 그 알림들을 읽음으로 하고, 닫으면 깃발이 내려가며 꺼짐. 누르면 방명록 전체 보기
  *   (GET /burrows/{burrowId}/guestbook-entries 5개씩 페이지, DELETE /guestbook-entries/{id}, 신고 POST /reports GUESTBOOK). 내 땅굴에선 글을 못 씀
  * 9 "접기 ›" → 카드가 접혀 땅굴이 넓게, 접힌 동안 "방노트" 버튼으로 다시 펼침
  * 10 처음 들어왔을 때 둘러보기 (KAN-115, BurrowTour · lib/burrowTour.ts): 방이 자리 잡고 그래픽 가속 팝업이 닫힌 뒤 한 번만(이 브라우저, 사용자별). 끝나면 꾸미기 안내 말풍선을 4초
@@ -91,6 +94,8 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
   const mole = useUpdateMole()
   const gb = useGuestbookEntries(b.burrowId, gbPage, { enabled: allOpen })
   const delGb = useDeleteGuestbookEntry(b.burrowId)
+  // 우체통: 안 읽은 새 방명록이 있을 때만 켜짐. 열면 읽음, 닫으면 꺼짐 (명세 04 내 땅굴 8)
+  const mailboxLit = useMailboxLight(allOpen, b.burrowId)
   // 지운 뒤 마지막 페이지가 비면 한 페이지 앞으로
   useEffect(() => { if (gb.data && gb.data.totalPages > 0 && gbPage > gb.data.totalPages) setGbPage(gb.data.totalPages) }, [gb.data, gbPage])
   useEffect(() => { if (allOpen) setGbPage(1) }, [allOpen])
@@ -114,7 +119,10 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
   const showPanel = panelOpen || mode !== 'info'
   const focusX = showPanel ? 0.403 : 0.5
   // 방 모습: 관심사로만 정함 (명세: 가구는 세부 관심사마다 하나로 정해져 있고 방을 꾸미는 값을 저장하는 API 는 없음). 남이 내 땅굴을 볼 때와 같은 함수 (data/roomLook.ts)
-  const look = useMemo(() => roomLookOf(ME_ID, b.interests, NO_SAVED_ROOM), [b.interests])
+  // 꾸미기 씨앗 = 실제 회원 id (남이 내 땅굴을 볼 때 VisitBurrow 와 같은 값이라 같은 방이 보임, KAN-123). 목 데이터면 'me'
+  const roomOwner = b.owner.id || ME_ID
+  const look = useMemo(() => roomLookOf(roomOwner, b.interests, NO_SAVED_ROOM), [roomOwner, b.interests])
+  useInterestCountsForRoom()
 
   const saveDecor = () => mole.mutate(wornDraft, {
     onSuccess: () => { setMode('info'); setToast(TOAST.edited) },
@@ -145,9 +153,9 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
 
   return (
     <main className={s.page}>
-      <RoomView ownerId={ME_ID} interests={b.interests} wallpaper={look.wallpaper} style={look.style} worn={mode === 'decor' ? wornDraft : b.worn} focusX={focusX} label="내 땅굴"
+      <RoomView ownerId={roomOwner} interests={b.interests} wallpaper={look.wallpaper} style={look.style} worn={mode === 'decor' ? wornDraft : b.worn} focusX={focusX} label="내 땅굴"
         furniture={look.furniture} markMailbox onSettled={() => setSceneSettled(true)}
-        mailbox={b.guestbookCount > 0} onMailbox={() => setAllOpen(true)} fx={MY_FX}>
+        mailbox={mailboxLit} onMailbox={() => setAllOpen(true)} fx={MY_FX}>
         {mode === 'decor' ? (
           <span className={s.decorPill}><i aria-hidden /> 꾸미는 중 · 바뀐 모습이 바로 보여요</span>
         ) : (

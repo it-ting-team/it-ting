@@ -30,9 +30,9 @@ function st(over: Partial<Store.MeetupX> = {}, members: string[] = [], my?: Stor
 }
 
 describe('시간 (목 데이터 NOW = TODAY 정오)', () => {
-  it('NOW 는 2026-11-03 12:00', () => {
+  it('지금은 2026-11-03 12:00 (목 모드), 오늘 = today()', () => {
     expect(TODAY).toBe('2026-11-03')
-    expect(new Date(S.NOW).getHours()).toBe(12)
+    expect(new Date(S.nowMs()).getHours()).toBe(12)
   })
   it('parseHour: 오전 12시 = 0시, 오후 12:10 = 12시 10분, 오후 2:00 = 14시', () => {
     expect(S.parseHour('오전 12:00')).toBe(0)

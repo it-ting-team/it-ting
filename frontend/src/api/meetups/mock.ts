@@ -1,7 +1,7 @@
 /**
  * 07 모임 — 목 서버. data/meetupStore.ts 를 가짜 DB 로 써서 명세(api/07-meetup.md)와 같은 응답 · 같은 실패 code 를 낸다.
  * 서버가 계산하는 값(모집 상태 · 내 상태 · can* · 확정 인원 · 탭 나누기 · 정렬 · 페이지)도 여기서 계산한다.
- * 시각 기준은 목 데이터의 지금(meetupStore NOW = TODAY 정오).
+ * 시각 기준은 목 데이터의 지금(meetupStore nowMs() = 목 데이터의 오늘 정오).
  */
 import { conflict, emptyPage, forbidden, invalidInput, items, mockRead, mockWrite, notFound, paginate } from '../mock/server'
 import { toAppId, toDtoId } from '../common/ids'
@@ -10,7 +10,7 @@ import { ME_ID } from '../../data/mock'
 import { meetupCategoryOf } from '../../data/meetupCategory'
 import { getChatState, groupRoomId, leaveRoom, roomOf } from '../../data/chat'
 import {
-  NOW, accept, apply, applicantsOf, cancelMeetup, confirmedOf, createMeetup, deadlinePassed, deleteMeetup, findMeetup, getMeetupState, isPast, isoMs, kick,
+  nowMs, accept, apply, applicantsOf, cancelMeetup, confirmedOf, createMeetup, deadlinePassed, deleteMeetup, findMeetup, getMeetupState, isPast, isoMs, kick,
   hostDecidesMine, leftOf, membersOf, myOf, parseHour, quit, receiveApplication, recruitClosedByTime, recruitOf, reject, setAlert, setWish, startMs, updateMeetup, withdraw,
   type Draft, type MeetupState, type MeetupX,
 } from '../../data/meetupStore'
@@ -72,7 +72,7 @@ const pendingApps = (m: MeetupX, s: MeetupState) => (m.cancelled || recruitClose
 
 function flags(m: MeetupX, s: MeetupState, my: MeetupMyStatus) {
   const host = my === 'HOST'
-  const toStart = startMs(m) - NOW
+  const toStart = startMs(m) - nowMs()
   return {
     canApply: my === 'NONE' && recruitOf(m, s) === 'open',
     canCancelParticipation: my === 'CONFIRMED' && !m.cancelled && toStart >= DAY,
@@ -166,12 +166,12 @@ function checkWrite(r: Partial<MeetupCreateRequest>, o: { create: boolean; minCa
   if (typeof r.isMessageEnabled !== 'boolean') f.isMessageEnabled = '남길 말을 받을지 골라 주세요.'
   const start = r.startsAt ? parseIso(r.startsAt) : NaN
   if (!Number.isFinite(start)) f.startsAt = '시작 시각을 정해 주세요.'
-  else if (start <= NOW) f.startsAt = '시작 시각은 지금보다 뒤여야 합니다.'
+  else if (start <= nowMs()) f.startsAt = '시작 시각은 지금보다 뒤여야 합니다.'
   else if (o.deadlineMs != null && start < o.deadlineMs) f.startsAt = '시작 시각은 모집 마감 시각보다 앞설 수 없습니다.'
   if (r.endsAt != null && Number.isFinite(start) && parseIso(r.endsAt) <= start) f.endsAt = '끝나는 시각은 시작 시각보다 뒤여야 합니다.'
   if (o.create && r.recruitDeadlineAt != null) {
     const dl = parseIso(r.recruitDeadlineAt)
-    if (dl <= NOW) f.recruitDeadlineAt = '모집 마감 시각은 지금보다 뒤여야 합니다.'
+    if (dl <= nowMs()) f.recruitDeadlineAt = '모집 마감 시각은 지금보다 뒤여야 합니다.'
     else if (Number.isFinite(start) && dl > start) f.recruitDeadlineAt = '모집 마감 시각은 시작 시각보다 늦을 수 없습니다.'
   }
   if (r.mode !== 'OFFLINE' && r.mode !== 'ONLINE') f.mode = '만나는 방식을 골라 주세요.'
@@ -264,7 +264,7 @@ export const mock: MeetupsApi = {
 
   update: (id, req) => mockWrite(() => {
     const m = hostMeetup(id)
-    if (m.cancelled || startMs(m) - NOW < 12 * HOUR) throw conflict('MEETUP_EDIT_NOT_ALLOWED', '시작 12시간 전부터는 모임을 수정할 수 없습니다.')
+    if (m.cancelled || startMs(m) - nowMs() < 12 * HOUR) throw conflict('MEETUP_EDIT_NOT_ALLOWED', '시작 12시간 전부터는 모임을 수정할 수 없습니다.')
     const missing = PATCH_KEYS.filter((k) => !(k in (req as object)))
     if (missing.length) throw invalidInput(Object.fromEntries(missing.map((k) => [k, '값을 보내야 합니다.'])))
     checkWrite(req, { create: false, minCapacity: confirmedOf(m), deadlineMs: m.deadline ? isoMs(m.deadline) : null })
@@ -335,7 +335,7 @@ export const mock: MeetupsApi = {
     const my = myStatusOf(m.id)
     if (my === 'CANCELED') return null
     if (my !== 'CONFIRMED') throw applicationNotFound()
-    if (m.cancelled || startMs(m) - NOW < DAY) throw conflict('MEETUP_PARTICIPATION_CANCEL_NOT_ALLOWED', '시작 24시간 전부터는 참여를 취소할 수 없습니다.')
+    if (m.cancelled || startMs(m) - nowMs() < DAY) throw conflict('MEETUP_PARTICIPATION_CANCEL_NOT_ALLOWED', '시작 24시간 전부터는 참여를 취소할 수 없습니다.')
     openingSeat(m.id, () => quit(m.id))
     // 서버가 함께 하는 일: 모임 대화방에서 나를 뺌 (목: 채팅 저장소)
     leaveRoom(groupRoomId(m.id))
