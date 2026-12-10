@@ -10,13 +10,9 @@
 /* 흙 위 나무 팻말 (150 높이) */
 .thumb {
   position: relative; height: 150px; display: grid; place-items: center;
-  background:
-    radial-gradient(circle at 18% 30%, rgba(60, 30, 15, .35) 1.5px, transparent 2px),
-    radial-gradient(circle at 72% 62%, rgba(60, 30, 15, .3) 1.5px, transparent 2px),
-    radial-gradient(circle at 44% 82%, rgba(60, 30, 15, .3) 1.5px, transparent 2px),
-    radial-gradient(circle at 86% 22%, rgba(60, 30, 15, .3) 1.5px, transparent 2px),
-    #9b5a35;
-  background-size: 64px 52px, 70px 60px, 58px 66px, 80px 48px, auto;
+  /* 흙 바탕은 모임 대표 이미지(screens/meetups SignHero)와 같이 씀 → styles/tokens.css */
+  background: var(--meetup-soil-dots), var(--meetup-soil);
+  background-size: var(--meetup-soil-size), auto;
 }
 .thumbDone { background-color: #c49e86; }
 .sign {
@@ -25,7 +21,7 @@
   font-family: var(--font-display); font-size: 13px; color: var(--ink-900);
 }
 .signDone { background: #fbf4ec; transform: rotate(8deg); font-size: 15px; color: var(--ink-700); }
-.post { position: absolute; left: 50%; top: 82px; width: 8px; height: 48px; margin-left: -4px; background: #5b3423; border-radius: 1px; }
+.post { position: absolute; left: 50%; top: 82px; width: 8px; height: 48px; margin-left: -4px; background: var(--meetup-post); border-radius: 1px; }
 .status {
   position: absolute; top: 12px; left: 12px; z-index: 2; font-style: normal;
   display: inline-flex; align-items: center; gap: 5px;

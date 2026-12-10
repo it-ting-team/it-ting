@@ -461,28 +461,29 @@
 .mgName:hover { text-decoration: underline; }
 .mgActions { display: flex; gap: 6px; flex: none; }
 
-/* 상세: 대표 이미지 */
+/* 상세: 대표 이미지 (SignHero, KAN-124): 확정 그림만 조합 — 모임 카드의 흙 바탕 · 기둥 + 화면 제목 나무 판(assets/wood-sign.png) + MoundMole 두더지
+   큰 것 = 상세 (Figma 1073:9995 자리: 팻말 가운데 39%, 오른쪽 구멍 두더지, 팻말 왼쪽 아래 작은 두더지), small = 모임 생성 완료 팝업 */
 .hero { position: relative; height: 340px; border-radius: var(--radius-lg); overflow: hidden;
-  background:
-    radial-gradient(circle at 18% 30%, rgba(60, 30, 15, .3) 2px, transparent 2.5px),
-    radial-gradient(circle at 72% 62%, rgba(60, 30, 15, .25) 2px, transparent 2.5px),
-    radial-gradient(circle at 44% 82%, rgba(120, 160, 70, .55) 2.5px, transparent 3px),
-    #a0613a;
-  background-size: 90px 70px, 110px 80px, 130px 90px, auto; }
-.heroSmall { height: 110px; }
-.heroSign { position: absolute; left: 22%; top: 70px; z-index: 2; padding: 16px 26px; border-radius: 6px; background: #dfb98e; box-shadow: 0 4px 0 #b88a5e; text-align: center; display: flex; flex-direction: column; gap: 6px; }
-.heroSign strong { font-family: var(--font-display); font-weight: 400; font-size: 24px; color: var(--ink-900); }
-.heroSign span { font-size: 11px; color: var(--ink-700); }
-.heroSmall .heroSign { left: 50%; top: 24px; transform: translateX(-50%); padding: 6px 12px; }
-.heroSmall .heroSign strong { font-size: 13px; }
-.heroPost { position: absolute; left: calc(22% + 120px); top: 150px; width: 10px; height: 120px; background: #4c2c1c; }
-.heroSmall .heroPost { left: 50%; top: 60px; height: 40px; width: 6px; }
-.heroMole { position: absolute; width: 38px; height: 54px; border-radius: 19px 19px 6px 6px; background: #5a3a2a; }
-.heroMole::after { content: ''; position: absolute; left: 13px; top: 22px; width: 12px; height: 8px; border-radius: 50%; background: #e98a7a; }
-.heroMoleA { left: 22%; top: 210px; }
-.heroMoleB { left: calc(22% + 48px); top: 228px; width: 30px; height: 40px; background: #6a4632; }
-.heroHole { position: absolute; right: 14%; bottom: 50px; width: 170px; height: 56px; border-radius: 50%; background: #3a2116; box-shadow: 0 0 0 10px #7d4a2e; }
-.heroHole .heroMole { left: 66px; top: -60px; }
+  background: var(--meetup-soil-dots), var(--meetup-soil); background-size: var(--meetup-soil-size), auto; }
+.heroSmall { height: 120px; }
+.heroStand { position: absolute; left: 39%; top: 60px; z-index: 2; transform: translateX(-50%); width: max-content; max-width: 64%;
+  display: flex; flex-direction: column; align-items: center; }
+.heroSmall .heroStand { left: 50%; top: 16px; max-width: 78%; }
+.heroBoard { position: relative; z-index: 1; isolation: isolate; box-sizing: border-box; max-width: 100%; min-width: 256px; min-height: 104px; padding: 18px 48px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; }
+.heroSmall .heroBoard { min-width: 150px; min-height: 56px; padding: 8px 28px; }
+/* 화면 제목 팻말(.page-sign-board)처럼 나무 판 그림을 판 크기에 맞춰 늘리고 위아래를 뒤집어 깜 */
+.heroBoardImg { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: fill; transform: scaleY(-1); pointer-events: none; user-select: none; }
+.heroBoard strong { font-family: var(--font-display); font-weight: 400; font-size: 28px; line-height: 1.25; letter-spacing: -0.02em; color: var(--ink-900); word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
+.heroSmall .heroBoard strong { font-size: 16px; }
+.heroBoard span { font-size: 13px; font-weight: 500; color: var(--ink-700); }
+/* 나무 판 그림 위아래에 투명한 여백(판 높이의 약 10%)이 있어 기둥을 판 밑으로 넣어 이음 */
+.heroPost { width: 12px; height: 120px; margin-top: -16px; border-radius: 1px; background: var(--meetup-post); }
+.heroSmall .heroPost { width: 6px; height: 42px; margin-top: -9px; }
+.heroMole { position: absolute; z-index: 1; transform: translateX(-50%); }
+.heroMoleBig { left: 74%; bottom: 36px; }
+.heroMoleSide { left: 25%; bottom: 58px; }
+.heroSmall .heroMoleSide { left: auto; right: 9%; bottom: 8px; transform: none; }
 
 /* 상세: 행동 카드 · 주최자 카드 · 모임 대화 */
 .linkLine { display: block; margin-top: 4px; font-size: 12px; color: var(--ink-500); }
@@ -554,10 +555,10 @@
   .rowThumb { width: 88px; height: 72px; }
   .pagerRow { grid-template-columns: 1fr; justify-items: center; gap: 12px; }
   .pagerRow > :last-child { justify-self: center; }
-  .hero { height: 240px; }
-  .heroSign { left: 8%; }
-  .heroPost { left: calc(8% + 100px); }
-  .heroHole { right: 6%; width: 120px; }
+  .hero:not(.heroSmall) { height: 260px; }
+  .heroStand { top: 36px; }
+  .heroPost { height: 80px; }
+  .heroMoleSide { display: none; }
 }
 
 /* 2026-11-22 API v1: 다시 시도 글자 버튼 · 입력 칸 아래 서버 오류 · 모임 생성 완료 팝업 */

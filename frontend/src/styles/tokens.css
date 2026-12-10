@@ -49,6 +49,17 @@
   --tone-mint-bg: #d5e8df;   --tone-mint-fg: #2e5e4c;
   --tone-sand-bg: #eadfc6;   --tone-sand-fg: #5e4a1e;
 
+  /* 모임 흙 바탕 (Figma Meetup Card "흙 위 나무 팻말"): 모임 카드 · 모임 대표 이미지가 같이 씀 (KAN-124)
+     background: var(--meetup-soil-dots), var(--meetup-soil); background-size: var(--meetup-soil-size), auto; */
+  --meetup-soil: #9b5a35;
+  --meetup-soil-dots:
+    radial-gradient(circle at 18% 30%, rgba(60, 30, 15, .35) 1.5px, transparent 2px),
+    radial-gradient(circle at 72% 62%, rgba(60, 30, 15, .3) 1.5px, transparent 2px),
+    radial-gradient(circle at 44% 82%, rgba(60, 30, 15, .3) 1.5px, transparent 2px),
+    radial-gradient(circle at 86% 22%, rgba(60, 30, 15, .3) 1.5px, transparent 2px);
+  --meetup-soil-size: 64px 52px, 70px 60px, 58px 66px, 80px 48px;
+  --meetup-post: #5b3423;
+
   /* 서체 — TODO: 디자이너에게 실제 서체 확인 */
   --font-display: 'Do Hyeon', 'Pretendard Variable', Pretendard, system-ui, sans-serif;
   /* 본문 글(Figma S-Core Dream). 아직 폰트 파일을 프로젝트에 넣지 않아서, 이 글꼴이 설치된 컴퓨터에서만 보이고 없으면 Pretendard 로 보임 */
