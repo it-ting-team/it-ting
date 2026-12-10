@@ -40,7 +40,7 @@
 | 추천 받기 전 | 열 때 | [`GET /api/v1/campuses`](00-common.md#get-apiv1campuses), [`GET /api/v1/generations`](00-common.md#get-apiv1generations) | 안내 문구 |
 | 추천 받기 전 | "추천 받기" | `POST /api/v1/me/daily-recommendation` | 추천 결과로 바꾸기 |
 | 추천 결과 · 답변 보기 | 열 때 | 없음. 탐색에 들어올 때 받은 값이나 "추천 받기"의 응답을 쓴다 | 카드 뒤집기 |
-| 방문자 뷰 · 방노트 | 열 때 | `GET /api/v1/users/{userId}/burrow` | 가구와 땅굴 무드, 겹치는 관심사 수, 가구의 체크 표시, 우체통의 깃발, 대화 버튼의 문구, 방노트 펼치기 |
+| 방문자 뷰 · 방노트 | 열 때 | `GET /api/v1/users/{userId}/burrow` | 가구와 땅굴 무드, 겹치는 관심사 수, 가구의 체크 표시, 대화 버튼의 문구, 방노트 펼치기 |
 | 방문자 뷰 | "단골 추가" | `PUT /api/v1/burrows/{burrowId}/regular`. 다시 누르면 `DELETE` | 버튼의 모습 |
 | 대화 요청 팝업 | "요청 보내기" | `POST /api/v1/chat-requests` | 빠른 멘트, 완료 토스트. 대화방이 바로 열렸으면 그 대화방으로 가기 |
 | 방문자 뷰 · 방명록 | 열 때, 페이지 번호를 누를 때 | [`GET /api/v1/burrows/{burrowId}/guestbook-entries`](04-my-burrow.md#get-apiv1burrowsburrowidguestbook-entries) | 시간 표기, 글이 없을 때의 문구 |
@@ -700,7 +700,7 @@ GET /api/v1/users/52/burrow
 | `intro` | 문자열 | 주인의 자기소개. 쓰지 않았으면 `null` | `user_profile.intro` |
 | `interests` | 목록 | 주인의 [관심사 태그](00-common.md#관심사-태그). 고른 순서이고 첫 번째가 대표 관심사다 | |
 | `answers` | 목록 | 주인의 [질문과 답변](#질문과-답변) 3개 | |
-| `guestbookCount` | 숫자 | 방명록 글 수. 우체통의 깃발에 쓴다 | 계산: `guestbook_entry`에서 이 땅굴에 달리고 가려지지 않은 줄 수 |
+| `guestbookCount` | 숫자 | 방명록 글 수. 방문자 뷰의 우체통은 이 값과 상관없이 켜지 않는다(명세 05 방문자 뷰 6) | 계산: `guestbook_entry`에서 이 땅굴에 달리고 가려지지 않은 줄 수 |
 | `isRegular` | 참/거짓 | 내가 단골로 담은 땅굴인지 | 계산: `regular_burrow`에 요청한 사람과 이 땅굴의 줄이 있는지 |
 | `chat` | 객체 | 주인과 나 사이의 대화 상태 | |
 | `chat.status` | enum | `CHATTING`, `REQUEST_SENT`, `REQUEST_RECEIVED`, `NONE` 가운데 하나 | 계산: [대화 버튼의 상태](#대화-버튼의-상태) |

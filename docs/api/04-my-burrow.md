@@ -23,8 +23,9 @@
 
 | 화면 | 부르는 때 | API | API 없이 프론트엔드가 하는 것 |
 |---|---|---|---|
-| 땅굴 메인 – 내 땅굴 | 화면을 열 때 | `GET /api/v1/me/burrow` | 가구와 땅굴 무드, 가구의 말풍선, 우체통의 깃발과 편지, 내 정보 카드 접기와 "방노트" 버튼, 꾸미기 안내 말풍선 |
+| 땅굴 메인 – 내 땅굴 | 화면을 열 때 | `GET /api/v1/me/burrow`, `GET /api/v1/me/notifications?category=BURROW` | 가구와 땅굴 무드, 가구의 말풍선, 우체통의 깃발과 편지(안 읽은 새 방명록 알림), 내 정보 카드 접기와 "방노트" 버튼, 꾸미기 안내 말풍선 |
 | 방명록 전체 보기 | 열 때, 페이지 번호를 누를 때 | `GET /api/v1/burrows/{burrowId}/guestbook-entries` | 시간 표기, 글이 없을 때의 문구 |
+| 방명록 전체 보기 | 열 때, 열려 있는 동안 새 방명록 알림이 올 때 | 안 읽은 `GUESTBOOK_ENTRY_CREATED`마다 `POST /api/v1/notifications/{notificationId}/read` | 닫으면 우체통 끄기 |
 | 방명록 삭제 확인 | "삭제" | `DELETE /api/v1/guestbook-entries/{guestbookEntryId}` | 확인 문구, 완료 토스트 |
 | 꾸미기 모드 · 두더지 탭 | "저장하기" | `PATCH /api/v1/me/mole` | 아이템 목록과 그림, 저장하기 전에 땅굴 안 두더지에 바로 보여 주기, 저장 전 취소 확인 |
 | 내 정보 수정 | 열 때 | [`GET /api/v1/campuses`](00-common.md#get-apiv1campuses) | 지금 값은 내 땅굴을 열 때 받은 것을 쓴다 |
@@ -40,7 +41,7 @@
 ### 내 땅굴을 그리는 값
 
 - 가구와 땅굴 무드는 저장하지도 주지도 않는다. 프론트엔드가 `interests`로 그린다. 가구는 관심사마다 하나이고, 무드는 첫 번째 관심사(대표 관심사)의 `interestCategoryId`로 정한다([온보딩 API](03-onboarding.md#가구와-땅굴-무드)).
-- 우체통의 깃발은 `guestbookCount`가 1 이상이면 올린다.
+- 우체통의 깃발은 `guestbookCount`가 아니라 안 읽은 새 방명록 알림으로 올린다. 프론트엔드가 [알림 목록](09-notification.md#get-apiv1menotifications)을 `category=BURROW`로 받아 안 읽은 `GUESTBOOK_ENTRY_CREATED`가 있으면 올리고, 방명록 전체 보기를 열면 그 알림들을 [읽음](09-notification.md#post-apiv1notificationsnotificationidread)으로 바꾼다. 새 글은 실시간 소식 `NOTIFICATION_UNREAD_CHANGED`로 바로 반영한다(명세 04 내 땅굴 8).
 - 단골은 숫자(`regularCount`)만 준다. 누가 단골로 담았는지는 주지 않는다.
 
 ### 저장하는 단위
