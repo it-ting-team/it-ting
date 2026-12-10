@@ -45,9 +45,9 @@ export const chatKeys = {
   requestCount: ['chat', 'requestCount'] as const,
 }
 
-/** 내 계정 id (메시지 좌우 · "나" 표시). GET /me 가 오기 전에는 목 데이터의 나 */
+/** 내 계정 id (메시지 좌우 · "나" 표시). GET /me 가 오기 전에는 목 모드면 목 데이터의 나, 실제 모드면 빈 값 (목 사용자를 나로 쓰지 않게, KAN-123) */
 export function useMyId(): string {
-  return useMe().data?.userId || ME_ID
+  return useMe().data?.userId || (areaMode('chat') === 'mock' ? ME_ID : '')
 }
 
 /* ===== 조회 ===== */

@@ -6,7 +6,7 @@ import SceneButton from '../../components/SceneButton'
 import { EmptyMole, Toast } from '../../components/Feedback'
 import { HomeIcon } from '../../components/Icons'
 import { ErrorState } from '../../components/AsyncState'
-import { getMyWorn } from '../../data/moleItems'
+import { useMyWorn } from '../../data/moleItems'
 import { cropOf, floorLabel } from '../../data/field'
 import { useMyInterests } from '../../api/burrow'
 import {
@@ -83,7 +83,7 @@ function ExploreField({ field, home }: { field: FieldVM; home: FieldPlace | null
   const bySeat = useMemo(() => new Map(field.residents.map((r) => [r.seat, r])), [field])
   const occupied = useMemo(() => field.residents.map((r) => r.seat), [field])
   const others = field.residents.filter((r) => !r.mine).length
-  // 관심사 이펙트: 자리마다 대표 관심사·겹치는 관심사·드문 관심사·접속 (docs/interest-effects.md)
+  // 관심사 이펙트: 자리마다 대표 관심사·겹치는 관심사·접속 (docs/interest-effects.md)
   const myInterests = useMyInterests()
   const fxSeats = useMemo(() => {
     const close = closeSeatsOf(field.residents, myInterests)
@@ -113,7 +113,7 @@ function ExploreField({ field, home }: { field: FieldVM; home: FieldPlace | null
   const [failed3d, setFailed3d] = useState(false)
   const handle = useRef<HoleFieldHandle | null>(null)
   const mapRef = useRef<MinimapHandle | null>(null)
-  const worn = useMemo(() => getMyWorn(), [])
+  const worn = useMyWorn() // GET /me/burrow 가 늦게 와도 받은 모습으로 (KAN-123)
   // 오늘의 추천을 받았는지 (GET /me/daily-recommendation, 받는 중에는 점을 안 띄움)
   const daily = useDailyRecommendation()
   const recDone = daily.data?.hasReceived ?? true

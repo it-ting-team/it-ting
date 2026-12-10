@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import { fxOn } from '../../lib/fxLab'
 import {
-  FX_STYLE, RARITY_LABEL, SUB_TOTAL, catName, catOfSub, fxColor, greetLine, greetTopicsOf, hasPet, mainFurnitureOf, neighborsWith, peopleCount,
-  rarityOf, rarityRank, rollcallOf, rollcallText, sharedSubs, subName, subsOfCat,
+  FX_STYLE, catName, catOfSub, fxColor, greetLine, greetTopicsOf, hasPet, mainFurnitureOf, peopleCount,
+  rollcallOf, rollcallText, sharedSubs, subName, subsOfCat,
 } from '../../data/interestFx'
 import { createOverlay, type OverlayFrame } from './overlay'
 import { badge, glow, glyph, lighten, sticker, stickerSize, tag, toRgba } from './icons'
@@ -13,7 +13,7 @@ import { badge, glow, glyph, lighten, sticker, stickerSize, tag, toRgba } from '
  * 대표 관심사 빛줄기 · 말 걸어도 돼요 반딧불(목 데이터였음)은 그리는 코드까지 지움
  *
  * r_rollcall 입장 이름표 (2차): 입장 연출이 끝나면 카테고리 가구마다 "음악 · 시티팝, 피아노" 이름표가 차례로 퐁 → 몇 초 뒤 사라짐
- * r_card 관심사 카드: 가구에 마우스를 올리면 관심사·고른 사람 수·드문 정도·내 들판 이웃 수·(남의 땅굴) 같이 좋아함 + 말 걸기 한마디
+ * r_card 관심사 카드: 가구에 마우스를 올리면 관심사·고른 사람 수(서버 userCount)·(남의 땅굴) 같이 좋아함 + 말 걸기 한마디
  * r_poke 누르면 관심사 톡 (2차): 관심사 가구를 누르면 그 관심사 입자가 한 움큼 + 가구 둘레 고리
  * r_greet 인사하면 겹치는 관심사 (2차, 남의 땅굴): 👋 인사가 시작되면 두 두더지 사이로 겹치는 관심사가 튀어 오르고 말 걸 한마디
  *
@@ -285,21 +285,8 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
     const line = (text: string, css: Partial<CSSStyleDeclaration> = {}) => card.append(el('p', { margin: '6px 0 0', ...css }, text))
     if (sub) {
       const n = peopleCount(sub)
+      // 고른 사람 수 = 서버 userCount (KAN-123). 관심사 목록을 받기 전이면 줄을 뺌. 드문 정도 · 들판 이웃 수는 재지 않음
       if (n != null) line(`이 관심사를 고른 사람 ${n.toLocaleString()}명`)
-      const r = rarityOf(n)
-      if (r) {
-        const rank = rarityRank(sub)
-        const t = el('span', {
-          display: 'inline-flex', marginTop: '6px', padding: '3px 8px', borderRadius: '999px', fontWeight: '700', fontSize: '11px',
-          background: r === 'legend' ? 'linear-gradient(90deg,#ff9a9e,#fad0c4,#a1c4fd,#c2e9fb)' : r === 'rare' ? '#F5C452' : '#f3e6be',
-          color: r === 'legend' ? '#4a2c3a' : '#5e4510',
-        }, `✦ ${RARITY_LABEL[r]}`)
-        card.append(t)
-        // 순위는 드문 쪽 20위 안일 때만 (중간쯤이면 숫자가 오히려 평범해 보임)
-        if (rank && rank <= 20) line(`관심사 ${SUB_TOTAL}개 중 ${rank}번째로 드물어요`, { color: '#8a6a2a', fontSize: '11px', marginTop: '3px' })
-      }
-      const nb = neighborsWith(sub, o.ownerId ? [o.ownerId] : [])
-      line(nb.n ? `${nb.where} 들판 이웃 중 ${nb.n}명도 좋아해요` : `${nb.where} 들판엔 아직 같은 관심사 이웃이 없어요`, { color: '#6e5444' })
       if (o.viewer && shared.has(sub)) {
         line(`♥ 나도 좋아하는 관심사예요`, { color: '#c4473a', fontWeight: '700' })
         line(`“${subName(sub)}” 이야기로 먼저 말 걸어 볼까요?`, { color: '#6e5444' })
@@ -314,7 +301,7 @@ export function createRoomFx(o: RoomFxOptions): RoomFx {
           chips.append(el('span', {
             padding: '2px 8px', borderRadius: '999px', fontSize: '11px', fontWeight: '600',
             background: on ? '#ffe1dc' : toRgba(e.color, .14), color: on ? '#b23a2e' : '#4a3428',
-          }, `${on ? '♥ ' : ''}${subName(id)} ${(peopleCount(id) ?? 0).toLocaleString()}명`))
+          }, `${on ? '♥ ' : ''}${subName(id)}${peopleCount(id) != null ? ` ${peopleCount(id)!.toLocaleString()}명` : ''}`))
         }
         card.append(chips)
       }
