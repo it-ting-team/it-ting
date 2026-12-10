@@ -271,6 +271,8 @@
 /* 모임 만들기 (2026-11-11 Figma 408:13607) */
 .newHead { margin-top: 26px; display: flex; align-items: center; gap: 16px; }
 .newHead .newTitle { margin-top: 0; }
+/* 제목 옆 네모 (64 상자 · 둥근 10, 옛 MoleAvatar 와 같은 자리 · 바탕) 안에 구멍 두더지 */
+.newHeadArt { flex: none; width: 64px; height: 64px; border-radius: 10px; background: #e7c9ae; display: grid; place-items: end center; padding-bottom: 8px; box-sizing: border-box; overflow: hidden; }
 .newForm { margin-top: 28px; display: flex; flex-direction: column; gap: 24px; }
 .newRow { display: grid; grid-template-columns: minmax(0, 525px) minmax(0, 1fr); gap: 12px; align-items: stretch; }
 .newBlock { border: 1px solid var(--line); border-radius: 4px; background: #fbf4ec; padding: 30px 32px 32px; display: flex; flex-direction: column; gap: 18px; }

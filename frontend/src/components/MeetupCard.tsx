@@ -5,6 +5,7 @@ import type { Meetup } from '../data/types'
 import { dateLabel } from '../lib/format'
 import InterestChip from './InterestChip'
 import { CalendarIcon, PinIcon } from './Icons'
+import woodSign from '../assets/wood-sign.png'
 import styles from './MeetupCard.module.css'
 
 /** 모집 상태: 모집 중 / 모집 완료 ("마감 임박"은 명세 07 범위 밖이라 뺌, 2026-11-22). 모임 화면은 서버 recruitStatus 로 badge 를 넘김 */
@@ -39,8 +40,15 @@ export default function MeetupCard({ m, badge, actions, people, place, done: don
     <>
       <div className={done ? `${styles.thumb} ${styles.thumbDone}` : styles.thumb}>
         <em className={`${styles.status} ${styles[b.tone]}`}><i aria-hidden />{b.label}</em>
-        <span className={done ? `${styles.sign} ${styles.signDone}` : styles.sign}>{done ? b.label : m.sign ?? m.category}</span>
-        <span className={styles.post} aria-hidden />
+        {/* 나무 팻말 그림(wood-sign, 대표 이미지 SignHero 와 같은 그림) + 모임 이름 두 줄까지 (KAN-124).
+            이름 · 모집 상태는 아래 제목 · 상태 알약이 읽어 주므로 그림 묶음은 화면 읽기에서 뺌 */}
+        <span className={done ? `${styles.stand} ${styles.standDone}` : styles.stand} aria-hidden>
+          <span className={styles.sign}>
+            <img className={styles.signBoard} src={woodSign} alt="" draggable={false} />
+            <span className={styles.signText}>{done ? b.label : m.title || m.category}</span>
+          </span>
+          <span className={styles.post} aria-hidden />
+        </span>
         {wish && (
           <button type="button" className={wish.on ? `${styles.wish} ${styles.wishOn}` : styles.wish} aria-pressed={wish.on} aria-label={wish.on ? '찜 해제' : '찜하기'}
             onClick={(e) => { e.preventDefault(); e.stopPropagation(); wish.onToggle() }}>
