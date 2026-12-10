@@ -34,8 +34,8 @@
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
 }
 .standDone .signText { color: var(--ink-700); }
-/* 기둥: 판 그림 위아래 투명 여백만큼 판 뒤로 올림 */
-.post { width: 8px; height: 44px; margin-top: -10px; background: var(--meetup-post); border-radius: 1px; }
+/* 기둥: 판 그림 위아래 투명 여백만큼 판 뒤로 올림. 굵기 14 (8 → 1.75배, 예진 2026-12-10 post-14) */
+.post { width: 14px; height: 44px; margin-top: -10px; background: var(--meetup-post); border-radius: 1px; }
 .status {
   position: absolute; top: 12px; left: 12px; z-index: 2; font-style: normal;
   display: inline-flex; align-items: center; gap: 5px;

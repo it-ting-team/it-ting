@@ -61,6 +61,15 @@ describe('모임 만들기 · 수정 제목 옆 두더지', () => {
   })
 })
 
+describe('기둥 굵기 post-14 (예진 2026-12-10)', () => {
+  it('카드 14 · 대표 이미지 큰 것 21 · small 11 (모두 1.75배)', () => {
+    expect(read('../components/MeetupCard.module.css')).toMatch(/\.post \{ width: 14px;/)
+    const hero = read('../screens/meetups/Meetups.module.css')
+    expect(hero).toMatch(/\.heroPost \{ width: 21px;/)
+    expect(hero).toMatch(/\.heroSmall \.heroPost \{ width: 11px;/)
+  })
+})
+
 describe('흙 색 2단계', () => {
   it('tokens.css 흙 · 기둥', () => {
     const css = read('../styles/tokens.css')

@@ -480,8 +480,9 @@
 .heroSmall .heroBoard strong { font-size: 16px; }
 .heroBoard span { font-size: 13px; font-weight: 500; color: var(--ink-700); }
 /* 나무 판 그림 위아래에 투명한 여백(판 높이의 약 10%)이 있어 기둥을 판 밑으로 넣어 이음 */
-.heroPost { width: 12px; height: 120px; margin-top: -16px; border-radius: 1px; background: var(--meetup-post); }
-.heroSmall .heroPost { width: 6px; height: 42px; margin-top: -9px; }
+/* 기둥 굵기: 모임 카드 기둥(14)과 같은 배율 1.75 — 큰 것 12 → 21, small 6 → 11 (KAN-124 post-14) */
+.heroPost { width: 21px; height: 120px; margin-top: -16px; border-radius: 1px; background: var(--meetup-post); }
+.heroSmall .heroPost { width: 11px; height: 42px; margin-top: -9px; }
 .heroMole { position: absolute; z-index: 1; transform: translateX(-50%); }
 .heroMoleBig { left: 74%; bottom: 36px; }
 .heroMoleSide { left: 25%; bottom: 58px; }
