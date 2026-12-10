@@ -36,7 +36,7 @@ const QUICK = ['땅굴 구경 잘했어요!', '같이 게임 한 판 해요', '�
  * 대화 요청 완료 토스트 612:7718 (2026-11-11 추가, 스크린샷 대조): 보내면 팝업을 닫고 아래쪽에 토스트
  * 2026-11-22 API v1 (docs/backend/api-v1/05-explore-visit.md): GET /users/{userId}/burrow 하나로 그림
  * - 대화 버튼은 chat.status 4가지 (CHATTING 대화하기 · REQUEST_SENT 요청 보냄 · REQUEST_RECEIVED 누르면 안내 토스트 · NONE 팝업)
- * - 우체통 깃발 = 방명록 글이 하나라도 있으면 (guestbookCount), 단골 = PUT/DELETE, 방 모습 = 관심사로 계산 (서버는 가구 · 무드를 주지 않음)
+ * - 우체통은 늘 꺼진 모습 (깃발 내림 · 편지 숨김 · 빛 꺼짐, KAN-122 · 명세 05 방문자 뷰 6). 누르면 방명록. 단골 = PUT/DELETE, 방 모습 = 관심사로 계산 (서버는 가구 · 무드를 주지 않음)
  * - 내가 거절했던 요청이 남은 사람에게 보내면 서버가 바로 대화방을 열어 줌 → 그 대화방으로
  * 데모용 쿼리: ?modal=request · ?modal=guestbook(우체통) · ?toast=request · ?panel=open
  */
@@ -117,7 +117,7 @@ function VisitBurrowView({ b }: { b: BurrowVM }) {
   }
   /** 내가 쓴 방명록 지우기 (DELETE /guestbook-entries/{id}, 04): 확인 없이 바로. 끝나면 목록 · 글 수를 다시 받음 */
   const deleteOwn = (id: string) => delGb.mutate(id, {
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: exploreKeys.burrow(owner.id) }) }, // 우체통 깃발 · 글 수
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: exploreKeys.burrow(owner.id) }) }, // 글 수
     onError: (e) => toastApiError(e, '방명록을 지우지 못했어요', BURROW_ERRORS),
   })
   /**
@@ -176,7 +176,7 @@ function VisitBurrowView({ b }: { b: BurrowVM }) {
     <main className={s.page}>
       <RoomView ownerId={owner.id} interests={owner.interests} wallpaper={look.wallpaper} furniture={look.furniture} style={look.style}
         hostName={owner.nickname} hostWorn={owner.worn} worn={myWorn} focusX={panelOpen ? 0.403 : 0.5} label={`${owner.nickname}의 땅굴`}
-        mailbox={b.guestbookCount > 0} onMailbox={() => setAllOpen(true)} fx={fx}
+        onMailbox={() => setAllOpen(true)} fx={fx}
         hostBubble={b.chat.status === 'CHATTING' && b.chat.chatRoomId
           ? <Link className={s.speech} to={`/chat/${b.chat.chatRoomId}`}><ChatIcon size={16} /> 대화하기</Link>
           : b.chat.status === 'REQUEST_SENT'
@@ -197,7 +197,7 @@ function VisitBurrowView({ b }: { b: BurrowVM }) {
         <RoomNoteBody owner={owner} shared={shared} onReport={() => setReportOpen(true)} />
       </NotePanel>
 
-      {/* 우체통: 쓰기와 읽기를 한 창에서. 남기면 목록 맨 위에 바로 들어가고 우체통 깃발이 올라감 */}
+      {/* 우체통: 쓰기와 읽기를 한 창에서. 남기면 목록 맨 위에 바로 들어감 (방문자 뷰 우체통은 늘 꺼진 모습) */}
       <GuestbookModal open={allOpen} onClose={() => setAllOpen(false)} entries={entries} onDeleteOwn={deleteOwn} onReport={reportEntry}
         server={{ page: gb.data?.page ?? gbPage, totalPages: gb.data?.totalPages ?? 0, totalItems: gb.data?.totalItems ?? b.guestbookCount, onPage: setGbPage, fetching: gb.isFetching }}
         load={{ loading: gb.isPending, error: gb.isError && !gb.data ? gb.error : undefined, onRetry: () => void gb.refetch(), retrying: gb.isFetching }}

@@ -126,7 +126,7 @@ export interface UserBurrowDto {
   /** 고른 순서, 첫 번째가 대표 관심사 */
   interests: InterestTagDto[]
   answers: AnswerDto[]
-  /** 방명록 글 수 (우체통 깃발) */
+  /** 방명록 글 수 */
   guestbookCount: number
   isRegular: boolean
   chat: {

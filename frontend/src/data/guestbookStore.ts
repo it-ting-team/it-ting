@@ -37,7 +37,7 @@ export function guestbookOf(ownerId: string): GuestbookEntry[] {
 }
 /** 보이는 글만 (신고로 가려진 글 빠짐) */
 export const visibleGuestbookOf = (ownerId: string): GuestbookEntry[] => visibleGuestbook(guestbookOf(ownerId))
-/** 보이는 글 수 (우체통 깃발 · 방명록 제목 옆 숫자) */
+/** 보이는 글 수 (방명록 제목 옆 숫자) */
 export const guestbookCountOf = (ownerId: string): number => visibleGuestbookOf(ownerId).length
 
 /** 글 쓰기 (맨 위에) → 만든 글 */

@@ -8,14 +8,17 @@
  *   useReadNotification()        한 줄 누름 → 읽음           (POST /notifications/{id}/read)
  *   useReadAllNotifications()    모두 읽음                   (POST /me/notifications/read-all)
  *   useNotificationRealtime()    로그인 영역에 한 번 (AppHeader): 소식 → 빨간 점 바로 바꾸기 + 열린 팝업 · 목록 다시 받기, 다시 붙으면 모두 다시 받기
+ *   useUnreadGuestbookNotices()  내 땅굴 우체통: 안 읽은 새 방명록 알림의 id (GET /me/notifications?category=BURROW + SSE, KAN-122)
+ *   useReadGuestbookNotices()    방명록을 열면 그 알림들을 읽음 (POST /notifications/{id}/read 를 하나씩)
  */
 import { useEffect } from 'react'
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query'
 import { areaMode } from '../config'
+import { sessionGeneration } from '../queryClient'
 import { patch, useOptimistic } from '../optimistic'
 import { useMockStoreSync } from '../storeSync'
 import { toDtoId } from '../common/ids'
-import type { CursorPageDto } from '../common/types'
+import type { CursorPageDto, Id } from '../common/types'
 import { useEventStream, useRefetchOnReconnect } from '../../realtime/useEventStream'
 import { useNotices } from '../../data/notifications'
 import { notificationsApi } from './api'
@@ -34,6 +37,8 @@ export const notificationKeys = {
   lists: () => ['notifications', 'list'] as const,
   list: (category?: NotificationCategory | null) => ['notifications', 'list', category ?? 'ALL'] as const,
   unread: () => ['notifications', 'unread-count'] as const,
+  /** 안 읽은 새 방명록 알림의 id. 목록(list) 캐시와 모양이 달라 목록 낙관적 패치에 걸리지 않게 list 밖에 둠 */
+  guestbookUnread: () => ['notifications', 'guestbook-unread'] as const,
 }
 
 export const NOTIFICATION_PAGE_SIZE = 20
@@ -82,8 +87,84 @@ export function useNotificationRealtime() {
     qc.setQueryData<NotificationUnreadDto>(notificationKeys.unread(), { unreadCount: d.unreadCount, hasUnread: !!d.hasUnread })
     void qc.invalidateQueries({ queryKey: notificationKeys.popup() })
     void qc.invalidateQueries({ queryKey: notificationKeys.lists() })
+    void qc.invalidateQueries({ queryKey: notificationKeys.guestbookUnread() })
   })
   useRefetchOnReconnect([notificationKeys.all])
+}
+
+/* ===== 내 땅굴 우체통 (KAN-122, 명세 04 내 땅굴 8) ===== */
+const GUESTBOOK_SCAN_SIZE = 50
+const GUESTBOOK_SCAN_PAGES = 10
+
+/**
+ * 안 읽은 GUESTBOOK_ENTRY_CREATED 알림의 id. 땅굴 갈래(BURROW)만 받고, 목록은 안 읽은 것이 먼저 오므로 읽은 알림을 만나면 멈춤.
+ * 땅굴 알림을 꺼 두었으면 알림이 만들어지지 않아 늘 빈 목록(명세 04 내 땅굴 8)
+ */
+async function fetchUnreadGuestbookIds(signal?: AbortSignal): Promise<Id[]> {
+  const ids: Id[] = []
+  let cursor: string | null = null
+  for (let i = 0; i < GUESTBOOK_SCAN_PAGES; i++) {
+    const pg = await notificationsApi.list({ category: 'BURROW', size: GUESTBOOK_SCAN_SIZE, cursor }, signal)
+    for (const n of pg.items) {
+      if (n.isRead) return ids
+      if (n.type === 'GUESTBOOK_ENTRY_CREATED') ids.push(n.id)
+    }
+    if (!pg.hasNext || !pg.nextCursor) break
+    cursor = pg.nextCursor
+  }
+  return ids
+}
+
+/**
+ * 읽음으로 보낸(보내는 중이거나 성공한) 방명록 알림 id. 읽음 요청 중에 다시 받은 목록에 아직 안 읽음으로 와도 우체통을 켜지 않게 거름.
+ * 성공한 id 는 다시 안 읽음이 될 일이 없어 남겨 두고, 실패한 id 만 뺌
+ */
+const guestbookReadSent = new Set<string>()
+
+/**
+ * 내 땅굴 우체통: 안 읽은 새 방명록 알림의 id. 처음 한 번 받고, 실시간 소식(NOTIFICATION_UNREAD_CHANGED)이 오면 다시 받음.
+ * 새 글이 달리면 서버가 알림을 만들며 그 소식을 보내므로 방에 있는 동안 새로고침 없이 켜짐.
+ * AppHeader 의 useNotificationRealtime 도 같은 키를 다시 받게 하지만, 이 훅만으로도 맞게 여기서도 구독함
+ */
+export function useUnreadGuestbookNotices() {
+  const qc = useQueryClient()
+  useEventStream<NotificationUnreadChangedEvent>(NOTIFICATION_UNREAD_CHANGED, () => {
+    void qc.invalidateQueries({ queryKey: notificationKeys.guestbookUnread() })
+  })
+  return useQuery({
+    queryKey: notificationKeys.guestbookUnread(),
+    queryFn: ({ signal }) => fetchUnreadGuestbookIds(signal),
+    select: (ids) => ids.filter((x) => !guestbookReadSent.has(String(x))),
+    staleTime: 0,
+  })
+}
+
+/**
+ * 방명록을 열면 안 읽은 새 방명록 알림을 읽음으로 (일괄 API 가 없어 하나씩). 우체통 캐시에서는 바로 빼고,
+ * 끝나면 빨간 점 · 팝업 · 목록을 서버에서 다시 받음. 실패하면 알리지 않고(명세 04 내 땅굴 8) 다시 받아 우체통이 다시 켜짐.
+ * - 안 읽은 수는 응답 값을 쓰지 않고 다시 받음: 여러 요청은 입력 순서와 다르게 끝나 응답마다 그때의 값이라,
+ *   어느 응답을 써도 실시간 소식이 준 최종 값을 오래된 값으로 덮을 수 있음 (PR #126 Codex 리뷰 P1)
+ * - 응답이 오기 전에 세션이 바뀌었으면(로그아웃 · 다른 계정) 캐시를 건드리지 않음. useSessionMutation 과 같은 보호 (Codex 리뷰 P2)
+ * 돌려주는 Promise 는 실패한 id 목록으로 끝남 (던지지 않음)
+ */
+export function useReadGuestbookNotices() {
+  const qc = useQueryClient()
+  return async (ids: readonly Id[]): Promise<Id[]> => {
+    if (!ids.length) return []
+    const gen = sessionGeneration()
+    const gone = new Set(ids.map(String))
+    for (const x of gone) guestbookReadSent.add(x)
+    qc.setQueryData<Id[]>(notificationKeys.guestbookUnread(), (o) => o?.filter((x) => !gone.has(String(x))))
+    const res = await Promise.allSettled(ids.map((id) => notificationsApi.read(id)))
+    const failed = ids.filter((_, i) => res[i].status === 'rejected')
+    for (const x of failed) guestbookReadSent.delete(String(x))
+    if (gen !== sessionGeneration()) return []
+    void qc.invalidateQueries({ queryKey: notificationKeys.unread() })
+    void qc.invalidateQueries({ queryKey: notificationKeys.popup() })
+    void qc.invalidateQueries({ queryKey: notificationKeys.lists() })
+    if (failed.length) void qc.invalidateQueries({ queryKey: notificationKeys.guestbookUnread() })
+    return failed
+  }
 }
 
 /* ===== 읽음 (낙관적) ===== */
