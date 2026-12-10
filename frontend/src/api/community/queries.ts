@@ -14,11 +14,13 @@ import type { PostCategory } from '../../data/types'
 import { communityApi } from './api'
 import { COMMUNITY_ERRORS } from './errors'
 import {
-  POST_CATEGORY_CODE, POST_SORT_CODE, interestCategoryIdOf, toCommentThread, toHighlights, toLinkedMeetup, toMyPostCard, toMySummary,
+  POST_CATEGORY_CODE, POST_SORT_CODE, interestCategoryIdOf, rememberInterestCategories, toCommentThread, toHighlights, toLinkedMeetup, toMyPostCard, toMySummary,
   toPostCard, toPostDetail, toPostWriteRequest, toComment,
   type CommentThreadVM, type CommentVM, type MyPostCardVM, type MySummaryVM, type PostCardVM, type PostDetailVM, type PostFormValue, type PostSortLabel,
 } from './mappers'
 import { reportBody } from './real'
+import { onboardingApi } from '../onboarding/api'
+import { toInterestCatalog } from '../onboarding/interestMap'
 import type { BookmarkStateDto, CommentUpdatedDto, LikeStateDto, MyPostsTab, ReportTargetType } from './types'
 
 /* ===== 캐시 키 (첫 칸 'community') ===== */
@@ -54,12 +56,29 @@ export const communityKeys = {
 export const POST_PAGE_SIZE = 20
 export const COMMENT_PAGE_SIZE = 10
 
+/**
+ * 관심사 대분류 이름 → 서버 id 를 GET /interest-categories 로 채운다 (KAN-123). 거르기 · 글쓰기 전에 모르는 이름이 있을 때만 한 번 부름.
+ * 서버 이름과 앱 대분류 이름(화면 칩) 둘 다 익혀 둠
+ */
+async function ensureCategoryIds(qc: QueryClient, names: string[]) {
+  if (names.every((n) => interestCategoryIdOf(n) != null)) return
+  const dto = await qc.fetchQuery({ queryKey: ['community', 'interest-category-ids'], queryFn: ({ signal }) => onboardingApi.interestCategories(signal), staleTime: Infinity })
+  const cat = toInterestCatalog(dto)
+  const byCode = new Map(cat.categories.map((c) => [c.id, c.name]))
+  rememberInterestCategories([
+    ...dto.items.map((c) => ({ id: c.id, name: c.name })),
+    ...[...cat.categoryCodeOfId].flatMap(([appId, code]) => (byCode.has(code) ? [{ id: toDtoId(appId), name: byCode.get(code)! }] : [])),
+  ])
+}
+
 /* ===== 읽기 ===== */
 /** GET /posts — 목록 (거르기 · 정렬 · 페이지는 서버가) */
 export function usePostList(q: PostListParams, enabled = true) {
+  const qc = useQueryClient()
   return useQuery({
     queryKey: communityKeys.list(q),
     queryFn: async ({ signal }) => {
+      if (q.interest) await ensureCategoryIds(qc, [q.interest])
       const interestId = q.interest ? interestCategoryIdOf(q.interest) : undefined
       const d = await communityApi.list({
         category: q.category ? POST_CATEGORY_CODE[q.category] : undefined, isMyInterestsOnly: q.mineOnly || undefined,
@@ -350,6 +369,7 @@ export function useSavePost() {
   const qc = useQueryClient()
   return useSessionMutation({
     mutationFn: async ({ id, value }: { id?: string; value: PostFormValue }) => {
+      await ensureCategoryIds(qc, value.interests)
       const req = toPostWriteRequest(value)
       if (id) { await communityApi.update(toDtoId(id), req); return id }
       return toAppId((await communityApi.create(req)).postId)

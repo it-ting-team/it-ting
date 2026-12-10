@@ -11,6 +11,7 @@ import { authApi } from '../api/auth'
 import { stopEventStream } from '../realtime/events'
 import { outbox } from '../api/chat/outbox'
 import { disablePush, forgetPush } from './browserPush'
+import { resetMyWorn } from '../data/moleItems'
 
 /** 세션이 끝난 뒤: 실시간 연결을 끊고, 받아 둔 서버 데이터를 모두 버림 (다음 사람에게 보이지 않게) */
 export function afterSignOut() {
@@ -18,6 +19,7 @@ export function afterSignOut() {
   newSession() // 그 전에 시작한 쓰기가 늦게 끝나도 다음 사람의 캐시를 안 바꾸게 (api/sessionMutation)
   queryClient.clear()
   outbox.clear() // 보내지 못한 채팅 메시지 (서버 캐시 밖, 탭 메모리)
+  resetMyWorn() // 내 두더지 모습 (sessionStorage, KAN-123)
 }
 
 /**

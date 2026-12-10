@@ -20,7 +20,7 @@ import { toDtoId } from '../../api/common'
 import { affiliationOf } from '../../api/common/mappers'
 import { useMe } from '../../api/auth'
 import {
-  ONBOARDING_ERRORS, interestIdsOf, toMoleDto, useCheckNickname, useCompleteOnboarding, useInterestCatalog, useIntroQuestions, type InterestCatalog,
+  ONBOARDING_ERRORS, interestIdsOf, toMoleDto, useCheckNickname, useCompleteOnboarding, useInterestCatalog, useInterestCountsForRoom, useIntroQuestions, type InterestCatalog,
 } from '../../api/onboarding'
 import QuestionList from './QuestionList'
 import s from './Onboarding.module.css'
@@ -427,7 +427,8 @@ function BuildStep({ name, picks, categories, onDone }: { name: string; picks: s
   const leadCat = categories?.find((c) => c.id === lead) ?? (interestCatOf(lead) ? { name: interestCatOf(lead)!.name_ko } as Category : undefined)
   const inLead = picks.filter((t) => subOf(t)?.category === lead)
   // 내 땅굴·남이 보는 내 땅굴과 같은 계산 (온보딩이라 꾸민 것은 없음)
-  const wall = wallpaperOf(roomLookOf(ME_ID, picks, NO_SAVED_ROOM).wallpaper)
+  const meId = useMe().data?.userId
+  const wall = wallpaperOf(roomLookOf(meId || ME_ID, picks, NO_SAVED_ROOM).wallpaper)
   // v3.8: 소분류("/"로 쪼갠 첫 단어)마다 모델 하나 (data/interestWords · roomPlanV38 placeWords, 방 3D 와 같은 계산)
   const rows = useMemo(() => placeWords(toSubIds(picks)).placed.map((x) => ({ tag: subOf(x.sub)?.name_ko ?? x.sub, name: x.word.name })), [picks])
   const [t, setT] = useState(0)
@@ -509,15 +510,18 @@ function BuildStep({ name, picks, categories, onDone }: { name: string; picks: s
  */
 function PreviewStep({ name, worn, picks, qna, onRepick, onConfirm, busy }: { name: string; worn: string[]; picks: string[]; qna: { q: string; a: string }[]; onRepick: () => void; onConfirm: () => void; busy: boolean }) {
   // 내 땅굴과 같은 방 모습 (data/roomLook.ts, 온보딩이라 꾸민 것은 없음)
-  const look = useMemo(() => roomLookOf(ME_ID, picks, NO_SAVED_ROOM), [picks])
-  const total = interestFurnitureCount(picks)
   // 캠퍼스 · 기수 · 층은 화면에서 고른 값이 아니라 SSAFY 인증 때 저장한 값 → GET /me (명세 03 "화면마다 부르는 API")
   const me = useMe()
+  // 꾸미기 씨앗 = 실제 회원 id (온보딩을 마친 뒤 내 땅굴 · 남이 보는 내 땅굴과 같은 방, KAN-123). 목 데이터면 'me'
+  const roomOwner = me.data?.userId || ME_ID
+  const look = useMemo(() => roomLookOf(roomOwner, picks, NO_SAVED_ROOM), [roomOwner, picks])
+  useInterestCountsForRoom()
+  const total = interestFurnitureCount(picks)
   const aff = me.data ? affiliationOf(me.data.campus, me.data.gen, me.data.floor) : ''
   // "관심사 확정" 전에는 아무것도 저장하지 않음 (명세 03: 도중에 나가면 저장되지 않음. 예전에는 미리보기에서 바로 기록했음)
   return (
     <div className={s.previewStage}>
-      <RoomView ownerId={ME_ID} interests={picks} wallpaper={look.wallpaper} style={look.style} worn={worn} focusX={0.403} label={`${name}님의 땅굴 미리보기`}>
+      <RoomView ownerId={roomOwner} interests={picks} wallpaper={look.wallpaper} style={look.style} worn={worn} focusX={0.403} label={`${name}님의 땅굴 미리보기`}>
         <span className={s.roomBadge}>관심사 가구 {total}개</span>
       </RoomView>
       <aside className={s.previewSide}>

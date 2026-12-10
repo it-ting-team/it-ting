@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { demoParamsOn } from '../../lib/testParam'
 import { useMyPhoto } from '../../api/burrow'
 import NotFound from '../../components/NotFound'
 import { Link, Navigate, useConsumeArrivalToast, useParams, useSearchParams } from '@/lib/nav'
@@ -86,7 +87,7 @@ function MeetupDetailView({ d: data }: { d: MeetupDetailVM }) {
   const myPhoto = useMyPhoto()
   const m = data.meetup
   const run = useOptimistic()
-  const asParam = params.get('as') as View | null
+  const asParam = demoParamsOn() ? (params.get('as') as View | null) : null // 시연 손잡이: 운영에서는 듣지 않음 (KAN-123)
   const [demo, setDemo] = useState<View | null>(asParam && VIEWS.includes(asParam) ? asParam : null)
   const [note, setNote] = useState('')
   const [toast, setToast] = useState<MToast | null>(() => {

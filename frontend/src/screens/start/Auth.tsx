@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { demoParamsOn } from '../../lib/testParam'
 import { Link, Navigate, useConsumeArrivalToast, useLocation, useNavigate, useSearchParams } from '@/lib/nav'
 import roomCutout from '../../assets/room-cutout.png'
 import { ContactHint } from '../../components/Contact'
@@ -174,7 +175,7 @@ export function Login() {
   const [params, setParams] = useSearchParams()
   useEffect(() => {
     // 시연: ?demo=error · ?demo=suspended
-    const d = params.get('demo')
+    const d = demoParamsOn() ? params.get('demo') : null // 운영에서는 듣지 않음 (KAN-123)
     if (d === 'error') { email.set('wrong@ssafy.com'); setPw('12345678'); setFailed(true) }
     if (d === 'suspended') setSuspended(toSuspension({ reason: '신고 누적', endsAt: toIso(Date.now() + 7 * 86_400_000) }))
     // Google 로그인이 돌아온 주소 (02 콜백: 로그인하지 못함 → error=<code>)

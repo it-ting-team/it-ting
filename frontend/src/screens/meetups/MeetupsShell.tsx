@@ -3,10 +3,10 @@ import { Link, Outlet, useLocation, useSearchParams } from '@/lib/nav'
 import Footer from '../../components/Footer'
 import { CalendarIcon, ChevronLeft, ChevronRight, PlusIcon } from '../../components/Icons'
 import { meetupToneOf } from '../../data/meetupCategory'
-import { TODAY, daysLeft, ddayOf, hourLabel } from '../../data/meetupStore'
+import { today, daysLeft, ddayOf, hourLabel } from '../../data/meetupStore'
 import { useMeetupCalendar, useMyMeetupSummary, useMyMeetups, type MeetupCardVM, type MeetupMyStatus } from '../../api/meetups'
 import { dateLabel, dateParts } from '../../lib/format'
-import { CalendarModal, MY_LABEL, TODAY_PARTS, WEEK, monthCells, shiftMonth, ymdOf } from './parts'
+import { CalendarModal, MY_LABEL, todayParts, WEEK, monthCells, shiftMonth, ymdOf } from './parts'
 import s from './Meetups.module.css'
 
 /**
@@ -119,7 +119,7 @@ function NextCard() {
 
 /** 미니 캘린더: 모임이 있는 날을 카테고리 색으로, 오늘은 진한 원. 지난 날은 일요일도 회색 (hotfix-v1 25) */
 function MiniCalendar({ onCalendar }: { onCalendar: () => void }) {
-  const [ym, setYm] = useState({ y: TODAY_PARTS.y, m: TODAY_PARTS.m })
+  const [ym, setYm] = useState({ y: todayParts().y, m: todayParts().m })
   const cal = useMeetupCalendar({ year: ym.y, month: ym.m, scope: 'MINE' })
   const marks = (cal.data?.items ?? []).map((x) => x.meetup)
   return (
@@ -139,8 +139,8 @@ function MiniCalendar({ onCalendar }: { onCalendar: () => void }) {
           const hit = marks.find((m) => m.date === ymd)
           const t = hit && meetupToneOf(hit.category)
           return (
-            <span key={d} title={hit?.title} className={`${s.mcDay} ${ymd === TODAY ? s.mcToday : ''} ${ymd < TODAY ? s.mcPast : i % 7 === 0 ? s.sun : ''}`}
-              style={hit && ymd !== TODAY ? { background: `var(--tone-${t}-bg)`, color: `var(--tone-${t}-fg)` } : undefined}>{d}</span>
+            <span key={d} title={hit?.title} className={`${s.mcDay} ${ymd === today() ? s.mcToday : ''} ${ymd < today() ? s.mcPast : i % 7 === 0 ? s.sun : ''}`}
+              style={hit && ymd !== today() ? { background: `var(--tone-${t}-bg)`, color: `var(--tone-${t}-fg)` } : undefined}>{d}</span>
           )
         })}
       </div>

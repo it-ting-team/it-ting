@@ -2,13 +2,14 @@
  * 03 온보딩 (+ 00 관심사 · 질문 · 프로필 팝업) — TanStack Query 훅과 캐시 키
  * 관심사 · 질문 목록은 운영자가 DB 에서 고치는 값이라 한 번 받으면 이 탭 안에서는 다시 받지 않는다 (staleTime Infinity)
  */
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSessionMutation } from '../sessionMutation'
 import { toDtoId } from '../common/ids'
 import { onboardingApi } from './api'
 import { toInterestCatalog, toProfile, toQuestions } from './mappers'
 import type { OnboardingCompleteRequest } from './types'
+import { setInterestCounts } from '../../data/interestFx'
 
 export const onboardingKeys = {
   all: ['onboarding'] as const,
@@ -25,6 +26,15 @@ export function useInterestCatalog() {
     queryFn: async ({ signal }) => toInterestCatalog(await onboardingApi.interestCategories(signal)),
     staleTime: Infinity,
   })
+}
+
+/**
+ * 땅굴 3D 관심사 카드의 "이 관심사를 고른 사람 N명"에 서버 userCount 를 넣는다 (KAN-123).
+ * 로그인한 화면(내 땅굴 · 남의 땅굴 · 온보딩)에서만 부른다 — 관심사 목록 API 는 로그인이 필요해서, 랜딩 견본 방은 숫자 줄 없이 보임
+ */
+export function useInterestCountsForRoom() {
+  const { data } = useInterestCatalog()
+  useEffect(() => { if (data) setInterestCounts(data.categories) }, [data])
 }
 
 /** 자기소개 질문 (두 종류 모두). 대분류 코드를 잇으려고 관심사 목록과 함께 씀 */

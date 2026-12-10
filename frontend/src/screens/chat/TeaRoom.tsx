@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import SceneBoundary from '../../components/SceneBoundary'
 import Avatar from '../../components/Avatar'
 import MoundMole from '../../components/MoundMole'
-import { testParam } from '../../lib/testParam'
+import { demoParamsOn, testParam } from '../../lib/testParam'
 import s from './TeaRoom.module.css'
 
 const ChatRoomCanvas = lazy(() => import('../../three/ChatRoomCanvas'))
@@ -55,7 +55,7 @@ export default function TeaRoom({ guests: given, mode, greet, spoke, roomKey, on
   }, [ready])
   const show2d = !ready && (failed || gaveUp)
   // 시험 손잡이 ?mockguests=N : 참여자를 N명이 될 때까지 가짜로 채움 (인원별 자리 · 6명 초과 확인용, 손 소품을 든 두더지 포함)
-  const fill = +(testParam('mockguests') ?? 0)
+  const fill = demoParamsOn() ? +(testParam('mockguests') ?? 0) : 0 // 운영에서는 듣지 않음 (KAN-123)
   if (fill > guests.length) guests = [...guests, ...Array.from({ length: fill - guests.length }, (_, i) => ({ id: `mock${i}`, name: MOCK_NAMES[i % MOCK_NAMES.length], worn: MOCK_WORN[i % MOCK_WORN.length] }))]
   const layout = mode === 'group' ? GROUP : DUO
   const shown = guests.slice(0, Math.min(MAX, layout.length))
