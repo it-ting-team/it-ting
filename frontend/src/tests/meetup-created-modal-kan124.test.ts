@@ -1,6 +1,6 @@
 /**
  * 모임 생성 완료 팝업 여백 · 모서리 · 닫기 버튼 (KAN-124 후속, 예진 2026-12-10)
- * - 안쪽 여백 24 (흙 그림 위 · 좌 · 우, 버튼 좌우도 같은 24). #131 이전에도 8 4 4 였어서 되돌릴 값이 없어 24
+ * - 안쪽 여백: Figma 1075:11079 값 위 26 · 좌우 28 (흙 그림 · 버튼 좌우 같게), 아래 24
  * - 모서리: 팝업 12(--radius-lg) · 흙 그림 8 (안쪽이 바깥보다 작게)
  * - 닫기: 크림색 반투명 원(지름 36) + 진한 갈색 아이콘, 누르는 곳 40×40, hover 에 원이 진해짐
  * - 이 팝업만: Modal 은 className · closeClassName 을 더할 뿐이고, 다른 팝업 · 모임 상세 대표 이미지는 그대로
@@ -44,8 +44,8 @@ describe('Modal className · closeClassName', () => {
 describe('완료 팝업 스타일 (Meetups.module.css)', () => {
   const css = read('../screens/meetups/Meetups.module.css')
 
-  it('안쪽 여백 24', () => {
-    expect(rule(css, '.done')).toMatch(/padding: 24px;/)
+  it('안쪽 여백 위 26 · 좌우 28 (Figma) · 아래 24', () => {
+    expect(rule(css, '.done')).toMatch(/padding: 26px 28px 24px;/)
   })
 
   it('모서리: 팝업 12 · 흙 그림 8, 모임 상세 대표 이미지는 그대로 12', () => {
