@@ -5,6 +5,8 @@ import Avatar from '../../components/Avatar'
 import { ConfirmDialog } from '../../components/Feedback'
 import fb from '../../components/Feedback.module.css'
 import Modal from '../../components/Modal'
+import MoundMole from '../../components/MoundMole'
+import woodSign from '../../assets/wood-sign.png'
 import ProfilePopup from '../../components/ProfilePopup'
 import { ChevronLeft, ChevronRight } from '../../components/Icons'
 import { meetupToneOf } from '../../data/meetupCategory'
@@ -318,14 +320,29 @@ export function ActionToast({ toast, onClose, duration = 4000 }: { toast: MToast
   )
 }
 
-/* ===== 대표 이미지: 모임 이름 · 일시 · 장소가 적힌 표지판 (상세 3 · 만들기 미리보기) ===== */
+/* ===== 대표 이미지: 모임 이름 · 일시 · 장소가 적힌 표지판 (상세 3 · 생성 완료 팝업 1) =====
+ * 새로 그리지 않고 확정 그림만 조합 (KAN-124): 모임 카드(MeetupCard)의 흙 바탕 · 기둥 + 화면 제목 나무 판(PageSign 의 assets/wood-sign.png)
+ * + 구멍에서 고개 내민 두더지(MoundMole). 카드처럼 흙 · 판 색은 카테고리와 관계없이 같음 (카테고리 색은 칩이 맡음).
+ * 큰 것 = 상세: 이름 + "11/22 일 · 망원 한강공원", 두더지 2 (오른쪽 큰 것 · 팻말 왼쪽 아래 작은 것)
+ * small = 생성 완료 팝업: 이름만 (명세 07 생성 완료 1), 두더지 1 */
 export function SignHero({ m, small }: { m: Pick<MeetupX, 'title' | 'date' | 'area' | 'mode'>; small?: boolean }) {
   const { m: mm, d, w } = dateParts(m.date)
   return (
     <div className={small ? `${s.hero} ${s.heroSmall}` : s.hero} aria-hidden>
-      <div className={s.heroSign}><strong>{m.title || '모임 이름'}</strong>{!small && <span>{mm}/{d} {w} · {m.mode === '온라인' ? '온라인' : m.area}</span>}</div>
-      <span className={s.heroPost} />
-      {!small && <><span className={`${s.heroMole} ${s.heroMoleA}`} /><span className={`${s.heroMole} ${s.heroMoleB}`} /><span className={s.heroHole}><span className={s.heroMole} /></span></>}
+      <div className={s.heroStand}>
+        <div className={s.heroBoard}>
+          <img className={s.heroBoardImg} src={woodSign} alt="" draggable={false} />
+          <strong>{m.title || '모임 이름'}</strong>
+          {!small && <span>{mm}/{d} {w} · {m.mode === '온라인' ? '온라인' : m.area}</span>}
+        </div>
+        <span className={s.heroPost} />
+      </div>
+      {small
+        ? <MoundMole width={62} height={40} className={`${s.heroMole} ${s.heroMoleSide}`} />
+        : <>
+          <MoundMole width={83} height={54} className={`${s.heroMole} ${s.heroMoleSide}`} />
+          <MoundMole width={166} height={108} className={`${s.heroMole} ${s.heroMoleBig}`} />
+        </>}
     </div>
   )
 }
