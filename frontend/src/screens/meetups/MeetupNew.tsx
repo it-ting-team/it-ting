@@ -13,12 +13,12 @@ import MoleAvatar from '../../components/MoleAvatar'
 import { ChevronLeft, ChevronRight } from '../../components/Icons'
 import { ME_ID } from '../../data/mock'
 import { MEETUP_CATEGORIES } from '../../data/meetupCategory'
-import { type Draft, type MeetupX, deadlineLabel, deadlineAfterStart, deadlineNotFuture, draftOf, endNotAfterStart, hourLabel, nowMs, parseHour, startNotFuture } from '../../data/meetupStore'
+import { type Draft, type MeetupX, deadlineLabel, deadlineAfterStart, deadlineNotFuture, draftOf, endNotAfterStart, hourLabel, nowMs, parseHour, startNotFuture, today } from '../../data/meetupStore'
 import { fieldErrorText, toAppId } from '../../api/common'
 import { useOptimistic } from '../../api'
 import { MEETUP_ERRORS, MEETUP_LIMITS, meetupCalls, meetupKeys, useMeetupDetail, type MeetupCreateResponse, type MeetupDetailVM } from '../../api/meetups'
 import { dateParts } from '../../lib/format'
-import { SignHero, TODAY_PARTS, fullDate, shiftMonth } from './parts'
+import { SignHero, todayParts, fullDate, shiftMonth } from './parts'
 import { msToWall } from '../../lib/time'
 import s from './Meetups.module.css'
 
@@ -77,7 +77,7 @@ function MeetupForm({ editing }: { editing?: MeetupDetailVM }) {
   const run = useOptimistic()
   /** 값을 바꾸면 지난번 서버 입력 오류(400 INVALID_INPUT)를 지움 — 고친 뒤에도 옛 오류가 남아 막힌 것처럼 보이던 문제 (hotfix-v1 22) */
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => { if (run.error) run.reset(); setD((x) => ({ ...x, [k]: v })) }
-  const [ym, setYm] = useState(() => (initial.ymd ? { y: +initial.ymd.slice(0, 4), m: +initial.ymd.slice(5, 7) } : { y: TODAY_PARTS.y, m: TODAY_PARTS.m }))
+  const [ym, setYm] = useState(() => (initial.ymd ? { y: +initial.ymd.slice(0, 4), m: +initial.ymd.slice(5, 7) } : { y: todayParts().y, m: todayParts().m }))
   const [capWarn, setCapWarn] = useState(false)
   const [ask, setAsk] = useState<null | 'cancel' | 'delete'>(null)
   const [done, setDone] = useState<{ id: string; form: Draft } | null>(null)
@@ -120,11 +120,11 @@ function MeetupForm({ editing }: { editing?: MeetupDetailVM }) {
     el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     el?.focus({ preventScroll: true })
   }
-  const minDay = ym.y === TODAY_PARTS.y && ym.m === TODAY_PARTS.m ? TODAY_PARTS.d : 1
+  const minDay = ym.y === todayParts().y && ym.m === todayParts().m ? todayParts().d : 1
   const pickedDay = d.ymd && d.ymd.startsWith(`${ym.y}-${String(ym.m).padStart(2, '0')}`) ? +d.ymd.slice(8) : undefined
 
   const preview: MeetupX = {
-    id: 'preview', title: d.title || '모임 이름', category: d.category || '카테고리', date: d.ymd || `${TODAY_PARTS.y}-11-08`, start: d.start || '오후 2:00', end: d.end,
+    id: 'preview', title: d.title || '모임 이름', category: d.category || '카테고리', date: d.ymd || today() /* 날짜를 고르기 전에는 오늘 (예전 목 날짜 11월 8일, KAN-123) */, start: d.start || '오후 2:00', end: d.end,
     area: d.mode === '온라인' ? '온라인' : d.place.split(/\s+/).slice(0, 2).join(' ') || '장소', place: d.place, mode: d.mode, capacity: d.cap,
     memberIds: [ME_ID], hostId: ME_ID, intro: d.intro, sign: (d.title || '모임 이름').slice(0, 8), askMsg: d.askMsg, likes: 0, seq: 0,
   }
@@ -202,7 +202,7 @@ function MeetupForm({ editing }: { editing?: MeetupDetailVM }) {
                   <div className={s.rangeHead}>
                     <strong className={s.calMonth}>{ym.y}년 {ym.m}월</strong>
                     <span>
-                      <button type="button" className={s.navBtn} disabled={ym.y === TODAY_PARTS.y && ym.m <= TODAY_PARTS.m} onClick={() => setYm(shiftMonth(ym.y, ym.m, -1))} aria-label="이전 달"><ChevronLeft size={14} /></button>
+                      <button type="button" className={s.navBtn} disabled={ym.y === todayParts().y && ym.m <= todayParts().m} onClick={() => setYm(shiftMonth(ym.y, ym.m, -1))} aria-label="이전 달"><ChevronLeft size={14} /></button>
                       <button type="button" className={s.navBtn} onClick={() => setYm(shiftMonth(ym.y, ym.m, 1))} aria-label="다음 달"><ChevronRight size={14} /></button>
                     </span>
                   </div>

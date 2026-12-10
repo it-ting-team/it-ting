@@ -17,6 +17,7 @@ import {
   BURROW_ERRORS, burrowKeys, useDeleteGuestbookEntry, useGuestbookEntries, useMyBurrow, useUpdateMole, type MyBurrowVM,
 } from '../../api/burrow'
 import { useReport } from '../../api/community'
+import { useInterestCountsForRoom } from '../../api/onboarding'
 import GuestbookModal, { type GuestbookReportDone } from './GuestbookModal'
 import UnsavedDialog from './UnsavedDialog'
 import MyInfoEdit, { INTRO_MAX } from './MyInfoEdit'
@@ -118,7 +119,10 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
   const showPanel = panelOpen || mode !== 'info'
   const focusX = showPanel ? 0.403 : 0.5
   // 방 모습: 관심사로만 정함 (명세: 가구는 세부 관심사마다 하나로 정해져 있고 방을 꾸미는 값을 저장하는 API 는 없음). 남이 내 땅굴을 볼 때와 같은 함수 (data/roomLook.ts)
-  const look = useMemo(() => roomLookOf(ME_ID, b.interests, NO_SAVED_ROOM), [b.interests])
+  // 꾸미기 씨앗 = 실제 회원 id (남이 내 땅굴을 볼 때 VisitBurrow 와 같은 값이라 같은 방이 보임, KAN-123). 목 데이터면 'me'
+  const roomOwner = b.owner.id || ME_ID
+  const look = useMemo(() => roomLookOf(roomOwner, b.interests, NO_SAVED_ROOM), [roomOwner, b.interests])
+  useInterestCountsForRoom()
 
   const saveDecor = () => mole.mutate(wornDraft, {
     onSuccess: () => { setMode('info'); setToast(TOAST.edited) },
@@ -149,7 +153,7 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
 
   return (
     <main className={s.page}>
-      <RoomView ownerId={ME_ID} interests={b.interests} wallpaper={look.wallpaper} style={look.style} worn={mode === 'decor' ? wornDraft : b.worn} focusX={focusX} label="내 땅굴"
+      <RoomView ownerId={roomOwner} interests={b.interests} wallpaper={look.wallpaper} style={look.style} worn={mode === 'decor' ? wornDraft : b.worn} focusX={focusX} label="내 땅굴"
         furniture={look.furniture} markMailbox onSettled={() => setSceneSettled(true)}
         mailbox={mailboxLit} onMailbox={() => setAllOpen(true)} fx={MY_FX}>
         {mode === 'decor' ? (

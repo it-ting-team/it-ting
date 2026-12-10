@@ -2,16 +2,13 @@
  * 관심사 이펙트 데이터 (docs/interest-effects.md, 2026-11-17)
  * three.js 없이 계산만 함 → 땅굴 이펙트(three/interestFx/roomFx.ts)·탐색 들판 이펙트(fieldFx.ts)·테스트가 같이 씀.
  * - 카테고리마다 이펙트 색 (관심사 칩 톤과 같은 계열이되 3D 위에서 잘 보이게 채도를 올림)
- * - 같은 관심사를 고른 사람 수 = data/mock.ts 의 목 인원수 (서버가 생기면 그 값으로)
- * - 드문 정도: 인원수 기준 3단계. 방 안에서는 "가장 드문 관심사" 하나에 특별한 효과
- * - 탐색 들판 구멍마다 보일 것: 대표 관심사(맨 앞) · 펼칠 아이콘 3개(겹치는 것 → 드문 것 → 고른 순서) · 겹치는 수 · 드문 정도 · 접속 중
+ * - 같은 관심사를 고른 사람 수 = 서버 GET /interest-categories 의 userCount (setInterestCounts 로 받아 둠, KAN-123).
+ *   예전에는 data/mock.ts 의 목 인원수를 실제 모드에서도 써서 "고른 사람 3,000명" 같은 가짜 숫자가 나왔음
+ * - 드문 정도(rarity)는 재지 않음 (KAN-123, 사용자 결정 2026-12-10)
+ * - 탐색 들판 구멍마다 보일 것: 대표 관심사(맨 앞) · 펼칠 아이콘 3개(겹치는 것 → 고른 순서) · 겹치는 수 · 접속 중
  */
-import { CATEGORIES } from './mock'
-import { INTEREST_CATS, INTEREST_SUBS, interestCatOf, subOf, subsIn, toSubIds } from './interests'
-import { MY_FLOOR, fieldOf, floorLabel } from './field'
-import { rarityOf, type Rarity } from './rarity'
-
-export { rarityOf, type Rarity } from './rarity'
+import type { Category } from './types'
+import { INTEREST_CATS, interestCatOf, subOf, subsIn, toSubIds } from './interests'
 
 /**
  * 대분류 이펙트 색 (말풍선 테두리·아이콘·입자·빛줄기). 2026-11-18 확정본 12개.
@@ -36,30 +33,16 @@ export const FX_STYLE: Record<string, string> = {
   language_selfdev: 'talk', book: 'page', photo_video: 'flash', art_craft: 'paint', fandom_collect: 'star5', pet_plant: 'leaf',
 }
 
-/** 세부 관심사 id → 같은 관심사를 고른 사람 수 */
-const COUNT = new Map<string, number>(CATEGORIES.flatMap((c) => c.tags.map((t) => [t.id, t.count] as const)))
-/** 드문 순서 (1 = 가장 드묾) */
-const RANK = new Map([...COUNT.entries()].sort((a, b) => a[1] - b[1]).map(([id], i) => [id, i + 1]))
+/** 세부 관심사 id → 같은 관심사를 고른 사람 수 (서버 값). 관심사 목록을 받기 전에는 비어 있음 */
+let COUNT = new Map<string, number>()
 
-/** 같은 관심사를 고른 사람 수 (세부 관심사 id 또는 이름). 모르면 null */
-export const peopleCount = (sub: string): number | null => COUNT.get(subOf(sub)?.id ?? '') ?? null
-/** 소분류(SUB_TOTAL, v3.9 199개) 중 몇 번째로 드문지 (1 = 가장 드묾) */
-export const rarityRank = (sub: string): number | null => RANK.get(subOf(sub)?.id ?? '') ?? null
-export const SUB_TOTAL = INTEREST_SUBS.length
-
-/* 드문 정도 기준(100 · 250 · 700명)은 data/rarity.ts 한 곳 (탐색 시안 B~D·미니맵과 같이 씀) */
-export const RARITY_LABEL: Record<Rarity, string> = { legend: '아주 드문 관심사', rare: '드문 관심사', uncommon: '흔치 않은 관심사' }
-
-/** 목록에서 가장 드문 관심사 (드문 정도가 있을 때만) */
-export function rarestOf(list: string[]): { id: string; count: number; rarity: Rarity } | null {
-  let best: { id: string; count: number } | null = null
-  for (const id of toSubIds(list)) {
-    const n = COUNT.get(id)
-    if (n != null && (!best || n < best.count)) best = { id, count: n }
-  }
-  const r = best ? rarityOf(best.count) : null
-  return best && r ? { ...best, rarity: r } : null
+/** 받은 관심사 목록(api/onboarding useInterestCatalog 의 categories, tags[].count = userCount)의 인원수를 받아 둔다 */
+export function setInterestCounts(categories: readonly Category[]) {
+  COUNT = new Map(categories.flatMap((c) => c.tags.map((t) => [t.id, t.count] as const)))
 }
+
+/** 같은 관심사를 고른 사람 수 (세부 관심사 id 또는 이름). 관심사 목록을 받기 전이거나 모르면 null */
+export const peopleCount = (sub: string): number | null => COUNT.get(subOf(sub)?.id ?? '') ?? null
 
 /** 겹치는 세부 관심사 id (owner 가 고른 순서) */
 export function sharedSubs(owner: string[], mine: string[]): string[] {
@@ -88,17 +71,6 @@ export const subsOfCat = (list: string[], cat: string) => {
   return toSubIds(list).filter((id) => inCat.has(id))
 }
 
-/**
- * 내 들판(이번 학기 내 캠퍼스-층)에서 이 관심사를 가진 이웃 수 (나·방 주인 빼고). 니치 취미를 가까이에서 찾게 (차별점 3).
- * 목 데이터라 들판을 시드로 만듦 (data/field.ts)
- */
-export function neighborsWith(sub: string, exclude: string[] = []): { n: number; where: string } {
-  const id = subOf(sub)?.id
-  const d = fieldOf(MY_FLOOR)
-  const n = id ? d.residents.filter((r) => !r.mine && !exclude.includes(r.user.id) && toSubIds(r.user.interests).includes(id)).length : 0
-  return { n, where: floorLabel(MY_FLOOR) }
-}
-
 /** 탐색 들판 구멍 하나에 보일 이펙트 정보 */
 export interface HoleFx {
   seat: number
@@ -106,7 +78,7 @@ export interface HoleFx {
   name: string
   /** 대표 카테고리 (말풍선·연기 색) */
   cat: string
-  /** 펼쳤을 때 아이콘 (세부 관심사 id, 최대 3개): 겹치는 것 → 가장 드문 것 → 고른 순서 */
+  /** 펼쳤을 때 아이콘 (세부 관심사 id, 최대 3개): 겹치는 것 → 고른 순서 */
   icons: string[]
   /** 아이콘 밖으로 남은 관심사 수 */
   more: number
@@ -114,12 +86,9 @@ export interface HoleFx {
   shared: number
   /** 겹치는 세부 관심사 id */
   sharedIds: string[]
-  /** 드문 관심사 (들판은 아주 드묾·드묾만 반짝) */
-  rarity: 'legend' | 'rare' | null
-  rareId: string | null
   online: boolean
   mine: boolean
-  /** 잘 맞는 정도 (겹치는 관심사마다 1 + 1000/인원, 탐색 시안 match.ts 와 같은 식). 잘 맞는 이웃 신호(f_radar) */
+  /** 잘 맞는 정도 = 겹치는 관심사 수 (서버 isShared). 잘 맞는 이웃 신호(f_radar) */
   score: number
   /** 이 사람의 세부 관심사 id 전부 (관심사 등불) */
   subs: string[]
@@ -132,35 +101,29 @@ export function holeFxOf(seat: number, user: { interests: string[]; online?: boo
   const lead = leadOf(ids)
   if (!lead) return null
   const sharedIds = mine ? [] : sharedSubs(ids, myInterests)
-  const rare = rarestOf(ids)
   const icons: string[] = []
   const add = (id: string | null | undefined) => { if (id && !icons.includes(id) && icons.length < 3) icons.push(id) }
   sharedIds.forEach(add)
-  add(rare?.id)
   ids.forEach(add)
-  const rarity = rare && rare.rarity !== 'uncommon' ? rare.rarity : null
   return {
     seat, name: mine ? '내 땅굴' : user.nickname ?? '', cat: lead.cat, icons, more: Math.max(0, ids.length - icons.length), shared: sharedIds.length, sharedIds,
-    rarity, rareId: rarity ? rare!.id : null, online: !!user.online, mine,
-    score: matchScoreOf(sharedIds), subs: ids, close: false,
+    online: !!user.online, mine, score: sharedIds.length, subs: ids, close: false,
   }
 }
 
-/** 잘 맞는 정도: 겹치는 관심사마다 1 + 1000/인원 (탐색 시안 match.ts matchScore 와 같은 식, 드문 것일수록 무거움) */
-export const matchScoreOf = (sharedIds: string[]) => sharedIds.reduce((s, id) => s + 1 + 1000 / (COUNT.get(id) ?? 1000), 0)
-
 /**
  * 들판에서 "나와 잘 맞는" 자리 (2차). 예전에는 겹치는 관심사가 1개만 있어도 고리·♥ 를 띄웠는데,
- * 인기 관심사(캠핑 2,600명 등)를 고른 사람은 들판 거의 모두와 1개쯤 겹쳐서 고리·♥ 가 모든 구멍에 떠 정보가 없었음.
- * → 잘 맞는 정도(matchScoreOf)가 이 들판에서 위쪽 1/4 (최소 3곳)인 자리만. 같은 점수는 같이 들어감
+ * 인기 관심사를 고른 사람은 들판 거의 모두와 1개쯤 겹쳐서 고리·♥ 가 모든 구멍에 떠 정보가 없었음.
+ * → 겹치는 관심사 수가 이 들판에서 위쪽 1/4 (최소 3곳)인 자리만. 같은 수면 자리 번호가 앞인 쪽 (예전 목 인원수 가중치는 KAN-123 에서 뺌:
+ *   정수라 같은 수가 많아, 같은 수를 모두 넣으면 겹치는 것 1개인 구멍 모두에 고리가 다시 뜸)
  */
 export const CLOSE_TOP = 0.25
-export function closeSeatsOf(residents: { seat: number; user: { interests: string[] }; mine?: boolean }[], myInterests: string[]): Set<number> {
-  const scored = residents.filter((r) => !r.mine).map((r) => ({ seat: r.seat, score: matchScoreOf(sharedSubs(r.user.interests, myInterests)) })).filter((x) => x.score > 0)
-  scored.sort((a, b) => b.score - a.score)
+export function closeSeatsOf(residents: { seat: number; user: { interests: string[] }; mine?: boolean; shared?: string[] }[], myInterests: string[]): Set<number> {
+  // 잘 맞는 정도 = 겹치는 관심사 수. 실제 모드는 서버가 준 겹침(isShared → shared), 없으면 내 관심사와 견줌
+  const scored = residents.filter((r) => !r.mine).map((r) => ({ seat: r.seat, score: (r.shared ?? sharedSubs(r.user.interests, myInterests)).length })).filter((x) => x.score > 0)
+  scored.sort((a, b) => b.score - a.score || a.seat - b.seat)
   const k = Math.min(scored.length, Math.max(3, Math.ceil((residents.length - 1) * CLOSE_TOP)))
-  const cut = k ? scored[k - 1].score : Infinity
-  return new Set(scored.filter((x) => x.score >= cut).map((x) => x.seat))
+  return new Set(scored.slice(0, k).map((x) => x.seat))
 }
 
 /* ---------- 2차 (2026-11-17 저녁) ---------- */
@@ -187,11 +150,11 @@ export function rollcallText(g: RollcallGroup): string {
   return `${catName(g.cat)} · ${names.join(', ')}${g.subs.length > 2 ? ` 외 ${g.subs.length - 2}` : ''}`
 }
 
-/** 인사하면 퐁 (r_greet): 겹치는 관심사(최대 3개) → 없으면 집주인의 가장 드문 것 하나 → 그것도 없으면 맨 앞 */
+/** 인사하면 퐁 (r_greet): 겹치는 관심사(최대 3개) → 없으면 집주인의 대표(맨 앞) 관심사 */
 export function greetTopicsOf(owner: string[], viewer: string[]): { subs: string[]; shared: boolean } {
   const sh = sharedSubs(owner, viewer)
   if (sh.length) return { subs: sh.slice(0, 3), shared: true }
-  const r = rarestOf(owner)?.id ?? toSubIds(owner)[0]
+  const r = toSubIds(owner)[0]
   return { subs: r ? [r] : [], shared: false }
 }
 export function greetLine(t: { subs: string[]; shared: boolean }): string {

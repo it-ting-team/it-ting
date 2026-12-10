@@ -27,7 +27,7 @@ export interface FxDef {
 export const FX_DEFS: FxDef[] = [
   // 땅굴
   { id: 'r_rollcall', area: 'room', name: '입장 이름표', desc: '들어오면 관심사 가구마다 "음악 · 피아노" 이름표가 차례로 퐁 떴다가 사라짐' },
-  { id: 'r_card', area: 'room', name: '관심사 카드', desc: '가구에 마우스를 올리면 관심사 이름 · 고른 사람 수 · 드문 정도 · 말 걸기 한마디' },
+  { id: 'r_card', area: 'room', name: '관심사 카드', desc: '가구에 마우스를 올리면 관심사 이름 · 고른 사람 수(서버) · 말 걸기 한마디' },
   { id: 'r_poke', area: 'room', name: '누르면 관심사 톡', desc: '관심사 가구를 누르면 그 관심사 입자가 한 움큼 터짐 (피아노 → 음표, 이젤 → 물감 …)' },
   { id: 'r_greet', area: 'room', name: '인사하면 겹치는 관심사', desc: '👋 인사하면 두 두더지 사이로 겹치는 관심사가 튀어 오르고 "캠핑 이야기 해 볼까요?"', note: '남의 땅굴에서만' },
   // 탐색 들판
