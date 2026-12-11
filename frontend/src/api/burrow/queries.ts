@@ -25,6 +25,11 @@ export const burrowKeys = {
 }
 
 /** 내 땅굴 (GET /me/burrow) */
+/** 오늘 내 땅굴에 다녀간 사람 수 (GET /me/burrow/today-visitors, KAN-141) */
+export function useTodayVisitors() {
+  return useQuery({ queryKey: ['burrow', 'me', 'today-visitors'] as const, queryFn: async ({ signal }) => (await burrowApi.todayVisitors(signal)).count })
+}
+
 export function useMyBurrow() {
   return useQuery({ queryKey: burrowKeys.mine, queryFn: async ({ signal }) => toMyBurrow(await burrowApi.myBurrow(signal)) })
 }

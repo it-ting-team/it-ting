@@ -71,6 +71,8 @@ const campusFloorOf = (appId: string) => {
 
 export const mock: BurrowApi = {
   myBurrow: (signal) => mockRead(myBurrowDto, { signal }),
+  // 목 서버의 오늘 방문자 수 (KAN-141). 고정 값
+  todayVisitors: (signal) => mockRead(() => ({ count: 3 }), { signal }),
 
   updateMole: (body) => mockWrite(() => {
     throwIfInvalid(moleErrors(body, ''))

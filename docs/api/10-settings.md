@@ -168,6 +168,7 @@ Google 확인 기록:
 | 프로필, 관심사, 자기소개 답변 | `user_profile`, `user_interest`, `user_answer` |
 | 내 땅굴과 입구, 내 땅굴이 받은 방명록 글 | `burrow`, `burrow_entrance`, `guestbook_entry`(`burrow_id`가 내 땅굴인 것) |
 | 단골(내가 담은 것, 나를 담은 것) | `regular_burrow` |
+| 땅굴 방문 기록(내가 다녀간 것, 내 땅굴에 다녀간 것) | `burrow_visit` |
 | 대화 요청(보낸 것, 받은 것) | `chat_request` |
 | 모임 찜과 빈자리 알림 | `meetup_like` |
 | 글 좋아요, 댓글 좋아요, 저장 | `post_like`, `comment_like`, `post_bookmark` |

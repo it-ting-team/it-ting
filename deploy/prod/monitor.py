@@ -147,7 +147,7 @@ def backend_values(samples, now):
 
 MINUTE_JOBS = ('MeetupApplicationDeadlineJob.rejectExpiredApplications', 'MeetupReminderJob.sendDueReminders')
 DAILY_JOBS = ('NotificationCleanupJob.run', 'CommunityCleanupJob.run', 'ActivityEventCleanupJob.run',
-              'WeeklyMetricJob.run')
+              'BurrowVisitCleanupJob.run', 'WeeklyMetricJob.run')
 
 
 # 늘 보내는 4xx 코드(API가 쓰는 것, docs/api-convention.md). 없던 5분에도 0을 보내 그래프의 선이 끊기지 않게 한다.

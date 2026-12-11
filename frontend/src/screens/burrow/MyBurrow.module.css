@@ -11,6 +11,11 @@
   font-family: var(--font-display); font-size: 16px; color: var(--brown-600);
 }
 .regulars i { width: 10px; height: 10px; border-radius: 50%; background: var(--green); margin-right: 4px; }
+/* 방문자수 배지 (KAN-141) */
+.visitors { background: #fff3df; cursor: pointer; }
+.visitHint { font-size: 11px; padding: 8px 12px; }
+.visitors i { background: #e07a3f; }
+.visitors b { color: #a14d1f; }
 .regulars b { font-weight: 400; margin-left: 4px; padding: 3px 6px; border-radius: 5px; background: #fbf8f3; color: var(--green-ink); font-size: 13px; }
 
 /* 내 정보 카드 */

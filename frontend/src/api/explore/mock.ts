@@ -204,6 +204,12 @@ export const mock: ExploreApi = {
   }),
 
   userBurrow: (userId, signal) => mockRead(() => { guard(); return userBurrowDto(toAppId(userId)) }, { signal, detail: 'BURROW' }),
+  /** 방문 남기기: 받기만 한다. 목 서버의 내 방문자수는 고정 값이라 세지 않는다 (KAN-141) */
+  recordVisit: (burrowId) => mockWrite(() => {
+    guard()
+    ownerOfBurrow(burrowId)
+    return null
+  }),
 
   writeGuestbook: (burrowId, content) => mockWrite(() => {
     guard()

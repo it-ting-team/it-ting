@@ -1,6 +1,6 @@
 # 들판 · 땅굴 입구 · 방명록 · 단골 · 추천
 
-학기와 캠퍼스-층, 땅굴과 땅굴 입구, 방명록, 단골, 오늘의 추천 친구를 저장한다. 명세는 [00 공통 19](../spec/00-common.md), [04 내 땅굴](../spec/04-my-burrow.md), [05 탐색 · 방문](../spec/05-explore-visit.md), [10 설정 · 계정](../spec/10-settings.md)이다. 이름 규칙과 공통 칼럼은 [README](README.md)를 따른다.
+학기와 캠퍼스-층, 땅굴과 땅굴 입구, 방명록, 단골, 땅굴 방문 기록, 오늘의 추천 친구를 저장한다. 명세는 [00 공통 19](../spec/00-common.md), [04 내 땅굴](../spec/04-my-burrow.md), [05 탐색 · 방문](../spec/05-explore-visit.md), [10 설정 · 계정](../spec/10-settings.md)이다. 이름 규칙과 공통 칼럼은 [README](README.md)를 따른다.
 
 ```mermaid
 erDiagram
@@ -13,6 +13,8 @@ erDiagram
     user ||--o{ guestbook_entry : "쓴 사람"
     user ||--o{ regular_burrow : "담는다"
     burrow ||--o{ regular_burrow : "담긴다"
+    burrow ||--o{ burrow_visit : "다녀간 날"
+    user ||--o{ burrow_visit : "다녀감"
     user ||--o{ daily_recommendation : "하루에 한 번"
     daily_recommendation ||--o{ daily_recommendation_member : "0~3명"
 ```
@@ -213,6 +215,27 @@ A가 B의 땅굴에 글을 쓰고 B도 A의 땅굴에 글을 쓴 뒤 A가 탈퇴
 
 상대의 수락이 필요하지 않고 상대에게 알리지 않는다.
 
+### `burrow_visit`
+
+사용자가 남의 땅굴에 다녀간 날이다. 방문자 뷰가 [`POST /api/v1/burrows/{burrowId}/visits`](../api/05-explore-visit.md#post-apiv1burrowsburrowidvisits)를 부르면 그 날(한국 시간) 처음일 때 한 줄이 생긴다. 땅굴 주인에게 [오늘 다녀간 사람 수](../api/04-my-burrow.md#get-apiv1meburrowtoday-visitors)를 숫자로만 주는 데 쓴다(KAN-141).
+
+| 컬럼 이름 | 타입 | 외래키·기본키 | NULL 허용 여부·UNIQUE 여부·도메인 범위 | 설명 |
+| --- | --- | --- | --- | --- |
+| `burrow_id` | `BIGINT` | 복합 PK, FK → `burrow.id`(`ON DELETE CASCADE`) | NOT NULL, 개별 UNIQUE 없음 | 다녀간 땅굴 |
+| `visited_on` | `DATE` | 복합 PK | NOT NULL, 개별 UNIQUE 없음 | 다녀간 날. 한국 시간(Asia/Seoul)의 날짜이고 자정에 바뀐다 |
+| `visitor_user_id` | `BIGINT` | 복합 PK, FK → `user.id`(`ON DELETE CASCADE`) | NOT NULL, 개별 UNIQUE 없음 | 다녀간 사람 |
+| `created_at` | `DATETIME(6)` | — | NOT NULL, 개별 UNIQUE 없음 | 그 날 처음 다녀간 시각 |
+
+복합 기본키는 `PK(burrow_id, visited_on, visitor_user_id)`다. 마이그레이션 `V20261211_1734__create_burrow_visit.sql`이 만든다.
+
+- 한 사람이 한 땅굴에 하루 한 줄이다. `INSERT IGNORE`로 넣어 같은 날 다시 와도, 동시에 두 번 와도 한 줄이다. 몇 번 왔는지는 남기지 않는다.
+- 주인 자신은 넣지 않는다. 관리자는 다른 회원과 같이 넣는다.
+- 땅굴로 묶는다. 땅굴은 계정에 하나이고 학기가 바뀌어도 그대로라(입구만 옮겨진다) 이사해도 같은 날의 수가 이어진다.
+- 오늘 수는 `(burrow_id, visited_on)`으로 기본키의 앞부분을 써서 센다. 정리를 위해 `visited_on`에, 탈퇴 정리를 위해 `visitor_user_id`에 인덱스를 둔다.
+- 오늘을 포함해 7일만 둔다. 매일 04:50(한국 시간)에 그보다 앞선 줄을 1,000줄씩 지운다(`BurrowVisitCleanupJob`). "누가 누구의 땅굴에 갔는지"라 짧게 둔다.
+- 탈퇴하면 내가 다녀간 줄과 내 땅굴이 받은 줄을 모두 지운다(탈퇴 트랜잭션의 `BurrowWithdrawalCleaner`). 그래서 오늘 다녀간 뒤 탈퇴한 사람은 오늘 수에서 빠진다. FK의 `ON DELETE CASCADE`는 계정 · 땅굴 줄을 직접 지우는 테스트 정리가 막히지 않게 하려는 것이다(`user_visit`과 같다).
+- 누가 다녀갔는지는 어떤 API로도 주지 않는다. 엔티티 없이 SQL로 넣고 센다. 한 번 쓰면 바뀌지 않아 `updated_at`이 없다.
+
 ### `daily_recommendation`
 
 사용자가 특정 날짜에 추천을 받았다는 사실을 기록한다.
@@ -254,6 +277,7 @@ A가 B의 땅굴에 글을 쓰고 B도 A의 땅굴에 글을 쓴 뒤 A가 탈퇴
 | 방노트 | `burrow.user_id`, `user_profile.intro`, `user_interest.interest_id`, `user_interest.sort_order`, `interest.name`, `user_answer.slot`, `user_answer.intro_question_id`, `user_answer.answer`, `intro_question.content` | 주인 ID로 프로필·관심사·답변을 조회한다. 관심사는 `sort_order`로, 질문과 답변은 `slot`으로 정렬한다. |
 | 방명록 글 수 | `guestbook_entry.burrow_id`, `guestbook_entry.status` | 해당 땅굴에 달린 행 중 `status`가 `PUBLIC`인 행을 센다. 삭제된 행은 남아 있지 않다. |
 | 단골 수 | `regular_burrow.burrow_id` | 해당 땅굴을 담은 행을 `COUNT(*)`로 센다. 해제되거나 탈퇴 정리로 삭제된 관계는 제외된다. |
+| 오늘 방문자 수 | `burrow_visit.burrow_id`, `burrow_visit.visited_on` | 내 땅굴이고 `visited_on`이 오늘(한국 날짜)인 행을 `COUNT(*)`로 센다. 한 사람은 하루 한 행이고 탈퇴한 사람의 행은 지워져 있다. |
 | 오늘 추천을 이미 받았는지와 결과 | `daily_recommendation.user_id`, `daily_recommendation.recommended_on`, `daily_recommendation.id`, `daily_recommendation_member.daily_recommendation_id`, `daily_recommendation_member.sort_order`, `daily_recommendation_member.target_user_id` | 현재 사용자와 오늘의 추천 기준 날짜로 부모 행의 존재를 확인한다. 행이 있으면 결과를 `sort_order`순으로 읽는다. 결과가 없어도 부모 행이 있으면 추천을 받은 날이다. |
 | 추천 후보 | `burrow_entrance.term_id`, `burrow_entrance.burrow_id`, `burrow.id`, `burrow.user_id`, `user.status`, `user.onboarded_at`, `regular_burrow.user_id`, `regular_burrow.burrow_id` | 이번 학기의 입구에서 주인 계정을 찾는다. 본인과 요청한 사람이 단골로 담은 땅굴의 주인을 제외하고 `ACTIVE`이면서 온보딩을 마친 사용자만 고른다. |
 | 고른 캠퍼스·층과 기수에 맞는지 | `burrow_entrance.campus_floor_id`, `user_profile.generation` | 후보의 입구가 이번 학기의 고른 캠퍼스·층 들판에 있고 프로필의 기수가 고른 기수와 같은지 비교한다. |
