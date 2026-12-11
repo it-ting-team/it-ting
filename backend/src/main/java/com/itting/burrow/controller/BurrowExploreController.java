@@ -25,7 +25,7 @@ public class BurrowExploreController {
 		this.exploreService = exploreService;
 	}
 
-	@Operation(summary = "학기별 들판 목록", description = "선택할 수 있는 캠퍼스-층과 각 들판의 땅굴 수(비어 있는지)를 준다.")
+	@Operation(summary = "학기별 들판 목록", description = "땅굴이 하나 이상 있는 캠퍼스-층과 그 층의 땅굴 수를 준다. 빈 층은 빼고 캠퍼스 목록 순서를 따른다.")
 	@GetMapping("/terms/{termId}/fields")
 	public ApiResult<FieldListResponse> getFields(@PathVariable Long termId) {
 		return ApiResult.ok(exploreService.getFields(termId));

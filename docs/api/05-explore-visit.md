@@ -34,7 +34,7 @@
 | 탐색 | 들어올 때, 들판을 옮길 때 | `GET /api/v1/terms/{termId}/fields/{campusFloorId}` | 들판 지도와 자리 번호마다의 화면 위치, 두더지 움직임, 가장 가까운 주인의 방노트, 나와 같은 관심사 수, 빈 상태 |
 | 탐색 | 들어올 때 | `GET /api/v1/me/daily-recommendation` | 추천 친구 버튼의 빨간 점 |
 | 캠퍼스-층 고르기 | 열 때 | [`GET /api/v1/campuses`](00-common.md#get-apiv1campuses), [`GET /api/v1/terms`](00-common.md#get-apiv1terms) | "현재 위치" 배지, 학기가 하나면 학기 줄 숨기기 |
-| 캠퍼스-층 고르기 | 열 때, 학기를 바꿀 때 | `GET /api/v1/terms/{termId}/fields` | 층마다 "N명" · "비어 있음" 표시 |
+| 캠퍼스-층 고르기 | 열 때, 학기를 바꿀 때 | `GET /api/v1/terms/{termId}/fields` | 땅굴이 있는 층만 "N명"과 함께 표시 |
 | 단골 땅굴 목록 | 열 때 | `GET /api/v1/me/regular-burrows` | 빈 상태 |
 | 단골 땅굴 목록 | "단골 해제" | `DELETE /api/v1/burrows/{burrowId}/regular` | 목록에서 빼기 |
 | 추천 받기 전 | 열 때 | [`GET /api/v1/campuses`](00-common.md#get-apiv1campuses), [`GET /api/v1/generations`](00-common.md#get-apiv1generations) | 안내 문구 |
@@ -103,7 +103,7 @@
 
 ## GET /api/v1/terms/{termId}/fields
 
-한 학기의 들판마다 땅굴이 몇 개 있는지를 준다. 캠퍼스-층 고르기가 열릴 때와 그 안에서 학기를 바꿀 때 부른다. 층 목록의 "N명" · "비어 있음"을 이 값으로 그린다.
+한 학기에 땅굴이 있는 들판과 그 땅굴 수를 준다. 캠퍼스-층 고르기가 열릴 때와 그 안에서 학기를 바꿀 때 부른다. 층 목록은 이 목록에 있는 층만 "N명"과 함께 그린다(KAN-142).
 
 - 로그인: 필요
 - 명세: 캠퍼스-층 고르기 3
@@ -122,14 +122,14 @@ GET /api/v1/terms/4/fields
 
 | 이름 | 타입 | 설명 | 값이 오는 곳 |
 |---|---|---|---|
-| `items` | 목록 | 그 학기의 들판. 캠퍼스-층마다 하나 | |
+| `items` | 목록 | 그 학기에 땅굴이 있는 들판. 캠퍼스-층마다 하나 | |
 | `items[].campusFloorId` | 숫자 | 캠퍼스-층의 id | `campus_floor.id` |
-| `items[].isEmpty` | 참/거짓 | 땅굴이 하나도 없는지. `burrowCount`가 0이면 `true` | 계산: `burrow_entrance`에서 그 학기 · 그 층인 줄이 하나도 없는지 |
-| `items[].burrowCount` | 숫자 | 그 학기 · 그 층의 땅굴 수. 없으면 `0` | 계산: `burrow_entrance`에서 그 학기 · 그 층이고 주인이 활동 중(`user.status = ACTIVE`)인 줄의 수 |
+| `items[].isEmpty` | 참/거짓 | 땅굴이 하나도 없는지. 빈 층은 목록에서 빼므로 늘 `false`다. 이전 화면과 맞추려고 남겨 둔다 | 계산: `burrowCount`가 0인지 |
+| `items[].burrowCount` | 숫자 | 그 학기 · 그 층의 땅굴 수. 1 이상 | 계산: `burrow_entrance`에서 그 학기 · 그 층이고 주인이 활동 중(`user.status = ACTIVE`)인 줄의 수 |
 
 ### 주는 방식
 
-- 캠퍼스와 층이 모두 지워지지 않은 곳을 모두 준다. 입구가 하나도 없는 층도 `isEmpty`를 `true`로 해서 준다.
+- 캠퍼스와 층이 모두 지워지지 않았고 땅굴이 1개 이상인 곳만 준다. 땅굴이 하나도 없는 층(활동 중인 계정의 땅굴이 없는 층 포함)은 목록에 없다(KAN-142). 모두 비었으면 `items`는 빈 목록이다.
 - 캠퍼스 이름과 층 번호는 담지 않는다. 프론트엔드가 [`GET /api/v1/campuses`](00-common.md#get-apiv1campuses)의 목록과 `campusFloorId`로 맞춘다.
 - 순서는 캠퍼스 목록과 같다. 캠퍼스는 `campus.sort_order`가 작은 것부터, 층은 층 번호가 작은 것부터다.
 - 내 땅굴도 센다. 내 땅굴만 놓인 층은 `isEmpty`가 `false`, `burrowCount`가 `1`이다. 누가 부르든 같은 값이 온다.
@@ -145,7 +145,7 @@ GET /api/v1/terms/4/fields
     "items": [
       { "campusFloorId": 11, "isEmpty": false, "burrowCount": 10 },
       { "campusFloorId": 12, "isEmpty": false, "burrowCount": 1 },
-      { "campusFloorId": 21, "isEmpty": true, "burrowCount": 0 }
+      { "campusFloorId": 23, "isEmpty": false, "burrowCount": 4 }
     ]
   },
   "error": null
