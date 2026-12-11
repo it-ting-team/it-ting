@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import RoomModeToggle from '../../../components/RoomModeToggle'
-import { type Resident } from '../../../data/field'
+import { floorLabel, type Resident } from '../../../data/field'
 import { useRegularOwnerIds, type FieldPlace, type FieldVM } from '../../../api/explore'
-import Minimap, { useVillage, type MinimapHandle } from '../Minimap'
+import { useVillage } from '../Minimap'
 import { EmptyField, ExploreOverlays, ExploreTools, FieldGate, HomeButton, PANEL_COVER, capture, useExploreBase, useExploreKeys } from './common'
-import { ExploreNote } from '../ExploreNote'
-import { useNotePanel } from '../RoomNote'
+import { ExploreNote, useExploreNotePanel } from '../ExploreNote'
+import { NEIGHBOR_FILTERS, neighborMatch, useNeighborFilter, type NeighborFilter } from '../neighborFilter'
 import { FieldArt } from './FieldArt'
 import { MyHoleMark } from '../myHole'
 import { FIELD_BOUNDS, LADDER, MAP_COLORS, cellKey, nearestInDir, route, type Dir } from './fieldGeo'
@@ -27,7 +27,9 @@ import b from './map.module.css'
  * - 땅굴(구멍)을 누르면 두더지가 길을 따라 걸어감. 방향키 = 그 방향 ±45° 가장 가까운 땅굴(디자인 A 와 같은 규칙)
  * - 오른쪽 방노트는 마을 탐험과 같은 컴포넌트(ExploreNote). 펼친 채 시작(?panel=closed 면 접힌 채), 접혀 있을 때 땅굴을 누르면 다시 펼침.
  *   두더지 옆 안내판 카드는 없앰 (KAN-125, 같은 관심사 · 칩 · 땅굴 놀러가기는 방노트에)
- * - 위쪽 필터: 모두 · 단골 · 겹치는 관심사 (맞는 땅굴만 진하게 + 이름표). "접속 중"은 명세 범위 밖이라 없음
+ * - 위쪽 필터: 모두 · 단골 · 겹치는 관심사 (맞는 땅굴만 진하게 + 이름표). "접속 중"은 명세 범위 밖이라 없음.
+ *   방노트의 이웃 목록 탭 필터와 같은 값이고, 마을 탐험으로 갔다 와도 유지 (neighborFilter.ts, KAN-147)
+ * - 작은 지도(미니맵)는 없음: 지도 자체가 마을 전체라서 (KAN-147). 마을 탐험의 미니맵 펼치기가 이 보기로 옴
  * - 3D 를 안 씀 (SVG 바탕 한 장 + 땅굴 버튼). 끄는 동안만 will-change 로 레이어를 옮기고, 멈추면 다시 선명하게
  * 배치·길은 3D 들판과 같은 fieldLayout150.json (fieldGeo.ts)
  */
@@ -35,7 +37,7 @@ import b from './map.module.css'
 const BASE = 10 // 바탕 SVG 기본 배율 (px/m)
 const G = { x0: FIELD_BOUNDS.x0 - 6, z0: FIELD_BOUNDS.z0 - 6, w: FIELD_BOUNDS.x1 - FIELD_BOUNDS.x0 + 12, h: FIELD_BOUNDS.z1 - FIELD_BOUNDS.z0 + 12 }
 const K_MIN = 5, K_MAX = 30
-// 화면에서 지도가 잘 보이는 곳: 위 보기 토글 · 필터 아래 ~ 모드 토글 위, 왼쪽 버튼·미니맵 줄 오른쪽 (가운데 맞추기·따라가기 기준)
+// 화면에서 지도가 잘 보이는 곳: 위 보기 토글 · 필터 아래 ~ 모드 토글 위, 왼쪽 버튼 줄 오른쪽 (가운데 맞추기·따라가기 기준. KAN-147 에서 미니맵이 빠졌지만 여유는 그대로)
 const TOP_SAFE = 120, BOTTOM_SAFE = 140, LEFT_SAFE = 320
 const START_K = 12
 /** 확대 알약 단계 (가까이 → 멀리). 멀리 = 켜진 구역 전체가 들어오는 배율(farK), 가까이 · 중간은 고정 배율 (KAN-140) */
@@ -46,7 +48,6 @@ const NEAR_K = 20
 /** 단계 사이를 같은 단계로 보는 여유 (배율 비) */
 const LEVEL_EPS = 1.04
 type ZoomState = { lv: Level; canIn: boolean; canOut: boolean }
-type Filter = 'all' | 'regular' | 'shared'
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2)
 const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -61,12 +62,12 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
   const v = useVillage(field)
   const regulars = useRegularOwnerIds() // GET /me/regular-burrows
   const worn = useMyWorn() // GET /me/burrow 가 늦게 와도 받은 모습으로 (KAN-123)
-  // 방노트: 마을지도는 펼친 채 시작 (?panel=closed 면 접힌 채). 접고 펼치기·초점 이동은 마을 탐험과 같은 useNotePanel
-  const note = useNotePanel(base.params.get('panel') !== 'closed')
+  // 방노트: 마을지도는 펼친 채 시작 (?panel=closed 면 접힌 채, ?tab=neighbors 면 이웃 목록 탭). 접고 펼치기·탭은 마을 탐험과 같은 useExploreNotePanel
+  const note = useExploreNotePanel(base.params.get('panel') !== 'closed', base.params.get('tab') === 'neighbors' ? 'neighbors' : 'note')
   const panelOpen = note.open
   const [seat, setSeat] = useState(base.startSeat)
   const [walking, setWalking] = useState(false)
-  const [filter, setFilter] = useState<Filter>('all')
+  const [filter, setFilter] = useNeighborFilter()
   const [hover, setHover] = useState<number | null>(null)
   // 확대 알약의 켜진 점 · +/− 쓸 수 있는지 (배율이 바뀌어 달라질 때만 다시 그림)
   const [zs, setZs] = useState<ZoomState>({ lv: 'mid', canIn: true, canOut: true })
@@ -74,7 +75,6 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
   const ground = useRef<SVGSVGElement>(null)
   const layer = useRef<HTMLDivElement>(null)
   const moleEl = useRef<HTMLDivElement>(null)
-  const mm = useRef<MinimapHandle>(null)
   const cam = useRef({ k: 10, px: 0, py: 0 })
   const camAnim = useRef<number>(0)
   const mole = useRef({ x: 0, z: 0, facing: 1 as 1 | -1 })
@@ -113,9 +113,6 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
       L.dataset.tier = k < 9 ? 'far' : k < 16 ? 'mid' : 'near'
     }
     syncZoom(k)
-    const u = usable()
-    // 미니맵의 보이는 곳 = 오른쪽 카드에 가리지 않는 장면 전체
-    mm.current?.setView([[(0 - px) / k, (u.H - py) / k], [(u.x1 - px) / k, (u.H - py) / k], [(u.x1 - px) / k, (0 - py) / k], [(0 - px) / k, (0 - py) / k]])
   }
   /** 화면 가운데(쓸 수 있는 곳)에 world 점이 오도록 (부드럽게) */
   const centerOn = (x: number, z: number, k = cam.current.k, ms = 450) => {
@@ -199,7 +196,6 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
   const drawMole = () => {
     const el = moleEl.current, p = mole.current
     if (el) { el.style.setProperty('--x', String(p.x)); el.style.setProperty('--z', String(p.z)); el.dataset.facing = String(p.facing) }
-    mm.current?.setMole(p.x, p.z)
   }
   /** 걸어가는 동안 두더지가 화면 가장자리에 가까우면 카메라가 따라감 */
   const follow = () => {
@@ -254,7 +250,7 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
     if (!v) return
     const [x, z] = holePos(seat)
     Object.assign(mole.current, { x, z })
-    // 내 두더지 둘레부터 (이름표가 보이는 배율, 중간 단계). 마을 전체는 알약의 멀리 단계 · 0 키 · 미니맵
+    // 내 두더지 둘레부터 (이름표가 보이는 배율, 중간 단계). 마을 전체는 알약의 멀리 단계 · 0 키
     centerOn(x, z, START_K, 0)
     drawMole()
   }, [v]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -333,14 +329,9 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
   const goSeat = (n: number) => { if (suppressClick.current) { suppressClick.current = false; return } note.show(); walkTo(n) }
 
   /* ---------- 필터 ---------- */
-  const match: Record<Filter, (r: Resident) => boolean> = {
-    all: () => true,
-    regular: (r) => regulars.includes(r.user.id),
-    shared: (r) => base.shared(r).length > 0,
-  }
+  const match = (f: NeighborFilter, r: Resident) => neighborMatch(f, r, regulars)
   const others = field.residents.filter((r) => !r.mine)
-  const count = (f: Filter) => others.filter(match[f]).length
-  const chips: [Filter, string][] = [['all', '모두'], ['regular', '단골'], ['shared', '겹치는 관심사']]
+  const count = (f: NeighborFilter) => others.filter((r) => match(f, r)).length
 
   const ladderStyle = { '--x': LADDER.x, '--z': LADDER.z } as CSSProperties
   return (
@@ -359,7 +350,7 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
             if (!r) return null
             const sh = base.shared(r)
             const reg = !r.mine && regulars.includes(r.user.id)
-            const hit = filter === 'all' || r.mine || match[filter](r)
+            const hit = filter === 'all' || r.mine || match(filter, r)
             return (
               <button key={h.seat} className={b.hole} data-mine={r.mine ? '' : undefined} data-hit={filter !== 'all' && hit && !r.mine ? '' : undefined}
                 data-dim={!hit ? '' : undefined} data-here={h.seat === seat ? '' : undefined} data-hover={hover === h.seat ? '' : undefined}
@@ -389,7 +380,7 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
 
         <div data-ui><ExploreTools base={base} /></div>
         <div className={b.filters} data-ui role="group" aria-label="강조해서 보기" style={{ left: `${focusX * 100}%` }}>
-          {chips.map(([f, name]) => (
+          {NEIGHBOR_FILTERS.map(([f, name]) => (
             <button key={f} className={filter === f ? b.fOn : b.f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
               {name}{f !== 'all' && <span>{count(f)}</span>}
             </button>
@@ -407,10 +398,6 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
         </div>
 
         <div data-ui><EmptyField base={base} left={focusX} top="16%" /></div>
-        <div data-ui>
-          <Minimap field={field} floor={floor} seat={seat} view={{ kind: 'external' }} handleRef={mm} onGo={walkTo} onLadder={() => base.setModal('floor')}
-            selected={seat} onExpand={() => goLevel('far')} />
-        </div>
         <span data-ui><HomeButton base={base} atHome={seat === field.mySeat} onHome={goHome} /></span>
         <div data-ui>
           <ControlHint hint={hint} className={d.keyHint} style={{ left: `${focusX * 100}%` }}>
@@ -421,8 +408,9 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
       </div>
 
       <ExploreViewToggle left={focusX} />
-      <ExploreNote panel={note} here={here} onEnter={enter} disabled={walking || base.leaving} />
-      <ExploreOverlays base={base} />
+      <ExploreNote panel={note} here={here} onEnter={enter} disabled={walking || base.leaving} onToast={base.setToast}
+        neighbors={{ residents: field.residents, label: floorLabel(floor), seat, onGo: walkTo }} />
+      <ExploreOverlays base={base} hint={hint} />
     </main>
   )
 }
