@@ -25,7 +25,7 @@ vi.mock('../api/explore/api', () => ({ exploreApi: api }))
 
 import { ExploreNote, useExploreNotePanel, type NoteTab } from '../screens/burrow/ExploreNote'
 import { resetNeighborFilter } from '../screens/burrow/neighborFilter'
-import { exploreKeys, type RegularVM } from '../api/explore'
+import { exploreKeys, useRemoveRegular, useVisitActions, type BurrowVM, type RegularVM } from '../api/explore'
 import { errorToastStore } from '../api/queryClient'
 
 const read = (p: string) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8')
@@ -192,6 +192,34 @@ describe('3 방노트 탭 단골 버튼', () => {
     await act(async () => { done() })
     await waitFor(() => expect(regularIds()).toEqual(['u7', 'u3']))
     fireEvent.click(screen.getByRole('button', { name: '단골 땅굴에서 빼기' }))
+    await waitFor(() => expect(api.removeRegular).toHaveBeenCalledWith(17))
+  })
+
+  it('담는 중에는 단골 땅굴 목록의 해제 · 방문자 뷰의 단골 버튼도 같은 땅굴엔 보내지 않음 (PR #170 Codex 재리뷰)', async () => {
+    let done!: () => void
+    api.addRegular.mockImplementation(() => new Promise((r) => { done = () => r({ isRegular: true }) }))
+    const sent: boolean[] = []
+    function Others() {
+      const remove = useRemoveRegular()
+      const visit = useVisitActions({ burrowId: '17', owner: yerin.user } as unknown as Pick<BurrowVM, 'burrowId' | 'owner'>)
+      return h(Fragment, null,
+        h('button', { type: 'button', onClick: () => sent.push(remove({ burrowId: '17', owner: yerin.user, since: 1 } as RegularVM)) }, '목록에서 해제'),
+        h('button', { type: 'button', onClick: () => sent.push(visit.setRegular(false)) }, '방문자 뷰 단골'),
+        h('button', { type: 'button', onClick: () => sent.push(remove({ burrowId: '13', owner: minho.user, since: 1 })) }, '다른 땅굴 해제'))
+    }
+    render(h(QueryClientProvider, { client: qc }, h(Fragment, null, h(Harness, { here: yerin }), h(Others))))
+    fireEvent.click(screen.getByRole('button', { name: '단골 땅굴에 추가' }))
+    await screen.findByRole('button', { name: '단골 땅굴에서 빼기' })
+    fireEvent.click(screen.getByRole('button', { name: '목록에서 해제' }))
+    fireEvent.click(screen.getByRole('button', { name: '방문자 뷰 단골' }))
+    fireEvent.click(screen.getByRole('button', { name: '다른 땅굴 해제' })) // 다른 땅굴은 막지 않음
+    expect(sent).toEqual([false, false, true])
+    await waitFor(() => expect(api.removeRegular).toHaveBeenCalledTimes(1))
+    expect(api.removeRegular).toHaveBeenCalledWith(13)
+    expect(regularIds()).toEqual(['u7']) // 유예린은 그대로 단골 (해제가 앞지르지 않음)
+    await act(async () => { done() })
+    // 응답 뒤에는 다시 해제할 수 있음
+    await waitFor(() => { fireEvent.click(screen.getByRole('button', { name: '목록에서 해제' })); expect(sent.at(-1)).toBe(true) })
     await waitFor(() => expect(api.removeRegular).toHaveBeenCalledWith(17))
   })
 

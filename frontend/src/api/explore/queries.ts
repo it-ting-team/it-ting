@@ -102,6 +102,19 @@ export function useRecordBurrowVisit(burrowId: string | undefined) {
 }
 
 /**
+ * 단골 담기 · 빼기를 보내 놓고 응답을 기다리는 땅굴 id. 단골을 바꾸는 곳 셋(방문자 뷰 · 탐색 방노트 · 단골 땅굴 목록)이 같이 씀.
+ * 같은 땅굴의 앞 요청이 끝나기 전에 다음 요청을 보내면 DELETE 가 PUT 을 앞질러 서버에 단골이 남을 수 있어서 (PR #170 Codex 리뷰).
+ * 컴포넌트 상태(isPending)가 아니라 모듈에 둠: 탭을 바꾸거나 다른 화면 · 창으로 가 버튼이 다시 그려져도 남아 있게
+ */
+const regularInFlight = new Set<string>()
+/** 잠겨 있으면 null. 아니면 잠그고, 끝나면(성공 · 실패) 푸는 call 을 돌려줌 (mutationFn 안에서 풀어서 화면이 사라져도 풀림) */
+function lockRegular<T>(burrowId: string, call: () => Promise<T>): (() => Promise<T>) | null {
+  if (regularInFlight.has(burrowId)) return null
+  regularInFlight.add(burrowId)
+  return () => call().finally(() => { regularInFlight.delete(burrowId) })
+}
+
+/**
  * 방문자 뷰의 쓰기 (낙관적 업데이트: 캐시를 먼저 바꾸고 실패하면 되돌림 + 토스트)
  * - 단골 담기 · 빼기 (PUT · DELETE), 방명록 남기기. 방명록 목록 · 지우기는 04 api/burrow 의 useGuestbookEntries · useDeleteGuestbookEntry
  */
@@ -111,13 +124,18 @@ export function useVisitActions(b: Pick<BurrowVM, 'burrowId' | 'owner'>) {
   const burrowKey = exploreKeys.burrow(userId)
   return {
     pending: run.isPending,
-    /** 단골: 상대 수락 없이 바로, 알리지 않음 */
-    setRegular: (on: boolean, cb?: { onError?: () => void }) => run.mutate({
-      call: () => (on ? exploreApi.addRegular(toDtoId(b.burrowId)) : exploreApi.removeRegular(toDtoId(b.burrowId))),
-      errorTitle: '단골을 바꾸지 못했어요', errors: EXPLORE_ERRORS,
-      patches: [patch<BurrowVM>(burrowKey, (o) => ({ ...o, isRegular: on }))],
-      invalidate: [burrowKey, exploreKeys.regulars],
-    }, { onError: cb?.onError }),
+    /** 단골: 상대 수락 없이 바로, 알리지 않음. 같은 땅굴의 앞 요청이 아직 안 끝났으면 보내지 않고 false (lockRegular) */
+    setRegular: (on: boolean, cb?: { onError?: () => void }) => {
+      const call = lockRegular(b.burrowId, () => (on ? exploreApi.addRegular(toDtoId(b.burrowId)) : exploreApi.removeRegular(toDtoId(b.burrowId))))
+      if (!call) return false
+      run.mutate({
+        call,
+        errorTitle: '단골을 바꾸지 못했어요', errors: EXPLORE_ERRORS,
+        patches: [patch<BurrowVM>(burrowKey, (o) => ({ ...o, isRegular: on }))],
+        invalidate: [burrowKey, exploreKeys.regulars],
+      }, { onError: cb?.onError })
+      return true
+    },
     /** 방명록 남기기: 글 수를 먼저 + 1, 끝나면 방명록 목록(04 캐시)과 땅굴을 다시 받음 (새 글이 첫 페이지 맨 위에) */
     writeGuestbook: (text: string, cb?: { onError?: () => void; onSuccess?: () => void }) => run.mutate({
       call: () => exploreApi.writeGuestbook(toDtoId(b.burrowId), text),
@@ -144,15 +162,20 @@ export function useSendChatRequest(userId: string) {
   })
 }
 
-/** 단골 목록에서 "해제" (목록에서 먼저 뺌) */
+/** 단골 목록에서 "해제" (목록에서 먼저 뺌). 같은 땅굴의 앞 요청이 아직 안 끝났으면 보내지 않고 false (lockRegular) */
 export function useRemoveRegular() {
   const run = useOptimistic()
-  return (r: RegularVM, cb?: { onSuccess?: () => void }) => run.mutate({
-    call: () => exploreApi.removeRegular(toDtoId(r.burrowId)),
-    errorTitle: '단골을 해제하지 못했어요', errors: EXPLORE_ERRORS,
-    patches: [patch<RegularVM[]>(exploreKeys.regulars, (l) => l.filter((x) => x.burrowId !== r.burrowId))],
-    invalidate: [exploreKeys.regulars, exploreKeys.burrow(r.owner.id)],
-  }, { onSuccess: cb?.onSuccess })
+  return (r: RegularVM, cb?: { onSuccess?: () => void }) => {
+    const call = lockRegular(r.burrowId, () => exploreApi.removeRegular(toDtoId(r.burrowId)))
+    if (!call) return false
+    run.mutate({
+      call,
+      errorTitle: '단골을 해제하지 못했어요', errors: EXPLORE_ERRORS,
+      patches: [patch<RegularVM[]>(exploreKeys.regulars, (l) => l.filter((x) => x.burrowId !== r.burrowId))],
+      invalidate: [exploreKeys.regulars, exploreKeys.burrow(r.owner.id)],
+    }, { onSuccess: cb?.onSuccess })
+    return true
+  }
 }
 
 /**
@@ -163,12 +186,10 @@ export function useFieldRegular() {
   const run = useOptimistic()
   /** 보냈으면 true. 같은 땅굴의 앞 요청이 아직 안 끝났으면 보내지 않고 false (PUT 이 끝나기 전에 DELETE 가 앞질러 서버에 단골이 남지 않게) */
   const set = (r: { burrowId: string; owner: RegularVM['owner'] }, on: boolean, cb?: { onError?: () => void }) => {
-    if (regularInFlight.has(r.burrowId)) return false
-    regularInFlight.add(r.burrowId)
+    const call = lockRegular(r.burrowId, () => (on ? exploreApi.addRegular(toDtoId(r.burrowId)) : exploreApi.removeRegular(toDtoId(r.burrowId))))
+    if (!call) return false
     run.mutate({
-      // 끝나면 풀어 줌: mutationFn 안이라 버튼이 언마운트돼도 실행됨
-      call: () => (on ? exploreApi.addRegular(toDtoId(r.burrowId)) : exploreApi.removeRegular(toDtoId(r.burrowId)))
-        .finally(() => { regularInFlight.delete(r.burrowId) }),
+      call,
       errorTitle: '단골을 바꾸지 못했어요', errors: EXPLORE_ERRORS,
       patches: [patch<RegularVM[]>(exploreKeys.regulars, (l) => {
         const rest = l.filter((x) => x.burrowId !== r.burrowId)
@@ -181,11 +202,6 @@ export function useFieldRegular() {
   }
   return { set }
 }
-/**
- * 단골 담기 · 빼기를 보내 놓고 응답을 기다리는 땅굴 id.
- * 컴포넌트 상태(isPending)가 아니라 모듈에 둠: 탭을 바꿔 단골 버튼이 다시 그려져도 남아 있게 (PR #170 Codex 리뷰)
- */
-const regularInFlight = new Set<string>()
 
 /** 오늘의 추천 받기 → 받은 결과를 캐시에 (탐색의 빨간 점도 꺼짐) */
 export function useDrawRecommendation() {
