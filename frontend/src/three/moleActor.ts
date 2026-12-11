@@ -164,8 +164,11 @@ export function createMoleActor(gltf: GLTF, opts: {
    * 걷는 동안 다음 점이 바로 보이면 앞당겨 넘어가 모서리를 살짝 둥글게 돎. 없으면 예전처럼 곧장 (clamp 로 밀어내기만)
    */
   nav?: {
-    plan(from: { x: number; z: number }, to: { x: number; z: number }): { x: number; z: number }[] | null
+    /** 지나갈 점들 (마지막 = 실제로 멈출 곳. 갈 수 없는 곳이면 가장 가까운 곳). [] = 움직이지 않음 */
+    plan(from: { x: number; z: number }, to: { x: number; z: number }): { x: number; z: number }[]
     clear(a: { x: number; z: number }, b: { x: number; z: number }): boolean
+    /** 장애물이 바뀔 때마다 커지는 수 (가구가 떨어지거나 치워지면 걷는 중에 길을 다시 정함) */
+    version?(): number
   }
   /** 카메라 쪽을 바라보는 yaw (정면 +Z 기준) */
   faceCamera?: number
@@ -289,21 +292,46 @@ export function createMoleActor(gltf: GLTF, opts: {
 
   function walkStep(target: THREE.Vector3, o: { strict?: boolean; until?: number; keep?: boolean } = {}): Step {
     let goal = target.clone(); let stuck = 0; let last = Infinity
-    /** 지나갈 점들 (마지막 = goal). nav 가 없거나 strict 면 [goal] */
+    /** 지나갈 점들 (마지막 = 멈출 곳). nav 가 없거나 strict 면 [goal] */
     let way: { x: number; z: number }[] = [goal]; let wi = 0
+    /** 누른 곳 (clamp 된 값). 길을 다시 정할 때 씀 */
+    let aim = goal
+    /** 누른 곳에 갈 수 없어 가장 가까운 곳으로 가는 중 (도착해도 뒤 단계(앉기 등)는 하지 않음) */
+    let partial = false
+    /** 길을 정한 때의 장애물 판 · 막혀서 다시 정했는지 */
+    let ver = 0, replanned = false
+    /**
+     * 지금 자리에서 aim 까지 길을 정함. 출발점은 clamp 한 자리 (첫 tick 에 어차피 clamp 가 거기로 밀어냄. 가구 안에서 출발해 가구를 가로지르는 길을 막음)
+     * 갈 수 없는 곳이면 길 찾기가 준 가장 가까운 곳이 goal. 더 가까이 갈 데가 없으면 false
+     */
+    const route = (): boolean => {
+      wi = 0; last = Infinity; stuck = 0
+      if (o.strict || !opts.nav) { way = [goal]; return true }
+      ver = opts.nav.version?.() ?? 0
+      const from = opts.clamp ? opts.clamp(object.position.clone()) : object.position
+      const p = opts.nav.plan(from, aim)
+      if (!p.length) return false
+      way = p
+      const end = p[p.length - 1]
+      goal = new THREE.Vector3(end.x, FY, end.z)
+      way[way.length - 1] = goal
+      partial = Math.hypot(end.x - aim.x, end.z - aim.z) > .01
+      return true
+    }
+    let idle = false
     return {
       begin() {
         goal.y = FY
         if (!o.strict && opts.clamp) goal = opts.clamp(goal)
-        way = [goal]; wi = 0; last = Infinity; stuck = 0
-        if (!o.strict && opts.nav) {
-          const p = opts.nav.plan(object.position, goal)
-          // 마지막 점은 goal 그대로 (clamp 된 값)
-          if (p && p.length > 1) way = [...p.slice(0, -1), goal]
-        }
+        aim = goal.clone(); replanned = false; partial = false
+        idle = !route()
+        if (idle) return   // 갈 데가 없음: 걷기 동작 없이 바로 끝 (제자리에서 떨지 않음)
         if (current !== act('mole_walk')) play('mole_walk', { from: .125, rate: WALK_RATE, fade: .12 })
       },
       tick(dt) {
+        if (idle) { if (!o.keep) plan = []; return true }
+        // 걷는 중에 가구가 바뀌면 지금 자리에서 길을 다시 정함
+        if (!o.strict && opts.nav?.version && opts.nav.version() !== ver && !route()) { play('mole_idle', { fade: .12 }); if (!o.keep) plan = []; return true }
         // 길 중간: 다음 점이 바로 보이거나 지금 점에 거의 왔으면 넘어감 → 모서리를 살짝 둥글게
         while (wi < way.length - 1) {
           const w = way[wi], near = Math.hypot(w.x - object.position.x, w.z - object.position.z) < WAY_NEXT * S
@@ -313,7 +341,11 @@ export function createMoleActor(gltf: GLTF, opts: {
         const dx = tgt.x - object.position.x, dz = tgt.z - object.position.z, d = Math.hypot(dx, dz)
         if (final) {
           if (o.until && d < o.until) return true   // 이어서 approachStep 이 걷기를 끊지 않고 이어 받음
-          if (d < .03) { object.position.x = goal.x; object.position.z = goal.z; play('mole_idle', { fade: .12 }); return true }
+          if (d < .03) {
+            object.position.x = goal.x; object.position.z = goal.z; play('mole_idle', { fade: .12 })
+            if (partial && !o.keep) plan = []
+            return true
+          }
         }
         // 몸을 진행 방향으로 (빠르게 따라 돌기. 길을 도는 중에는 조금 더 빨리)
         const want = Math.atan2(dx, dz), diff = wrap(want - yawOf()), ad = Math.abs(diff)
@@ -326,7 +358,11 @@ export function createMoleActor(gltf: GLTF, opts: {
         // 가구에 막혀 더 못 가면 멈춤
         if (d > last - 1e-4 && go > 0) stuck += dt; else stuck = 0
         last = d
-        if (stuck > .5) { play('mole_idle', { fade: .12 }); if (!o.keep) plan = []; return true }
+        if (stuck > .5) {
+          // 막힘 (길을 정한 뒤 집주인이 움직였거나 clamp 와 길이 어긋남): 지금 자리에서 한 번만 다시 정하고, 또 막히면 멈춤
+          if (!replanned && opts.nav && !o.strict) { replanned = true; if (route()) return false }
+          play('mole_idle', { fade: .12 }); if (!o.keep) plan = []; return true
+        }
         return false
       },
       cancel() { play('mole_idle', { fade: .12 }) },
