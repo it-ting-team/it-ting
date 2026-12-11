@@ -56,9 +56,11 @@ class DirectChatOpener {
 	 *
 	 * <ol>
 	 * <li>대화방과 두 사람의 참여자 줄을 만든다.
-	 * <li>수락 안내 메시지({@code ACCEPTED}, 보낸 사람은 수락한 사람)를 넣는다. 요청에 붙은 인사는 옮기지 않는다.
-	 * <li>{@code greeting}이 있으면 수락한 사람이 보낸 첫 메시지({@code TEXT})로 넣고, 그 사람의 읽은 자리를 그 메시지로 둔다.
-	 * <li>요청을 보낸 사람에게 수락 알림을 만들고, 인사를 넣었으면 새 메시지 알림도 만든다.
+	 * <li>요청에 붙은 인사가 있으면(공백뿐이 아니면) 요청한 사람이 보낸 대화방의 첫 메시지({@code TEXT})로 넣는다. 수락한 사람은
+	 * 요청 카드에서 이미 읽었으므로 두 사람 모두 이 메시지까지 읽은 것으로 둔다. 새 메시지 알림은 만들지 않는다.
+	 * <li>수락 안내 메시지({@code ACCEPTED}, 보낸 사람은 수락한 사람)를 넣는다.
+	 * <li>{@code greeting}이 있으면 수락한 사람이 보낸 메시지({@code TEXT})로 넣고, 그 사람의 읽은 자리를 그 메시지로 둔다.
+	 * <li>요청을 보낸 사람에게 수락 알림을 만들고, {@code greeting}을 넣었으면 새 메시지 알림도 만든다.
 	 * <li>메시지마다 커밋 뒤에 {@link ChatMessageCreatedEvent}를 낸다.
 	 * </ol>
 	 *
@@ -71,14 +73,21 @@ class DirectChatOpener {
 		Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
 
 		Long roomId = chatRoomRepository.save(ChatRoom.createDirect()).getId();
+		String requestMessage = request.getMessage();
+		Long requestMessageId = requestMessage == null || requestMessage.isBlank() ? null
+				: chatMessageRepository.save(ChatMessage.text(roomId, requesterId, requestMessage)).getId();
 		Long acceptedMessageId = chatMessageRepository.save(ChatMessage.accepted(roomId, accepterId)).getId();
 		Long greetingMessageId = greeting == null ? null
 				: chatMessageRepository.save(ChatMessage.text(roomId, accepterId, greeting)).getId();
-		chatRoomMemberRepository.save(ChatRoomMember.join(roomId, requesterId, now, null));
-		chatRoomMemberRepository.save(ChatRoomMember.join(roomId, accepterId, now, greetingMessageId));
+		chatRoomMemberRepository.save(ChatRoomMember.join(roomId, requesterId, now, requestMessageId));
+		chatRoomMemberRepository.save(ChatRoomMember.join(roomId, accepterId, now,
+				greetingMessageId != null ? greetingMessageId : requestMessageId));
 		request.accept(roomId, now);
 
 		notificationService.notify(requesterId, NotificationType.CHAT_REQUEST_ACCEPTED, accepterId, roomId);
+		if (requestMessageId != null) {
+			events.messageCreated(roomId, requestMessageId);
+		}
 		events.messageCreated(roomId, acceptedMessageId);
 		if (greetingMessageId != null) {
 			notificationService.notifyChatMessage(requesterId, roomId, accepterId);

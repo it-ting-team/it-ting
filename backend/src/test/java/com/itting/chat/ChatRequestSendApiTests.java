@@ -358,21 +358,24 @@ class ChatRequestSendApiTests {
 			assertThat(member.get("joined_at")).isNotNull();
 			assertThat(member.get("left_at")).isNull();
 		});
-		// 안내 메시지(수락한 사람은 me) 다음에 me가 보낸 인사가 첫 메시지다. 상대의 인사는 옮기지 않는다.
+		// other가 요청에 붙인 인사가 첫 메시지, 그다음 안내 메시지(수락한 사람은 me), 그다음 me가 보낸 인사다.
 		List<Map<String, Object>> messages = chat.messages(roomId);
-		assertThat(messages).hasSize(2);
-		assertThat(messages.get(0)).containsEntry("type", "ACCEPTED");
-		assertThat(((Number) messages.get(0).get("sender_id")).longValue()).isEqualTo(me);
-		assertThat(messages.get(0).get("content")).isNull();
-		assertThat(messages.get(1)).containsEntry("type", "TEXT").containsEntry("content", "거절했지만 생각이 바뀌었어요");
+		assertThat(messages).hasSize(3);
+		assertThat(messages.get(0)).containsEntry("type", "TEXT").containsEntry("content", "other의 인사");
+		assertThat(((Number) messages.get(0).get("sender_id")).longValue()).isEqualTo(other);
+		assertThat(messages.get(1)).containsEntry("type", "ACCEPTED");
 		assertThat(((Number) messages.get(1).get("sender_id")).longValue()).isEqualTo(me);
-		// 보낸 사람(me)의 읽은 자리는 그 메시지다. 상대는 읽지 않았다.
-		long greetingId = ((Number) messages.get(1).get("id")).longValue();
+		assertThat(messages.get(1).get("content")).isNull();
+		assertThat(messages.get(2)).containsEntry("type", "TEXT").containsEntry("content", "거절했지만 생각이 바뀌었어요");
+		assertThat(((Number) messages.get(2).get("sender_id")).longValue()).isEqualTo(me);
+		// me의 읽은 자리는 me가 보낸 인사다. other는 자기 인사까지만 읽었고 me의 인사는 아직 읽지 않았다.
+		long requestMessageId = ((Number) messages.get(0).get("id")).longValue();
+		long greetingId = ((Number) messages.get(2).get("id")).longValue();
 		Map<Long, Object> lastRead = new java.util.HashMap<>();
 		members.forEach(member -> lastRead.put(((Number) member.get("user_id")).longValue(),
 				member.get("last_read_message_id")));
 		assertThat(((Number) lastRead.get(me)).longValue()).isEqualTo(greetingId);
-		assertThat(lastRead.get(other)).isNull();
+		assertThat(((Number) lastRead.get(other)).longValue()).isEqualTo(requestMessageId);
 		// other(요청을 처음 보낸 사람)에게 수락 알림과 새 메시지 알림이 간다. me에게는 아무것도 없다.
 		List<Map<String, Object>> notifications = chat.notifications(other);
 		assertThat(notifications).extracting(row -> row.get("type"))
