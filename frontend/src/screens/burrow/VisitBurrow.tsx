@@ -32,13 +32,13 @@ const QUICK = ['땅굴 구경 잘했어요!', '같이 게임 한 판 해요', '�
 
 /**
  * 땅굴 – 방문자 뷰 (예린이의 땅굴) 510:13663 외 3변형 · 대화 요청 팝업 495:13898
- * 2026-11-21: 495:13840(방노트 접힘) · 510:13152(방노트 펼침) · 510:13663(방명록)에 맞춤 — 접힌 채 시작, 제목 칩 없음, 사이드바는 탐색과 같은 방노트, 방명록은 우체통 창 안
+ * 2026-11-21: 495:13840(방노트 접힘) · 510:13152(방노트 펼침) · 510:13663(방명록)에 맞춤 — 제목 칩 없음 (처음 상태는 2026-12-11 KAN-127 부터 펼친 채), 사이드바는 탐색과 같은 방노트, 방명록은 우체통 창 안
  * 대화 요청 완료 토스트 612:7718 (2026-11-11 추가, 스크린샷 대조): 보내면 팝업을 닫고 아래쪽에 토스트
  * 2026-11-22 API v1 (docs/backend/api-v1/05-explore-visit.md): GET /users/{userId}/burrow 하나로 그림
  * - 대화 버튼은 chat.status 4가지 (CHATTING 대화하기 · REQUEST_SENT 요청 보냄 · REQUEST_RECEIVED 누르면 안내 토스트 · NONE 팝업)
  * - 우체통은 늘 꺼진 모습 (깃발 내림 · 편지 숨김 · 빛 꺼짐, KAN-122 · 명세 05 방문자 뷰 6). 누르면 방명록. 단골 = PUT/DELETE, 방 모습 = 관심사로 계산 (서버는 가구 · 무드를 주지 않음)
  * - 내가 거절했던 요청이 남은 사람에게 보내면 서버가 바로 대화방을 열어 줌 → 그 대화방으로
- * 데모용 쿼리: ?modal=request · ?modal=guestbook(우체통) · ?toast=request · ?panel=open
+ * 데모용 쿼리: ?modal=request · ?modal=guestbook(우체통) · ?toast=request · ?panel=closed (방노트 접힌 채로)
  */
 export default function VisitBurrow() {
   const { userId = 'yerin' } = useParams()
@@ -86,8 +86,8 @@ function VisitBurrowView({ b }: { b: BurrowVM }) {
   // 지운 뒤 마지막 페이지가 비면 한 페이지 앞으로, 창을 열면 첫 페이지
   useEffect(() => { if (gb.data && gb.data.totalPages > 0 && gbPage > gb.data.totalPages) setGbPage(gb.data.totalPages) }, [gb.data, gbPage])
   useEffect(() => { if (allOpen) setGbPage(1) }, [allOpen])
-  // 방노트: 들어오면 접혀 있음 (?panel=open 이면 펼친 채로)
-  const note = useNotePanel(params.get('panel') === 'open')
+  // 방노트: 들어오면 펼친 채로 (?panel=closed 면 접힌 채로, 탐색과 같음. 2026-12-11 KAN-127)
+  const note = useNotePanel(params.get('panel') !== 'closed')
   const panelOpen = note.open
   const [draft, setDraft] = useState('')
   const [reqOpen, setReqOpen] = useState(params.get('modal') === 'request')
