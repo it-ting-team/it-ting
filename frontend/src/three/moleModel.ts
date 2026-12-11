@@ -6,6 +6,7 @@ import { loadGlb } from './glb'
  * 두더지 glb 하나 (3D 핸드오프 mole_v1_4, 2026-11-22): 땅굴 방 · 탐색 · 온보딩 미리보기 · 채팅방(찻방)이 같이 씀.
  * v1_3 의 25개 동작 + 채팅용 mole_sit_talk = 26개. Draco + WebP (glb.ts 가 해독기를 준비함).
  * 예전 mole.glb(v1_3, 텍스처만 줄인 파일)와 채팅 전용 mole_chat.glb(눈 트랙이 틀려 눈이 안 보였음)는 없앰 → docs/mole-v1-4-2026-11-22.md
+ * KAN-146: mole_sit_talk 의 튀는 팔 회전 키 3개(arm_R 29 · 53프레임, arm_L 53프레임)만 고친 내용으로 바꿈. 파일 이름은 그대로 (docs/work/KAN-146.md)
  */
 /** 반복 동작 (첫 자세 = 마지막 자세인 것). animation_list_v1_4.md "반복 O" */
 export const LOOP_CLIPS: ReadonlySet<string> = new Set([
