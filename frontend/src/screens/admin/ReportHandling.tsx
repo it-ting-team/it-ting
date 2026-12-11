@@ -34,7 +34,7 @@ type Key = { targetType: ReportTargetType; targetId: number }
  * 관리자 – 신고 처리 (명세 11): 신고를 대상별로 묶은 목록, 자세히 보기(고치기 전 버전 · 신고 하나하나 · 처리 기록), 복구 · 삭제 · 문제없음.
  * - 무엇을 할 수 있는지는 서버가 준다(allowedActions): 가려진 대상은 복구 · 삭제, 가려지지 않은 대상은 문제없음 · 삭제, 사용자는 문제없음만
  * - 한 번 처리하면 그 대상의 신고가 모두 닫힌다. 신고한 사람과 계정 정보는 서버가 주지 않는다
- * - 쓴 사람을 누르면 사용자 조치(이력 · 정지 · 해제)가 열린다. 사용자 조치로 가는 길은 여기뿐이다
+ * - 신고당한 사람(대상을 쓴 사람, 사용자 신고면 그 사용자)을 누르면 사용자 조치(이력 · 정지 · 해제)가 열린다. 사용자 조치로 가는 길은 여기뿐이다
  */
 export default function ReportHandling() {
   const [status, setStatus] = useState<ReportTargetStatus>('OPEN')
@@ -65,7 +65,7 @@ export default function ReportHandling() {
         : !q.data.items.length ? <p className={s.caption}>{status === 'OPEN' ? '처리할 신고가 없어요.' : '처리한 신고가 없어요.'}</p>
         : (
           <table className={s.table}>
-            <thead><tr><th>종류</th><th>내용</th><th>사유</th><th>신고 수</th><th>쓴 사람</th><th>{status === 'OPEN' ? '최근 신고' : '처리'}</th><th>작업</th></tr></thead>
+            <thead><tr><th>종류</th><th>내용</th><th>사유</th><th>신고 수</th><th>신고당한 사람</th><th>{status === 'OPEN' ? '최근 신고' : '처리'}</th><th>작업</th></tr></thead>
             <tbody>
               {q.data.items.map((t) => (
                 <tr key={`${t.targetType}-${t.targetId}`}>
@@ -131,7 +131,7 @@ function DetailModal({ target, onClose }: { target: Key | null; onClose: () => v
           : (
             <>
               <p className={s.caption}>
-                {TYPE_KO[q.data.target.targetType]} · 쓴 사람 {ownerName(q.data.target)}
+                {TYPE_KO[q.data.target.targetType]} · 신고당한 사람 {ownerName(q.data.target)}
                 {q.data.target.targetState === 'HIDDEN' && ' · 신고로 가려짐'}
                 {q.data.target.targetState === 'DELETED' && ' · 지워짐'}
               </p>
