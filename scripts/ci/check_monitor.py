@@ -36,3 +36,18 @@ states, running = m.container_states(
 stopped = {labels['container']: value for name, labels, value in states if name == 'container_running'}
 print('stopped=%d running=%d stats=%s' % (
     stopped['it-ting-prod-frontend-1'], stopped['it-ting-prod-backend-1'], ','.join(running)))
+
+# 4xx는 상태 코드별로 센다. 늘 보내는 코드는 없어도 0을 보내고, 5xx는 4xx에 넣지 않는다. 비율은 4xx ÷ 전체 요청이다.
+client = m.access_values([
+    '{"logger":"http.log.access.log0","request":{},"duration":0.1,"status":200}',
+    '{"logger":"http.log.access.log0","request":{},"duration":0.1,"status":401}',
+    '{"logger":"http.log.access.log0","request":{},"duration":0.1,"status":401}',
+    '{"logger":"http.log.access.log0","request":{},"duration":0.1,"status":418}',
+    '{"logger":"http.log.access.log0","request":{},"duration":0.1,"status":502}',
+])
+by_status = {labels['status']: value for name, labels, value in client if name == 'errors_4xx_5m'}
+ratio = {name: value for name, labels, value in client if not labels}['error_4xx_ratio_5m']
+print('4xx_401=%d 4xx_404=%d 4xx_418=%d 4xx_502=%s ratio=%.2f' % (
+    by_status['401'], by_status['404'], by_status['418'], by_status.get('502'), ratio))
+# 요청이 없던 5분에는 비율을 보내지 않는다.
+print('ratio_without_requests=%s' % ('error_4xx_ratio_5m' in [name for name, labels, value in m.access_values([])]))
