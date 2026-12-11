@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
  * 두더지 꾸미기 액세서리 54개 (3D 핸드오프 accessories v1.2 43개 + KAN-145 마이크 = v1.3, + KAN-148 10개 = v1.4, 규칙은 v1.2 핸드오프 docs/accessories_v1_2.md)
  *   마이크(prop_mic)는 응원봉과 같은 크기 · 쥐는 자리라 숨김 규칙이 응원봉과 같음 (따로 규칙 없음, docs/work/KAN-145.md)
  * - 부위 4곳(머리·얼굴·목·손)마다 하나씩, 최대 4개
- * - 같이 못 끼는 조합: 등 리본 + 작은 캐리어, 산타 수염 + 나비넥타이 · 넥타이 · 목걸이 카메라 · 앞치마 (하나를 끼면 다른 하나는 못 고름)
+ * - 같이 못 끼는 조합: 등 리본 + 작은 캐리어, 산타 수염 + 나비넥타이 · 넥타이 · 목걸이 카메라 · 앞치마, 듀렉 + 산타 보따리 (하나를 끼면 다른 하나는 못 고름)
  * - 관심사 연결 없음(v1.2): 54개 모두 처음부터 고를 수 있음. 레벨 잠금도 없음(2026-11-12 제거: Figma 에 없음).
  *   glb 안 userData.interest · interest_catalog 의 accessories 는 안 씀
  * - 아이콘: design/digul_3d_handoff_accessories_v1_2/icons (512px) → 160px WebP (assets/mole-items/). prop_mic는 KAN-145, KAN-148 10개는 같은 카메라 · 조명 · 배경으로 렌더
@@ -101,6 +101,7 @@ export const partTotal = (part: MolePart) => MOLE_ITEMS.filter((x) => x.part ===
  * 같이 못 끼는 조합
  * - 등 리본 + 작은 캐리어: 리본 꼬리가 캐리어를 뚫음
  * - 산타 수염 + 나비넥타이 · 넥타이 · 목걸이 카메라 · 앞치마: 서 있을 때부터 수염이 목 장식을 덮고 겹침 (KAN-148)
+ * - 듀렉 + 산타 보따리: 듀렉 끈이 등의 자루 속으로 들어감 (KAN-148)
  */
 export const BLOCKED_PAIRS: [string, string][] = [
   ['ribbon_back', 'prop_suitcase'],
@@ -108,6 +109,7 @@ export const BLOCKED_PAIRS: [string, string][] = [
   ['beard_santa', 'tie'],
   ['beard_santa', 'camera_neck'],
   ['beard_santa', 'apron'],
+  ['hat_durag', 'back_santa_sack'],
 ]
 export const blockedBy = (id: string, worn: string[]) =>
   BLOCKED_PAIRS.map(([a, b]) => (a === id ? b : b === id ? a : null)).find((x) => x && worn.includes(x)) ?? null

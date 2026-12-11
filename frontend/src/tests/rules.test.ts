@@ -168,13 +168,16 @@ describe('두더지 꾸미기 (3D 핸드오프 v2 accessories.md v1.2)', () => {
     expect(blockedBy(b, [a])).toBe(a)
     expect(blockedBy(a, [])).toBeNull()
   })
-  it('산타 수염 + 나비넥타이 · 넥타이 · 목걸이 카메라 · 앞치마는 같이 못 낌, 목도리 · 체인 · 산타 보따리는 됨 (KAN-148)', () => {
+  it('산타 수염 + 나비넥타이 · 넥타이 · 목걸이 카메라 · 앞치마, 듀렉 + 산타 보따리는 같이 못 낌. 산타 모자 + 수염 + 보따리는 됨 (KAN-148)', () => {
     for (const neck of ['bowtie', 'tie', 'camera_neck', 'apron']) {
       expect(itemOf(neck), neck).toBeTruthy()
       expect(blockedBy('beard_santa', [neck]), neck).toBe(neck)
       expect(blockedBy(neck, ['beard_santa']), neck).toBe('beard_santa')
     }
     for (const neck of ['scarf_knit', 'scarf_stripe', 'chain_bustdown', 'back_santa_sack', 'ribbon_back']) expect(blockedBy('beard_santa', [neck]), neck).toBeNull()
+    expect(blockedBy('hat_durag', ['back_santa_sack'])).toBe('back_santa_sack')
+    expect(blockedBy('back_santa_sack', ['hat_durag'])).toBe('hat_durag')
+    for (const id of ['hat_santa', 'beard_santa']) expect(blockedBy('back_santa_sack', [id]), id).toBeNull()
     expect(blockedBy('goggles_swim', ['headphones', 'hat_beanie'])).toBeNull()
     for (const [a, b] of BLOCKED_PAIRS) expect(itemOf(a) && itemOf(b), `${a} ${b}`).toBeTruthy()
   })
