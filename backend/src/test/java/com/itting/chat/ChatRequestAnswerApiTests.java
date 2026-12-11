@@ -105,17 +105,70 @@ class ChatRequestAnswerApiTests {
 		List<Map<String, Object>> members = chat.members(roomId);
 		assertThat(members).extracting(member -> ((Number) member.get("user_id")).longValue())
 				.containsExactlyInAnyOrder(me, sender);
+		// 요청에 붙인 인사가 보낸 사람의 첫 메시지이고, 그 뒤에 대화 시작 안내가 있다. 안내의 sender는 수락한 사람이다.
+		List<Map<String, Object>> messages = chat.messages(roomId);
+		assertThat(messages).hasSize(2);
+		assertThat(messages.get(0)).containsEntry("type", "TEXT").containsEntry("content", "보드게임 같이 해요!");
+		assertThat(((Number) messages.get(0).get("sender_id")).longValue()).isEqualTo(sender);
+		assertThat(messages.get(1)).containsEntry("type", "ACCEPTED");
+		assertThat(((Number) messages.get(1).get("sender_id")).longValue()).isEqualTo(me);
+		assertThat(messages.get(1).get("content")).isNull();
+		assertThat(((Number) messages.get(0).get("id")).longValue())
+				.isLessThan(((Number) messages.get(1).get("id")).longValue());
+		// 두 사람 모두 인사까지 읽은 것으로 둔다(수락한 사람은 요청 카드에서 읽었고, 보낸 사람은 자기가 쓴 것이다).
+		long requestMessageId = ((Number) messages.get(0).get("id")).longValue();
 		assertThat(members).allSatisfy(member -> {
 			assertThat(member.get("joined_at")).isNotNull();
 			assertThat(member.get("left_at")).isNull();
-			assertThat(member.get("last_read_message_id")).isNull();
+			assertThat(((Number) member.get("last_read_message_id")).longValue()).isEqualTo(requestMessageId);
 		});
-		// 요청에 붙인 인사는 옮기지 않는다. 대화 시작 안내만 있다. 안내의 sender는 수락한 사람이다.
-		List<Map<String, Object>> messages = chat.messages(roomId);
-		assertThat(messages).hasSize(1);
-		assertThat(messages.getFirst()).containsEntry("type", "ACCEPTED");
-		assertThat(((Number) messages.getFirst().get("sender_id")).longValue()).isEqualTo(me);
-		assertThat(messages.getFirst().get("content")).isNull();
+	}
+
+	@Test
+	void 수락한_뒤_요청의_인사는_두_사람의_대화방에서_첫_메시지로_보이고_안_읽은_수에_들지_않는다() throws Exception {
+		long request = chat.insertRequest(sender, me, "보드게임 같이 해요!", "PENDING", now.minus(Duration.ofHours(2)), null);
+		String response = accept(session, request).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+		long roomId = ((Number) JsonPath.read(response, "$.data.chatRoomId")).longValue();
+
+		for (Cookie cookie : List.of(session, senderSession)) {
+			// 메시지 목록은 새 것부터 준다. 맨 끝(가장 오래된 것)이 요청의 인사다.
+			mockMvc.perform(get("/api/v1/chat-rooms/" + roomId + "/messages").cookie(cookie))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$.data.items.length()").value(2))
+					.andExpect(jsonPath("$.data.items[0].type").value("ACCEPTED"))
+					.andExpect(jsonPath("$.data.items[0].sender.id").value(me))
+					.andExpect(jsonPath("$.data.items[1].type").value("TEXT"))
+					.andExpect(jsonPath("$.data.items[1].content").value("보드게임 같이 해요!"))
+					.andExpect(jsonPath("$.data.items[1].sender.id").value(sender));
+			// 대화 목록의 마지막 메시지는 대화 시작 안내이고, 두 사람 모두 안 읽은 메시지가 없다.
+			mockMvc.perform(get("/api/v1/me/chat-rooms").cookie(cookie))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$.data.items.length()").value(1))
+					.andExpect(jsonPath("$.data.items[0].lastMessage.type").value("ACCEPTED"))
+					.andExpect(jsonPath("$.data.items[0].unreadCount").value(0));
+		}
+		// 인사로 새 메시지 알림을 따로 만들지 않는다. 보낸 사람에게 수락 알림만 간다.
+		assertThat(chat.notificationTypes(sender)).containsExactly("CHAT_REQUEST_ACCEPTED");
+		assertThat(chat.notifications(me)).isEmpty();
+	}
+
+	@Test
+	void 요청에_인사가_없거나_공백뿐이면_첫_메시지를_넣지_않고_대화_시작_안내만_있다() throws Exception {
+		long noGreeting = chat.insertRequest(sender, me, null, "PENDING", now.minus(Duration.ofHours(2)), null);
+		long blankGreeting = chat.insertRequest(stranger, me, "   ", "PENDING", now.minus(Duration.ofHours(2)), null);
+
+		for (long request : List.of(noGreeting, blankGreeting)) {
+			String response = accept(session, request).andExpect(status().isOk())
+					.andReturn().getResponse().getContentAsString();
+			long roomId = ((Number) JsonPath.read(response, "$.data.chatRoomId")).longValue();
+
+			List<Map<String, Object>> messages = chat.messages(roomId);
+			assertThat(messages).hasSize(1);
+			assertThat(messages.getFirst()).containsEntry("type", "ACCEPTED");
+			assertThat(chat.members(roomId))
+					.allSatisfy(member -> assertThat(member.get("last_read_message_id")).isNull());
+		}
 	}
 
 	@Test

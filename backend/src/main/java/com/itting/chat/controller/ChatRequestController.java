@@ -46,7 +46,7 @@ public class ChatRequestController {
 	@Operation(summary = "대화 요청 보내기",
 			description = "다른 사람에게 1:1 대화 요청을 보낸다. 받은 사람에게 대화 요청 알림이 간다. "
 					+ "내가 거절한 요청이 남아 있는 사람에게 보내면 요청을 만들지 않고 그 요청을 내가 수락한 것으로 처리해 대화방을 바로 열고"
-					+ "(응답의 chatRoomId), 인사는 내가 보낸 첫 메시지가 된다. 이미 대화 중이거나 살아 있는 요청이 있으면 보낼 수 없다. "
+					+ "(응답의 chatRoomId), 그 사람이 요청에 붙인 인사가 대화방의 첫 메시지가 되고 내 인사는 수락 안내 뒤에 들어간다. 이미 대화 중이거나 살아 있는 요청이 있으면 보낼 수 없다. "
 					+ "로그인이 필요하다.")
 	@ResponseStatus(HttpStatus.CREATED)
 	@PostMapping("/chat-requests")
@@ -73,7 +73,8 @@ public class ChatRequestController {
 	}
 
 	@Operation(summary = "대화 요청 수락",
-			description = "받은 요청을 수락해 1:1 대화방을 만들고 id를 준다. 보낸 사람에게 수락 알림이 간다. 이미 수락한 요청이면 그때 만든 "
+			description = "받은 요청을 수락해 1:1 대화방을 만들고 id를 준다. 요청에 붙은 인사가 있으면 보낸 사람의 첫 메시지로 넣는다. "
+					+ "보낸 사람에게 수락 알림이 간다. 이미 수락한 요청이면 그때 만든 "
 					+ "대화방의 id를 준다. 취소됐거나 만료됐거나 내가 이미 거절한 요청은 404다. 로그인이 필요하다.")
 	@PostMapping("/chat-requests/{chatRequestId}/accept")
 	public ApiResult<ChatRequestAcceptResponse> accept(

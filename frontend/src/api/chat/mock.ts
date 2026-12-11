@@ -203,8 +203,8 @@ export const mock: ChatApi = {
     const roomId = acceptRequest(toAppId(chatRequestId))
     if (!roomId) throw reqNotFound()
     if (before === 'PENDING') {
-      const first = roomOf(roomId)?.messages[0]
-      if (first) emitMessage(roomId, first)
+      // 요청의 인사(있으면)와 ACCEPTED 안내를 하나씩 소식으로 (서버와 같음)
+      roomOf(roomId)?.messages.forEach((m) => emitMessage(roomId, m))
       emitCount()
     }
     return { chatRoomId: toDtoId(roomId) }

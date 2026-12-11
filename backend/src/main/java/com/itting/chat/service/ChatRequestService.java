@@ -79,7 +79,7 @@ public class ChatRequestService {
 
 	/**
 	 * 다른 사람에게 1:1 대화 요청을 보낸다. 내가 거절한 요청이 남아 있는 사람에게 보내면 요청을 만들지 않고 그 요청을 내가 수락한
-	 * 것으로 처리해 대화방을 바로 연다. 이때 인사는 내가 보낸 첫 메시지가 된다.
+	 * 것으로 처리해 대화방을 바로 연다. 이때 그 사람이 요청에 붙인 인사가 대화방의 첫 메시지, 수락 안내 뒤에 내 인사가 들어간다.
 	 *
 	 * @throws BusinessException 나 자신이면 {@code INVALID_INPUT}, 가입을 마치지 않았거나 없는 사람이면 {@code USER_NOT_FOUND},
 	 *         이미 대화 중이면 {@code CHAT_ROOM_ALREADY_EXISTS}, 내가 보낸 살아 있는 요청이 있으면
@@ -132,7 +132,7 @@ public class ChatRequestService {
 	}
 
 	/**
-	 * 받은 요청을 수락해 1:1 대화방을 만든다. 이미 수락한 요청이면 아무것도 바꾸지 않고 그때 만든 대화방의 id를 준다.
+	 * 받은 요청을 수락해 1:1 대화방을 만든다. 요청에 붙은 인사는 보낸 사람의 첫 메시지가 된다. 이미 수락한 요청이면 아무것도 바꾸지 않고 그때 만든 대화방의 id를 준다.
 	 *
 	 * @throws BusinessException 없거나, 내가 받은 요청이 아니거나, 취소됐거나, 만료됐거나, 내가 이미 거절한 요청이면
 	 *         {@code CHAT_REQUEST_NOT_FOUND}
