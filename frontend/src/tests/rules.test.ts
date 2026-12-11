@@ -2,7 +2,7 @@
  * 입력 검증 · 화면 규칙 (순수 함수)
  * - 00 공통 9 비밀번호 규칙 (F2 회원가입 2 · F10 비밀번호 변경) — data/auth.ts 와 data/account.ts 두 곳에 있어 서로 같은지도 봄
  * - F2 이메일 형식 · 재설정 링크(30분, 한 번만, 다시 보내면 이전 링크 무효)
- * - F3 1-2 닉네임 12자 · 겹침, 3-3 질문 답변 10~50자, 추천 질문 3개
+ * - F3 1-2 닉네임 12자 · 겹침, 3-3 질문 답변 1~50자, 추천 질문 3개
  * - 두더지 꾸미기 (3D 핸드오프 v2 accessories.md v1.2): 부위마다 하나 · 최대 4개 · 같이 못 끼는 조합 · 관심사 연결 없음 · 손 소품 숨김(인사·채팅방 4명 이상)
  * - F9 알림 4·8: 최근 30일, 안 읽은 것 먼저 → 최신순, 종류별로 끄기
  * - F8 커뮤니티 10 인기 글(최근 7일 · 좋아요+댓글+저장 · 같으면 최신) · 신고 4(서로 다른 3명이면 가려짐, 같은 사람은 한 번)
@@ -111,10 +111,12 @@ describe('온보딩 입력 (F3)', () => {
     expect(nickTaken('   ')).toBe(false)
     expect(nickTaken('아무도안쓰는이름')).toBe(false)
   })
-  it('3-3 답변은 앞뒤 공백 빼고 10자 이상, 50자 이하', () => {
-    expect([ANSWER_MIN, ANSWER_MAX]).toEqual([10, 50])
-    expect(answerOk('가'.repeat(10))).toBe(true)
-    expect(answerOk(`  ${'가'.repeat(9)}  `)).toBe(false)
+  it('3-3 답변은 앞뒤 공백 빼고 1자 이상, 50자 이하 (단답도 됨, KAN-132)', () => {
+    expect([ANSWER_MIN, ANSWER_MAX]).toEqual([1, 50])
+    expect(answerOk('네')).toBe(true)
+    expect(answerOk('  ㅇ  ')).toBe(true)
+    expect(answerOk('')).toBe(false)
+    expect(answerOk('   ')).toBe(false)
     expect(answerOk('가'.repeat(50))).toBe(true)
     expect(answerOk('가'.repeat(51))).toBe(false)
   })

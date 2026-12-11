@@ -1,0 +1,38 @@
+/* 새 알림 카드 (명세 09 "알림 – 새 알림 카드", KAN-130): GNB 바로 아래 가운데, 3장까지 아래로 쌓임. 팝업(100) · 둘러보기(110) · 사진 보기(120) 위. Figma 프레임 없음 → 알림 팝업의 한 줄 모양을 따름 */
+.stack {
+  position: fixed; top: calc(var(--header-h) + 12px); left: 50%; transform: translateX(-50%); z-index: 125;
+  display: flex; flex-direction: column; gap: 8px;
+  width: min(380px, calc(100vw - 32px));
+  pointer-events: none; /* 카드가 없는 자리는 아래 화면을 누를 수 있게 */
+}
+.card {
+  pointer-events: auto;
+  display: flex; align-items: stretch;
+  background: #fffaf5; border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: var(--shadow-pop); overflow: hidden;
+  animation: cardIn .24s var(--ease-out);
+}
+@keyframes cardIn { from { opacity: 0; transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { .card { animation: none; } }
+.main {
+  flex: 1; min-width: 0;
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 4px 12px 14px; text-align: left; color: var(--ink-900);
+}
+.main:hover { background: #fbefe3; }
+.kind {
+  width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  color: #fff; font-family: var(--font-display); font-size: 14px;
+}
+.body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.body strong {
+  font-family: var(--font-display); font-weight: 400; font-size: 14px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.body small { font-size: 12px; color: var(--ink-700); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.close {
+  flex: none; width: 40px; display: grid; place-items: center; color: var(--ink-500);
+  border-left: 1px solid #efe1d3;
+}
+.close:hover { background: #fbefe3; color: var(--ink-900); }
+.main:focus-visible, .close:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

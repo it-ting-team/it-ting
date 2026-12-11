@@ -11,7 +11,7 @@ import { ME_ID, toneOf } from '../../data/mock'
 import { MAX_PICK, interestCatOf, subOf, toSubIds } from '../../data/interests'
 import { placeWords } from '../../data/roomPlanV38'
 import { tileUrl, wallpaperOf } from '../../data/wallpapers'
-import { ANSWER_HINT, ANSWER_MAX, ANSWER_MIN, answerOk, questionOf, questionTag, recommendedQuestions, type Question } from '../../data/questions'
+import { ANSWER_HINT, ANSWER_MAX, answerOk, questionOf, questionTag, recommendedQuestions, type Question } from '../../data/questions'
 import { MIN_PICK, MOOD_NAMES, NICK_MAX, interestFurnitureCount, leadCategory } from '../../data/myBurrow'
 import { NO_SAVED_ROOM, roomLookOf } from '../../data/roomLook'
 import type { Category } from '../../data/types'
@@ -323,8 +323,8 @@ function InterestStep(p: { catalog?: InterestCatalog; loading: boolean; error: u
 /* ---------- 3. 자기소개 · 질문 목록에서 고르기 ---------- */
 /**
  * 1 "나에 대해서 알려주세요" / 2 질문 목록(추천·관심사·TMI), 3개까지, 고른 질문은 "골랐어요"
- * 3 고른 질문 3개 모두 필수, 답변 10~50자 "n / 50"(50자 넘으면 막음), "목록에서 다시 고르기"로 바꿈. 이전 단계로 가도 유지(상위 상태)
- * 4 미리보기: 내 땅굴 내 정보 카드 모습 / 5 다음: 3개 모두 10자 이상이면 활성 → 3a. 나중에 내 땅굴에서 수정할 수 있다는 안내
+ * 3 고른 질문 3개 모두 필수, 답변 1~50자 "n / 50"(50자 넘으면 막음), "목록에서 다시 고르기"로 바꿈. 이전 단계로 가도 유지(상위 상태)
+ * 4 미리보기: 내 땅굴 내 정보 카드 모습 / 5 다음: 3개 모두 답하면 활성 → 3a. 나중에 내 땅굴에서 수정할 수 있다는 안내
  */
 function IntroStep(p: { questions?: Question[]; loading: boolean; error: unknown; onRetry: () => void; name: string; worn: string[]; picks: string[]; qids: string[]; setQids: (v: string[]) => void; answers: Record<string, string>; setAnswers: (v: Record<string, string>) => void; onPrev: () => void; onNext: () => void }) {
   const listRef = useRef<HTMLDivElement>(null)
@@ -355,7 +355,6 @@ function IntroStep(p: { questions?: Question[]; loading: boolean; error: unknown
             const q = qOf(id)
             if (!q) return null
             const a = p.answers[id] ?? ''
-            const short = a.trim().length > 0 && a.trim().length < ANSWER_MIN
             return (
               <div key={id} className={s.field}>
                 <div className={s.qHead}>
@@ -367,7 +366,6 @@ function IntroStep(p: { questions?: Question[]; loading: boolean; error: unknown
                     onChange={(e) => p.setAnswers({ ...p.answers, [id]: clampText(e.target.value, ANSWER_MAX) })} />
                   <span className={s.counter}>{lengthOf(a)} / {ANSWER_MAX}</span>
                 </div>
-                {short && <span className={s.error}>{ANSWER_MIN}자 이상 적어 주세요</span>}
               </div>
             )
           })}

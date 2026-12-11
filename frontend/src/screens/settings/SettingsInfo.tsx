@@ -12,6 +12,7 @@ import {
   NOTIF_KINDS, SETTINGS_ERRORS, useNotice, useNotices, useNotificationSettings, useUpdateNotificationSettings, type NotifKey,
 } from '../../api/settings'
 import { disablePush, enablePush, pushIsOn, pushPermission, pushSupported } from '../../lib/browserPush'
+import { playNoticeChime, setNoticeSound, useNoticeSound } from '../../lib/noticeSound'
 import { PageHead } from './SettingsParts'
 import s from './Settings.module.css'
 
@@ -37,11 +38,13 @@ function usePushOn() {
  * 누르는 즉시 저장 (PATCH 에 다섯 값을 모두). 끈 갈래는 새 알림과 GNB 빨간 점에 나타나지 않는다. 방해 금지 시간은 없다.
  * "브라우저 알림 받기"는 브라우저마다 따로 (서버가 상태를 주지 않음): 켜면 알림 권한 요청 → 구독 → POST /me/push-subscriptions,
  * 끄면 DELETE /me/push-subscriptions/{id} (lib/browserPush.ts)
+ * "알림 소리"도 브라우저마다 따로 (localStorage, API 없음): 새 알림 카드가 뜰 때의 차임을 켜고 끈다. 기본 켜짐 (lib/noticeSound.ts, KAN-130)
  */
 export function NotifSettingsPage() {
   const q = useNotificationSettings()
   const update = useUpdateNotificationSettings()
   const pushOn = usePushOn()
+  const soundOn = useNoticeSound()
   const [pushBusy, setPushBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
   const supported = pushSupported()
@@ -68,6 +71,11 @@ export function NotifSettingsPage() {
       setMsg(`${on ? '켜지' : '끄지'} 못했어요. ${errorText(e, SETTINGS_ERRORS)}`)
     } finally { setPushBusy(false); bumpPush() }
   }
+  // "알림 소리": 서버에 저장하지 않고 이 브라우저에만. 켤 때는 어떤 소리인지 한 번 들려준다
+  const toggleSound = (on: boolean) => {
+    setNoticeSound(on)
+    if (on) playNoticeChime()
+  }
 
   return (
     <>
@@ -93,6 +101,16 @@ export function NotifSettingsPage() {
                 <small>디굴디굴 창을 보고 있지 않을 때도, 위에서 켠 종류의 알림을 이 브라우저로 알려드려요. 다른 브라우저에서도 받으려면 그 브라우저에서 켜 주세요.</small>
               </span>
               <Switch on={supported && pushOn} onChange={(v) => void togglePush(v)} label="브라우저 알림 받기" disabled={!q.data || pushBusy} />
+            </li>
+            <li className={s.setRow}>
+              <span className={s.letter} aria-hidden>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /><path d="M18.5 5.5a9 9 0 0 1 0 13" /></svg>
+              </span>
+              <span className={s.setText}>
+                <strong>알림 소리</strong>
+                <small>디굴디굴 창을 보고 있을 때 새 알림이 오면 알림 카드와 함께 짧은 소리로 알려드려요. 이 브라우저에만 저장돼요.</small>
+              </span>
+              <Switch on={soundOn} onChange={toggleSound} label="알림 소리" />
             </li>
           </ul>
           {!supported && <p className={s.note}>이 브라우저는 알림을 지원하지 않아요.</p>}
