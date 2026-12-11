@@ -339,7 +339,7 @@ function GoogleContinue({ busy, disabled, onClick }: { busy: boolean; disabled: 
  * 시작 v2 – 회원가입 1 · 이메일 (1/3)
  * 3 쓸 수 없는 문자는 바로 "이메일 형식을 확인해 주세요" · 4 입력란 오른쪽 칩(코드 받기 → 재전송: POST /email-verifications, 60초 간격)
  *   보내지 못하면(503 VERIFICATION_SEND_FAILED) 서버가 코드를 지우고 간격도 세지 않으므로 "코드 받기"로 돌아가 바로 다시 받게 함
- * 5 6자리 숫자 + 남은 시간(서버의 expiresAt), 숫자가 아니면 바로 "숫자 6자리를 입력해 주세요" · 6 스팸함 안내
+ * 5 6자리 숫자 + 남은 시간(서버의 expiresAt), 숫자가 아니면 바로 "숫자 6자리를 입력해 주세요" · 6 스팸함 안내(이메일 칸 바로 아래, KAN-131)
  * 7 코드를 다 넣으면 다음 → POST /email-verifications/check (가입 진행 시작) → 회원가입 2
  */
 export function SignupEmail() {
@@ -413,6 +413,8 @@ export function SignupEmail() {
               </button>
             </div>
             {email.bad ? <span className={s.err}>{EMAIL_BAD}</span> : emailErr && <span className={s.err} role="alert">{emailErr}</span>}
+            {/* 스팸함 안내는 이메일 칸 바로 아래 (KAN-131, 명세 02 회원가입 1의 6) */}
+            <span className={s.help}>메일함에 코드가 없으면 스팸함도 확인해 주세요.</span>
           </div>
           <div className={s.field}>
             <label htmlFor="su-code">인증 코드</label>
@@ -422,7 +424,6 @@ export function SignupEmail() {
               {sent && <span className={s.timer}>{mmss(ttl.left ?? 0)}</span>}
             </div>
             {codeErr && <span className={s.err} role="alert">{codeErr}</span>}
-            <span className={s.help}>메일함에 코드가 없으면 스팸함도 확인해 주세요.</span>
           </div>
         </div>
         {formErr && <p className={s.formErr} role="alert">{formErr}</p>}
