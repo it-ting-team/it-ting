@@ -93,6 +93,62 @@
         "width": 4,
         "height": 4,
         "widget": {
+          "title": "4xx 비율(5분, 4xx ÷ 전체 요청)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "timeSeriesFilter": {
+                    "filter": "metric.type=\"custom.googleapis.com/itting/error_4xx_ratio_5m\" resource.type=\"gce_instance\"",
+                    "aggregation": {
+                      "alignmentPeriod": "300s",
+                      "perSeriesAligner": "ALIGN_MAX"
+                    }
+                  }
+                },
+                "plotType": "LINE"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 4,
+        "yPos": 4,
+        "width": 8,
+        "height": 4,
+        "widget": {
+          "title": "상태 코드별 4xx 수(5분)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "timeSeriesFilter": {
+                    "filter": "metric.type=\"custom.googleapis.com/itting/errors_4xx_5m\" resource.type=\"gce_instance\"",
+                    "aggregation": {
+                      "alignmentPeriod": "300s",
+                      "perSeriesAligner": "ALIGN_MAX"
+                    }
+                  }
+                },
+                "plotType": "LINE"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 8,
+        "width": 4,
+        "height": 4,
+        "widget": {
           "title": "디스크 사용률",
           "xyChart": {
             "dataSets": [
@@ -117,7 +173,7 @@
       },
       {
         "xPos": 4,
-        "yPos": 4,
+        "yPos": 8,
         "width": 4,
         "height": 4,
         "widget": {
@@ -145,7 +201,7 @@
       },
       {
         "xPos": 8,
-        "yPos": 4,
+        "yPos": 8,
         "width": 4,
         "height": 4,
         "widget": {
@@ -173,7 +229,7 @@
       },
       {
         "xPos": 0,
-        "yPos": 8,
+        "yPos": 12,
         "width": 4,
         "height": 4,
         "widget": {
@@ -201,7 +257,7 @@
       },
       {
         "xPos": 4,
-        "yPos": 8,
+        "yPos": 12,
         "width": 4,
         "height": 4,
         "widget": {
@@ -229,7 +285,7 @@
       },
       {
         "xPos": 8,
-        "yPos": 8,
+        "yPos": 12,
         "width": 4,
         "height": 4,
         "widget": {
@@ -257,7 +313,7 @@
       },
       {
         "xPos": 0,
-        "yPos": 12,
+        "yPos": 16,
         "width": 4,
         "height": 4,
         "widget": {
@@ -285,7 +341,7 @@
       },
       {
         "xPos": 4,
-        "yPos": 12,
+        "yPos": 16,
         "width": 4,
         "height": 4,
         "widget": {
@@ -313,7 +369,7 @@
       },
       {
         "xPos": 8,
-        "yPos": 12,
+        "yPos": 16,
         "width": 4,
         "height": 4,
         "widget": {
@@ -341,7 +397,7 @@
       },
       {
         "xPos": 0,
-        "yPos": 16,
+        "yPos": 20,
         "width": 4,
         "height": 4,
         "widget": {

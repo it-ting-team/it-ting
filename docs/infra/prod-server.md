@@ -163,6 +163,8 @@ gcloud alpha monitoring policies create --project=it-ting-server --policy-from-f
 | `backup_age_seconds` | DB 백업이 마지막으로 성공한 뒤 흐른 시간 | 26시간 넘음 |
 | `job_age_seconds` | 예약 작업이 마지막으로 끝난 뒤 흐른 시간(`job`별) | 1분마다 도는 두 작업이 10분 넘게 끝나지 않음 |
 | `requests_5m`, `errors_5xx_5m`, `response_p95_seconds_5m` | 프록시가 본 최근 5분의 요청 수, `5xx` 수, 응답 시간 p95 | `5xx`가 5분에 10건 넘음 |
+| `errors_4xx_5m` | 프록시가 본 최근 5분의 `4xx` 수(`status`별. `400` · `401` · `403` · `404` · `409` · `429`는 없어도 0을 보내고, 그 밖의 코드는 나온 5분에만 보낸다) | 없음(그래프로 본다) |
+| `error_4xx_ratio_5m` | 최근 5분의 `4xx` 수 ÷ 전체 요청 수(0 ~ 1). 요청이 없던 5분에는 보내지 않는다 | 없음(그래프로 본다) |
 | `sse_connections` | 열려 있는 실시간 소식 연결 수 | 없음(그래프로 본다) |
 | `db_connections_pending`, `db_connection_timeouts` | DB 연결을 기다리는 요청 수, 못 얻고 끝난 횟수 | 없음 |
 | `send_failures`, `push_failures`, `push_expired` | 메일 · Mattermost 발송 실패, 푸시 실패, 만료된 구독(백엔드를 띄운 뒤부터) | 없음 |
@@ -174,6 +176,7 @@ gcloud alpha monitoring policies create --project=it-ting-server --policy-from-f
 - 예약 작업의 시각은 백엔드가 지표로 내보낸다(`itting.job.last.success`). 백엔드를 띄운 뒤 한 번도 끝나지 않은 1분 작업은 띄운 뒤 흐른 시간으로 본다.
 - 백업의 시각은 `backup.sh`가 성공할 때 `prod/.state/backup-last-success`에 적는다. 이 파일이 생기기 전에는 값을 보내지 않는다.
 - 보낼 때는 VM의 서비스 계정 `it-ting-prod-vm`을 쓴다. 이 계정에 프로젝트의 `roles/monitoring.metricWriter`(지표 쓰기만)를 줬다.
+- `4xx`는 서버 문제가 아니어도 는다. `401`은 로그인하지 않은 방문자와 만료된 세션, `404`는 없는 주소를 찌르는 봇 때문에 평소에도 많다. 비율이 올랐으면 코드별 그래프에서 어느 코드인지 보고, 어느 주소인지는 서버에서 `metrics.sh api`로 본다.
 - 요금: 값 하나가 숫자 하나라 한 달 2MB쯤이다(무료 범위 150MiB). 알림 정책은 2027년 9월부터 정책의 지표 하나에 한 달 0.35달러가 붙는다고 예고돼 있다(이 정책 9개면 약 3달러). 그 전에 필요한 것만 남긴다.
 
 다시 만들 때:
@@ -186,6 +189,18 @@ gcloud compute ssh it-ting-prod --project=it-ting-server --zone=asia-northeast3-
 # 알림 정책과 대시보드. 지표가 한 번은 들어온 뒤에 만든다(없는 지표로는 정책을 만들 수 없다)
 for f in deploy/prod/monitoring/alert-*.json; do gcloud alpha monitoring policies create --project=it-ting-server --policy-from-file="$f" --notification-channels=<알림 채널 이름>; done
 gcloud monitoring dashboards create --project=it-ting-server --config-from-file=deploy/prod/monitoring/dashboard.json
+```
+
+대시보드의 그래프를 바꿨을 때(`dashboard.json`을 고친 뒤). 저장소 파일은 운영 배포로 GCP에 올라가지 않으므로 손으로 갱신한다. 새 지표의 그래프는 그 지표를 보내는 `monitor.py`가 운영 서버에 배포된 뒤부터 값이 보인다.
+
+```bash
+# 지금 대시보드의 이름(projects/…/dashboards/…)과 etag를 읽는다. etag는 그 사이 다른 사람이 고치지 않았는지 보는 값이다
+id="$(gcloud monitoring dashboards list --project=it-ting-server --filter='displayName="디굴디굴 운영 서버"' --format='value(name)')"
+etag="$(gcloud monitoring dashboards describe "$id" --format='value(etag)')"
+# 저장소의 설정에 etag를 넣어 덮어쓴다. GCP 콘솔에서 손으로 고친 것은 사라진다
+python3 -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); d['etag']=sys.argv[2]; print(json.dumps(d))" deploy/prod/monitoring/dashboard.json "$etag" > dashboard.tmp.json
+gcloud monitoring dashboards update "$id" --config-from-file=dashboard.tmp.json
+rm dashboard.tmp.json
 ```
 
 #### 알림이 왔을 때
