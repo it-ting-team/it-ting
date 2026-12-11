@@ -65,6 +65,9 @@
   /* 본문 글(Figma S-Core Dream). 아직 폰트 파일을 프로젝트에 넣지 않아서, 이 글꼴이 설치된 컴퓨터에서만 보이고 없으면 Pretendard 로 보임 */
   --font-text: 'S-Core Dream', 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', system-ui, sans-serif;
   --font-body: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  /* 굵기: 읽는 본문 글자(말풍선, 안내 문장, 목록 제목). Pretendard 400 은 화면에서 얇아 보여서 한 단계 올림 (KAN-143).
+     시간 · 빈자리 같은 보조 글자와 입력칸 placeholder 에는 쓰지 않음 */
+  --fw-body-strong: 500;
 
   /* 크기 */
   --header-h: 64px;

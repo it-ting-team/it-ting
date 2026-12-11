@@ -7,7 +7,8 @@ import Avatar from '../../components/Avatar'
 import Footer from '../../components/Footer'
 import ProfilePopup from '../../components/ProfilePopup'
 import { ConfirmDialog, TOAST } from '../../components/Feedback'
-import { CalendarIcon, HeartIcon, HomeIcon, PinIcon } from '../../components/Icons'
+import { CalendarIcon, HomeIcon, PinIcon } from '../../components/Icons'
+import WishHeart from '../../components/WishHeart'
 import { ME_ID, USERS } from '../../data/mock'
 import { meetupCategoryOf, meetupToneOf } from '../../data/meetupCategory'
 import { affOf } from '../../data/field'
@@ -175,7 +176,7 @@ function MeetupDetailView({ d: data }: { d: MeetupDetailVM }) {
               like(!on)
               setToast(on ? { title: '찜을 해제했어요', undo: () => like(true, hadAlert) } : { title: '찜한 모임에 담았어요', desc: rec === 'closed' && data.my === 'NONE' ? '찜한 모임에서 빈자리 알림을 받을 수 있어요' : undefined, link: { label: '찜한 모임 보기', to: '/meetups/me?tab=wish' } })
             }}>
-            <HeartIcon size={20} />
+            <WishHeart on={data.liked} />
           </button>
           <button className={s.util} aria-label="공유하기 (링크 복사)" onClick={() => { void navigator.clipboard?.writeText(location.href.split('?')[0]).catch(() => {}); setToast({ title: '모임 링크를 복사했어요', desc: '로그인하지 않은 사람은 로그인한 뒤 이 모임으로 와요' }) }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></svg>
