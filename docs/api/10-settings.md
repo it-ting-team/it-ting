@@ -38,6 +38,7 @@
 | 설정 – 알림 설정 | 종류별 스위치를 누를 때 | `PATCH /api/v1/me/notification-settings` | 종류마다의 한 줄 설명 |
 | 설정 – 알림 설정 | "브라우저 알림 받기"를 켤 때 | `POST /api/v1/me/push-subscriptions` | 브라우저의 알림 권한 요청, 브라우저 구독 만들기 |
 | 설정 – 알림 설정 | "브라우저 알림 받기"를 끌 때 | `DELETE /api/v1/me/push-subscriptions/{pushSubscriptionId}` | 브라우저 구독 해지 |
+| 설정 – 알림 설정 | "알림 소리"를 켜고 끌 때 | 없음 | 이 브라우저에 저장하기, 켤 때 소리를 한 번 들려주기([알림 API](09-notification.md#실시간-소식)) |
 | 설정 – 공지사항 | 열 때, 페이지를 넘길 때 | `GET /api/v1/notices` | 빈 상태, 날짜 표기 |
 | 설정 – 공지사항 상세 | 열 때 | `GET /api/v1/notices/{noticeId}` | 없는 공지의 안내 화면 |
 | 설정 – 회원 탈퇴 | 열 때, Google에서 돌아왔을 때 | `GET /api/v1/me/withdrawal-check` | 탈퇴 안내의 글, 탈퇴 사유 목록의 글, 동의 체크, 버튼 켜기 |
