@@ -12,7 +12,7 @@ import { loadGlb } from './glb'
 import { DROP_DURATION, DUST_AT, dustOpacity, furnitureDrop } from './furnitureDrop'
 import { bindDriveKeys } from './keys'
 import { createMoleActor, loadMoleGltf, REACTIONS, type FurnitureData, type MoleActor, type Seat } from './moleActor'
-import { clearPath, planPath, type Rect as NavRect } from './roomPath'
+import { boxPoly, clearPath, ngonPoly, planPath, pushOut, rectPoly, type Poly } from './roomPath'
 import { loadAccessories } from './moleDress'
 import { blobShadow } from './roomLook'
 import { rectFromNdc, screenRectMoved, type ScreenRect } from './screenRect'
@@ -110,6 +110,42 @@ const TABLE_SLOT = SLOTS.find((s) => s.kind === 'table_center')
 const ROOM_R = 3.25            // 방 반지름
 const FLOOR_Y = .03            // 러그 위 (두더지 기본 자리)
 const MOLE_R = .36             // 두더지 몸 반지름 (폭 약 0.8m)
+/**
+ * 가구 발자리를 넓히는 몸 두께 (m, KAN-138). 두더지 중심이 가구에서 이만큼 떨어져 다님.
+ * KAN-137 까지는 MOLE_R(0.36) 를 썼는데 목 방 바닥의 66% 가 막혀 멀리 돌았음 (0.2 면 43%).
+ * 몸통 반지름은 0.36 이지만 바닥에 닿는 발은 더 좁아서 0.2 로 둠 (0.36 · 0.25 · 0.2 를 화면으로 견주고 사용자가 정함, 2026-12-11, docs/work/KAN-138.md).
+ * 시험용 ?navpad=<m> 로 바꿔 볼 수 있음 (예: ?navpad=0.36)
+ */
+const NAV_PAD = .2
+/** 시험용 ?navpad=0.36 (testParam 은 소수점을 못 읽어서 따로) */
+const navPadParam = (): number | null => {
+  try { const m = (location.search + location.hash).match(/[?&]navpad=(\d*\.?\d+)/); return m ? +m[1] : null } catch { return null }
+}
+
+const _yawInv = new THREE.Matrix4(), _yawM = new THREE.Matrix4(), _yawB = new THREE.Box3(), _yawP = new THREE.Vector3()
+/**
+ * 가구 노드의 바닥 사각형: 노드의 월드 y 축 회전(yaw)을 따라 돌린 상자 (가운데, 반폭, 회전). 노드 아래 메시 상자를
+ * "노드 자리 + yaw" 틀로 옮겨 잼. 그 상자가 월드 축 상자(world)보다 넓으면(메시만 따로 돌아간 경우) 월드 축 상자를 씀
+ */
+function yawBox(node: THREE.Object3D, world: THREE.Box3): { cx: number; cz: number; hw: number; hd: number; ry: number } {
+  const e = node.matrixWorld.elements
+  const ry = Math.atan2(-e[2], e[0]) // 로컬 x 축의 월드 방향 (c, 0, −s)
+  const o = _yawP.setFromMatrixPosition(node.matrixWorld)
+  _yawInv.makeRotationY(ry).setPosition(o).invert()
+  const b = new THREE.Box3()
+  node.traverse((m) => {
+    const g = (m as THREE.Mesh).geometry as THREE.BufferGeometry | undefined
+    if (!g?.attributes?.position) return
+    if (!g.boundingBox) g.computeBoundingBox()
+    b.union(_yawB.copy(g.boundingBox!).applyMatrix4(_yawM.multiplyMatrices(_yawInv, m.matrixWorld)))
+  })
+  const ww = world.max.x - world.min.x, wd = world.max.z - world.min.z
+  if (b.isEmpty() || (b.max.x - b.min.x) * (b.max.z - b.min.z) >= ww * wd - 1e-6) {
+    return { cx: (world.min.x + world.max.x) / 2, cz: (world.min.z + world.max.z) / 2, hw: ww / 2, hd: wd / 2, ry: 0 }
+  }
+  const lx = (b.min.x + b.max.x) / 2, lz = (b.min.z + b.max.z) / 2, c = Math.cos(ry), s = Math.sin(ry)
+  return { cx: o.x + c * lx + s * lz, cz: o.z - s * lx + c * lz, hw: (b.max.x - b.min.x) / 2, hd: (b.max.z - b.min.z) / 2, ry }
+}
 const HOLE_OPEN = .417, HOLE_CLOSE = 1.5
 /**
  * 가구 낙하 시작 (방에 들어온 뒤 초). 2026-11-12 사용자 요청 "2초 안에": 두더지 착지(2.2)를 기다리지 않고
@@ -314,8 +350,9 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
   for (const l of [amb, bulb, fill]) l.layers.enable(1) // 움직이는 층도 같은 조명
 
   const furniture = new THREE.Group(); furniture.name = 'furniture'; scene.add(furniture)
-  /** 두더지가 못 들어가는 가구 바닥 영역 (월드 xz 사각형, 두더지 반지름만큼 넓힘) */
-  type Foot = { x0: number; x1: number; z0: number; z1: number }
+  /** 두더지가 못 들어가는 가구 바닥 영역 (월드 xz 볼록 다각형, 몸 두께 navPad 만큼 넓힘. 길 찾기와 같은 모양) */
+  type Foot = Poly
+  const navPad = navPadParam() ?? NAV_PAD
   const feet: Foot[] = []
   /** 기본 가구 발자리 (모양을 바꾸면 다시 잼) / 관심사 가구 발자리 */
   let baseFeet: Foot[] = []
@@ -338,12 +375,8 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
   const clampRoom = (p: THREE.Vector3) => {
     const fr = ROOM_R - .5, d = Math.hypot(p.x, p.z)
     if (d > fr) { p.x *= fr / d; p.z *= fr / d }
-    for (let k = 0; k < 2; k++) for (const f of feet) {
-      if (p.x <= f.x0 || p.x >= f.x1 || p.z <= f.z0 || p.z >= f.z1) continue
-      // 가장 가까운 변으로 밀어냄
-      const out = [p.x - f.x0, f.x1 - p.x, p.z - f.z0, f.z1 - p.z], m = Math.min(...out), i = out.indexOf(m)
-      if (i === 0) p.x = f.x0; else if (i === 1) p.x = f.x1; else if (i === 2) p.z = f.z0; else p.z = f.z1
-    }
+    // 가구 다각형 밖 가장 가까운 경계로 밀어냄 (길 찾기와 같은 다각형)
+    pushOut(p, feet)
     if (host) {
       const h = host.object.position, dx = p.x - h.x, dz = p.z - h.z, dd = Math.hypot(dx, dz), need = MOLE_R * 2.1
       if (dd < need) { p.x = h.x + dx / (dd || 1) * need; p.z = h.z + dz / (dd || 1) * need }
@@ -353,24 +386,25 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
 
   /**
    * 길 찾기 (three/roomPath.ts): clampRoom 과 같은 장애물(가구 발자리 + 집주인 두더지 자리)을 돌아가는 길.
-   * 집주인은 둥근 자리(clampRoom 의 need)를 감싸는 네모로 봄
+   * 집주인은 둥근 자리(clampRoom 의 need)를 감싸는 정팔각형으로 봄 (원이 팔각형 안에 들어감)
    */
-  const navRects = (): NavRect[] => {
+  const navPolys = (): Poly[] => {
     if (!host) return feet
-    const h = host.object.position, need = MOLE_R * 2.1
-    return [...feet, { x0: h.x - need, x1: h.x + need, z0: h.z - need, z1: h.z + need }]
+    const h = host.object.position
+    return [...feet, ngonPoly(h.x, h.z, MOLE_R * 2.1, 8)]
   }
   // ?nav=0 = 예전처럼 곧장 (비교용)
   const nav = testParam('nav') === '0' ? undefined : {
-    plan: (from: { x: number; z: number }, to: { x: number; z: number }) => planPath(from, to, navRects(), ROOM_R - .5),
-    clear: (a: { x: number; z: number }, b: { x: number; z: number }) => clearPath(a, b, navRects()),
+    plan: (from: { x: number; z: number }, to: { x: number; z: number }) => planPath(from, to, navPolys(), ROOM_R - .5),
+    clear: (a: { x: number; z: number }, b: { x: number; z: number }) => clearPath(a, b, navPolys()),
     version: () => feetVer,
   }
   // 시험용 손잡이 ?navdbg=1: 두더지 자리 · 장애물 · 걷기 · 바닥 점의 화면 좌표 (헤드리스 크롬 확인)
   if (testParam('navdbg') === '1') {
     ;(window as unknown as { __roomNav?: unknown }).__roomNav = {
       pos: () => (mole ? { x: mole.object.position.x, z: mole.object.position.z, idle: mole.isIdle() } : null),
-      rects: () => navRects(),
+      rects: () => navPolys(),
+      pad: navPad,
       seated: () => !!mole?.isSeated(),
       walkTo: (x: number, z: number) => { mole?.walkTo(new THREE.Vector3(x, FLOOR_Y, z)); loop.wake() },
       screen: (x: number, z: number) => {
@@ -391,16 +425,18 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
       const data = node.userData.furniture as FurnitureData | undefined
       if (data?.seat && data.sitAt) data.seat.h = data.sitAt.getWorldPosition(new THREE.Vector3()).y
       // 방석처럼 앉는 낮은 가구는 발자리를 조금 작게 (앞까지 걸어와야 해서)
-      const pad = c.sit_point ? MOLE_R * .6 : MOLE_R
+      const pad = c.sit_point ? navPad * .6 : navPad
       if (c.id === 'round_table') {
         // 둥근 원탁은 네모로 막으면 모서리 쪽(방석 앞 걸어오는 시작점 (±0.68, 0.65))이 막힌 곳이 되어 두더지가 못 들어감 →
-        // 가로 · 세로로 긴 네모 둘을 겹친 십자 모양 (모서리를 잘라 둥근 모양에 가깝게. 몸 반지름만큼 부푼 원 밖으로 다님)
+        // 가로 · 세로로 긴 네모 둘을 겹친 십자 모양 (모서리를 잘라 둥근 모양에 가깝게. 몸 두께만큼 부푼 원 밖으로 다님)
         const cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2
         const hx = (box.max.x - box.min.x) / 2 + pad, hz = (box.max.z - box.min.z) / 2 + pad
-        baseFeet.push({ x0: cx - hx, x1: cx + hx, z0: cz - hz * .7, z1: cz + hz * .7 }, { x0: cx - hx * .7, x1: cx + hx * .7, z0: cz - hz, z1: cz + hz })
+        baseFeet.push(rectPoly({ x0: cx - hx, x1: cx + hx, z0: cz - hz * .7, z1: cz + hz * .7 }), rectPoly({ x0: cx - hx * .7, x1: cx + hx * .7, z0: cz - hz, z1: cz + hz }))
         continue
       }
-      baseFeet.push({ x0: box.min.x - pad, x1: box.max.x + pad, z0: box.min.z - pad, z1: box.max.z + pad })
+      // 돌려 놓은 가구는 돌린 사각형 그대로 (월드 축 상자로 감싸면 45° 일 때 넓이가 2배)
+      const f = yawBox(node, box)
+      baseFeet.push(boxPoly(f.cx, f.cz, f.hw, f.hd, f.ry, pad))
     }
     syncFeet()
   }
@@ -676,10 +712,8 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
       if (row.type !== 'pet') styler?.register(row.id, row.name_ko, g, 'item')
       let foot: Foot | undefined
       if (!hung) {
-        // 발자리: 회전한 사각형의 축 정렬 경계 + 두더지 반지름
-        const c = Math.abs(Math.cos(ry)), sn = Math.abs(Math.sin(ry))
-        const hx = c * size.w / 2 + sn * size.d / 2 + MOLE_R, hz = sn * size.w / 2 + c * size.d / 2 + MOLE_R
-        foot = { x0: g.position.x - hx, x1: g.position.x + hx, z0: g.position.z - hz, z1: g.position.z + hz }
+        // 발자리: 돌린 사각형(w × d, ry) 그대로 + 몸 두께 (KAN-137 까지는 돌린 사각형을 감싼 축 상자)
+        foot = boxPoly(g.position.x, g.position.z, size.w / 2, size.d / 2, ry, navPad)
         itemFeet.push(foot)
       }
       const dr: Drop = { g, it, pos, ry, dir: new THREE.Vector3(-g.position.x, 0, -g.position.z).normalize(), dustDone: false, foot, own: own ? 0 : undefined }
@@ -698,7 +732,7 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
       toDynamicLayer(mb.root)
       mb.setNew(mailboxNew, true)
       const [mx, , mz] = mailboxSlot.pos_three
-      mailboxFeet = [{ x0: mx - mb.half.x - MOLE_R, x1: mx + mb.half.x + MOLE_R, z0: mz - mb.half.z - MOLE_R, z1: mz + mb.half.z + MOLE_R }]
+      mailboxFeet = [boxPoly(mx, mz, mb.half.x, mb.half.z, THREE.MathUtils.degToRad(mailboxSlot.ry_deg), navPad)]
     }
     syncFeet()
     if (style) { styler.apply(style); measureBase() }

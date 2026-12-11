@@ -298,12 +298,17 @@ export function setNotice(id: string, text: string | null) {
   patchRoom(id, (x) => ({ ...x, notice: text?.trim() || undefined }))
 }
 
-/** 1:1 대화방 만들기 (수락). ACCEPTED 안내는 수락한 사람 이름으로. 요청의 인사는 옮기지 않음 (명세) */
-function openDm(userId: string, acceptedBy: string): string {
-  const id = `r-${userId}-${Date.now().toString(36)}`
+/**
+ * 1:1 대화방 만들기 (수락). 받은 요청 q 를 내가 수락함
+ * - 요청에 붙은 인사가 있으면(공백뿐이 아니면) 요청한 사람이 보낸 첫 메시지(TEXT)로 넣음. 그 뒤에 ACCEPTED 안내(수락한 나)
+ * - 인사는 요청 카드에서 이미 읽었으므로 안 읽은 수에 들지 않음 (읽은 자리 = 안내)
+ */
+function openDm(q: Req): string {
+  const id = `r-${q.userId}-${Date.now().toString(36)}`
   const at = Date.now()
-  const first = msgOf({ type: 'ACCEPTED', authorId: acceptedBy, text: '', at })
-  state.rooms = [{ id, kind: 'dm', partnerId: userId, lastReadId: +first.id, unread: 0, createdAt: at, messages: [first] }, ...state.rooms]
+  const greeting = q.message.trim() ? [msgOf({ type: 'TEXT', authorId: q.userId, text: q.message, at })] : []
+  const accepted = msgOf({ type: 'ACCEPTED', authorId: ME_ID, text: '', at })
+  state.rooms = [{ id, kind: 'dm', partnerId: q.userId, lastReadId: +accepted.id, unread: 0, createdAt: at, messages: [...greeting, accepted] }, ...state.rooms]
   return id
 }
 
@@ -313,7 +318,7 @@ export function acceptRequest(reqId: string): string | null {
   if (!q || q.direction !== 'received') return null
   if (q.status === 'ACCEPTED') return q.chatRoomId ?? null
   if (q.status !== 'PENDING' || !isLive(q)) return null
-  const id = openDm(q.userId, ME_ID)
+  const id = openDm(q)
   state.requests = state.requests.map((r) => (r === q ? { ...r, status: 'ACCEPTED' as const, chatRoomId: id } : r))
   emit()
   return id
@@ -349,7 +354,7 @@ export function receiveRequest(userId: string, message: string): Req {
 /**
  * 대화 요청 보내기 (05 탐색 · 방문의 POST /chat-requests 가 하는 일. 탐색 목 서버가 부름). 못 만든 까닭은 명세 409 code 그대로
  * - 열린 1:1 이 있으면 / 내가 보낸 살아 있는 요청이 있으면 / 상대가 먼저 보낸 요청에 답하지 않았으면 → 만들지 않음 (null, 까닭)
- * - 내가 거절한 그 사람의 요청이 살아 있으면 → 새 요청 대신 그것을 수락한 것으로 처리. 내 인사는 대화방의 첫 메시지로
+ * - 내가 거절한 그 사람의 요청이 살아 있으면 → 새 요청 대신 그것을 수락한 것으로 처리. 그 사람의 인사가 첫 메시지, 안내 뒤에 내 인사
  */
 export type SendRequestResult =
   | { ok: true; chatRequestId: string | null; chatRoomId: string | null }
@@ -361,7 +366,7 @@ export function sendRequest(userId: string, message: string): SendRequestResult 
   if (receivedFrom(userId)) return { ok: false, why: 'CHAT_REQUEST_ALREADY_RECEIVED' }
   const rej = rejectedFrom(userId)
   if (rej) {
-    const id = openDm(userId, ME_ID)
+    const id = openDm(rej)
     state.requests = state.requests.map((r) => (r === rej ? { ...r, status: 'ACCEPTED' as const, chatRoomId: id } : r))
     emit()
     if (message.trim()) appendMessage(id, { authorId: ME_ID, text: message.trim() })

@@ -121,7 +121,8 @@ class ChatRequestConcurrencyTests {
 			assertThat(roomIds).hasSize(2).containsOnly(roomIds.getFirst());
 			assertThat(chat.roomCount()).isEqualTo(1);
 			assertThat(chat.members(roomIds.getFirst())).hasSize(2);
-			assertThat(chat.messages(roomIds.getFirst())).hasSize(1);
+			// 요청의 인사와 대화 시작 안내가 한 번씩만 들어간다.
+			assertThat(chat.messages(roomIds.getFirst())).hasSize(2);
 			assertThat(chat.requestStatus(request)).isEqualTo("ACCEPTED");
 			// 수락 알림도 한 번이다.
 			assertThat(chat.notificationTypes(a)).containsExactly("CHAT_REQUEST_ACCEPTED");

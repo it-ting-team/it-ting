@@ -65,26 +65,43 @@ describe('대화 요청 (목 저장소 · 영역 규칙 "대화 요청의 상태
     expect(C.rejectRequest('q1')).toBe(true) // 이미 거절 → 그대로 성공
     expect(C.receivedCount()).toBe(1)
   })
-  it('수락 → 1:1 대화방(ACCEPTED 안내만, 인사는 옮기지 않음), 두 번 수락하면 같은 방', () => {
+  it('수락 → 1:1 대화방(요청의 인사가 상대의 첫 메시지, 그 뒤 ACCEPTED 안내, 안 읽은 수 0), 두 번 수락하면 같은 방', () => {
     const room = C.acceptRequest('q2')!
     const r = C.roomOf(room)!
     expect(r.kind).toBe('dm')
-    expect(r.messages.map((m) => m.type)).toEqual(['ACCEPTED'])
-    expect(r.messages[0].authorId).toBe(ME_ID)
+    expect(r.messages.map((m) => [m.type, m.authorId, m.text])).toEqual([
+      ['TEXT', 'ha', '가평 캠핑 모임 같이 가시는 거 맞죠? 장비 얘기 나눠요'],
+      ['ACCEPTED', ME_ID, ''],
+    ])
+    expect(r.unread).toBe(0)
     expect(C.acceptRequest('q2')).toBe(room)
+    expect(C.roomOf(room)!.messages).toHaveLength(2)
     expect(C.rejectRequest('q2')).toBe(false)
+  })
+  it('인사가 없거나 공백뿐인 요청을 수락하면 ACCEPTED 안내만', () => {
+    for (const message of ['', '   ']) {
+      const q = C.receiveRequest('kim', message)
+      const r = C.roomOf(C.acceptRequest(q.id)!)!
+      expect(r.messages.map((m) => m.type)).toEqual(['ACCEPTED'])
+      C.leaveRoom(r.id)
+    }
   })
   it('보낸 요청 취소: 거절된 것도 성공, 이미 수락됐으면 그 방을 알려 줌', () => {
     expect(C.cancelRequest('q4')).toEqual({ ok: true, wasPending: false })
     expect(C.cancelRequest('q4')).toEqual({ ok: false })
     expect(C.cancelRequest('q3')).toEqual({ ok: true, wasPending: true })
   })
-  it('내가 거절한 요청이 살아 있는 사람에게 요청하면 새 요청 대신 수락 처리 → 대화방 + 내 인사가 첫 메시지', () => {
+  it('내가 거절한 요청이 살아 있는 사람에게 요청하면 새 요청 대신 수락 처리 → 대화방 + 그 사람의 인사가 첫 메시지, 안내 뒤에 내 인사', () => {
     C.rejectRequest('q1') // seobeok 의 요청 거절
     const res = C.sendRequest('seobeok', '저도 드로잉 좋아해요')
     expect(res).toMatchObject({ ok: true, chatRequestId: null })
     const r = C.roomOf((res as { chatRoomId: string }).chatRoomId)!
-    expect(r.messages.map((m) => [m.type, m.authorId, m.text])).toEqual([['ACCEPTED', ME_ID, ''], ['TEXT', ME_ID, '저도 드로잉 좋아해요']])
+    expect(r.messages.map((m) => [m.type, m.authorId, m.text])).toEqual([
+      ['TEXT', 'seobeok', '땅굴에 이젤 있는 거 보고 반가워서요! 주말에 같이 드로잉해요'],
+      ['ACCEPTED', ME_ID, ''],
+      ['TEXT', ME_ID, '저도 드로잉 좋아해요'],
+    ])
+    expect(r.unread).toBe(0)
   })
   it('상대가 먼저 보낸 요청에 답하지 않았으면 / 이미 보냈으면 / 열린 대화가 있으면 만들지 않음', () => {
     expect(C.sendRequest('ha', '안녕')).toEqual({ ok: false, why: 'CHAT_REQUEST_ALREADY_RECEIVED' })
@@ -209,6 +226,12 @@ describe('목 서버 (명세 DTO · 에러 code)', () => {
     const emit = vi.spyOn(E.mockEvents, 'emit')
     const { chatRoomId } = await M.mock.acceptRequest(dto('q2'))
     expect(emit).toHaveBeenCalledWith('CHAT_REQUEST_COUNT_CHANGED', { receivedCount: 1 })
+    // 요청의 인사(상대가 보낸 TEXT)와 ACCEPTED 안내가 차례로 소식으로 옴. 둘 다 안 읽은 수 0
+    const created = emit.mock.calls.filter(([name]) => name === 'CHAT_MESSAGE_CREATED').map(([, ev]) => ev as { message: { type: string; content: string | null }; unreadCount: number })
+    expect(created.map((ev) => [ev.message.type, ev.message.content, ev.unreadCount])).toEqual([
+      ['TEXT', '가평 캠핑 모임 같이 가시는 거 맞죠? 장비 얘기 나눠요', 0],
+      ['ACCEPTED', null, 0],
+    ])
     expect((await M.mock.acceptRequest(dto('q2'))).chatRoomId).toBe(chatRoomId)
     expect(await codeOf(M.mock.rejectRequest(dto('q2')))).toBe('CHAT_REQUEST_NOT_FOUND')
     // 상대(목)가 내 보낸 요청을 수락한 것처럼
