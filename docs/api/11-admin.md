@@ -520,7 +520,7 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
 | `postId` | 정수 또는 null | 글이면 그 글, 댓글이면 달린 글의 id | 저장: `comment.post_id` |
 | `title` | 문자열 또는 null | 글의 지금 제목. 글이 아니면 null | 저장: 가장 큰 버전의 `post_version.title` |
 | `content` | 문자열 또는 null | 글 · 댓글 · 방명록 글의 지금 본문. 사용자와 지운 방명록 글은 null | 저장: 가장 큰 버전의 `content`, `guestbook_entry.content` |
-| `owner` | [사용자 표시](00-common.md) 또는 null | 대상을 쓴 사람. 사용자 신고면 그 사용자. 알 수 없으면 null | 저장: 대상의 `author_id`. 지운 방명록 글은 `report_action.target_owner_id` |
+| `owner` | [사용자 표시](00-common.md) 또는 null | 신고당한 사람(화면의 "신고당한 사람"). 대상을 쓴 사람이고, 사용자 신고면 그 사용자다. 알 수 없으면 null | 저장: 대상의 `author_id`. 지운 방명록 글은 `report_action.target_owner_id` |
 | `ownerHistory` | 객체 또는 null | 그 사람의 이전 이력. `owner`가 null이면 null | 아래 |
 | `ownerHistory.actionedCount` | 정수 | 이 사람의 글 · 댓글 · 방명록 글이 신고로 삭제된 횟수(대상 수) | 계산: `report_action`의 `REPORT_ACTIONED` 줄 |
 | `ownerHistory.suspensionCount` | 정수 | 이 사람이 정지된 횟수. 해제한 정지도 센다 | 계산: `user_suspension`의 줄 수 |

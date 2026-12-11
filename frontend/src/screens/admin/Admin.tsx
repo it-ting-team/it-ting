@@ -17,7 +17,7 @@ import s from './Admin.module.css'
 type Menu = 'dashboard' | 'metrics' | 'reports' | 'notice' | 'interests' | 'questions' | 'term' | 'ssafy' | 'operators'
 /**
  * 메뉴는 명세 11 기능 목록의 순서다. 들어오면 현황이 먼저 보인다. 모두 실제 서버 API 에 붙어 있다 (명세 11-admin.md).
- * 사용자 조치는 메뉴가 없다: 신고 처리에서 쓴 사람을 눌러 연다 (명세 사용자 조치 1).
+ * 사용자 조치는 메뉴가 없다: 신고 처리에서 신고당한 사람을 눌러 연다 (명세 사용자 조치 1).
  * 탈퇴 사유는 화면이 없다: 개발자가 DB 에서 본다 (명세 기능 목록)
  */
 const MENUS: { id: Menu; title: string; sub: string }[] = [
