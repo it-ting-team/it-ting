@@ -273,7 +273,7 @@ class ChatEventStreamTests {
 	}
 
 	@Test
-	void 요청을_수락하면_나에게_요청_수가_오고_두_사람에게_수락_안내_메시지가_온다() throws Exception {
+	void 요청을_수락하면_나에게_요청_수가_오고_두_사람에게_요청의_인사와_수락_안내_메시지가_온다() throws Exception {
 		long request = chat.insertRequest(other, me, "안녕하세요", "PENDING", Instant.now().minus(Duration.ofMinutes(5)),
 				null);
 		EventStreamClient mine = open(myCookie);
@@ -285,10 +285,18 @@ class ChatEventStreamTests {
 		long room = JsonPath.<Number>read(accepted.body(), "$.data.chatRoomId").longValue();
 		assertThat(mine.await(REQUEST_COUNT_CHANGED).data()).isEqualTo("{\"receivedCount\":0}");
 		for (EventStreamClient stream : List.of(mine, others)) {
-			Event event = stream.await(MESSAGE_CREATED);
-			assertThat(JsonPath.<Number>read(event.data(), "$.chatRoomId").longValue()).isEqualTo(room);
-			assertThat(JsonPath.<String>read(event.data(), "$.message.type")).isEqualTo("ACCEPTED");
-			assertThat(JsonPath.<Number>read(event.data(), "$.message.sender.id").longValue()).isEqualTo(me);
+			// 소식은 메시지 id 순서를 보장하지 않으므로 종류로 나눠 본다. 두 사람 모두 안 읽은 수가 0이다.
+			Map<String, String> byType = new java.util.HashMap<>();
+			for (int i = 0; i < 2; i++) {
+				Event event = stream.await(MESSAGE_CREATED);
+				assertThat(JsonPath.<Number>read(event.data(), "$.chatRoomId").longValue()).isEqualTo(room);
+				assertThat(JsonPath.<Number>read(event.data(), "$.unreadCount").longValue()).isZero();
+				byType.put(JsonPath.read(event.data(), "$.message.type"), event.data());
+			}
+			assertThat(byType).containsOnlyKeys("TEXT", "ACCEPTED");
+			assertThat(JsonPath.<String>read(byType.get("TEXT"), "$.message.content")).isEqualTo("안녕하세요");
+			assertThat(JsonPath.<Number>read(byType.get("TEXT"), "$.message.sender.id").longValue()).isEqualTo(other);
+			assertThat(JsonPath.<Number>read(byType.get("ACCEPTED"), "$.message.sender.id").longValue()).isEqualTo(me);
 		}
 		assertNoMore(others, other, REQUEST_COUNT_CHANGED);
 	}

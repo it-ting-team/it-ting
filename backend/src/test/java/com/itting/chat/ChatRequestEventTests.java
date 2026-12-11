@@ -91,7 +91,7 @@ class ChatRequestEventTests {
 	}
 
 	@Test
-	void 수락하면_수락한_사람의_요청_수와_안내_메시지가_생긴_것을_낸다() {
+	void 수락하면_수락한_사람의_요청_수와_요청의_인사와_안내_메시지가_생긴_것을_낸다() {
 		long request = chat.insertRequest(other, me, "인사", "PENDING", Instant.now().minus(Duration.ofHours(1)), null);
 
 		ChatRequestAcceptResponse response = chatRequestService.accept(me, request);
@@ -100,8 +100,22 @@ class ChatRequestEventTests {
 				.map(message -> ((Number) message.get("id")).longValue())
 				.toList();
 		assertThat(countChanged()).containsExactly(new ChatRequestCountChangedEvent(me));
-		assertThat(messageCreated()).containsExactly(new ChatMessageCreatedEvent(response.chatRoomId(), messageIds.getFirst()));
+		assertThat(messageIds).hasSize(2);
+		assertThat(messageCreated()).containsExactly(new ChatMessageCreatedEvent(response.chatRoomId(), messageIds.get(0)),
+				new ChatMessageCreatedEvent(response.chatRoomId(), messageIds.get(1)));
+	}
+
+	@Test
+	void 인사_없는_요청을_수락하면_안내_메시지가_생긴_것만_낸다() {
+		long request = chat.insertRequest(other, me, null, "PENDING", Instant.now().minus(Duration.ofHours(1)), null);
+
+		ChatRequestAcceptResponse response = chatRequestService.accept(me, request);
+
+		List<Long> messageIds = chat.messages(response.chatRoomId()).stream()
+				.map(message -> ((Number) message.get("id")).longValue())
+				.toList();
 		assertThat(messageIds).hasSize(1);
+		assertThat(messageCreated()).containsExactly(new ChatMessageCreatedEvent(response.chatRoomId(), messageIds.getFirst()));
 	}
 
 	@Test
