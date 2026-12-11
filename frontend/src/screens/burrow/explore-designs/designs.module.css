@@ -1,18 +1,11 @@
 /* 탐색 보기 공통 (ExploreDesigns · 마을지도). 마을지도 화면은 map.module.css */
 
-/* ===== 보기 방식 칩: 마을 탐험 · 마을지도 (hotfix-v1 11) ===== */
-.designChips {
-  position: fixed; top: calc(var(--header-h) + 8px); left: 50%; z-index: 7; transform: translateX(-50%);
-  display: flex; align-items: center; gap: 2px; padding: 3px 4px; border-radius: 999px;
-  background: rgba(62, 42, 31, .82); box-shadow: 0 3px 10px rgba(40, 22, 10, .22);
-  font-size: 12px; color: var(--on-brown);
+/* ===== 보기 방식 토글: 마을 탐험 · 마을지도 (hotfix-v1 11). 모양은 아래 "내 땅굴 · 탐색"과 같은 SegmentToggle (KAN-140) ===== */
+/* 들판 위쪽 가운데. left 는 방노트를 따라 style 로 (아래 토글 · 마을지도 필터와 같은 줄) */
+.viewToggle {
+  position: absolute; top: 12px; z-index: 7; transform: translateX(-50%);
+  transition: left .45s var(--ease-out);
 }
-.designChip, .designOn {
-  height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; color: rgba(251, 244, 236, .86);
-  display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
-}
-.designChip:hover { background: rgba(255, 255, 255, .12); color: #fff; }
-.designOn { background: var(--on-brown); color: var(--ink-900); }
 
 /* 키 안내 칩 (마을지도) */
 .keyHint {

@@ -22,8 +22,9 @@ function mount(node: ReactNode, url: string, params: Record<string, string> = {}
 
 describe('탐색 방노트 처음 상태', () => {
   it('들어오면 방노트가 펼쳐져 있고 "접기"로 접힌다', async () => {
-    const ExploreBurrow = (await import('../screens/burrow/ExploreBurrow')).default
-    const { container } = mount(h(ExploreBurrow), '/burrow/explore')
+    // /burrow/explore 라우트 (마을 탐험이 기본. 안내 바 상태는 라우트가 넘김, KAN-140)
+    const ExploreDesigns = (await import('../screens/burrow/explore-designs/ExploreDesigns')).default
+    const { container } = mount(h(ExploreDesigns), '/burrow/explore')
     const fold = await screen.findByRole('button', { name: /접기/ }, { timeout: 8000 })
     expect(container.querySelector('aside[aria-label="방노트"]')).not.toBeNull()
     expect(screen.queryByRole('button', { name: '방노트' })).toBeNull()
@@ -32,8 +33,8 @@ describe('탐색 방노트 처음 상태', () => {
     expect(container.querySelector('aside[aria-label="방노트"]')).toBeNull()
   }, 15000)
   it('?panel=closed 면 접힌 채 "방노트" 버튼만', async () => {
-    const ExploreBurrow = (await import('../screens/burrow/ExploreBurrow')).default
-    const { container } = mount(h(ExploreBurrow), '/burrow/explore?panel=closed')
+    const ExploreDesigns = (await import('../screens/burrow/explore-designs/ExploreDesigns')).default
+    const { container } = mount(h(ExploreDesigns), '/burrow/explore?panel=closed')
     expect(await screen.findByRole('button', { name: '방노트' }, { timeout: 8000 })).toBeTruthy()
     expect(container.querySelector('aside[aria-label="방노트"]')).toBeNull()
   }, 15000)
