@@ -177,7 +177,7 @@
 
 .online { color: var(--green); font-size: 12px; font-family: var(--font-body); }
 .introRead { height: auto; min-height: 104px; cursor: default; }
-.introP { margin-top: 8px; font-size: 13px; line-height: 1.55; color: var(--ink-800); }
+.introP { margin-top: 8px; font-size: 13px; line-height: 1.55; color: var(--ink-800); white-space: pre-wrap; overflow-wrap: anywhere; } /* 자기소개 줄바꿈을 살림 (KAN-126, 명세 api 04 "줄바꿈은 그대로 둔다") */
 .chipWrap { display: flex; flex-wrap: wrap; gap: 6px; }
 .enter { margin-top: auto; flex: none; }
 .qna + .enter, .details + .enter { margin-top: 18px; }
