@@ -121,9 +121,9 @@ export function recommendedQuestions(picks: string[], list: Question[] = QUESTIO
   return out
 }
 
-// 답변 10~50자 (lib/validation.ts, ERD member_answer.answer VARCHAR(50))
+// 답변 1~50자: 앞뒤 공백을 빼고 한 글자 이상이면 됨 (lib/validation.ts, ERD member_answer.answer VARCHAR(50), KAN-132)
 import { ANSWER_MAX, ANSWER_MIN, lengthOf } from '../lib/validation'
 export { ANSWER_MAX, ANSWER_MIN }
 /** 답변 칸 안내 (예시 답변은 보여 주지 않고 글자 수 제한만, hotfix-v1 8) */
-export const ANSWER_HINT = `${ANSWER_MIN}자 이상 ${ANSWER_MAX}자 이하로 답해 주세요`
+export const ANSWER_HINT = `${ANSWER_MAX}자 이하로 답해 주세요`
 export const answerOk = (a: string) => lengthOf(a.trim()) >= ANSWER_MIN && lengthOf(a) <= ANSWER_MAX

@@ -49,7 +49,7 @@ export interface NicknameCheckDto { expiresAt: UtcInstant }
 /* ===== POST /me/onboarding/complete ===== */
 export interface AnswerRequest {
   introQuestionId: Id
-  /** 10 ~ 50자 */
+  /** 1 ~ 50자 */
   answer: string
 }
 export interface OnboardingCompleteRequest {

@@ -5,6 +5,7 @@
  * - 실시간 소식: 알림 저장소나 알림 설정이 바뀌어 { unreadCount, hasUnread } 가 달라지면
  *   mockEvents.emit('NOTIFICATION_UNREAD_CHANGED', …) — 서버가 "새 알림이 생겼거나 읽어서 수가 바뀌었을 때" 보내는 것과 같다
  *   (installMockNotificationServer, 목 모드에서 api/mockSync 가 부르는 useNotificationsMockSync 가 켬)
+ *   새 알림이 생기면(새 메시지 알림은 시각이 바뀔 때도) mockEvents.emit('NOTIFICATION_CREATED', 알림 한 줄) — 새 알림 카드(KAN-130)
  * - 다른 영역의 목이 알림을 만들 때: pushMockNotification(type, { actorId, targetId }) (index.ts 에서 내보냄)
  */
 import { cursorPage, emptyCursor, mockRead, mockWrite, notFound } from '../mock/server'
@@ -24,7 +25,7 @@ import { toIso } from '../../lib/time'
 import { toAppNotice } from './mappers'
 import type { NotificationsApi } from './real'
 import {
-  NOTIFICATION_TYPE_SPEC, NOTIFICATION_UNREAD_CHANGED, REQUEST_TYPES,
+  NOTIFICATION_CREATED, NOTIFICATION_TYPE_SPEC, NOTIFICATION_UNREAD_CHANGED, REQUEST_TYPES,
   type NotificationDto, type NotificationPopupDto, type NotificationTargetDto, type NotificationType, type NotificationUnreadDto,
 } from './types'
 
@@ -80,18 +81,22 @@ function meetupRequestCount() {
 /* ===== 실시간 소식 흉내 ===== */
 let installed = false
 /**
- * 목 서버의 "보내기": 안 읽은 수 · 빨간 점이 바뀌면 NOTIFICATION_UNREAD_CHANGED, 새 알림이면 (허용했을 때) 브라우저 알림.
+ * 목 서버의 "보내기": 새 알림이면 NOTIFICATION_CREATED 와 (허용했을 때) 브라우저 알림, 안 읽은 수 · 빨간 점이 바뀌면 NOTIFICATION_UNREAD_CHANGED.
+ * 새 메시지 알림은 같은 줄의 시각이 바뀔 때도(같은 대화방의 다음 메시지) NOTIFICATION_CREATED 를 낸다 — 서버가 메시지마다 내는 것과 같다.
  * 저장소를 지켜보므로 누가 알림을 만들든(pushMockNotification · 다른 영역 목 · 관리자 공지) 같은 길로 나간다. 여러 번 불러도 한 번만 켬
  */
 export function installMockNotificationServer() {
   if (installed) return
   installed = true
   let last = currentUnread()
-  let known = new Set(noticeStore.get().list.map((n) => n.id))
+  let known = new Map(noticeStore.get().list.map((n) => [n.id, n.at]))
   const check = () => {
     const list = noticeStore.get().list
     const fresh = list.filter((n) => !known.has(n.id))
-    known = new Set(list.map((n) => n.id))
+    // 같은 대화방의 다음 메시지: 줄은 그대로고 시각만 새로 바뀜 (data/notifications addNotice)
+    const bumped = list.filter((n) => n.readAt == null && known.has(n.id) && known.get(n.id) !== n.at)
+    known = new Map(list.map((n) => [n.id, n.at]))
+    for (const n of [...fresh, ...bumped]) mockEvents.emit(NOTIFICATION_CREATED, notificationDto(n))
     const u = currentUnread()
     if (u.unreadCount !== last.unreadCount || u.hasUnread !== last.hasUnread) {
       last = u

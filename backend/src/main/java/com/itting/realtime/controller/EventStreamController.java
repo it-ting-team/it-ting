@@ -38,9 +38,9 @@ public class EventStreamController {
 
 	@Operation(summary = "실시간 소식 연결",
 			description = "이 계정에 생긴 일을 실시간으로 받는 연결(SSE)이다. 로그인한 뒤 한 번 연결해 계속 열어 둔다. 소식은 "
-					+ "CHAT_MESSAGE_CREATED, CHAT_REQUEST_COUNT_CHANGED, NOTIFICATION_UNREAD_CHANGED 셋이다. 연결을 "
-					+ "유지하는 신호로 주석 줄(:ping)이 25초마다 온다. 끊긴 동안의 소식은 다시 보내지 않는다. 로그아웃하면 연결이 "
-					+ "끊긴다. 응답이 끝나지 않으므로 Swagger UI에서는 결과가 보이지 않는다(curl -N으로 확인한다). 로그인이 "
+					+ "CHAT_MESSAGE_CREATED, CHAT_REQUEST_COUNT_CHANGED, NOTIFICATION_CREATED, "
+					+ "NOTIFICATION_UNREAD_CHANGED 넷이다. 연결을 유지하는 신호로 주석 줄(:ping)이 25초마다 온다. 끊긴 "
+					+ "동안의 소식은 다시 보내지 않는다. 로그아웃하면 연결이 끊긴다. 응답이 끝나지 않으므로 Swagger UI에서는 결과가 보이지 않는다(curl -N으로 확인한다). 로그인이 "
 					+ "필요하고, 새 학기를 고르기 전에도 부를 수 있다.")
 	@ApiResponse(responseCode = "200", description = "연결됨. 소식이 한 건씩 흘러온다",
 			content = @Content(mediaType = MediaType.TEXT_EVENT_STREAM_VALUE,

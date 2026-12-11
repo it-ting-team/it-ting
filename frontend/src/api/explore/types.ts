@@ -32,7 +32,7 @@ export interface AnswerDto {
   slot: number
   introQuestionId: Id
   question: string
-  /** 10 ~ 50자 */
+  /** 1 ~ 50자 */
   answer: string
 }
 

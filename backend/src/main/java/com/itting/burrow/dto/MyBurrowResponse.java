@@ -26,7 +26,7 @@ public record MyBurrowResponse(
 			@Schema(description = "보이는 자리. 1 ~ 3", example = "1") int slot,
 			@Schema(description = "질문의 id", example = "5") Long introQuestionId,
 			@Schema(description = "질문 문구", example = "운동하고 나서 꼭 먹는 것은?") String question,
-			@Schema(description = "답변. 10 ~ 50자", example = "운동하고 나면 무조건 제로 콜라를 마셔요") String answer) {
+			@Schema(description = "답변. 1 ~ 50자", example = "운동하고 나면 무조건 제로 콜라를 마셔요") String answer) {
 	}
 
 	public record EntranceResponse(

@@ -109,5 +109,12 @@ export interface NotificationUnreadDto {
 
 /* ===== 실시간 소식 (SSE) ===== */
 export const NOTIFICATION_UNREAD_CHANGED = 'NOTIFICATION_UNREAD_CHANGED'
-/** NOTIFICATION_UNREAD_CHANGED 의 값 (안 읽은 수 API 와 같은 모양). 새 알림의 내용은 담지 않는다 */
+/** NOTIFICATION_UNREAD_CHANGED 의 값 (안 읽은 수 API 와 같은 모양). 새 알림의 내용은 NOTIFICATION_CREATED 로 온다 */
 export type NotificationUnreadChangedEvent = NotificationUnreadDto
+
+export const NOTIFICATION_CREATED = 'NOTIFICATION_CREATED'
+/**
+ * NOTIFICATION_CREATED 의 값: 새로 생긴 알림 한 줄 (목록의 한 줄 · 브라우저 푸시와 같은 모양, KAN-130).
+ * 새 메시지 알림은 같은 대화방이면 id 가 같고, 메시지마다 다시 온다
+ */
+export type NotificationCreatedEvent = NotificationDto

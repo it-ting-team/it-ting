@@ -3,6 +3,7 @@
 import { useEffect, type ReactNode } from 'react'
 import AppHeader from './AppHeader'
 import { ApiToaster } from './AsyncState'
+import NoticeCards from './NoticeCards'
 import { MockServerSync } from '../api/mockSync'
 import { useChatEvents } from '../api/chat'
 import { MyWornSync } from '../api/burrow'
@@ -12,7 +13,7 @@ import { RequireLogin } from '../screens/start/Guards'
 import { ApiKnobBadge } from '../labs'
 
 /**
- * 로그인 뒤 화면 틀 (Vite 앱 App.tsx 의 AppLayout): 헤더(GNB) + 내용 + 쓰기 실패 토스트 · 목 서버 손잡이 배지(실험실).
+ * 로그인 뒤 화면 틀 (Vite 앱 App.tsx 의 AppLayout): 헤더(GNB) + 새 알림 카드 + 내용 + 쓰기 실패 토스트 · 목 서버 손잡이 배지(실험실).
  * 실시간 소식 연결(SSE)은 여기 들어올 때 시작 (src/realtime/events.ts).
  * 쓰는 곳: src/app/(app)/layout.tsx (로그인 영역 모든 화면), src/app/not-found.tsx (없는 주소도 헤더와 함께, Vite 앱의 path: '*')
  */
@@ -24,6 +25,8 @@ function AppLayout({ children }: { children: ReactNode }) {
   return (
     <>
       <AppHeader />
+      {/* 새 알림 카드: 알림이 오면 GNB 바로 아래에 카드와 소리 (명세 09 "알림 – 새 알림 카드", KAN-130) */}
+      <NoticeCards />
       {children}
       <ApiToaster />
       <ApiKnobBadge />
