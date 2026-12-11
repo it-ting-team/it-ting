@@ -1,14 +1,10 @@
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type Ref } from 'react'
 import { useRegularOwnerIds } from '../../api/explore'
-import { useSearchParams } from '@/lib/nav'
-import Modal from '../../components/Modal'
-import Avatar from '../../components/Avatar'
 import { floorLabel, type FieldData, type Floor, type Resident } from '../../data/field'
-import { useMyInterests } from '../../api/burrow'
 import { FieldArt } from './explore-designs/FieldArt'
 import { FIELD_BOUNDS, LADDER, MAP_COLORS, buildVillage, camFootprint, camTarget, layoutNow, loadLayout, type Layout, type Village } from './explore-designs/fieldGeo'
-import { sharedWith } from './explore-designs/match'
 import { MY_HOLE_EMOJI, MyHoleMark } from './myHole'
+import { STAR_PATH } from './RegularToggle'
 import m from './Minimap.module.css'
 import { fxOn } from '../../lib/fxLab'
 import { fxColor, leadOf } from '../../data/interestFx'
@@ -19,7 +15,8 @@ import { cropOf } from '../../data/field'
  * 미니맵 (전체 마을 지도). 2026-11-16, docs/explore-designs.md
  * - 층 하나 = 마을. 켜진 구역(흙) · 안 켠 구역(잔디색) · 길 · 땅굴(링 색) · 빈 자리 · 내 땅굴(분홍 + 집) · 사다리 · 내 두더지 · 지금 보이는 범위
  * - 단골(노란 별, GET /me/regular-burrows). 마우스를 올리면 닉네임, 누르면 그 땅굴로 바로 이동(onGo). "접속 중" 표시는 없음 (명세 범위 밖, 2026-11-22)
- * - 접기/펼치기(이 브라우저에 기억), 크게 보기 = 전체 마을 지도 팝업(범례 · 단골/겹치는 관심사 필터 · 목록)
+ * - 접기/펼치기(이 브라우저에 기억). 펼치기 아이콘 = onExpand (마을 탐험은 위 토글을 마을지도로 바꿈, "마을지도로 보기", KAN-147).
+ *   예전 전체 마을 지도 팝업(범례 · 필터 · 목록)은 없앰: 목록은 방노트의 이웃 목록 탭으로 옮김
  * - 두더지는 자리가 바뀌면 두 구멍 사이를 부드럽게 옮겨 감(moving 일 때). 바깥에서 직접 움직이려면 handleRef.setMole (디자인 B)
  */
 
@@ -39,9 +36,6 @@ type View =
   | { kind: 'external' }
   | { kind: 'none' }
 
-/** 큰 지도: 들판 전체 */
-const VB = { x: FIELD_BOUNDS.x0 - 2, y: FIELD_BOUNDS.z0 - 2.5, w: FIELD_BOUNDS.x1 - FIELD_BOUNDS.x0 + 4, h: FIELD_BOUNDS.z1 - FIELD_BOUNDS.z0 + 4 }
-const viewBox = `${VB.x} ${VB.y} ${VB.w} ${VB.h}`
 /** 작은 지도: 켜진 구역 + 둘레 7m (안 켠 구역은 가장자리만 잔디색으로 보임). 가로 248 · 세로 290px 안에 맞춤 */
 const MINI = { w: 248, h: 290, margin: 7 }
 function miniFrame(v: Village | null, maxH = MINI.h) {
@@ -51,8 +45,6 @@ function miniFrame(v: Village | null, maxH = MINI.h) {
   return { x, y, w, h, vb: `${x} ${y} ${w} ${h}`, pw: Math.round(w * k), ph: Math.round(h * k), k }
 }
 const STORE = 'digul.minimap'
-/** ?map=big 데모 주소로 팝업을 연 적이 있는지 (들판을 옮겨 미니맵이 다시 생겨도 또 열지 않게) */
-let bigOpenedOnce = false
 
 function useLayout(): Layout | null {
   const [L, setL] = useState<Layout | null>(layoutNow)
@@ -88,7 +80,7 @@ export default function Minimap({
   camDelayMs?: number
   camMs?: number
   handleRef?: Ref<MinimapHandle>
-  /** 크게 보기 대신 할 일 (디자인 B 는 지도를 전체 보기로) */
+  /** 펼치기 아이콘 (마을 탐험: 마을지도로 보기). 없으면 아이콘을 그리지 않음 */
   onExpand?: () => void
   className?: string
   style?: CSSProperties
@@ -96,13 +88,9 @@ export default function Minimap({
 }) {
   const v = useVillage(field)
   const [open, setOpen] = useState(() => { try { return localStorage.getItem(STORE) !== 'closed' } catch { return true } })
-  // 데모용: 주소 ?map=big 이면 전체 마을 지도 팝업을 열고 시작
-  const [params] = useSearchParams()
-  const [big, setBig] = useState(() => { if (params.get('map') !== 'big' || onExpand || bigOpenedOnce) return false; bigOpenedOnce = true; return true })
   const toggle = (on: boolean) => { setOpen(on); try { localStorage.setItem(STORE, on ? 'open' : 'closed') } catch { /* 저장소 없음 */ } }
   const regulars = useRegularOwnerIds()
   const fxMap = fxOn('f_minimap')
-  const myInterests = useMyInterests()
   const bySeat = useMemo(() => new Map(field.residents.map((r) => [r.seat, r])), [field])
 
   const root = useRef<HTMLDivElement>(null)
@@ -274,7 +262,7 @@ export default function Minimap({
       <div className={m.head}>
         <strong className="display">{label}</strong>
         <span className={m.count}>땅굴 {residents.length}</span>
-        <button className={m.iconBtn} onClick={() => (onExpand ? onExpand() : setBig(true))} aria-label="크게 보기" title="크게 보기"><ExpandIcon /></button>
+        {onExpand && <button className={m.iconBtn} onClick={onExpand} aria-label="마을지도로 보기" title="마을지도로 보기"><ExpandIcon /></button>}
         <button className={m.iconBtn} onClick={() => toggle(false)} aria-label="미니맵 접기" title="접기"><FoldIcon /></button>
       </div>
       <div className={m.mapWrap}>
@@ -299,21 +287,13 @@ export default function Minimap({
         {view.kind !== 'none' && <span><ViewIcon />보이는 곳</span>}
         {fxMap && <span><i className={m.lgFx} />색 = 대표 관심사</span>}
       </div>
-      <VillageModal open={big} onClose={() => setBig(false)} field={field} floor={floor} v={v} bySeat={bySeat} regulars={regulars} myInterests={myInterests}
-        mole={view.kind === 'external' ? cur.current.mole : posOf(seat)}
-        viewPts={view.kind === 'camera' ? footprint(posOf(seat)) : view.kind === 'external' ? cur.current.view : null} selected={selected}
-        onGo={(n) => { setBig(false); onGo?.(n) }} onLadder={onLadder ? () => { setBig(false); onLadder() } : undefined} />
     </div>
   )
 }
 
-/* ---------- 구멍 (작은 지도 · 큰 지도 같이) ---------- */
-function Holes({ v, bySeat, regulars, scale, selected, hoverSeat, dim, labels }: {
+/* ---------- 구멍 ---------- */
+function Holes({ v, bySeat, regulars, scale, selected, hoverSeat }: {
   v: Village; bySeat: Map<number, Resident>; regulars: string[]; scale: number; selected?: number | null; hoverSeat: number | null
-  /** 흐리게 할 자리 (필터에 안 맞음) */
-  dim?: (r: Resident) => boolean
-  /** 이름표를 붙일 자리 */
-  labels?: (r: Resident) => string | null
 }) {
   // 관심사 이펙트 "미니맵 관심사 색" (docs/interest-effects.md F12): 땅굴 링을 대표 관심사(맨 앞) 카테고리 색으로
   const fxMap = fxOn('f_minimap')
@@ -323,24 +303,20 @@ function Holes({ v, bySeat, regulars, scale, selected, hoverSeat, dim, labels }:
         const r = bySeat.get(h.seat)
         if (!r) return null
         const mine = !!r.mine
-        const faded = !!dim?.(r)
         const R = (mine ? 1.45 : 1.1) * scale
-        const lab = labels?.(r)
         return (
-          <g key={h.seat} transform={`translate(${h.x} ${h.z})`} opacity={faded ? 0.32 : 1}>
+          <g key={h.seat} transform={`translate(${h.x} ${h.z})`}>
             {(selected === h.seat || hoverSeat === h.seat) && <circle r={R + 0.9 * scale} fill="none" stroke="#fff" strokeWidth={0.45 * scale} />}
             <circle r={R} fill={fxMap && !mine ? fxColor(leadOf(r.user.interests)?.cat) : h.ring} stroke={mine ? '#fff' : 'rgba(90,55,30,.55)'} strokeWidth={(mine ? 0.42 : 0.22) * scale} />
             <circle r={R * 0.45} fill={MAP_COLORS.holeIn} />
             {mine && <path transform={`translate(0 ${-R - 1.5 * scale}) scale(${0.42 * scale})`} d="M-3 1 L0 -2 L3 1 V4 H-3 Z" fill="#c8643a" stroke="#fff" strokeWidth={0.8} strokeLinejoin="round" />}
-            {!mine && regulars.includes(r.user.id) && <path transform={`translate(${-R * 0.85} ${-R * 0.85}) scale(${0.36 * scale})`} d={STAR} fill="#f6c443" stroke="#8a5a1a" strokeWidth={0.5} />}
-            {lab && <text y={R + 2 * scale} textAnchor="middle" fontSize={1.35 * scale} className={m.holeLabel}>{lab}</text>}
+            {!mine && regulars.includes(r.user.id) && <path transform={`translate(${-R * 0.85} ${-R * 0.85}) scale(${0.36 * scale})`} d={STAR_PATH} style={{ fill: 'var(--regular-star)', stroke: 'var(--regular-star-line)' }} strokeWidth={0.5} />}
           </g>
         )
       })}
     </g>
   )
 }
-const STAR = 'M0 -3 L.9 -.9 L3 -.9 L1.3 .5 L1.9 2.7 L0 1.4 L-1.9 2.7 L-1.3 .5 L-3 -.9 L-.9 -.9 Z'
 
 /** 내 두더지 표시. 둘레 물결은 자리가 바뀔 때마다 세 번만 (계속 움직이면 저사양 PC 에서 미니맵을 계속 다시 그림) */
 function MoleMark({ pulseKey }: { pulseKey?: number }) {
@@ -351,113 +327,6 @@ function MoleMark({ pulseKey }: { pulseKey?: number }) {
       <circle cy={0.75} r={0.62} fill="#f08e86" />
       <circle cx={-0.6} cy={-0.25} r={0.22} fill="#fff" /><circle cx={0.6} cy={-0.25} r={0.22} fill="#fff" />
     </>
-  )
-}
-
-/* ---------- 크게 보기: 전체 마을 지도 팝업 ---------- */
-type Filter = 'all' | 'regular' | 'shared'
-/** 나와 같은 관심사: 서버가 준 isShared(r.shared)가 먼저, 없으면(목 데이터를 바로 쓰는 시안) 내 관심사와 비교 */
-const sharedOf = (r: Resident, myInterests: string[]) => r.shared ?? sharedWith(r.user, myInterests)
-
-function VillageModal({ open, onClose, field, floor, v, bySeat, regulars, myInterests, mole, viewPts, selected, onGo, onLadder }: {
-  open: boolean; onClose: () => void; field: FieldData; floor: Floor; v: Village | null; bySeat: Map<number, Resident>; regulars: string[]; myInterests: string[]
-  mole: [number, number]; viewPts: [number, number][] | null; selected?: number | null; onGo: (seat: number) => void; onLadder?: () => void
-}) {
-  const [filter, setFilter] = useState<Filter>('all')
-  const [hover, setHover] = useState<number | null>(null)
-  const svg = useRef<SVGSVGElement>(null)
-  // 팝업이 열려 있는 동안 뒤의 탐색 화면(방향키 이동·Enter 입장)이 키를 받지 않는 것은 각 단축키가 lib/a11y.ts shortcutAllowed 로
-  // aria-modal 팝업을 확인해서 처리함 (2026-11-16). 예전에는 여기서 window 캡처 단계로 키를 막았는데, 그러면 팝업 안 React 키 처리도 같이 막혀서 뺌
-  const others = field.residents.filter((r) => !r.mine)
-  const test: Record<Filter, (r: Resident) => boolean> = {
-    all: () => true,
-    regular: (r) => regulars.includes(r.user.id),
-    shared: (r) => sharedOf(r, myInterests).length > 0,
-  }
-  const count = (f: Filter) => others.filter(test[f]).length
-  const list = others.filter(test[filter]).sort((a, b) => (filter === 'shared' ? sharedOf(b, myInterests).length - sharedOf(a, myInterests).length || a.seat - b.seat : a.seat - b.seat))
-  const pick = (e: React.MouseEvent) => {
-    const el = svg.current, ctm = el?.getScreenCTM()
-    if (!el || !ctm || !v) return
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse())
-    let best: number | null = null, bd = 2.2
-    for (const h of v.holes) { const dd = Math.hypot(h.x - p.x, h.z - p.y); if (dd < bd) { bd = dd; best = h.seat } }
-    if (best != null) onGo(best)
-    else if (onLadder && Math.hypot(p.x - LADDER.x, p.y - LADDER.z) < 2) onLadder()
-  }
-  const move = (e: React.MouseEvent) => {
-    const el = svg.current, ctm = el?.getScreenCTM()
-    if (!el || !ctm || !v) return
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse())
-    let best: number | null = null, bd = 2.2
-    for (const h of v.holes) { const dd = Math.hypot(h.x - p.x, h.z - p.y); if (dd < bd) { bd = dd; best = h.seat } }
-    setHover(best)
-    el.style.cursor = best != null || Math.hypot(p.x - LADDER.x, p.y - LADDER.z) < 2 ? 'pointer' : 'default'
-  }
-  const hr = hover != null ? bySeat.get(hover) : undefined
-  const hp = hover != null ? v?.seats.get(hover) : undefined
-  const chips: [Filter, string][] = [['all', '모두'], ['regular', '단골'], ['shared', '겹치는 관심사']]
-  return (
-    <Modal open={open} onClose={onClose} width={1080} labelledBy="village-title">
-      <div className={m.modal}>
-        <h2 id="village-title" className="display">{floorLabel(floor)} 마을 지도</h2>
-        <p className={m.lead}>땅굴을 누르면 바로 그 앞으로 가요. 지금 땅굴 {field.residents.length}개</p>
-        <div className={m.bigGrid}>
-          <div className={m.bigMap}>
-            <svg ref={svg} viewBox={viewBox} onClick={pick} onMouseMove={move} onMouseLeave={() => setHover(null)} role="img" aria-label={`${floorLabel(floor)} 마을 전체 지도`}>
-              <rect x={VB.x} y={VB.y} width={VB.w} height={VB.h} fill={MAP_COLORS.grass} />
-              {v && <FieldArt v={v} detail="big" />}
-              {v && (
-                <Holes v={v} bySeat={bySeat} regulars={regulars} scale={1.22} selected={selected} hoverSeat={hover}
-                  dim={filter === 'all' ? undefined : (r) => !r.mine && !test[filter](r)}
-                  labels={(r) => (r.mine ? MY_HOLE_EMOJI : filter !== 'all' && test[filter](r) ? r.user.nickname : null)} />
-              )}
-              {viewPts && <polygon className={m.view} points={poly(viewPts)} />}
-              <g transform={`translate(${mole[0]} ${mole[1]}) scale(.8)`} className={m.mole}><MoleMark /></g>
-            </svg>
-            {hr && hp && (
-              <span className={m.bigTip} style={{ left: `${((hp.x - VB.x) / VB.w) * 100}%`, top: `${((hp.z - VB.y) / VB.h) * 100}%` }}>
-                <strong>{hr.mine ? <MyHoleMark /> : hr.user.nickname}</strong>
-                {!hr.mine && <small>{hr.seat}번 자리 · 같은 관심사 {sharedOf(hr, myInterests).length}개</small>}
-              </span>
-            )}
-          </div>
-          <div className={m.side}>
-            <div className={m.filters} role="group" aria-label="강조해서 보기">
-              {chips.map(([f, name]) => (
-                <button key={f} className={filter === f ? m.fOn : m.f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-                  {name}{f !== 'all' && <span>{count(f)}</span>}
-                </button>
-              ))}
-            </div>
-            <ul className={m.list} aria-label="땅굴 목록">
-              {list.length ? list.map((r) => {
-                const sh = sharedOf(r, myInterests)
-                return (
-                  <li key={r.seat} onMouseEnter={() => setHover(r.seat)} onMouseLeave={() => setHover(null)}>
-                    <Avatar size={30} src={r.user.photo} />
-                    <span className={m.who}>
-                      <strong>{r.user.nickname}{regulars.includes(r.user.id) && <b className={m.star}>★</b>}</strong>
-                      <small>{r.seat}번 자리{sh.length ? ` · 같은 관심사 ${sh.length}개` : ''}</small>
-                    </span>
-                    <button className={`btn btn-line ${m.go}`} onClick={() => onGo(r.seat)}>이동</button>
-                  </li>
-                )
-              }) : <li className={m.empty}>{filter === 'regular' ? '이 마을에는 단골 땅굴이 없어요' : '해당하는 땅굴이 없어요'}</li>}
-            </ul>
-            <dl className={m.bigLegend}>
-              <div><dt><i className={m.lgMole} /></dt><dd>내 두더지</dd></div>
-              <div><dt><i className={m.lgMine} /></dt><dd>내 땅굴</dd></div>
-              <div><dt><i className={m.lgHole} /></dt><dd>땅굴 (링 색은 자리마다)</dd></div>
-              <div><dt><i className={m.lgPad} /></dt><dd>빈 자리 (올 사람 자리)</dd></div>
-              <div><dt><b className={m.star}>★</b></dt><dd>단골</dd></div>
-              <div><dt><i className={m.lgLadder} /></dt><dd>사다리 (다른 캠퍼스-층)</dd></div>
-              {viewPts && <div><dt><ViewIcon /></dt><dd>지금 화면에 보이는 곳</dd></div>}
-            </dl>
-          </div>
-        </div>
-      </div>
-    </Modal>
   )
 }
 

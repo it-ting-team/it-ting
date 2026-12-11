@@ -27,15 +27,15 @@ describe('탐색 방노트 처음 상태', () => {
     const { container } = mount(h(ExploreDesigns), '/burrow/explore')
     const fold = await screen.findByRole('button', { name: /접기/ }, { timeout: 8000 })
     expect(container.querySelector('aside[aria-label="방노트"]')).not.toBeNull()
-    expect(screen.queryByRole('button', { name: '방노트' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '방노트 이웃 목록' })).toBeNull()
     fireEvent.click(fold)
-    expect(await screen.findByRole('button', { name: '방노트' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: '방노트 이웃 목록' })).toBeTruthy()
     expect(container.querySelector('aside[aria-label="방노트"]')).toBeNull()
   }, 15000)
-  it('?panel=closed 면 접힌 채 "방노트" 버튼만', async () => {
+  it('?panel=closed 면 접힌 채 "방노트 | 이웃 목록" 버튼만 (KAN-147)', async () => {
     const ExploreDesigns = (await import('../screens/burrow/explore-designs/ExploreDesigns')).default
     const { container } = mount(h(ExploreDesigns), '/burrow/explore?panel=closed')
-    expect(await screen.findByRole('button', { name: '방노트' }, { timeout: 8000 })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: '방노트 이웃 목록' }, { timeout: 8000 })).toBeTruthy()
     expect(container.querySelector('aside[aria-label="방노트"]')).toBeNull()
   }, 15000)
 })

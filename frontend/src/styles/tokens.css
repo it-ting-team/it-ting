@@ -39,6 +39,12 @@
   --scene-btn-mint: #e8f0e1;
   --toggle-bg: rgba(236, 218, 197, 0.92);
 
+  /* 단골 별 (미니맵 · 마을지도 · 이웃 목록 · 방노트 단골 버튼이 같이 씀, KAN-147) */
+  --regular-star: #f6c443;
+  --regular-star-line: #8a5a1a;
+  /* 방노트 인덱스 탭: 고르지 않은 탭 (고른 탭은 카드와 같은 --surface, KAN-147) */
+  --index-tab-idle: #ecdcc9;
+
   /* 관심사 칩 톤 (Interest Chip / Tone=*) */
   --tone-sage-bg: #dde7cc;   --tone-sage-fg: #3f5a24;
   --tone-sky-bg: #d9e6ec;    --tone-sky-fg: #2f5868;

@@ -102,7 +102,7 @@ export const TOAST = {
  * 완료 토스트 621:3239 (227×47 기본형) — 대화 요청 완료 612:7718 · 참여 신청 완료 642:7955
  * 제목 + 설명 + 오른쪽 이동 버튼. 4초 뒤 사라진다.
  */
-export function Toast({ open, title, desc, action, onClose, duration = 4000, placement = 'bottom', tone = 'ok' }: {
+export function Toast({ open, title, desc, action, onClose, duration = 4000, placement = 'bottom', bottom, tone = 'ok' }: {
   open: boolean
   title: string
   desc?: string
@@ -110,6 +110,8 @@ export function Toast({ open, title, desc, action, onClose, duration = 4000, pla
   onClose: () => void
   duration?: number
   placement?: 'bottom' | 'top'
+  /** 아래에 띄울 때 화면 아래에서의 거리(px). 없으면 기본 86px (탐색: 조작 안내 바가 보이면 그 위로, KAN-147) */
+  bottom?: number
   /** error: 쓰기가 실패해 되돌렸을 때 (api/queries useOptimistic) · info: 안내성(준비 중 등, 초록 체크 대신 ⓘ) */
   tone?: 'ok' | 'error' | 'info'
 }) {
@@ -120,7 +122,7 @@ export function Toast({ open, title, desc, action, onClose, duration = 4000, pla
   }, [open, duration, onClose])
   if (!open) return null
   return createPortal(
-    <div className={`${styles.toast} ${placement === 'top' ? styles.top : ''}`} role={tone === 'error' ? 'alert' : 'status'}>
+    <div className={`${styles.toast} ${placement === 'top' ? styles.top : ''}`} style={placement === 'bottom' && bottom !== undefined ? { bottom } : undefined} role={tone === 'error' ? 'alert' : 'status'}>
       <span className={tone === 'error' ? `${styles.check} ${styles.checkError}` : tone === 'info' ? `${styles.check} ${styles.checkInfo}` : styles.check} aria-hidden>
         {tone === 'error'
           ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"><path d="M12 6.5v7M12 17.5v.01" /></svg>
