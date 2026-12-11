@@ -18,7 +18,8 @@ import { ZOOM_LEVELS, ZOOM_NAME, type ZoomLevel } from '../../three/fieldCam'
 import { wheelZoomer } from '../../lib/wheelZoom'
 import { FloorPickerModal, RecommendModal, RegularsModal } from './ExploreModals'
 import Minimap, { type MinimapHandle } from './Minimap'
-import { NotePanel, RoomNoteBody, useNotePanel } from './RoomNote'
+import { useNotePanel } from './RoomNote'
+import { ExploreNote } from './ExploreNote'
 import { MyHoleMark } from './myHole'
 import SceneBoundary from '../../components/SceneBoundary'
 import { closeSeatsOf, holeFxOf, type HoleFx } from '../../data/interestFx'
@@ -120,9 +121,6 @@ function ExploreField({ field, home }: { field: FieldVM; home: FieldPlace | null
   const seatInUrl = useRef(params.get('seat'))
 
   const here = bySeat.get(seat)
-  const owner = here?.user
-  // 나와 같은 관심사 (서버의 isShared)
-  const shared = owner && !here?.mine ? here?.shared ?? [] : []
   const focusX = panelOpen ? 0.403 : 0.5
   const fieldStill = stillFor('field')
 
@@ -281,25 +279,14 @@ function ExploreField({ field, home }: { field: FieldVM; home: FieldPlace | null
         )}
 
         <p className={x.hint} style={{ left: `${focusX * 100}%` }}>
-          <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> 옆 구멍으로 · 구멍을 누르면 바로 이동 · <kbd>+</kbd><kbd>−</kbd> 휠 멀리·가까이 · <kbd>Enter</kbd> 땅굴에 들어가기
+          <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> 옆 구멍으로 · 구멍을 누르면 바로 이동 · 휠 멀리·가까이 · <kbd>Enter</kbd> 땅굴에 들어가기
         </p>
         <RoomModeToggle style={{ left: `${focusX * 100}%` }} />
         {!ready && !failed3d && <span className={x.loading} style={{ left: `${focusX * 100}%` }} role="status">들판으로 나가는 중…</span>}
       </div>
 
-      {/* 방노트: 가장 가까운(서 있는) 땅굴 주인 정보 + 땅굴 놀러가기. 접힌 동안은 오른쪽 위 "방노트" 버튼만 (MyBurrow 와 같은 모양) */}
-      <NotePanel panel={note} title={!owner ? '빈 들판' : here?.mine ? '내 땅굴' : <><span className="nick-text">{owner.nickname}</span>님 땅굴</>}>
-        {owner ? (
-          <RoomNoteBody owner={owner} shared={shared} mine={!!here?.mine}>
-            {/* 땅굴 놀러가기: 두더지 옆 안내판 대신 여기, 관심사 바로 아래·Q&A 위. Enter 키로 들어가는 것도 그대로 (위 keydown) */}
-            <button className={`btn btn-cta ${x.noteEnter}`} onClick={enter} disabled={moving || leaving}>
-              {here?.mine ? '내 땅굴 들어가기' : '땅굴 놀러가기'} <kbd className={x.kbd}>Enter</kbd>
-            </button>
-          </RoomNoteBody>
-        ) : (
-          <p className={x.panelEmpty}>이 들판엔 아직 땅굴이 없어요. 사다리를 누르거나 왼쪽 위 캠퍼스-층 버튼으로 다른 들판에 가 보세요.</p>
-        )}
-      </NotePanel>
+      {/* 방노트: 가장 가까운(서 있는) 땅굴 주인 정보 + 땅굴 놀러가기. 접힌 동안은 오른쪽 위 "방노트" 버튼만. 마을지도와 같은 컴포넌트 (ExploreNote, KAN-125) */}
+      <ExploreNote panel={note} here={here} onEnter={enter} disabled={moving || leaving} />
 
       <RegularsModal open={modal === 'regulars'} onClose={() => setModal(null)} onRemoved={(n) => setToast(`${n}님을 단골에서 뺐어요`)} />
       <RecommendModal open={modal === 'recommend'} onClose={() => setModal(null)} />
