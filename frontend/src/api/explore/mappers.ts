@@ -42,7 +42,8 @@ export interface EntranceVM { place: FieldPlace; seat: number }
 export const toEntrance = (d: EntranceDto): EntranceVM => ({ place: { termId: toAppId(d.termId), campusFloorId: toAppId(d.campusFloorId) }, seat: d.slot })
 
 /** 들판마다 비어 있는지 (캠퍼스-층 id → 비었으면 true) */
-export const toFieldStatuses = (d: FieldStatusesDto): Map<string, boolean> => new Map(d.items.map((x) => [toAppId(x.campusFloorId), x.isEmpty]))
+/** 캠퍼스-층 id → 그 층의 땅굴 수 (0 = 비어 있음, KAN-133) */
+export const toFieldStatuses = (d: FieldStatusesDto): Map<string, number> => new Map(d.items.map((x) => [toAppId(x.campusFloorId), x.isEmpty ? 0 : x.burrowCount]))
 
 /* ===== 사람 (질문 · 관심사) ===== */
 /** 질문과 답변 → 앱 Q&A ("Q1. 질문") */

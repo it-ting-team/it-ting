@@ -64,16 +64,9 @@
   font-size: 13px; line-height: 1.7; color: var(--ink-500);
 }
 
-/* 사이드바 접힘 (454:7053): 오른쪽 위 "내 정보" 버튼 106×54 */
-.reopen {
-  position: absolute; top: 49px; right: 33px; z-index: 6;
-  height: 54px; padding: 0 14px 0 19px;
-  display: inline-flex; align-items: center; gap: 8px;
-  background: var(--surface); border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-  font-size: 18px; color: var(--ink-900);
-}
-.reopen:hover { background: #fff; }
+/* 사이드바 접힘: 오른쪽 위 "방노트" 버튼 (RoomNote 의 NoteReopenButton, KAN-134)
+   모양은 SceneButton(paper) 그대로. 윗선은 왼쪽 위 버튼 줄(.sceneTools · Explore .leftTools)과 같은 48, 오른쪽 여백은 그 왼쪽 여백 35 와 같게 */
+.reopen { position: absolute; top: 48px; right: 35px; z-index: 6; }
 
 /* 방명록 전체보기 모달 825×511 */
 .gbModal { padding: 23px 34px 22px 33px; min-height: 511px; display: flex; flex-direction: column; }

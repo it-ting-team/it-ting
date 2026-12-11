@@ -2,7 +2,6 @@ package com.itting.burrow.service;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 import com.itting.burrow.domain.Burrow;
@@ -20,6 +19,7 @@ import com.itting.burrow.dto.MyBurrowResponse.EntranceResponse;
 import com.itting.burrow.repository.BurrowEntranceRepository;
 import com.itting.burrow.repository.BurrowRepository;
 import com.itting.burrow.repository.FieldEntranceRow;
+import com.itting.burrow.repository.FloorBurrowCountRow;
 import com.itting.burrow.repository.RegularBurrowRepository;
 import com.itting.campus.repository.CampusFloorLocation;
 import com.itting.campus.service.CampusService;
@@ -79,10 +79,14 @@ public class BurrowExploreService {
 
 	public FieldListResponse getFields(Long termId) {
 		termService.getOpenedTerm(termId);
-		Set<Long> occupiedFloors = Set.copyOf(entranceRepository.findOccupiedFloorIds(termId));
+		Map<Long, Long> counts = entranceRepository.countBurrowsByFloor(termId).stream()
+				.collect(Collectors.toMap(FloorBurrowCountRow::campusFloorId, FloorBurrowCountRow::burrowCount));
 		List<FieldResponse> fields = campusService.getCampuses().items().stream()
 				.flatMap(campus -> campus.floors().stream())
-				.map(floor -> new FieldResponse(floor.id(), !occupiedFloors.contains(floor.id())))
+				.map(floor -> {
+					int count = counts.getOrDefault(floor.id(), 0L).intValue();
+					return new FieldResponse(floor.id(), count == 0, count);
+				})
 				.toList();
 		return new FieldListResponse(fields);
 	}
