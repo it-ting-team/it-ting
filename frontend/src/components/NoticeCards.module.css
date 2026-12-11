@@ -1,6 +1,6 @@
-/* 새 알림 카드 (명세 09 "알림 – 새 알림 카드", KAN-130): GNB 바로 아래 가운데, 3장까지 아래로 쌓임. Figma 프레임 없음 → 알림 팝업의 한 줄 모양을 따름 */
+/* 새 알림 카드 (명세 09 "알림 – 새 알림 카드", KAN-130): GNB 바로 아래 가운데, 3장까지 아래로 쌓임. 팝업(100) · 둘러보기(110) · 사진 보기(120) 위. Figma 프레임 없음 → 알림 팝업의 한 줄 모양을 따름 */
 .stack {
-  position: fixed; top: calc(var(--header-h) + 12px); left: 50%; transform: translateX(-50%); z-index: 110;
+  position: fixed; top: calc(var(--header-h) + 12px); left: 50%; transform: translateX(-50%); z-index: 125;
   display: flex; flex-direction: column; gap: 8px;
   width: min(380px, calc(100vw - 32px));
   pointer-events: none; /* 카드가 없는 자리는 아래 화면을 누를 수 있게 */

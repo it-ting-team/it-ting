@@ -21,6 +21,7 @@ const N = await import('../data/notifications')
 const { mockEvents, startEventStream, stopEventStream } = await import('../realtime/events')
 const { useLocation } = await import('../lib/nav')
 const NoticeCards = (await import('../components/NoticeCards')).default
+const Modal = (await import('../components/Modal')).default
 type NotificationDto = import('../api/notifications').NotificationDto
 
 const dto = (o: Partial<NotificationDto> = {}): NotificationDto => ({
@@ -275,5 +276,34 @@ describe('새 알림 카드 (화면)', () => {
     expect(screen.queryByText(/내 글에 댓글이 달렸어요/)).not.toBeNull()
     act(() => { vi.advanceTimersByTime(200) })
     expect(screen.queryByText(/내 글에 댓글이 달렸어요/)).toBeNull()
+  })
+
+  it('팝업이 열려 앱 바탕(#root)이 막혀 있어도 카드를 누를 수 있다 (바탕 밖 body 아래에 그린다)', async () => {
+    const root = document.body.appendChild(document.createElement('div'))
+    root.id = 'root'
+    try {
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      const tree: ReactNode = h(QueryClientProvider, { client: qc }, h(MemoryRouter, { initialEntries: ['/board'] },
+        h(NoticeCards), h(Where), h(Modal, { open: true, onClose: () => {}, label: '시험 팝업', children: h('button', { type: 'button' }, '팝업 안 버튼') })))
+      startEventStream()
+      render(tree, { container: root })
+      await waitFor(() => expect(mockEvents.openCount).toBe(1))
+      expect(root.hasAttribute('inert')).toBe(true)
+      let made: ReturnType<typeof pushMockNotification> = null
+      await act(async () => { made = pushMockNotification('POST_COMMENTED', { actorId: 'yerin', targetId: 'p6' }) })
+      const title = await screen.findByText(/내 글에 댓글이 달렸어요/)
+      const area = screen.getByRole('status', { name: '새 알림' })
+      expect(area.parentElement).toBe(document.body)
+      expect(area.closest('[inert]')).toBeNull()
+      // 카드로 간 초점을 팝업이 되가져가지 않는다
+      const button = title.closest('button')!
+      act(() => { button.focus() })
+      expect(document.activeElement).toBe(button)
+      await act(async () => { fireEvent.click(button) })
+      await waitFor(() => expect(screen.getByTestId('where').textContent).toBe(toAppNotice(notificationDto(made!)).to))
+    } finally {
+      cleanup()
+      root.remove()
+    }
   })
 })

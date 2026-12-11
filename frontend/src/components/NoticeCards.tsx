@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from '@/lib/nav'
 import { KIND_META } from '../data/notifications'
 import { toAppNotice, useNotificationCreated, useReadNotification, type AppNotice } from '../api/notifications'
@@ -47,7 +48,10 @@ function Card({ card, onOpen, onClose }: { card: NoticeCard; onOpen: (n: AppNoti
  * - 누르면 그 알림의 화면으로 가고 읽음 처리 (알림 한 줄을 눌렀을 때와 같다). ×는 닫기만 하고 읽음으로 바꾸지 않는다
  * - 3장까지 쌓이고, 같은 알림이 다시 오면 그 카드를 바꾼다
  * - 소리는 설정 › 알림 설정의 "알림 소리"가 켜져 있을 때만 (lib/noticeSound.ts)
+ * - 앱 바탕(#root) 밖, body 바로 아래에 그린다. 팝업이 열리면 #root 가 inert 가 되므로(components/Modal.tsx) 그 안에 두면 팝업 위에 보여도 누를 수 없다.
+ *   data-over-modal: 팝업의 초점 가두기가 이 영역을 함께 돈다
  */
+const noSub = () => () => {}
 export default function NoticeCards() {
   const [cards, setCards] = useState<NoticeCard[]>([])
   const seq = useRef(0)
@@ -72,10 +76,14 @@ export default function NoticeCards() {
   const close = useCallback((id: string) => setCards((c) => dropNoticeCard(c, id)), [])
   const open = (n: AppNotice) => { read(n); close(n.id); navigate(n.to) }
 
+  // 서버 렌더링 · 첫 그리기에는 body 가 없다 → 붙은 뒤에 그린다
+  const mounted = useSyncExternalStore(noSub, () => true, () => false)
+  if (!mounted) return null
   // 빈 영역을 늘 둔다: 보조 기술은 이미 있는 live 영역에 내용이 들어올 때 읽어 준다
-  return (
-    <div className={styles.stack} role="status" aria-live="polite" aria-label="새 알림">
+  return createPortal(
+    <div className={styles.stack} role="status" aria-live="polite" aria-label="새 알림" data-over-modal="">
       {cards.map((c) => <Card key={c.id} card={c} onOpen={open} onClose={close} />)}
-    </div>
+    </div>,
+    document.body,
   )
 }
