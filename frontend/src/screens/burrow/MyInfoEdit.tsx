@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useBlocker } from '@/lib/nav'
 import Avatar from '../../components/Avatar'
+import Dropdown from '../../components/Dropdown'
 import Modal from '../../components/Modal'
 import { ChevronLeft, CloseIcon, PlusIcon } from '../../components/Icons'
 import { toneOf } from '../../data/mock'
@@ -165,18 +166,19 @@ export default function MyInfoEdit({ initial, focusIntro, onCancel, onSaved, onD
           <div className={m.field}>
             <div className={m.affRow}>
               <label>기수<input value={`${initial.gen ?? ''}기`} readOnly aria-readonly title="기수는 SSAFY 인증 값이라 바꿀 수 없어요" /></label>
-              <label>캠퍼스
-                <select value={d.campus} disabled={!campuses.data} onChange={(e) => set({ campus: e.target.value, floor: 0 })}>
-                  {!campusList.some((c) => c.name === d.campus) && <option value={d.campus}>{d.campus}</option>}
-                  {campusList.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
-                </select>
-              </label>
-              <label>층
-                <select value={d.floor || ''} disabled={!campuses.data} onChange={(e) => set({ floor: Number(e.target.value) })} aria-invalid={!floors.includes(d.floor)}>
-                  {!floors.includes(d.floor) && <option value="">층 선택</option>}
-                  {floors.map((f) => <option key={f} value={f}>{f}층</option>)}
-                </select>
-              </label>
+              {/* 캠퍼스 · 층: 브라우저 기본 select 대신 공용 드롭다운 (KAN-134). 캠퍼스를 바꾸면 층을 비워 다시 고르게 함 */}
+              <div className={m.affPick}>
+                <span id="edit-campus-label">캠퍼스</span>
+                <Dropdown variant="field" label="캠퍼스" labelId="edit-campus-label" value={d.campus} disabled={!campuses.data}
+                  options={[...(campusList.some((c) => c.name === d.campus) ? [] : [{ value: d.campus, label: d.campus }]), ...campusList.map((c) => ({ value: c.name, label: c.name }))]}
+                  onChange={(v) => set({ campus: v, floor: 0 })} />
+              </div>
+              <div className={m.affPick}>
+                <span id="edit-floor-label">층</span>
+                <Dropdown variant="field" label="층" labelId="edit-floor-label" value={floors.includes(d.floor) ? d.floor : null} placeholder="층 선택" disabled={!campuses.data}
+                  invalid={!floors.includes(d.floor)} options={floors.map((f) => ({ value: f, label: `${f}층` }))}
+                  onChange={(v) => set({ floor: v })} />
+              </div>
             </div>
             {!floors.includes(d.floor) && <small className={m.msgBad}>캠퍼스를 바꿨어요. 층을 다시 골라 주세요</small>}
             {moved && floors.includes(d.floor) && (
