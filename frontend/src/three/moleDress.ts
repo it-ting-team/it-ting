@@ -6,7 +6,7 @@ import { loadGlb } from './glb'
 import { handVisible, itemOf } from '../data/moleItems'
 
 /*
- * 두더지 액세서리 입히기 (design/digul_3d_handoff_accessories_v1_2 accessories_v1_2.glb 43개, 규칙 docs/accessories_v1_2.md)
+ * 두더지 액세서리 입히기 (accessories v1.3 44개 = 3D 핸드오프 v1.2 43개 + KAN-145 마이크, 규칙 docs/accessories_v1_2.md)
  * - 액세서리 노드는 원점이 소켓 위치에 맞춰져 있어서 소켓(socket_head·face·neck·hand_R)의 자식으로 그대로 붙임
  * - 등 리본은 뼈가 있어서 SkeletonUtils.clone + ribbon_back_sway 반복 (서 있을 때 약하게)
  * - 풍선 3종은 매 프레임 위로 세움 (5번)
