@@ -24,6 +24,7 @@ export const ENDPOINTS: readonly string[] = [
   'GET /api/v1/me/daily-recommendation',
   'POST /api/v1/me/daily-recommendation',
   'GET /api/v1/users/{userId}/burrow',
+  'POST /api/v1/burrows/{burrowId}/visits',
   'POST /api/v1/burrows/{burrowId}/guestbook-entries',
   'POST /api/v1/chat-requests',
 ]
@@ -62,6 +63,11 @@ export const real = {
   /* ----- 남의 땅굴 ----- */
   /** GET /users/{userId}/burrow — 방문자 뷰 · 방노트. 404 BURROW_NOT_FOUND */
   userBurrow: (userId: Id, signal?: AbortSignal) => http.get<UserBurrowDto>(`/users/${seg(userId)}/burrow`, undefined, signal),
+  /**
+   * POST /burrows/{burrowId}/visits — 오늘 이 땅굴에 다녀감 남기기 (data 없음 200, 같은 날 다시 불러도 한 번, 내 땅굴이면 남기지 않음). 404 BURROW_NOT_FOUND
+   * 방문자 뷰가 땅굴을 다 받은 뒤 한 번만 부른다 (KAN-141). 주인은 내 땅굴의 "방문자수" 배지로 수를 본다
+   */
+  recordVisit: (burrowId: Id) => http.post<null>(`/burrows/${seg(burrowId)}/visits`),
   /** POST /burrows/{burrowId}/guestbook-entries — 방명록 쓰기 (201). 400 INVALID_INPUT · 403 OWN_BURROW_NOT_ALLOWED · 404 BURROW_NOT_FOUND */
   writeGuestbook: (burrowId: Id, content: string) => http.post<GuestbookEntryDto>(`/burrows/${seg(burrowId)}/guestbook-entries`, { content }),
   /** POST /chat-requests — 대화 요청 보내기 (201). 404 USER_NOT_FOUND · 409 CHAT_ROOM_ALREADY_EXISTS · CHAT_REQUEST_ALREADY_SENT · CHAT_REQUEST_ALREADY_RECEIVED */

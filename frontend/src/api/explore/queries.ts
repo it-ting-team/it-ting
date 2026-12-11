@@ -1,7 +1,7 @@
 /**
  * 05 탐색 · 방문 (+ 00 학기) — TanStack Query 훅과 캐시 키. 화면은 이 훅과 exploreApi 만 쓴다
  */
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSessionMutation } from '../sessionMutation'
 import { isApiError } from '../client'
@@ -87,6 +87,20 @@ export function useVisitBurrow(userId: string, enabled = true) {
 }
 
 /* ===== 쓰기 ===== */
+/**
+ * 방문자 뷰가 땅굴을 다 받은 뒤 "오늘 다녀감"을 한 번 남긴다 (POST /burrows/{burrowId}/visits, KAN-141).
+ * 결과를 기다리지 않고 실패해도 알리지 않는다. 다시 받기 · StrictMode 의 두 번 실행에도 땅굴마다 한 번만 부른다 (서버도 같은 날은 한 번으로 셈).
+ * 채팅 요청 화면처럼 사람 정보만 보려고 GET /users/{userId}/burrow 를 부르는 곳에서는 쓰지 않는다
+ */
+export function useRecordBurrowVisit(burrowId: string | undefined) {
+  const sent = useRef<string | null>(null)
+  useEffect(() => {
+    if (!burrowId || sent.current === burrowId) return
+    sent.current = burrowId
+    exploreApi.recordVisit(toDtoId(burrowId)).catch(() => {})
+  }, [burrowId])
+}
+
 /**
  * 방문자 뷰의 쓰기 (낙관적 업데이트: 캐시를 먼저 바꾸고 실패하면 되돌림 + 토스트)
  * - 단골 담기 · 빼기 (PUT · DELETE), 방명록 남기기. 방명록 목록 · 지우기는 04 api/burrow 의 useGuestbookEntries · useDeleteGuestbookEntry

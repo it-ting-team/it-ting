@@ -18,7 +18,7 @@ import { Link } from '@/lib/nav'
 import { api, errorText, isApiError, toastApiError, useOptimistic } from '../../api'
 import { reportBody, useReport } from '../../api/community'
 import {
-  ALREADY_RECEIVED_TEXT, EXPLORE_ERRORS, exploreHrefOf, exploreKeys, useSendChatRequest, useVisitActions, useVisitBurrow, type BurrowVM,
+  ALREADY_RECEIVED_TEXT, EXPLORE_ERRORS, exploreHrefOf, exploreKeys, useRecordBurrowVisit, useSendChatRequest, useVisitActions, useVisitBurrow, type BurrowVM,
 } from '../../api/explore'
 import { BURROW_ERRORS, burrowKeys, useDeleteGuestbookEntry, useGuestbookEntries } from '../../api/burrow'
 import { useInterestCountsForRoom } from '../../api/onboarding'
@@ -77,6 +77,8 @@ function VisitBurrowView({ b }: { b: BurrowVM }) {
   const qc = useQueryClient()
   const act = useVisitActions(b)
   const send = useSendChatRequest(owner.id)
+  // 땅굴을 다 받은 뒤 "오늘 다녀감"을 한 번 남김 (KAN-141, 실패해도 조용히. 주인은 내 땅굴의 "방문자수" 배지로 수를 봄)
+  useRecordBurrowVisit(b.isMine ? undefined : b.burrowId)
   const [allOpen, setAllOpen] = useState(params.get('modal') === 'guestbook')
   // 방명록 목록 · 지우기는 04 API (주인 · 방문자가 같이 씀): 서버가 나눈 5개씩 페이지, 우체통 창을 열 때만 받음
   const [gbPage, setGbPage] = useState(1)
