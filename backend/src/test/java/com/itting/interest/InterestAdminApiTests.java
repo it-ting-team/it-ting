@@ -227,8 +227,9 @@ class InterestAdminApiTests {
 
 	@Test
 	void 마이그레이션이_넣은_코드는_모두_다르고_앱의_코드와_같다() {
-		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM interest", Long.class)).isEqualTo(200);
-		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(DISTINCT code) FROM interest", Long.class)).isEqualTo(200);
+		// 199개 + 숨긴 기타언어 1개 + KAN-144 발라드 1개
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM interest", Long.class)).isEqualTo(201);
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(DISTINCT code) FROM interest", Long.class)).isEqualTo(201);
 		// 이름으로 찾지 못해 id로 만든 코드가 없다
 		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM interest WHERE code LIKE 'interest\\_%'",
 				Long.class)).isZero();
@@ -238,6 +239,7 @@ class InterestAdminApiTests {
 		assertThat(codeOf("커피")).isEqualTo("coffee");
 		assertThat(codeOf("헬스")).isEqualTo("fitness_yoga");
 		assertThat(codeOf("기타언어")).isEqualTo("other_language");
+		assertThat(codeOf("발라드")).isEqualTo("ballad");
 	}
 
 	private ResultActions send(MockHttpServletRequestBuilder request, Cookie caller, Map<String, Object> body)

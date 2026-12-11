@@ -5,6 +5,7 @@
  * - 세부 관심사 1 ~ 90: 처음 값(v3.8 목록 90개)의 표 순서. v3.9 에서 이름이 바뀐 49개도 id 그대로 (KAN-78 마이그레이션 1번)
  *   55 기타언어는 v3.9 에서 숨김 (KAN-78 2번): id 는 남고 목록 · 이 파일의 되돌리기에서는 빠짐
  * - 세부 관심사 91 ~ 200: v3.9 에서 새로 넣은 110개, 마이그레이션이 넣는 순서 (KAN-78 3번, interest_v3_9_migration_draft.sql)
+ * - 세부 관심사 201: 발라드 (KAN-144 마이그레이션)
  * 그래서 id 순서와 화면 순서(표 순서, 서버는 display_order)가 다르다. 화면 순서는 앱 표(data/interestTags.ts TAG_TREE)를 따른다.
  *
  * 앱은 여전히 이름으로 잇는다(api/onboarding/interestMap.ts). 이 표는 목 서버가 실제 서버와 같은 id 를 주고받게 할 뿐이다.
@@ -15,7 +16,7 @@ import { toAppId, toDtoId } from '../common/ids'
 import type { Id } from '../common/types'
 
 const CAT_CODES: readonly string[] = TAG_TREE.map((c) => c.id)
-/** 세부 관심사 id 순서 (index + 1 = id). 1 ~ 90 처음 값(옛 코드 그대로), 91 ~ 200 v3.9 에서 넣은 순서 */
+/** 세부 관심사 id 순서 (index + 1 = id). 1 ~ 90 처음 값(옛 코드 그대로), 91 ~ 200 v3.9 에서 넣은 순서, 201 발라드 */
 const SEED_SUB_CODES: readonly string[] = [
   // 1 ~ 90 처음 값 (v3.8 표 순서)
   'restaurant_tour', 'cafe_coffee', 'liquor', 'healthy_food', 'cooking', 'baking_dessert', 'tea', 'fitness_yoga', 'running', 'climbing',
@@ -40,6 +41,8 @@ const SEED_SUB_CODES: readonly string[] = [
   'youtube_streaming', 'painting', 'knitting', 'fabric', 'pottery', 'woodworking', 'glass_craft', 'nail_art', 'origami', 'makeup',
   'photocard', 'plush_doll', 'stationery', 'lego', 'album', 'sneakers', 'mineral_fossil', 'dinosaur', 'model_railway', 'guinea_pig',
   'rabbit', 'reptile', 'terrarium', 'gardening_bonsai', 'other_pets',
+  // 201 KAN-144 마이그레이션이 더하는 발라드
+  'ballad',
 ]
 /** 지금 목록에 있는 세부 관심사 (숨긴 기타언어 빠짐) */
 const LIVE_SUBS: ReadonlySet<string> = new Set(TAG_TREE.flatMap((c) => c.subs.map(([code]) => code)))

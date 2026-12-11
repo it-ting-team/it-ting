@@ -1,7 +1,7 @@
 /**
  * 관심사 id ↔ 앱 코드 잇기 (api/onboarding/interestMap.ts, docs/backend/api-v1/00-01-03-04-onboarding-burrow.md "관심사 · 질문 잇기")
  *
- * 명세 00 공통 5 의 표(대분류 12 · 세부 관심사 199, v3.9 KAN-77)를 읽어, 이름마다 앱 코드(data/interestTags.ts TAG_TREE)가 있는지 본다.
+ * 명세 00 공통 5 의 표(대분류 12 · 세부 관심사 200, v3.9 KAN-77 + 발라드 KAN-144)를 읽어, 이름마다 앱 코드(data/interestTags.ts TAG_TREE)가 있는지 본다.
  * 서버는 이 표의 이름을 interest_category.name · interest.name 으로 주므로, 여기서 다 이어지면 실제 서버 목록도 이어진다.
  * 실패하면 메시지에 못 이은 이름이 나온다 → 앱 표(TAG_TREE)나 명세 중 하나를 고치고 백엔드와 맞출 것
  */
@@ -33,10 +33,10 @@ function specTable() {
 
 describe('명세 00 공통 5 관심사 표 → 앱 코드', () => {
   const rows = specTable()
-  it('표를 읽음: 대분류 12 · 세부 199, 괄호 개수와 같음', () => {
+  it('표를 읽음: 대분류 12 · 세부 200, 괄호 개수와 같음', () => {
     expect(rows).toHaveLength(12)
     for (const r of rows) expect(r.subs, r.cat).toHaveLength(r.count)
-    expect(rows.reduce((n, r) => n + r.subs.length, 0)).toBe(199)
+    expect(rows.reduce((n, r) => n + r.subs.length, 0)).toBe(200)
   })
   it('모든 대분류 · 세부 관심사가 앱 코드로 이어짐 (못 이은 것 없음)', () => {
     const missing: string[] = []
@@ -52,7 +52,7 @@ describe('명세 00 공통 5 관심사 표 → 앱 코드', () => {
     }
     expect(missing, `앱 코드로 못 이은 관심사:\n${missing.join('\n')}`).toEqual([])
   })
-  it('반대로 앱 표에만 있는 관심사도 없음 (앱 199 = 명세 199)', () => {
+  it('반대로 앱 표에만 있는 관심사도 없음 (앱 200 = 명세 200)', () => {
     const specNames = new Set(rows.flatMap((r) => r.subs))
     const extra = TAG_TREE.flatMap((c) => c.subs.map(([, n]) => n)).filter((n) => !specNames.has(n))
     expect(extra).toEqual([])
@@ -76,13 +76,15 @@ describe('명세 00 공통 5 관심사 표 → 앱 코드', () => {
     // 새 110개: 마이그레이션 3번이 넣는 순서 (디저트 91 … 그외동물 200)
     expect(interestSeedId(interestCodeOfName('디저트')!)).toBe(91)
     expect(interestSeedId(interestCodeOfName('그외동물')!)).toBe(200)
-    expect(interestCodeOfSeed(201)).toBeNull()
-    // 표의 199개가 모두 1 ~ 200 의 서로 다른 id 이고 되돌아옴
+    // 발라드 201: KAN-144 마이그레이션이 더함
+    expect(interestSeedId('ballad')).toBe(201)
+    expect(interestCodeOfSeed(202)).toBeNull()
+    // 표의 200개가 모두 1 ~ 201 의 서로 다른 id 이고 되돌아옴
     const ids = rows.flatMap((r) => r.subs).map((n) => interestSeedId(interestCodeOfName(n)!))
-    expect(new Set(ids).size).toBe(199)
+    expect(new Set(ids).size).toBe(200)
     for (const id of ids) {
       expect(id).toBeGreaterThanOrEqual(1)
-      expect(id).toBeLessThanOrEqual(200)
+      expect(id).toBeLessThanOrEqual(201)
       expect(interestSeedId(interestCodeOfSeed(id)!)).toBe(id)
     }
   })
@@ -149,11 +151,22 @@ describe('서버의 관심사 코드 (KAN-99 마이그레이션) = 앱의 코드
   // 마이그레이션이 그때 있던 관심사에 채운 (이름, 코드)가 앱의 표와 같아야 가구가 그대로 이어진다
   const sql = fs.readFileSync(`${TEAM_DOCS}/../backend/src/main/resources/db/migration/V20261208_1741__add_interest_code.sql`, 'utf8')
   const seeded = [...sql.matchAll(/^\s*\('([^']+)', '([a-z0-9_]+)'\)[,;]$/gm)].map((m) => [m[2], m[1]])
-  it('199개가 모두 앱의 코드 · 이름과 같고, 숨긴 기타언어만 더 있음', () => {
-    const app = TAG_TREE.flatMap((c) => c.subs.map(([code, name]) => [code, name]))
+  it('그때 있던 199개가 모두 앱의 코드 · 이름과 같고, 숨긴 기타언어만 더 있음 (발라드는 KAN-144에서 더함)', () => {
+    const app = TAG_TREE.flatMap((c) => c.subs.map(([code, name]) => [code, name])).filter(([code]) => code !== 'ballad')
     expect(app.length).toBe(199)
     expect(seeded.filter(([code]) => code !== 'other_language').sort()).toEqual([...app].sort())
     expect(seeded.filter(([code]) => code === 'other_language')).toEqual([['other_language', '기타언어']])
+  })
+})
+
+describe('발라드 (KAN-144 마이그레이션) = 앱의 코드 · 이름 · 자리', () => {
+  const sql = fs.readFileSync(`${TEAM_DOCS}/../backend/src/main/resources/db/migration/V20261211_1840__add_interest_ballad.sql`, 'utf8')
+  it("마이그레이션의 코드 · 이름이 앱과 같고, 앱에서도 K-POP 바로 다음", () => {
+    expect(sql).toContain("'ballad', '발라드'")
+    expect(sql).toContain("code = 'kpop'")
+    const music = TAG_TREE.find((c) => c.id === 'music_dance')!
+    expect(music.subs.slice(0, 3).map(([code]) => code)).toEqual(['kpop', 'ballad', 'pop_song'])
+    expect(interestCodeOfName('발라드')).toBe('ballad')
   })
 })
 

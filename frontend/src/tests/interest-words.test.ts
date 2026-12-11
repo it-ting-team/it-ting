@@ -1,7 +1,7 @@
 /**
  * 관심사 소품 v3.9 단어 데이터 (data/interestWords.ts ← interest_words_v3_9.json, 3D 핸드오프 v3.9 HANDOFF_v3_9.md, KAN-77)
  * - 단어 226개 + 대체 소품 7개 node 가 대분류 glb 12개의 루트 노드 이름과 빠짐 · 남음 없이 일치
- * - 소분류 199개가 앱 TAG_TREE 와 이름 · 순서 · 코드(sub.code = TAG_TREE id)까지 같음
+ * - 소분류 200개가 앱 TAG_TREE 와 이름 · 순서 · 코드(sub.code = TAG_TREE id)까지 같음
  * - 고르기 24 · 고정 175, 단어 이름 = "/" 쪼갠 이름 (v3.8 의 예외 2건은 v3.9 에서 없어짐)
  */
 import { describe, expect, it } from 'vitest'
@@ -32,14 +32,14 @@ describe('관심사 v3.9 단어 데이터', () => {
     expect(WORD_MAX_PICK).toBe(MAX_PICK)
   })
 
-  it('대분류 12개, 소분류 199개, 단어 226개, 대체 소품 7개', () => {
+  it('대분류 12개, 소분류 200개(KAN-144 발라드 더함), 단어 227개, 대체 소품 7개', () => {
     expect(raw.categories).toHaveLength(12)
-    expect(SUB_WORDS).toHaveLength(199)
-    expect(ALL_WORDS).toHaveLength(226)
+    expect(SUB_WORDS).toHaveLength(200)
+    expect(ALL_WORDS).toHaveLength(227)
     expect(FALLBACKS).toHaveLength(7)
   })
 
-  it('JSON 소분류 199개가 앱 TAG_TREE 와 이름 · 순서 · 코드까지 같음 (대분류 id 는 5개만 다르고 표로 바꿈)', () => {
+  it('JSON 소분류 200개가 앱 TAG_TREE 와 이름 · 순서 · 코드까지 같음 (대분류 id 는 5개만 다르고 표로 바꿈)', () => {
     for (const cat of TAG_TREE) {
       const jc = raw.categories.find((c) => (JSON_TO_APP_CATEGORY[c.id] ?? c.id) === cat.id)
       expect(jc, `${cat.id} 대분류가 JSON 에 있음`).toBeTruthy()
@@ -50,9 +50,9 @@ describe('관심사 v3.9 단어 데이터', () => {
     for (const appId of Object.values(JSON_TO_APP_CATEGORY)) expect(TAG_TREE.some((c) => c.id === appId)).toBe(true)
   })
 
-  it('고르기 24 · 고정 175, 단어 이름은 "/" 쪼갠 이름 그대로 (예외 없음)', () => {
+  it('고르기 24 · 고정 176, 단어 이름은 "/" 쪼갠 이름 그대로 (예외 없음)', () => {
     expect(SUB_WORDS.filter((s) => s.pickable)).toHaveLength(24)
-    expect(SUB_WORDS.filter((s) => !s.pickable)).toHaveLength(175)
+    expect(SUB_WORDS.filter((s) => !s.pickable)).toHaveLength(176)
     expect(SUB_WORDS.filter((s) => s.words.map((w) => w.word).join('/') !== s.tag).map((s) => s.tag)).toEqual([])
     expect(SUB_WORDS.filter((s) => s.tag.includes('/'))).toHaveLength(24)
     const acc = SUB_WORDS.find((s) => s.tag === '금속공예')!
@@ -74,9 +74,9 @@ describe('관심사 v3.9 단어 데이터', () => {
     for (const f of FALLBACKS) { expect(f.size).toBe('작은'); expect(f.pet).toBeNull() }
   })
 
-  it('크기 구성 작은 189 · 큰 32 · 벽 5 (대체 소품 빼고)', () => {
+  it('크기 구성 작은 190 · 큰 32 · 벽 5 (대체 소품 빼고)', () => {
     const n = (k: string) => ALL_WORDS.filter((w) => w.size === k).length
-    expect([n('작은'), n('큰'), n('벽')]).toEqual([189, 32, 5])
+    expect([n('작은'), n('큰'), n('벽')]).toEqual([190, 32, 5])
   })
 
   it('처음 값은 첫 단어', () => {
@@ -89,7 +89,10 @@ describe('관심사 v3.9 단어 데이터', () => {
       expect(wordModelFile(jc.id)).toBe(`interest_${jc.id}_v3_9_draco_webp.glb`)
       const expected = jc.subs.flatMap((s) => [...s.words.flatMap((w) => (w.pet ? [w.node, w.pet] : [w.node])), ...(s.fallback ? [s.fallback.node] : [])])
       const roots = await rootNames(wordModelFile(jc.id))
-      expect([...roots].sort(), `${jc.id} 루트 노드`).toEqual([...expected].sort())
+      // 같은 노드를 두 관심사가 함께 쓰는 것은 발라드 = 피아노의 대체 소품(피아노 오르골) 하나뿐 (KAN-144)
+      const shared = expected.filter((node, i) => expected.indexOf(node) !== i)
+      expect(shared, `${jc.id} 함께 쓰는 노드`).toEqual(jc.id === 'music' ? ['piano_music_box'] : [])
+      expect([...roots].sort(), `${jc.id} 루트 노드`).toEqual([...new Set(expected)].sort())
     }
   })
 })

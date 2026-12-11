@@ -1298,6 +1298,20 @@
      ]
     },
     {
+     "tag": "발라드",
+     "code": "ballad",
+     "words": [
+      {
+       "word": "발라드",
+       "node": "piano_music_box",
+       "pet": null,
+       "name": "피아노 오르골",
+       "size": "작은",
+       "status": "새로"
+      }
+     ]
+    },
+    {
      "tag": "팝송/해외음악",
      "code": "pop_song",
      "words": [
