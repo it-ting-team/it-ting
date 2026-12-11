@@ -11,8 +11,7 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 import { createElement as h, Fragment } from 'react'
 import fs from 'node:fs'
 import path from 'node:path'
-import { ExploreNote } from '../screens/burrow/ExploreNote'
-import { useNotePanel } from '../screens/burrow/RoomNote'
+import { ExploreNote, useExploreNotePanel } from '../screens/burrow/ExploreNote'
 import type { Resident } from '../data/field'
 
 afterEach(cleanup)
@@ -30,12 +29,12 @@ const yerin: Resident = {
 }
 const me: Resident = { seat: 3, mine: true, user: { ...yerin.user, id: 'me', nickname: '나두더지' } }
 
-/** useNotePanel 을 쓰는 작은 화면. show() 는 마을지도의 땅굴 버튼 대신 "땅굴 누름" 버튼으로 부름 */
+/** useExploreNotePanel 을 쓰는 작은 화면. show() 는 마을지도의 땅굴 버튼 대신 "땅굴 누름" 버튼으로 부름 */
 function Harness({ r, open, onEnter = () => {} }: { r: Resident; open: boolean; onEnter?: () => void }) {
-  const note = useNotePanel(open)
+  const note = useExploreNotePanel(open)
   return h(Fragment, null,
     h('button', { type: 'button', onClick: () => note.show() }, '땅굴 누름'),
-    h(ExploreNote, { panel: note, here: r, onEnter }))
+    h(ExploreNote, { panel: note, here: r, onEnter, neighbors: { residents: [r], label: '서울-2층', seat: r.seat, onGo: () => {} } }))
 }
 
 describe('ExploreNote (마을 탐험 · 마을지도 같은 방노트)', () => {
@@ -67,7 +66,7 @@ describe('ExploreNote (마을 탐험 · 마을지도 같은 방노트)', () => {
   it('접힌 방노트는 show() 로 다시 펼쳐짐', () => {
     render(h(Harness, { r: yerin, open: false }))
     expect(screen.queryByRole('complementary')).toBeNull()
-    expect(screen.getByRole('button', { name: '방노트' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '방노트 이웃 목록' })).toBeTruthy() // KAN-147: 접힌 버튼 "방노트 | 이웃 목록"
     act(() => screen.getByRole('button', { name: '땅굴 누름' }).click())
     expect(screen.getByRole('complementary', { name: '방노트' })).toBeTruthy()
   })

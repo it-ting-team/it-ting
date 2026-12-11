@@ -45,6 +45,8 @@
 }
 .introHead { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--ink-900); }
 .introHead strong { font-size: 14px; font-weight: 700; }
+/* 제목 줄 오른쪽 끝에 버튼이 있을 때 (탐색 단골 버튼, KAN-147): 제목과 버튼 모두 박스 윗선에서 16 (가운데 맞춤이면 제목이 내려감) */
+.introHeadAction { align-items: flex-start; gap: 8px; }
 .introText {
   flex: 1; margin-top: 8px; padding: 0;
   border: 0; outline: none; resize: none; background: transparent;

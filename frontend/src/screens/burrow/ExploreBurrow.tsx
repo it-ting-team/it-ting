@@ -18,11 +18,10 @@ import { ZOOM_LEVELS, ZOOM_NAME, type ZoomLevel } from '../../three/fieldCam'
 import { wheelZoomer } from '../../lib/wheelZoom'
 import { FloorPickerModal, RecommendModal, RegularsModal } from './ExploreModals'
 import Minimap, { type MinimapHandle } from './Minimap'
-import { useNotePanel } from './RoomNote'
-import { ExploreNote } from './ExploreNote'
+import { ExploreNote, useExploreNotePanel } from './ExploreNote'
 import { MyHoleMark } from './myHole'
 import { ControlHint, HelpButton, RightControls, ZoomPill, type ExploreHint } from './ExploreControls'
-import { ExploreViewToggle } from './explore-designs/ViewToggle'
+import { ExploreViewToggle, useExploreView } from './explore-designs/ViewToggle'
 import SceneBoundary from '../../components/SceneBoundary'
 import { closeSeatsOf, holeFxOf, type HoleFx } from '../../data/interestFx'
 import { stillFor, stillStyle } from '../../three/stills'
@@ -42,8 +41,10 @@ const ENTER_FADE = 450
  * - 두더지는 늘 구멍 하나에 서 있음. 방향키 = 그 방향 ±45° 가장 가까운 구멍, 구멍 누르기 = 바로 그 구멍, 이동 중엔 입력 잠금
  * - Enter / 방노트 안 "땅굴 놀러가기" = 화면이 어두워진 뒤 그 땅굴로 (내 구멍이면 내 땅굴). 땅굴에서 탐색으로 나오면 어두운 화면에서 밝아짐. 두더지 옆 안내판 카드는 없앰(2026-11-20)
  * - 왼쪽 위: 단골 땅굴 · 추천 친구(= 오늘의 추천 친구 팝업, 오늘 아직 안 받았으면 빨간 점) · 캠퍼스-층. 사다리를 눌러도 캠퍼스-층 고르기
- * - 오른쪽 사이드바 "방노트" (2026-11-20, 명세 05 탐색 3 dev 9ea6698): 들어올 때마다 펼친 채 시작하고(접은 것을 기억하지 않음, 2026-12-11 팀 요청, KAN-127) "접기"로 접으면 오른쪽 위에 "방노트" 버튼만. 펼치면 가장 가까운(서 있는) 땅굴 주인 정보
+ * - 오른쪽 사이드바 "방노트" (2026-11-20, 명세 05 탐색 3 dev 9ea6698): 들어올 때마다 펼친 채 시작하고(접은 것을 기억하지 않음, 2026-12-11 팀 요청, KAN-127) "접기"로 접으면 오른쪽 위에 "방노트 | 이웃 목록" 버튼만. 펼치면 가장 가까운(서 있는) 땅굴 주인 정보
  *   (닉네임·소속·관심사·Q&A)와 "땅굴 놀러가기"(Enter, 내 구멍이면 "내 땅굴 들어가기")가 들어 있고, "접기"로 다시 버튼만. 펼친 채 다른 구멍으로 가면 그 주인 정보로 바뀜
+ *   카드 왼쪽 인덱스 탭 [방노트] · [이웃 목록] (KAN-147, ExploreNote): 이웃 목록의 [이동] · 이름 = 그 구멍으로 점프 + 방노트 탭. 방노트 탭의 단골 버튼은 남의 땅굴일 때만
+ * - 미니맵 펼치기 아이콘 = 위 토글을 마을지도로 바꾸기 (KAN-147, 예전 전체 마을 지도 팝업은 없앰)
  *   아래 가운데: 내 땅굴 / 탐색, 왼쪽 아래: 내 땅굴로 돌아가기
  * - 줌 (3D 핸드오프 v3.10, docs/explore-field-v3-10.md): 가까이·중간·멀리 3단계. 휠(누적 ±80 이면 한 단계, 250ms 쉼) · +/− 키 · 오른쪽 아래 버튼.
  *   전환 0.5초. 주소 ?zoom=mid|far 로 기억 (땅굴에 들어갔다 뒤로 오면 같은 단계)
@@ -53,7 +54,7 @@ const ENTER_FADE = 450
  * - 2026-11-22 API v1 (docs/backend/api-v1/05-explore-visit.md): 들판 = GET /terms/{termId}/fields/{campusFloorId} (입구 · 주인 카드 값 한 번에),
  *   주소 ?floor=<학기 id>|<캠퍼스-층 id>, 없으면 내 땅굴의 들판(이번 학기 + 내 캠퍼스-층). 추천 친구 빨간 점 = GET /me/daily-recommendation 의 hasReceived.
  *   "접속 중" 표시는 없음 (명세 README "이번 범위에 없는 것"). 방노트에 자기소개는 없음 (명세 탐색 3 은 적지만 들판 API 가 주지 않음, 백엔드 질문)
- * 데모용 쿼리: ?panel=closed (방노트 접힌 채로) · ?modal=regulars|recommend|floor · ?recommend=reset (오늘 받은 추천 지우기, 목 서버) · ?zoom=mid|far
+ * 데모용 쿼리: ?panel=closed (방노트 접힌 채로) · ?tab=neighbors (이웃 목록 탭으로) · ?modal=regulars|recommend|floor · ?recommend=reset (오늘 받은 추천 지우기, 목 서버) · ?zoom=mid|far
  */
 export default function ExploreBurrow({ hint }: { hint: ExploreHint }) {
   const [params] = useSearchParams()
@@ -105,8 +106,9 @@ function ExploreField({ field, home, hint }: { field: FieldVM; home: FieldPlace 
 
   const [seat, setSeat] = useState(startSeat)
   const [moving, setMoving] = useState(false)
-  // 방노트: 들어오면 펼친 채로 (?panel=closed 면 접힌 채로, 마을지도와 같음). 접고 펼치기·초점 이동은 RoomNote 의 useNotePanel (방문자 뷰와 같음)
-  const note = useNotePanel(params.get('panel') !== 'closed')
+  // 방노트: 들어오면 펼친 채로 (?panel=closed 면 접힌 채로, ?tab=neighbors 면 이웃 목록 탭, 마을지도와 같음). 접고 펼치기·탭은 ExploreNote 의 useExploreNotePanel
+  const note = useExploreNotePanel(params.get('panel') !== 'closed', params.get('tab') === 'neighbors' ? 'neighbors' : 'note')
+  const view = useExploreView()
   const panelOpen = note.open
   const [modal, setModal] = useState<null | 'regulars' | 'recommend' | 'floor'>(() => {
     const m = params.get('modal'); return m === 'regulars' || m === 'recommend' || m === 'floor' ? m : null
@@ -269,8 +271,8 @@ function ExploreField({ field, home, hint }: { field: FieldVM; home: FieldPlace 
           </SceneButton>
         )}
 
-        {/* 미니맵 (전체 마을 지도, docs/explore-designs.md). 보이는 범위는 줌 단계를 따라감 */}
-        {ready && <Minimap handleRef={mapRef} field={field} floor={floor} seat={seat} moving={moving} view={{ kind: 'camera', focusX, coverRight: panelOpen ? 372 : 0, level: zoom }} onGo={(n) => { handle.current?.goSeat(n) }} onLadder={() => setModal('floor')} />}
+        {/* 미니맵 (전체 마을 지도, docs/explore-designs.md). 보이는 범위는 줌 단계를 따라감. 펼치기 = 마을지도로 보기 (KAN-147) */}
+        {ready && <Minimap handleRef={mapRef} field={field} floor={floor} seat={seat} moving={moving} view={{ kind: 'camera', focusX, coverRight: panelOpen ? 372 : 0, level: zoom }} onGo={(n) => { handle.current?.goSeat(n) }} onLadder={() => setModal('floor')} onExpand={() => view.pick('b')} />}
 
         {/* 오른쪽 아래 (KAN-140): 줌 3단계 알약 (+ 가까이 · 점 = 가까이/중간/멀리 · − 멀리) → [?] 조작 안내 다시 보기 */}
         <RightControls style={{ right: panelOpen ? 388 : 33 }}>
@@ -291,8 +293,9 @@ function ExploreField({ field, home, hint }: { field: FieldVM; home: FieldPlace 
 
       <ExploreViewToggle left={focusX} />
 
-      {/* 방노트: 가장 가까운(서 있는) 땅굴 주인 정보 + 땅굴 놀러가기. 접힌 동안은 오른쪽 위 "방노트" 버튼만. 마을지도와 같은 컴포넌트 (ExploreNote, KAN-125) */}
-      <ExploreNote panel={note} here={here} onEnter={enter} disabled={moving || leaving} />
+      {/* 방노트 · 이웃 목록 탭: 가장 가까운(서 있는) 땅굴 주인 정보 + 땅굴 놀러가기 / 이 들판의 이웃. 접힌 동안은 오른쪽 위 "방노트 | 이웃 목록" 버튼만. 마을지도와 같은 컴포넌트 (ExploreNote, KAN-125 · KAN-147) */}
+      <ExploreNote panel={note} here={here} onEnter={enter} disabled={moving || leaving} onToast={setToast}
+        neighbors={{ residents: field.residents, label: floorLabel(floor), seat, onGo: (n) => handle.current?.goSeat(n) }} />
 
       <RegularsModal open={modal === 'regulars'} onClose={() => setModal(null)} onRemoved={(n) => setToast(`${n}님을 단골에서 뺐어요`)} />
       <RecommendModal open={modal === 'recommend'} onClose={() => setModal(null)} />

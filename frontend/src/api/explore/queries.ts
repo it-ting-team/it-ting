@@ -155,6 +155,25 @@ export function useRemoveRegular() {
   }, { onSuccess: cb?.onSuccess })
 }
 
+/**
+ * 탐색 방노트의 단골 담기 · 빼기 (KAN-147, PUT · DELETE /burrows/{burrowId}/regular).
+ * 내 단골 목록 캐시를 먼저 바꿔서 지도 별 · 이웃 필터 숫자 · 왼쪽 위 단골 땅굴 목록이 같이 바뀜. 실패하면 되돌리고 오류 토스트
+ */
+export function useFieldRegular() {
+  const run = useOptimistic()
+  const set = (r: { burrowId: string; owner: RegularVM['owner'] }, on: boolean, cb?: { onError?: () => void }) => run.mutate({
+    call: () => (on ? exploreApi.addRegular(toDtoId(r.burrowId)) : exploreApi.removeRegular(toDtoId(r.burrowId))),
+    errorTitle: '단골을 바꾸지 못했어요', errors: EXPLORE_ERRORS,
+    patches: [patch<RegularVM[]>(exploreKeys.regulars, (l) => {
+      const rest = l.filter((x) => x.burrowId !== r.burrowId)
+      // 최근에 담은 것부터 (GET /me/regular-burrows 순서)
+      return on ? [{ burrowId: r.burrowId, owner: r.owner, since: Date.now() }, ...rest] : rest
+    })],
+    invalidate: [exploreKeys.regulars, exploreKeys.burrow(r.owner.id)],
+  }, { onError: cb?.onError })
+  return { set, pending: run.isPending }
+}
+
 /** 오늘의 추천 받기 → 받은 결과를 캐시에 (탐색의 빨간 점도 꺼짐) */
 export function useDrawRecommendation() {
   const qc = useQueryClient()
