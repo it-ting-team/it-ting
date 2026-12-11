@@ -35,6 +35,7 @@ describe('자기소개 줄바꿈', () => {
 
   it('내 땅굴 · 탐험 방노트도 같은 .introP 로 자기소개를 그림', () => {
     expect(read('../screens/burrow/MyBurrow.tsx')).toMatch(/<p className=\{s\.introP\}>\{intro\}<\/p>/)
-    expect(read('../screens/burrow/explore-designs/common.tsx')).toMatch(/<p className=\{s\.introP\}>\{owner\.intro/)
+    // 탐험 방노트(마을 탐험 · 마을지도)는 KAN-125 부터 ExploreNote → RoomNoteBody(위 테스트의 .introP)로 그림
+    expect(read('../screens/burrow/ExploreNote.tsx')).toMatch(/<RoomNoteBody\b/)
   })
 })
