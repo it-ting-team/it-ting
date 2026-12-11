@@ -26,6 +26,12 @@ describe('답변 길이: 이모지도 한 자로 셈', () => {
   it('이모지 10개 = 10자 (통과)', () => {
     expect(answersErrors([a('🐹'.repeat(10), 1), a('가'.repeat(10), 2), a('나'.repeat(10), 3)])).toEqual([])
   })
+  it('한 글자 답도 통과, 공백만 있거나 빈 답은 실패 (KAN-132: 10자 최소 길이 없앰)', () => {
+    expect(answersErrors([a('네', 1), a(' ㅇ ', 2), a('🐹', 3)])).toEqual([])
+    const bad = answersErrors([a('네', 1), a('   ', 2), a('', 3)])
+    expect(bad.map((f) => f.field)).toEqual(['answers[1].answer', 'answers[2].answer'])
+    expect(bad[0].message).toBe('1자 이상 50자 이하로 써야 합니다.')
+  })
   it('이모지 51개 = 51자 (실패)', () => {
     expect(answersErrors([a('🐹'.repeat(51), 1), a('가'.repeat(10), 2), a('나'.repeat(10), 3)]).map((f) => f.field)).toEqual(['answers[0].answer'])
   })

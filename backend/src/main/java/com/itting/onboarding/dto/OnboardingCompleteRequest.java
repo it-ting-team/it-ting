@@ -49,11 +49,18 @@ public record OnboardingCompleteRequest(
 
 	/**
 	 * @param introQuestionId 질문의 id. 세 질문은 서로 달라야 한다
-	 * @param answer 답변. 10 ~ 50자. 이모지도 한 자로 센다(DB의 {@code CHAR_LENGTH}와 같은 기준)
+	 * @param answer 답변. 앞뒤 공백을 지우고 1 ~ 50자. 이모지도 한 자로 센다(DB의 {@code CHAR_LENGTH}와 같은 기준)
 	 */
 	public record Answer(
 			@NotNull Long introQuestionId,
-			@NotNull @CodePointLength(min = 10, max = 50, message = "10자 이상 50자 이하로 써야 합니다.") String answer) {
+			@NotNull @CodePointLength(min = 1, max = 50, message = "1자 이상 50자 이하로 써야 합니다.") String answer) {
+
+		public Answer {
+			if (answer != null) {
+				answer = answer.strip();
+			}
+		}
+
 	}
 
 }

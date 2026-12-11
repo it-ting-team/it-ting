@@ -26,7 +26,7 @@ export const RULES = {
   /* 계정 · 프로필 (F3 · F4) */
   nickname: { label: '닉네임', max: 12, required: true, db: 'member_profile.nickname VARCHAR(12)', spec: 'F3 온보딩 1 · F4 내 정보 수정: 필수, 최대 12자, "n / 12", 12자를 넘으면 입력을 막음' },
   intro: { label: '자기소개', max: 150, db: 'member_profile.intro VARCHAR(150) NULL', spec: 'F4: 최대 150자, 선택. 온보딩에서는 받지 않음' },
-  answer: { label: '답변', min: 10, max: 50, required: true, db: 'member_answer.answer VARCHAR(50)', spec: 'F3 온보딩 3: 질문 3개 필수, 답변 10~50자, "n / 50", 50자를 넘으면 막음' },
+  answer: { label: '답변', min: 1, max: 50, required: true, db: 'member_answer.answer VARCHAR(50)', spec: 'F3 온보딩 3: 질문 3개 필수, 답변 1~50자(단답도 됨, KAN-132), "n / 50", 50자를 넘으면 막음' },
   /* 땅굴 (F5) */
   guestbook: { label: '방명록', max: 50, required: true, db: 'guestbook_entry.content VARCHAR(50)', spec: 'F5 방문자 뷰: 50자 안에서 쓰고 "남기기" (옛 프레임은 100자)' },
   chatRequest: { label: '첫 인사', max: 50, required: true, db: 'chat_request.message VARCHAR(50) NULL', spec: 'F5 대화 요청: 짧은 인사를 50자 안에서' },
@@ -84,7 +84,7 @@ export const lengthOf = (v: string) => [...v].length
 export const MSG = {
   required: (label: string) => `${label}${josa(label, '을', '를')} 입력해 주세요`,
   tooLong: (label: string, max: number) => `${label}${josa(label, '은', '는')} ${max}자까지 쓸 수 있어요`,
-  /** 명세 F3 "10자 이상 적어 주세요" */
+  /** 최소 길이가 있는 칸의 안내 (답변의 10자 최소 길이는 KAN-132 에서 없앰) */
   tooShort: (min: number) => `${min}자 이상 적어 주세요`,
   /** 공백만 */
   blank: '빈칸만으로는 보낼 수 없어요',

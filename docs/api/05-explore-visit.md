@@ -77,7 +77,7 @@
 | `slot` | 숫자 | 보이는 자리. 1 ~ 3 | `user_answer.slot` |
 | `introQuestionId` | 숫자 | 질문의 id | `user_answer.intro_question_id` |
 | `question` | 문자열 | 질문 문구 | `intro_question.content` |
-| `answer` | 문자열 | 답변. 10 ~ 50자 | `user_answer.answer` |
+| `answer` | 문자열 | 답변. 1 ~ 50자 | `user_answer.answer` |
 
 항상 3개이고 `slot`이 작은 것부터 준다.
 

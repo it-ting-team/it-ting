@@ -109,7 +109,7 @@ GET /api/v1/me/burrow
 | `answers[].slot` | 숫자 | 보이는 자리. 1 ~ 3 | `user_answer.slot` |
 | `answers[].introQuestionId` | 숫자 | 질문의 id | `user_answer.intro_question_id` |
 | `answers[].question` | 문자열 | 질문 문구 | `intro_question.content` |
-| `answers[].answer` | 문자열 | 답변. 10 ~ 50자 | `user_answer.answer` |
+| `answers[].answer` | 문자열 | 답변. 1 ~ 50자 | `user_answer.answer` |
 | `regularCount` | 숫자 | 내 땅굴을 단골로 담은 사람 수 | 계산: `regular_burrow`에서 `burrow_id`가 내 땅굴인 줄 수 |
 | `guestbookCount` | 숫자 | 방명록 글 수 | 계산: `guestbook_entry`에서 내 땅굴에 달리고 가려지지 않은 줄 수 |
 | `entrance` | 객체 | 이번 학기 들판에 놓인 내 땅굴 입구. "탐색"을 누르면 이 들판으로 간다 | |
@@ -246,7 +246,7 @@ PATCH /api/v1/me/mole
 | 본문 | `interestIds` | 목록 | ✓ | 세부 관심사의 id. 3 ~ 10개이고 같은 id를 두 번 넣지 않는다. 보낸 순서로 저장하고 첫 번째가 대표 관심사다 |
 | 본문 | `answers` | 목록 | ✓ | 질문과 답변. 정확히 3개이고 보낸 순서가 자리 순서다 |
 | 본문 | `answers[].introQuestionId` | 숫자 | ✓ | 질문의 id. 세 질문이 서로 달라야 한다 |
-| 본문 | `answers[].answer` | 문자열 | ✓ | 답변. 10 ~ 50자 |
+| 본문 | `answers[].answer` | 문자열 | ✓ | 답변. 앞뒤 공백을 지운 뒤 1 ~ 50자. 공백만 보내면 빈 답으로 본다 |
 | 본문 | `intro` | 문자열 | ✓ | 자기소개. 150자 이하(이모지도 한 자로 센다). 쓰지 않았으면 `null`을 보낸다. 앞뒤 공백을 지우고, `null`이거나 지운 뒤 비었으면 자기소개를 비운다. 줄바꿈은 그대로 둔다 |
 | 본문 | `profileImageId` | 숫자 | | 프로필 사진으로 쓸 사진의 id. [`POST /api/v1/images`](08-community.md#post-apiv1images)가 준 `imageId`다. 키를 보내지 않으면 사진을 그대로 두고, `null`을 보내면 사진을 없앤다. 내가 올린 사진이어야 하고, 글 · 채팅 메시지 · 다른 프로필에 이미 쓰인 사진은 쓸 수 없다 |
 

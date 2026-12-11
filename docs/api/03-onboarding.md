@@ -183,7 +183,7 @@ POST /api/v1/nicknames/check
 | 본문 | `interestIds` | 목록 | ✓ | 고른 세부 관심사의 id. 3 ~ 10개이고 같은 id를 두 번 넣지 않는다. 고른 순서대로 보낸다. 첫 번째가 대표 관심사다 |
 | 본문 | `answers` | 목록 | ✓ | 고른 질문과 답변. 정확히 3개다. 보낸 순서가 자기소개에서 보이는 순서다 |
 | 본문 | `answers[].introQuestionId` | 숫자 | ✓ | 질문의 id. 세 질문이 서로 달라야 한다 |
-| 본문 | `answers[].answer` | 문자열 | ✓ | 답변. 10 ~ 50자. 이모지도 한 자로 센다(DB의 `CHAR_LENGTH`와 같은 기준) |
+| 본문 | `answers[].answer` | 문자열 | ✓ | 답변. 앞뒤 공백을 지운 뒤 1 ~ 50자. 공백만 보내면 빈 답으로 본다. 이모지도 한 자로 센다(DB의 `CHAR_LENGTH`와 같은 기준) |
 
 ```text
 POST /api/v1/me/onboarding/complete
@@ -248,7 +248,7 @@ POST /api/v1/me/onboarding/complete
 }
 ```
 
-관심사를 2개만 보내고 두 번째 답변이 10자보다 짧을 때:
+관심사를 2개만 보내고 두 번째 답변이 비었을 때(공백만 보낸 것도 같다):
 
 ```json
 {
@@ -258,8 +258,8 @@ POST /api/v1/me/onboarding/complete
     "code": "INVALID_INPUT",
     "message": "입력값이 올바르지 않습니다.",
     "fields": [
-      { "field": "interestIds", "message": "3개 이상 10개 이하로 골라야 합니다." },
-      { "field": "answers[1].answer", "message": "10자 이상 50자 이하로 써야 합니다." }
+      { "field": "answers[1].answer", "message": "1자 이상 50자 이하로 써야 합니다." },
+      { "field": "interestIds", "message": "3개 이상 10개 이하로 골라야 합니다." }
     ],
     "detail": null
   }
@@ -295,6 +295,7 @@ POST /api/v1/me/onboarding/complete
 - **닉네임 확인의 빈도 제한**(KAN-44): 두지 않는다. 로그인한 사람만 부르고 가볍다. 문제가 보이면 그때 더한다.
 - **열린 학기가 없을 때 확정**(KAN-44): 입구를 놓을 들판이 없으므로 아무것도 저장하지 않고 `500`과 `INTERNAL_ERROR`. 2026 하반기가 마이그레이션에 들어 있어 운영에서는 생기지 않는다.
 - **입구 자리 번호**(KAN-44): 그 들판의 가장 큰 번호 + 1이고 빈 자리는 다시 쓰지 않는다. 같은 층의 확정은 캠퍼스-층 행을 잠가 차례로 처리한다([DB 설계](../db/burrow.md#burrow_entrance)).
+- **답변의 길이**([KAN-132](../work/KAN-132.md)): 10자 최소 길이를 없앴다. 앞뒤 공백을 지운 뒤 1 ~ 50자다. 단답으로 답하고 싶다는 피드백이 있었다. 이미 저장된 답은 그대로다. 내 정보 수정([내 땅굴 API](04-my-burrow.md))도 같다.
 - **확정의 입력 검사 시점**(KAN-44): 이미 마친 계정은 본문을 보지 않아야 하므로, 완료 여부를 본 뒤에 입력을 검사한다.
 
 ## 구현 단계로 넘기는 것

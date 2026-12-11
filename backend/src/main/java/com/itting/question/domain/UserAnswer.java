@@ -37,7 +37,7 @@ public class UserAnswer extends BaseTimeEntity {
 
 	/**
 	 * @param slot 자기소개에서 보이는 자리. 1 ~ 3
-	 * @param answer 10 ~ 50자
+	 * @param answer 1 ~ 50자
 	 */
 	public static UserAnswer create(Long userId, int slot, Long introQuestionId, String answer) {
 		UserAnswer userAnswer = new UserAnswer();

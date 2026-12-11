@@ -3,8 +3,8 @@
  * 목 서버를 그대로 써서 화면 → 훅 → 목 서버 → 응답 → 화면까지 한 번에 본다 (?api=fast)
  * (vitest 설정이 *.test.ts 만 읽어서 JSX 대신 createElement)
  */
-import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from './memoryRouter'
 import { createElement as h, type ReactNode } from 'react'
@@ -15,6 +15,8 @@ import { USERS } from '../data/mock'
 import { getMyProfile } from '../data/myBurrow'
 
 beforeAll(() => { sessionStorage.setItem('digul.api.knobs', 'fast') })
+// 화면을 테스트마다 내림 (앞 테스트의 "저장하기"가 남지 않게)
+afterEach(() => { cleanup() })
 
 function wrap(children: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -45,6 +47,29 @@ describe('내 정보 수정', () => {
     expect(b.intro).toBe('화면에서 저장한 자기소개')
     expect(moved).toBe(false)
     expect(getMyProfile().nickname).toBe('새로운두더지')
+  })
+
+  it('한 글자 답변으로도 저장할 수 있고, 비우면 "답변을 적어 주세요"와 함께 저장이 막힘 (KAN-132)', async () => {
+    const initial = toMyBurrow(await burrowApi.myBurrow())
+    const onSaved = vi.fn()
+    wrap(h(MyInfoEdit, { initial, onCancel: () => {}, onSaved }))
+    const save = screen.getByRole('button', { name: /저장하기/ }) as HTMLButtonElement
+    await waitFor(() => expect(save.disabled).toBe(false))
+    const q1 = screen.getByLabelText('Q1 답변') as HTMLTextAreaElement
+    expect(q1.placeholder).toBe('50자 이하로 답해 주세요')
+
+    fireEvent.change(q1, { target: { value: '   ' } })
+    expect(save.disabled).toBe(true)
+    expect(screen.getByText('답변을 적어 주세요')).toBeTruthy()
+
+    fireEvent.change(q1, { target: { value: '네' } })
+    expect(save.disabled).toBe(false)
+    expect(screen.queryByText('답변을 적어 주세요')).toBeNull()
+    expect(screen.queryByText(/자 이상/)).toBeNull()
+
+    await act(async () => { fireEvent.click(save) })
+    await waitFor(() => expect(onSaved).toHaveBeenCalled(), { timeout: 3000 })
+    expect(onSaved.mock.calls[0][0].answers[0].answer).toBe('네')
   })
 })
 

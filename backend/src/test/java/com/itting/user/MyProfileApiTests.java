@@ -276,7 +276,7 @@ class MyProfileApiTests {
 				  "answers": [
 				    { "introQuestionId": %d, "answer": "열 글자가 넘는 답변입니다" },
 				    { "introQuestionId": %d, "answer": "열 글자가 넘는 답변입니다" },
-				    { "introQuestionId": %d, "answer": "짧음" }
+				    { "introQuestionId": %d, "answer": "  " }
 				  ]
 				}
 				""".formatted(testUsers.seoulFloorId(2), steps.interestIds(2).get(0), steps.interestIds(2).get(1),
@@ -285,6 +285,40 @@ class MyProfileApiTests {
 				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
 				.andExpect(jsonPath("$.error.fields[*].field").value(
 						contains("answers", "answers[2].answer", "interestIds", "intro", "nickname")));
+	}
+
+	@Test
+	void 한_글자_답변도_저장하고_앞뒤_공백은_지운다() throws Exception {
+		List<Long> questions = steps.questionIds(3);
+		Member mole = members.onboard("mole@example.com", "두더지왕", steps.interestIds(3), questions);
+
+		changeProfile(mole.session(), answersBody(questions, "네", "  좋아요  ", "ㅇ"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.answers[*].answer").value(contains("네", "좋아요", "ㅇ")));
+		entityManager.flush();
+
+		assertThat(jdbcTemplate.queryForList("SELECT answer FROM user_answer WHERE user_id = ? ORDER BY slot",
+				String.class, mole.userId())).containsExactly("네", "좋아요", "ㅇ");
+	}
+
+	@Test
+	void 답변이_비었거나_50자를_넘으면_400이고_바꾸지_않는다() throws Exception {
+		List<Long> questions = steps.questionIds(3);
+		Member mole = members.onboard("mole@example.com", "두더지왕", steps.interestIds(3), questions);
+		List<String> before = jdbcTemplate.queryForList(
+				"SELECT answer FROM user_answer WHERE user_id = ? ORDER BY slot", String.class, mole.userId());
+
+		for (String wrong : List.of("", " ", "가".repeat(51))) {
+			changeProfile(mole.session(), answersBody(questions, "네", wrong, "좋아요"))
+					.andExpect(status().isBadRequest())
+					.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+					.andExpect(jsonPath("$.error.fields.length()").value(1))
+					.andExpect(jsonPath("$.error.fields[0].field").value("answers[1].answer"))
+					.andExpect(jsonPath("$.error.fields[0].message").value("1자 이상 50자 이하로 써야 합니다."));
+		}
+		entityManager.flush();
+		assertThat(jdbcTemplate.queryForList("SELECT answer FROM user_answer WHERE user_id = ? ORDER BY slot",
+				String.class, mole.userId())).containsExactlyElementsOf(before);
 	}
 
 	@Test
@@ -394,6 +428,24 @@ class MyProfileApiTests {
 				  "intro": %s
 				}
 				""".formatted(nickname, campusFloorId, interests, answers, intro);
+	}
+
+	/** 닉네임 "두더지왕", 서울 2층, 관심사 3개는 그대로 두고 답변만 정한 본문. */
+	private String answersBody(List<Long> questionIds, String first, String second, String third) {
+		return """
+				{
+				  "nickname": "두더지왕",
+				  "campusFloorId": %d,
+				  "interestIds": %s,
+				  "answers": [
+				    { "introQuestionId": %d, "answer": "%s" },
+				    { "introQuestionId": %d, "answer": "%s" },
+				    { "introQuestionId": %d, "answer": "%s" }
+				  ],
+				  "intro": null
+				}
+				""".formatted(testUsers.seoulFloorId(2), steps.interestIds(3), questionIds.get(0), first,
+				questionIds.get(1), second, questionIds.get(2), third);
 	}
 
 	private ResultActions changeMole(Cookie session, String body) throws Exception {

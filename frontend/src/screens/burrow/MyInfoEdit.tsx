@@ -6,7 +6,7 @@ import { ChevronLeft, CloseIcon, PlusIcon } from '../../components/Icons'
 import { toneOf } from '../../data/mock'
 import { MAX_PICK } from '../../data/interests'
 import { keepLead, makeLead } from '../../data/leadInterest'
-import { ANSWER_HINT, ANSWER_MAX, ANSWER_MIN, answerOk, questionOf, questionTag, type Question } from '../../data/questions'
+import { ANSWER_HINT, ANSWER_MAX, answerOk, questionOf, questionTag, type Question } from '../../data/questions'
 import { MIN_PICK, NICK_MAX } from '../../data/myBurrow'
 import { errorText, isApiError, toastApiError } from '../../api'
 import { useCampuses } from '../../api/common'
@@ -40,7 +40,7 @@ type NickState = { kind: 'idle' } | { kind: 'checking' } | { kind: 'ok' } | { ki
  * 2 기수 · 캠퍼스 · 층: 캠퍼스 · 층은 GET /campuses 목록에서. 캠퍼스를 바꾸면 층을 다시 고름. 기수는 SSAFY 인증 값이라 보여주기만. 반은 받지 않음
  * 5 자기소개: 최대 150자, 선택. 화면 순서는 Figma 1230:13568 에 맞춰 기수 · 캠퍼스 · 층 바로 아래, 관심사 위
  * 3 관심사: 3개 이상 최대 10개. ×로 빼고, "관심사 고르기"(GET /interest-categories)로 전체 분야에서 다시 고름
- * 4 질문 · 답변: 질문 옆 ↻ → 온보딩 3과 같은 질문 목록(GET /intro-questions)에서 다시 고름(그 자리 답변은 비워짐). 답변 10~50자
+ * 4 질문 · 답변: 질문 옆 ↻ → 온보딩 3과 같은 질문 목록(GET /intro-questions)에서 다시 고름(그 자리 답변은 비워짐). 답변 1~50자
  * 6 취소 / 저장하기: PATCH /me/profile 에 다섯 값 모두 → 응답(바뀐 내 땅굴)으로 카드를 바로 바꿈. 바꾼 게 있는데 취소 · 뒤로 → 00 공통 18
  * 7 패널 · 스크롤: 가운데만 스크롤, 제목줄과 취소/저장하기는 고정
  * (두더지는 꾸미기 모드 · 두더지 탭에서 바꿈 — 명세 04 "서로 맞지 않아 보인 곳" 첫째 줄)
@@ -219,7 +219,6 @@ export default function MyInfoEdit({ initial, focusIntro, onCancel, onSaved, onD
             <span className={m.label}>질문 · 답변 <span>질문은 몇 번이든 바꿀 수 있어요</span></span>
             {d.qna.map((x, i) => {
               const q = qOf(x.qid, i)
-              const short = x.a.trim().length > 0 && lengthOf(x.a.trim()) < ANSWER_MIN
               return (
                 <div key={i} className={m.qaItem}>
                   <div className={m.qaQ}>
@@ -231,7 +230,7 @@ export default function MyInfoEdit({ initial, focusIntro, onCancel, onSaved, onD
                     onFocus={() => setFocusQ(i)} onBlur={() => setFocusQ(null)}
                     onChange={(e) => set({ qna: d.qna.map((y, j) => (j === i ? { ...y, a: clampText(e.target.value, ANSWER_MAX) } : y)) })} />
                   {focusQ === i && <span className={m.qaCount}>{lengthOf(x.a)} / {ANSWER_MAX}</span>}
-                  {(short || !x.a.trim()) && focusQ !== i && <small className={m.msgBad}>{ANSWER_MIN}자 이상 답해 주세요</small>}
+                  {!x.a.trim() && focusQ !== i && <small className={m.msgBad}>답변을 적어 주세요</small>}
                 </div>
               )
             })}
