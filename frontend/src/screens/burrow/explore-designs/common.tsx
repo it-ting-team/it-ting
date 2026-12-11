@@ -20,6 +20,7 @@ import {
 } from '../../../api/explore'
 import { useQueryClient } from '@tanstack/react-query'
 import { FloorPickerModal, RecommendModal, RegularsModal } from '../ExploreModals'
+import { toastBottom, type ExploreHint } from '../ExploreControls'
 import { isActivatable, shortcutAllowed } from '../../../lib/a11y'
 import { ExploreViewToggle } from './ViewToggle'
 import s from '../Burrow.module.css'
@@ -181,13 +182,13 @@ export function EmptyField({ base, left = 0.5, top }: { base: ExploreBase; left?
 }
 
 /** 팝업 3개 + 토스트 + 어두워짐 (디자인 A 와 같은 팝업을 그대로 씀) */
-export function ExploreOverlays({ base }: { base: ExploreBase }) {
+export function ExploreOverlays({ base, hint }: { base: ExploreBase; hint?: ExploreHint }) {
   return (
     <>
       <RegularsModal open={base.modal === 'regulars'} onClose={() => base.setModal(null)} onRemoved={(n) => base.setToast(`${n}님을 단골에서 뺐어요`)} />
       <RecommendModal open={base.modal === 'recommend'} onClose={() => { base.setModal(null); base.bumpRec() }} />
       <FloorPickerModal open={base.modal === 'floor'} current={base.field.place} onClose={() => base.setModal(null)} onPick={(p) => base.goFloor(p)} />
-      <Toast open={!!base.toast} onClose={() => base.setToast(null)} title={base.toast ?? ''} />
+      <Toast open={!!base.toast} onClose={() => base.setToast(null)} title={base.toast ?? ''} bottom={hint && toastBottom(hint)} />
       <div className={`${x.fade} ${base.leaving ? x.fadeIn : base.shown ? x.fadeOut : x.fadeHold}`} aria-hidden />
     </>
   )

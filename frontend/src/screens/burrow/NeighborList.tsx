@@ -40,7 +40,7 @@ export function NeighborList({ residents, seat, onGo }: { residents: Resident[];
               <span className={n.who}>
                 <button type="button" className={n.name} onClick={(e) => onGo(r.seat, e)}>
                   <span className="nick-text">{r.user.nickname}</span>
-                  {reg && <><svg className={n.star} width="12" height="12" viewBox="-3.4 -3.4 6.8 6.8" aria-hidden><path d={STAR_PATH} className={n.starFill} strokeWidth={0.45} /></svg><span className="sr-only"> (단골)</span></>}
+                  {reg && <><svg className={n.star} width="15" height="15" viewBox="-3.2 -3.2 6.4 6.4" aria-hidden><path d={STAR_PATH} className={n.starFill} strokeWidth={0.22} strokeLinejoin="round" /></svg><span className="sr-only"> (단골)</span></>}
                 </button>
                 <small>{r.seat}번 자리{sh ? ` · 같은 관심사 ${sh}개` : ''}</small>
               </span>

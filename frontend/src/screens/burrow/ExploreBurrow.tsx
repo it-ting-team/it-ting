@@ -20,7 +20,7 @@ import { FloorPickerModal, RecommendModal, RegularsModal } from './ExploreModals
 import Minimap, { type MinimapHandle } from './Minimap'
 import { ExploreNote, useExploreNotePanel } from './ExploreNote'
 import { MyHoleMark } from './myHole'
-import { ControlHint, HelpButton, RightControls, ZoomPill, type ExploreHint } from './ExploreControls'
+import { ControlHint, HelpButton, RightControls, ZoomPill, toastBottom, type ExploreHint } from './ExploreControls'
 import { ExploreViewToggle, useExploreView } from './explore-designs/ViewToggle'
 import SceneBoundary from '../../components/SceneBoundary'
 import { closeSeatsOf, holeFxOf, type HoleFx } from '../../data/interestFx'
@@ -300,7 +300,7 @@ function ExploreField({ field, home, hint }: { field: FieldVM; home: FieldPlace 
       <RegularsModal open={modal === 'regulars'} onClose={() => setModal(null)} onRemoved={(n) => setToast(`${n}님을 단골에서 뺐어요`)} />
       <RecommendModal open={modal === 'recommend'} onClose={() => setModal(null)} />
       <FloorPickerModal open={modal === 'floor'} current={field.place} onClose={() => setModal(null)} onPick={(p) => goFloor(p)} />
-      <Toast open={!!toast} onClose={() => setToast(null)} title={toast ?? ''} />
+      <Toast open={!!toast} onClose={() => setToast(null)} title={toast ?? ''} bottom={toastBottom(hint)} />
 
       {/* 땅굴로 들어갈 때 어두워짐 · 들판에 나올 때(땅굴에서 나옴·처음 들어옴) 어두운 화면에서 밝아짐 */}
       <div className={`${x.fade} ${leaving ? x.fadeIn : ready || failed3d ? x.fadeOut : x.fadeHold}`} aria-hidden />

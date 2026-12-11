@@ -55,6 +55,9 @@ export function useExploreHint(view: string) {
 }
 export type ExploreHint = ReturnType<typeof useExploreHint>
 
+/** 조작 안내 바가 보일 때 토스트를 띄울 높이: 바(아래 88px, 높이 약 32px) 위로 12px (KAN-147). 안 보이면 토스트 기본 자리 */
+export const toastBottom = (hint: ExploreHint) => (hint.open ? 132 : undefined)
+
 /** 아래 조작 안내 바. 모양 · 투명도 · 글꼴은 보기마다의 className 그대로, 오른쪽 끝에 × */
 export function ControlHint({ hint, className, style, children }: { hint: ExploreHint; className: string; style?: React.CSSProperties; children: ReactNode }) {
   if (!hint.open) return null

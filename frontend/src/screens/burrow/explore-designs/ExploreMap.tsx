@@ -410,7 +410,7 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
       <ExploreViewToggle left={focusX} />
       <ExploreNote panel={note} here={here} onEnter={enter} disabled={walking || base.leaving} onToast={base.setToast}
         neighbors={{ residents: field.residents, label: floorLabel(floor), seat, onGo: walkTo }} />
-      <ExploreOverlays base={base} />
+      <ExploreOverlays base={base} hint={hint} />
     </main>
   )
 }

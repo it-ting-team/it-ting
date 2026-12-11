@@ -311,4 +311,38 @@ describe('5 화면 연결 · 작은 지도', () => {
     }
     expect(read('screens/burrow/ExploreNote.module.css')).toMatch(/\.tab \{[^}]*writing-mode: vertical-rl; text-orientation: upright;/)
   })
+
+  it('이웃 목록의 단골 별은 노란 채운 별 (글자 ☆ 아님, 토큰 색)', () => {
+    mount({ here: yerin, tab: 'neighbors' })
+    const btn = screen.getByText('김민호').closest('button')!
+    const star = btn.querySelector('svg')
+    expect(star).not.toBeNull()
+    expect(Number(star!.getAttribute('width'))).toBeGreaterThanOrEqual(14)
+    expect(star!.querySelector('path')!.getAttribute('class')).toMatch(/starFill/)
+    expect(btn.textContent).not.toContain('☆')
+    expect(read('screens/burrow/ExploreNote.module.css')).toMatch(/\.starFill \{ fill: var\(--regular-star\);/)
+  })
+
+  it('단골 버튼을 눌러도 자기소개 박스엔 테두리 없음: 박스 테두리는 글 쓰는 칸 초점에만, 버튼은 :focus-visible 링', () => {
+    const css = read('screens/burrow/Burrow.module.css')
+    expect(css).not.toMatch(/\.introBox:focus-within/)
+    expect(css).toContain('.introBox:has(.introText:focus)')
+    expect(read('screens/burrow/ExploreNote.module.css')).toMatch(/\.regOff:focus-visible, \.regOn:focus-visible \{ outline/)
+  })
+
+  it('조작 안내 바가 보이면 토스트는 그 위로 (두 보기 모두)', async () => {
+    const { toastBottom } = await import('../screens/burrow/ExploreControls')
+    const hint = (open: boolean) => ({ open }) as Parameters<typeof toastBottom>[0]
+    expect(toastBottom(hint(true))).toBe(132)
+    expect(toastBottom(hint(false))).toBeUndefined()
+    expect(explore).toContain("<Toast open={!!toast} onClose={() => setToast(null)} title={toast ?? ''} bottom={toastBottom(hint)} />")
+    expect(map).toContain('<ExploreOverlays base={base} hint={hint} />')
+    expect(read('screens/burrow/explore-designs/common.tsx')).toContain('bottom={hint && toastBottom(hint)}')
+    const { Toast } = await import('../components/Feedback')
+    const { unmount } = render(h(Toast, { open: true, title: '단골 땅굴에 추가됐어요', onClose: () => {}, bottom: 132 }))
+    expect((screen.getByRole('status') as HTMLElement).style.bottom).toBe('132px')
+    unmount()
+    render(h(Toast, { open: true, title: '기본 자리', onClose: () => {} }))
+    expect((screen.getByRole('status') as HTMLElement).style.bottom).toBe('')
+  })
 })
