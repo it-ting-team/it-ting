@@ -427,6 +427,31 @@ class WithdrawalApiTests {
 	}
 
 	@Test
+	void 탈퇴하면_다녀간_땅굴_방문과_내_땅굴이_받은_방문을_지우고_남의_방문은_그대로_둔다() throws Exception {
+		Member me = members.onboard("withdraw-visit-me@example.com", "방문나감");
+		Member other = members.onboard("withdraw-visit-other@example.com", "방문남음");
+		Member third = members.onboard("withdraw-visit-third@example.com", "방문제삼");
+		for (Member[] pair : new Member[][] { { me, other }, { third, other }, { other, me }, { third, me } }) {
+			mockMvc.perform(post("/api/v1/burrows/{burrowId}/visits", pair[1].burrowId()).cookie(pair[0].session()))
+					.andExpect(status().isOk());
+		}
+		mockMvc.perform(get("/api/v1/me/burrow/today-visitors").cookie(other.session()))
+				.andExpect(jsonPath("$.data.count").value(2));
+
+		withdraw(me.session(), """
+				{ "password": "%s", "reason": "NOT_USING" }
+				""".formatted(PASSWORD)).andExpect(status().isOk());
+
+		// 내가 다녀간 기록이 빠져 남의 오늘 수가 줄고, 내 땅굴이 받은 기록은 땅굴과 함께 사라진다.
+		mockMvc.perform(get("/api/v1/me/burrow/today-visitors").cookie(other.session()))
+				.andExpect(jsonPath("$.data.count").value(1));
+		assertThat(count("SELECT COUNT(*) FROM burrow_visit WHERE visitor_user_id = ?", me.userId())).isZero();
+		assertThat(count("SELECT COUNT(*) FROM burrow_visit WHERE burrow_id = ?", me.burrowId())).isZero();
+		assertThat(count("SELECT COUNT(*) FROM burrow_visit WHERE visitor_user_id = ? AND burrow_id = ?",
+				third.userId(), other.burrowId())).isEqualTo(1);
+	}
+
+	@Test
 	void Google로만_가입한_계정은_확인을_받은_뒤_비밀번호_없이_탈퇴하고_확인_기록은_지워진다() throws Exception {
 		long me = googleMember();
 		Cookie session = googleLogin();

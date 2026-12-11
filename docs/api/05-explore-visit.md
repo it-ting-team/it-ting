@@ -20,6 +20,7 @@
 | `GET` | `/api/v1/me/daily-recommendation` | 오늘의 추천을 받았는지와 받은 결과를 준다 | 필요 | 탐색 5, 추천 결과 1 · 4, 답변 보기 1 |
 | `POST` | `/api/v1/me/daily-recommendation` | 오늘의 추천을 받는다 | 필요 | 추천 받기 전 2 · 4 |
 | `GET` | `/api/v1/users/{userId}/burrow` | 남의 땅굴과 방노트의 값을 준다 | 필요 | 방문자 뷰 1 ~ 6, 방노트 1 ~ 4 |
+| `POST` | `/api/v1/burrows/{burrowId}/visits` | 오늘 이 땅굴에 다녀간 것으로 남긴다 | 필요 | 방문자 뷰(들어올 때), [땅굴 방문 기록](../spec/05-explore-visit.md#땅굴-방문-기록) |
 | `POST` | `/api/v1/burrows/{burrowId}/guestbook-entries` | 방명록 글을 쓴다 | 필요 | 방문자 뷰 · 방명록 1 |
 | `POST` | `/api/v1/chat-requests` | 대화 요청을 보낸다 | 필요 | 대화 요청 팝업 1 ~ 3, 방문자 뷰 4 |
 
@@ -41,6 +42,7 @@
 | 추천 받기 전 | "추천 받기" | `POST /api/v1/me/daily-recommendation` | 추천 결과로 바꾸기 |
 | 추천 결과 · 답변 보기 | 열 때 | 없음. 탐색에 들어올 때 받은 값이나 "추천 받기"의 응답을 쓴다 | 카드 뒤집기 |
 | 방문자 뷰 · 방노트 | 열 때 | `GET /api/v1/users/{userId}/burrow` | 가구와 땅굴 무드, 겹치는 관심사 수, 가구의 체크 표시, 대화 버튼의 문구, 방노트 펼치기 |
+| 방문자 뷰 | 땅굴을 다 받은 뒤 한 번 | `POST /api/v1/burrows/{burrowId}/visits`. 결과를 기다리지 않고 실패해도 알리지 않는다 | 다시 받거나 화면을 다시 그려도 땅굴마다 한 번만 부르기 |
 | 방문자 뷰 | "단골 추가" | `PUT /api/v1/burrows/{burrowId}/regular`. 다시 누르면 `DELETE` | 버튼의 모습 |
 | 대화 요청 팝업 | "요청 보내기" | `POST /api/v1/chat-requests` | 빠른 멘트, 완료 토스트. 대화방이 바로 열렸으면 그 대화방으로 가기 |
 | 방문자 뷰 · 방명록 | 열 때, 페이지 번호를 누를 때 | [`GET /api/v1/burrows/{burrowId}/guestbook-entries`](04-my-burrow.md#get-apiv1burrowsburrowidguestbook-entries) | 시간 표기, 글이 없을 때의 문구 |
@@ -722,6 +724,7 @@ GET /api/v1/users/52/burrow
 - 내 계정 id로 부르면 `isMine`이 `true`, `isRegular`가 `false`, `chat.status`가 `NONE`이다.
 - 정지된 사람의 땅굴도 준다.
 - `isRegular`는 요청한 사람이 단골로 담았는지에 따라 정한다. `chat`은 [대화 버튼의 상태](#대화-버튼의-상태)의 순서로 정한다.
+- 방문을 남기지 않는다. 채팅 요청 화면처럼 사람 정보만 보려고 부르는 곳도 있어서, 방문은 방문자 뷰가 [`POST /api/v1/burrows/{burrowId}/visits`](#post-apiv1burrowsburrowidvisits)로 따로 남긴다.
 
 ### 응답 예시
 
@@ -768,6 +771,53 @@ GET /api/v1/users/52/burrow
 | 상태 | `code` | 때 |
 |---|---|---|
 | `404` | `BURROW_NOT_FOUND` | 없는 사람이거나, 탈퇴했거나, 온보딩을 마치지 않아 땅굴이 없는 사람 |
+
+## POST /api/v1/burrows/{burrowId}/visits
+
+오늘(한국 시간) 이 땅굴에 다녀간 것으로 남긴다. 방문자 뷰가 [남의 땅굴 조회](#get-apiv1usersuseridburrow)로 땅굴을 다 받은 뒤 한 번 부른다. 땅굴 주인에게 [오늘 방문자 수](04-my-burrow.md#get-apiv1meburrowtoday-visitors)를 숫자로만 주는 데 쓰고, 누가 다녀갔는지는 어떤 API로도 주지 않는다(KAN-141). 주인은 내 땅굴의 "방문자수" 배지로 수만 본다.
+
+- 로그인: 필요
+- 명세: [땅굴 방문 기록](../spec/05-explore-visit.md#땅굴-방문-기록)
+
+### 요청
+
+| 위치 | 이름 | 타입 | 필수 | 설명 |
+|---|---|---|---|---|
+| 경로 | `burrowId` | 숫자 | ✓ | 다녀간 땅굴의 id. 남의 땅굴 조회의 `burrowId`다 |
+
+본문은 없다.
+
+```text
+POST /api/v1/burrows/27/visits
+```
+
+### 서버가 하는 일
+
+1. `burrow`에서 그 땅굴을 찾는다. 없거나 주인이 탈퇴했으면 `404`와 `BURROW_NOT_FOUND`. 단골 · 방명록처럼 요청한 사람과 주인의 계정, 땅굴을 잠근 뒤 본다. 탈퇴와 동시에 불려도 탈퇴한 사람의 기록이 남지 않는다.
+2. 내 땅굴이면 아무것도 남기지 않고 성공으로 답한다. 주인은 세지 않는다.
+3. `burrow_visit`에 한 줄을 넣는다. `burrow_id`는 그 땅굴, `visited_on`은 오늘의 한국 날짜, `visitor_user_id`는 요청한 사람이다. 같은 날 이미 남겼으면 바꾸지 않고 성공으로 답한다(기본키에 `INSERT IGNORE`). 동시에 두 번 불러도 한 줄이고 둘 다 `200`이다.
+
+알림은 만들지 않는다. 땅굴 주인에게 누가 다녀갔는지 알리지 않는다.
+
+### 응답 `data`
+
+돌려줄 값이 없다. `data`는 `null`이다.
+
+### 응답 예시
+
+```json
+{
+  "success": true,
+  "data": null,
+  "error": null
+}
+```
+
+### 에러
+
+| 상태 | `code` | 때 |
+|---|---|---|
+| `404` | `BURROW_NOT_FOUND` | 없는 땅굴. 주인이 탈퇴해 지워진 땅굴도 여기에 든다 |
 
 ## POST /api/v1/burrows/{burrowId}/guestbook-entries
 
@@ -972,6 +1022,7 @@ POST /api/v1/chat-requests
 - **방명록을 쓴 뒤의 응답**: 만든 글을 목록의 항목과 같은 모양으로 준다.
 - **내 땅굴에 할 수 없는 일의 에러**: 단골 담기와 방명록 쓰기 모두 `OWN_BURROW_NOT_ALLOWED`로 답한다.
 - **땅굴 화면 밖에서 탐색으로 갈 때**: 새 API를 두지 않는다. 프론트엔드가 내 땅굴 조회의 `entrance`로 들판을 정한다.
+- **방문을 따로 남기기**: 남의 땅굴 조회(`GET`)는 데이터를 바꾸지 않는다([API 공통 규칙](../api-convention.md#메서드)). 채팅 요청 화면도 사람 정보를 보려고 그 조회를 부르므로, 방문은 방문자 뷰가 `POST /api/v1/burrows/{burrowId}/visits`로 따로 남긴다. 같은 날 다시 불러도 한 번이고 내 땅굴이면 남기지 않는다. 데이터는 바꾸지 않으므로 돌려줄 값이 없고 `200`이다(사용자 결정 2026-12-11, KAN-141).
 
 ## 구현 단계로 넘기는 것
 
