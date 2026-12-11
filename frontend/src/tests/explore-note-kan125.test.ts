@@ -8,7 +8,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
-import { createElement as h } from 'react'
+import { createElement as h, Fragment } from 'react'
 import fs from 'node:fs'
 import path from 'node:path'
 import { ExploreNote } from '../screens/burrow/ExploreNote'
@@ -30,12 +30,12 @@ const yerin: Resident = {
 }
 const me: Resident = { seat: 3, mine: true, user: { ...yerin.user, id: 'me', nickname: '나두더지' } }
 
-/** useNotePanel 을 쓰는 작은 화면 (show 를 밖에서 부르려고 내보냄) */
-let showPanel: () => void = () => {}
+/** useNotePanel 을 쓰는 작은 화면. show() 는 마을지도의 땅굴 버튼 대신 "땅굴 누름" 버튼으로 부름 */
 function Harness({ r, open, onEnter = () => {} }: { r: Resident; open: boolean; onEnter?: () => void }) {
   const note = useNotePanel(open)
-  showPanel = note.show
-  return h(ExploreNote, { panel: note, here: r, onEnter })
+  return h(Fragment, null,
+    h('button', { type: 'button', onClick: () => note.show() }, '땅굴 누름'),
+    h(ExploreNote, { panel: note, here: r, onEnter }))
 }
 
 describe('ExploreNote (마을 탐험 · 마을지도 같은 방노트)', () => {
@@ -68,7 +68,7 @@ describe('ExploreNote (마을 탐험 · 마을지도 같은 방노트)', () => {
     render(h(Harness, { r: yerin, open: false }))
     expect(screen.queryByRole('complementary')).toBeNull()
     expect(screen.getByRole('button', { name: '방노트' })).toBeTruthy()
-    act(() => showPanel())
+    act(() => screen.getByRole('button', { name: '땅굴 누름' }).click())
     expect(screen.getByRole('complementary', { name: '방노트' })).toBeTruthy()
   })
 })
