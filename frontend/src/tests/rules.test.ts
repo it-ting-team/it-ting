@@ -137,11 +137,11 @@ describe('온보딩 입력 (F3)', () => {
 })
 
 describe('두더지 꾸미기 (3D 핸드오프 v2 accessories.md v1.2)', () => {
-  it('액세서리 54개(머리 21 · 얼굴 10 · 목 8 · 손 15), id 하나씩, 부위 4곳 모두 1개 이상, 최대 4개 = 부위 수', () => {
+  it('액세서리 54개(머리 21 · 얼굴 10 · 목 9 · 손 14), id 하나씩, 부위 4곳 모두 1개 이상, 최대 4개 = 부위 수', () => {
     expect(MOLE_ITEMS).toHaveLength(54)
     expect(new Set(MOLE_ITEMS.map((x) => x.id)).size).toBe(54)
     const n = (part: string) => MOLE_ITEMS.filter((x) => x.part === part).length
-    expect([n('머리'), n('얼굴'), n('목'), n('손')]).toEqual([21, 10, 8, 15])
+    expect([n('머리'), n('얼굴'), n('목'), n('손')]).toEqual([21, 10, 9, 14])
     for (const id of ['hat_mortarboard', 'prop_lightstick', 'prop_mic']) expect(itemOf(id), id).toBeTruthy()
     expect(itemOf('hat_mortarboard')!.part).toBe('머리')
     expect(itemOf('prop_lightstick')!.part).toBe('손')
@@ -150,7 +150,7 @@ describe('두더지 꾸미기 (3D 핸드오프 v2 accessories.md v1.2)', () => {
       ['hat_santa', '산타 모자', '머리'], ['hat_durag', '듀렉', '머리'],
       ['beard_santa', '산타 수염', '얼굴'], ['goggles_swim', '물안경', '얼굴'], ['glasses_cool', '멋있는 선글라스', '얼굴'], ['paint_smudge', '물감 자국', '얼굴'],
       ['chain_bustdown', '버스트다운 체인', '목'], ['tie', '넥타이', '목'], ['apron', '앞치마', '목'],
-      ['prop_santa_sack', '산타 보따리', '손'],
+      ['back_santa_sack', '산타 보따리', '목'], // 등에 멤 (손 소품 아님)
     ]
     for (const [id, name, part] of kan148) expect(itemOf(id), id).toMatchObject({ name, part }) // KAN-148
     for (const p of MOLE_PARTS) expect(MOLE_ITEMS.some((x) => x.part === p.part), p.part).toBe(true)
@@ -162,10 +162,21 @@ describe('두더지 꾸미기 (3D 핸드오프 v2 accessories.md v1.2)', () => {
   })
   it('등 리본 + 작은 캐리어는 같이 못 낌 (양쪽 모두)', () => {
     const [[a, b]] = BLOCKED_PAIRS
+    expect([a, b]).toEqual(['ribbon_back', 'prop_suitcase'])
     expect(itemOf(a) && itemOf(b)).toBeTruthy()
     expect(blockedBy(a, [b])).toBe(b)
     expect(blockedBy(b, [a])).toBe(a)
     expect(blockedBy(a, [])).toBeNull()
+  })
+  it('산타 수염 + 나비넥타이 · 넥타이 · 목걸이 카메라 · 앞치마는 같이 못 낌, 목도리 · 체인 · 산타 보따리는 됨 (KAN-148)', () => {
+    for (const neck of ['bowtie', 'tie', 'camera_neck', 'apron']) {
+      expect(itemOf(neck), neck).toBeTruthy()
+      expect(blockedBy('beard_santa', [neck]), neck).toBe(neck)
+      expect(blockedBy(neck, ['beard_santa']), neck).toBe('beard_santa')
+    }
+    for (const neck of ['scarf_knit', 'scarf_stripe', 'chain_bustdown', 'back_santa_sack', 'ribbon_back']) expect(blockedBy('beard_santa', [neck]), neck).toBeNull()
+    expect(blockedBy('goggles_swim', ['headphones', 'hat_beanie'])).toBeNull()
+    for (const [a, b] of BLOCKED_PAIRS) expect(itemOf(a) && itemOf(b), `${a} ${b}`).toBeTruthy()
   })
   it('관심사 연결 없음 (v1.2): 아이템에 관심사 전용 표시가 없음', () => {
     for (const x of MOLE_ITEMS) expect(Object.keys(x).sort(), x.id).toEqual(['icon', 'id', 'name', 'part'])
