@@ -137,15 +137,22 @@ describe('온보딩 입력 (F3)', () => {
 })
 
 describe('두더지 꾸미기 (3D 핸드오프 v2 accessories.md v1.2)', () => {
-  it('액세서리 44개(머리 19 · 얼굴 6 · 목 5 · 손 14), id 하나씩, 부위 4곳 모두 1개 이상, 최대 4개 = 부위 수', () => {
-    expect(MOLE_ITEMS).toHaveLength(44)
-    expect(new Set(MOLE_ITEMS.map((x) => x.id)).size).toBe(44)
+  it('액세서리 54개(머리 21 · 얼굴 10 · 목 8 · 손 15), id 하나씩, 부위 4곳 모두 1개 이상, 최대 4개 = 부위 수', () => {
+    expect(MOLE_ITEMS).toHaveLength(54)
+    expect(new Set(MOLE_ITEMS.map((x) => x.id)).size).toBe(54)
     const n = (part: string) => MOLE_ITEMS.filter((x) => x.part === part).length
-    expect([n('머리'), n('얼굴'), n('목'), n('손')]).toEqual([19, 6, 5, 14])
+    expect([n('머리'), n('얼굴'), n('목'), n('손')]).toEqual([21, 10, 8, 15])
     for (const id of ['hat_mortarboard', 'prop_lightstick', 'prop_mic']) expect(itemOf(id), id).toBeTruthy()
     expect(itemOf('hat_mortarboard')!.part).toBe('머리')
     expect(itemOf('prop_lightstick')!.part).toBe('손')
     expect(itemOf('prop_mic')).toMatchObject({ name: '마이크', part: '손' }) // KAN-145
+    const kan148: [string, string, string][] = [
+      ['hat_santa', '산타 모자', '머리'], ['hat_durag', '듀렉', '머리'],
+      ['beard_santa', '산타 수염', '얼굴'], ['goggles_swim', '물안경', '얼굴'], ['glasses_cool', '멋있는 선글라스', '얼굴'], ['paint_smudge', '물감 자국', '얼굴'],
+      ['chain_bustdown', '버스트다운 체인', '목'], ['tie', '넥타이', '목'], ['apron', '앞치마', '목'],
+      ['prop_santa_sack', '산타 보따리', '손'],
+    ]
+    for (const [id, name, part] of kan148) expect(itemOf(id), id).toMatchObject({ name, part }) // KAN-148
     for (const p of MOLE_PARTS) expect(MOLE_ITEMS.some((x) => x.part === p.part), p.part).toBe(true)
     expect(MAX_WORN).toBe(MOLE_PARTS.length)
   })
@@ -166,7 +173,7 @@ describe('두더지 꾸미기 (3D 핸드오프 v2 accessories.md v1.2)', () => {
   it('채팅방 4명 이상이면 손 소품 숨김 (2·3명은 보임)', () => {
     expect([1, 2, 3, 4, 5, 6].map(handHiddenInChat)).toEqual([false, false, false, true, true, true])
   })
-  it('accessories.glb 의 루트 노드 44개 이름이 아이템 id 와 같음, 노드마다 socket 이 부위와 맞음', async () => {
+  it('accessories.glb 의 루트 노드 54개 이름이 아이템 id 와 같음, 노드마다 socket 이 부위와 맞음', async () => {
     const FS = 'node:fs' // 브라우저 타입에 node 가 없어서 문자열로 불러옴 (data-json.test 와 같은 방식)
     const fs = (await import(/* @vite-ignore */ FS)) as { readFileSync(p: string): Uint8Array }
     const raw = fs.readFileSync('src/assets/models/accessories.glb')
@@ -182,7 +189,7 @@ describe('두더지 꾸미기 (3D 핸드오프 v2 accessories.md v1.2)', () => {
       expect(n.extras?.interest, `${n.name} extras.interest 는 앱이 안 씀(있어도 무시)`).toBeUndefined()
     }
   })
-  it('아이템 아이콘이 44개 모두 있음 (없음 아이콘으로 떨어지지 않음)', () => {
+  it('아이템 아이콘이 54개 모두 있음 (없음 아이콘으로 떨어지지 않음)', () => {
     for (const x of MOLE_ITEMS) expect(x.icon, x.id).not.toBe(NONE_ICON)
   })
   it('손 소품: 인사·커피 동작은 늘 숨김, 엉덩이 씰룩은 막대 사탕 + 니트 목도리일 때만 숨김', () => {
