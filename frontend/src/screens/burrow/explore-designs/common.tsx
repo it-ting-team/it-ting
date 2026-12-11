@@ -1,20 +1,19 @@
 /**
  * 탐색 "마을지도" 보기(ExploreMap) 공통 (05 탐색 명세). "마을 탐험"(ExploreBurrow.tsx)과 같은 동작을 따로 둠. 2026-11-16
  * - 들판·자리: 주소 ?floor=<학기 id>|<캠퍼스-층 id>&seat= (마을 탐험과 같은 뜻, 뒤로 가기 하면 보던 자리). 들판이 바뀌면 화면을 새로 만듦(key)
- * - 왼쪽 위 버튼 3개 · 오른쪽 주인 카드 · 안내판 · 팝업 3개(ExploreModals 그대로) · 토스트 · 들어갈 때 어두워짐 · 빈 들판
+ * - 왼쪽 위 버튼 3개 · 팝업 3개(ExploreModals 그대로) · 토스트 · 들어갈 때 어두워짐 · 빈 들판
+ * - 오른쪽 방노트는 마을 탐험과 같은 ExploreNote (KAN-125: 따로 있던 주인 카드 OwnerPanel · 안내판 SignCard 는 지움)
  * - 2026-12-09 (hotfix-v1 11): 목 들판(data/field fieldOf)을 걷어 내고 마을 탐험과 같은 API 로 들판을 받음
  *   (GET /terms/{termId}/fields/{campusFloorId}, 주소에 들판이 없으면 내 땅굴의 들판). 겹치는 관심사는 서버의 isShared
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from '@/lib/nav'
 import { useNavigate, useSearchParams } from '@/lib/nav'
-import Avatar from '../../../components/Avatar'
-import InterestChip from '../../../components/InterestChip'
 import SceneButton from '../../../components/SceneButton'
 import { EmptyMole, Toast } from '../../../components/Feedback'
 import { ErrorState } from '../../../components/AsyncState'
 import { HomeIcon } from '../../../components/Icons'
-import { affOf, floorLabel, type Resident } from '../../../data/field'
+import { floorLabel, type Resident } from '../../../data/field'
 import {
   exploreKeys, parsePlace, placeId, resetDailyRecommendationDemo, samePlace, useDailyRecommendation, useField, useHomePlace,
   type FieldPlace, type FieldVM,
@@ -154,69 +153,6 @@ export function ExploreTools({ base, children }: { base: ExploreBase; children?:
       </SceneButton>
       {children}
     </div>
-  )
-}
-
-/** 안내판 카드 (디자인 A 와 같은 모양): 닉네임 · 같은 관심사 수 · 태그 · 땅굴 놀러가기 */
-export function SignCard({ base, r, onEnter, extra }: { base: ExploreBase; r: Resident; onEnter: () => void; extra?: ReactNode }) {
-  const shared = base.shared(r)
-  return (
-    <div className={x.signCard} role="group" aria-label={r.mine ? '내 땅굴 안내판' : `${r.user.nickname}님의 땅굴 안내판`}>
-      <div className={x.signOwner}>
-        <Avatar size={40} src={r.user.photo} />
-        <div>
-          <strong>{r.mine ? '내 땅굴' : `${r.user.nickname}님의 땅굴`}</strong>
-          <small>{r.mine ? `${floorLabel(base.floor)} · ${r.seat}번 자리` : `같은 관심사 ${shared.length}개`}</small>
-        </div>
-      </div>
-      {!r.mine && shared.length > 0 && <div className={x.signTags}>{shared.slice(0, 3).map((t) => <InterestChip key={t} label={t} />)}</div>}
-      {extra}
-      <button className={`btn btn-cta ${x.signBtn}`} onClick={onEnter}>
-        {r.mine ? '내 땅굴 들어가기' : '땅굴 놀러가기'} <kbd className={x.kbd}>Enter</kbd>
-      </button>
-    </div>
-  )
-}
-
-/** 오른쪽: 고른(서 있는) 땅굴 주인 정보 — 디자인 A 와 같은 카드. 접기 가능 */
-export function OwnerPanel({ base, r, open, setOpen, title }: { base: ExploreBase; r: Resident | undefined; open: boolean; setOpen: (v: boolean) => void; title?: string }) {
-  const owner = r?.user
-  const shared = base.shared(r)
-  if (!open) return <button className={s.reopen} onClick={() => setOpen(true)}><span className="display">땅굴 정보</span><Avatar size={22} src={owner?.photo} /></button>
-  return (
-    <aside className={s.roomInfo} aria-label="땅굴 주인 정보">
-      <div className={s.panelHead}>
-        <h2 className="display">{title ?? (!owner ? '빈 들판' : r?.mine ? '내 땅굴' : <><span className="nick-text">{owner.nickname}</span>님의 땅굴</>)}</h2>
-        <button className="link-accent" onClick={() => setOpen(false)}>접기 ›</button>
-      </div>
-      {owner ? (
-        <>
-          <div className={s.profile}>
-            <Avatar size={64} src={owner.photo} />
-            <div>
-              <p className={`nick-text ${s.nick}`}>{owner.nickname}</p>
-              <p className={s.aff}>{affOf(owner)}</p>
-            </div>
-          </div>
-          <div className={`${s.introBox} ${s.introRead}`}>
-            <span className={s.introHead}><strong>자기소개</strong></span>
-            <p className={s.introP}>{owner.intro || '아직 작성한 자기소개가 없어요.'}</p>
-          </div>
-          <dl className={s.details}>
-            <div><dt>관심 분야</dt><dd>{owner.interests.slice(0, 3).join(', ')}{owner.interests.length > 3 && ` 외 ${owner.interests.length - 3}개`}</dd></div>
-            {!r?.mine && <div><dt>겹치는 관심사</dt><dd className={x.shared}>{shared.length ? shared.join(', ') : '아직 없어요'}</dd></div>}
-          </dl>
-          {owner.qna?.length ? (
-            <>
-              <h3 className={`display ${s.qnaTitle}`}>Q&amp;A</h3>
-              <dl className={s.qna}>{owner.qna.slice(0, 3).map((q) => <div key={q.q}><dt>{q.q}</dt><dd>{q.a}</dd></div>)}</dl>
-            </>
-          ) : null}
-        </>
-      ) : (
-        <p className={x.panelEmpty}>이 들판엔 아직 땅굴이 없어요. 사다리를 누르거나 왼쪽 위 캠퍼스-층 버튼으로 다른 들판에 가 보세요.</p>
-      )}
-    </aside>
   )
 }
 

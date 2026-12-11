@@ -334,7 +334,7 @@ function CreatedModal({ id, form, onGo }: { id: string; form: Draft; onGo: () =>
     setCopied(true)
   }
   return (
-    <Modal open onClose={onGo} width={480} labelledBy="created-title">
+    <Modal open onClose={onGo} width={480} labelledBy="created-title" className={s.doneBox} closeClassName={s.doneClose}>
       <div className={s.done}>
         <SignHero m={{ title: form.title.trim(), date: form.ymd, area, mode: form.mode }} small />
         <h2 id="created-title" className="display">모임이 만들어졌어요</h2>

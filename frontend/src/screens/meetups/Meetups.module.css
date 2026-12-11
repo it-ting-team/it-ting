@@ -567,7 +567,16 @@
 /* 2026-11-22 API v1: 다시 시도 글자 버튼 · 입력 칸 아래 서버 오류 · 모임 생성 완료 팝업 */
 .linkBtn { color: var(--accent); text-decoration: underline; font-size: inherit; }
 .fieldErr { font-size: 12px; color: #a5412f; }
-.done { display: flex; flex-direction: column; gap: 16px; padding: 8px 4px 4px; }
+.done { display: flex; flex-direction: column; gap: 16px; padding: 26px 28px 24px; }
+/* 모임 생성 완료 팝업만 (KAN-124 후속, 예진 2026-12-10): 안쪽 여백 위 26 · 좌우 28 (Figma 1075:11079) · 아래 24 · 모서리 바깥 12(--radius-lg) · 흙 그림 8 (안쪽이 바깥보다 작게).
+   Modal 기본 .box(16) · .close 보다 앞서도록 선택자를 두 단계로 */
+.doneBox.doneBox { border-radius: var(--radius-lg); }
+.done .hero { border-radius: 8px; }
+/* 닫기: 흙 위에서 보이게 크림색 반투명 원(지름 36) + 진한 갈색 아이콘, 누르는 곳 40×40. 흙 그림 오른쪽 위 안쪽에 */
+.doneBox .doneClose { top: 32px; right: 34px; width: 40px; height: 40px; border-radius: 50%; isolation: isolate; color: var(--ink-900); background: transparent; }
+.doneBox .doneClose::before { content: ''; position: absolute; inset: 2px; z-index: -1; border-radius: 50%; background: rgba(251, 244, 236, .86); box-shadow: 0 1px 2px rgba(52, 33, 20, .18); transition: background .15s; }
+.doneBox .doneClose:hover { background: transparent; }
+.doneBox .doneClose:hover::before { background: rgba(236, 214, 190, .94); }
 .done h2 { font-size: 24px; text-align: center; }
 .doneLead { text-align: center; font-size: 14px; color: var(--ink-500); }
 .doneSum { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: var(--radius-md); background: var(--surface-item); font-size: 14px; color: var(--ink-700); }

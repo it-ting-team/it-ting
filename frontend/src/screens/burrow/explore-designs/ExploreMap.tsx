@@ -3,7 +3,9 @@ import RoomModeToggle from '../../../components/RoomModeToggle'
 import { type Resident } from '../../../data/field'
 import { useRegularOwnerIds, type FieldPlace, type FieldVM } from '../../../api/explore'
 import Minimap, { useVillage, type MinimapHandle } from '../Minimap'
-import { EmptyField, ExploreOverlays, ExploreTools, FieldGate, HomeButton, OwnerPanel, PANEL_COVER, SignCard, capture, useExploreBase, useExploreKeys } from './common'
+import { EmptyField, ExploreOverlays, ExploreTools, FieldGate, HomeButton, PANEL_COVER, capture, useExploreBase, useExploreKeys } from './common'
+import { ExploreNote } from '../ExploreNote'
+import { useNotePanel } from '../RoomNote'
 import { FieldArt } from './FieldArt'
 import { MyHoleMark } from '../myHole'
 import { FIELD_BOUNDS, LADDER, MAP_COLORS, cellKey, nearestInDir, route, type Dir } from './fieldGeo'
@@ -18,7 +20,9 @@ import b from './map.module.css'
 /*
  * 탐색 보기 "마을지도" (2D 일러스트 탑뷰, 05 탐색). 2026-11-16, docs/explore-designs.md. 2026-12-09 실제 들판 API 로 옮김 (hotfix-v1 11)
  * - 층 하나(마을)를 지도처럼: 끌어서 옮기기 · 휠/버튼으로 확대·축소 · 전체 보기 · 내 두더지 보기
- * - 땅굴(구멍)을 누르면 두더지가 길을 따라 걸어가고, 도착하면 안내판. 방향키 = 그 방향 ±45° 가장 가까운 땅굴(디자인 A 와 같은 규칙)
+ * - 땅굴(구멍)을 누르면 두더지가 길을 따라 걸어감. 방향키 = 그 방향 ±45° 가장 가까운 땅굴(디자인 A 와 같은 규칙)
+ * - 오른쪽 방노트는 마을 탐험과 같은 컴포넌트(ExploreNote). 펼친 채 시작(?panel=closed 면 접힌 채), 접혀 있을 때 땅굴을 누르면 다시 펼침.
+ *   두더지 옆 안내판 카드는 없앰 (KAN-125, 같은 관심사 · 칩 · 땅굴 놀러가기는 방노트에)
  * - 위쪽 필터: 모두 · 단골 · 겹치는 관심사 (맞는 땅굴만 진하게 + 이름표). "접속 중"은 명세 범위 밖이라 없음
  * - 3D 를 안 씀 (SVG 바탕 한 장 + 땅굴 버튼). 끄는 동안만 will-change 로 레이어를 옮기고, 멈추면 다시 선명하게
  * 배치·길은 3D 들판과 같은 fieldLayout150.json (fieldGeo.ts)
@@ -45,7 +49,9 @@ function MapView({ field: fieldIn, home }: { field: FieldVM; home: FieldPlace | 
   const v = useVillage(field)
   const regulars = useRegularOwnerIds() // GET /me/regular-burrows
   const worn = useMyWorn() // GET /me/burrow 가 늦게 와도 받은 모습으로 (KAN-123)
-  const [panelOpen, setPanelOpen] = useState(base.params.get('panel') !== 'closed')
+  // 방노트: 마을지도는 펼친 채 시작 (?panel=closed 면 접힌 채). 접고 펼치기·초점 이동은 마을 탐험과 같은 useNotePanel
+  const note = useNotePanel(base.params.get('panel') !== 'closed')
+  const panelOpen = note.open
   const [seat, setSeat] = useState(base.startSeat)
   const [walking, setWalking] = useState(false)
   const [filter, setFilter] = useState<Filter>('all')
@@ -54,7 +60,6 @@ function MapView({ field: fieldIn, home }: { field: FieldVM; home: FieldPlace | 
   const ground = useRef<SVGSVGElement>(null)
   const layer = useRef<HTMLDivElement>(null)
   const moleEl = useRef<HTMLDivElement>(null)
-  const signEl = useRef<HTMLDivElement>(null)
   const mm = useRef<MinimapHandle>(null)
   const cam = useRef({ k: 10, px: 0, py: 0 })
   const camAnim = useRef<number>(0)
@@ -96,14 +101,6 @@ function MapView({ field: fieldIn, home }: { field: FieldVM; home: FieldPlace | 
     const u = usable()
     // 미니맵의 보이는 곳 = 오른쪽 카드에 가리지 않는 장면 전체
     mm.current?.setView([[(0 - px) / k, (u.H - py) / k], [(u.x1 - px) / k, (u.H - py) / k], [(u.x1 - px) / k, (0 - py) / k], [(0 - px) / k, (0 - py) / k]])
-    placeSign()
-  }
-  /** 안내판: 두더지 오른쪽 위 (왼쪽 아래 미니맵과 안 겹치게). 오른쪽 카드에 닿으면 왼쪽으로 */
-  const placeSign = () => {
-    const el = signEl.current
-    if (!el) return
-    const { k, px } = cam.current
-    el.dataset.side = px + mole.current.x * k + 320 > usable().x1 ? 'left' : 'right'
   }
   /** 화면 가운데(쓸 수 있는 곳)에 world 점이 오도록 (부드럽게) */
   const centerOn = (x: number, z: number, k = cam.current.k, ms = 450) => {
@@ -160,7 +157,6 @@ function MapView({ field: fieldIn, home }: { field: FieldVM; home: FieldPlace | 
     const el = moleEl.current, p = mole.current
     if (el) { el.style.setProperty('--x', String(p.x)); el.style.setProperty('--z', String(p.z)); el.dataset.facing = String(p.facing) }
     mm.current?.setMole(p.x, p.z)
-    placeSign()
   }
   /** 걸어가는 동안 두더지가 화면 가장자리에 가까우면 카메라가 따라감 */
   const follow = () => {
@@ -290,7 +286,8 @@ function MapView({ field: fieldIn, home }: { field: FieldVM; home: FieldPlace | 
   })
 
   const goHome = () => { if (field.mySeat) { walkTo(field.mySeat) } }
-  const goSeat = (n: number) => { if (suppressClick.current) { suppressClick.current = false; return } walkTo(n) }
+  // 땅굴을 누르면 접힌 방노트도 다시 펼침 (안내판이 없어 마우스로 들어갈 길이 방노트 버튼뿐이라, KAN-125)
+  const goSeat = (n: number) => { if (suppressClick.current) { suppressClick.current = false; return } note.show(); walkTo(n) }
 
   /* ---------- 필터 ---------- */
   const match: Record<Filter, (r: Resident) => boolean> = {
@@ -345,11 +342,6 @@ function MapView({ field: fieldIn, home }: { field: FieldVM; home: FieldPlace | 
           <div ref={moleEl} className={b.mole} data-walking={walking ? '' : undefined} aria-hidden>
             <Mole2D worn={worn} size={44} className={b.moleSvg} />
           </div>
-          {!walking && here && v && (
-            <div ref={(el) => { signEl.current = el; placeSign() }} className={b.sign} data-ui style={{ '--x': holePos(seat)[0], '--z': holePos(seat)[1] } as CSSProperties}>
-              <SignCard base={base} r={here} onEnter={enter} />
-            </div>
-          )}
         </div>
 
         <div data-ui><ExploreTools base={base} /></div>
@@ -379,7 +371,7 @@ function MapView({ field: fieldIn, home }: { field: FieldVM; home: FieldPlace | 
         <span data-ui><RoomModeToggle style={{ left: `${focusX * 100}%` }} /></span>
       </div>
 
-      <OwnerPanel base={base} r={here} open={panelOpen} setOpen={setPanelOpen} />
+      <ExploreNote panel={note} here={here} onEnter={enter} disabled={walking || base.leaving} />
       <ExploreOverlays base={base} />
     </main>
   )
