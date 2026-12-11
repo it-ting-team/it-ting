@@ -74,11 +74,30 @@ class BurrowExploreApiTests {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.data.items[0].campusFloorId").value(testUsers.seoulFloorId(1)))
 				.andExpect(jsonPath("$.data.items[0].isEmpty").value(true))
+				.andExpect(jsonPath("$.data.items[0].burrowCount").value(0))
 				.andExpect(jsonPath("$.data.items[1].campusFloorId").value(testUsers.seoulFloorId(2)))
 				.andExpect(jsonPath("$.data.items[1].isEmpty").value(false))
+				.andExpect(jsonPath("$.data.items[1].burrowCount").value(1))
 				.andExpect(jsonPath("$.data.items[2].campusFloorId").value(testUsers.seoulFloorId(4)))
 				.andExpect(jsonPath("$.data.items[*].campusFloorId", not(hasItem(deletedFloor))))
 				.andExpect(jsonPath("$.data.items[*].campusFloorId", not(hasItem(otherCampusFloor))));
+	}
+
+	@Test
+	void 층마다_땅굴_수를_주고_탈퇴한_계정은_세지_않는다() throws Exception {
+		Member viewer = members.onboard("field-count-viewer@example.com", "세는두더지");
+		members.onboard("field-count-a@example.com", "같은층하나");
+		members.onboard("field-count-b@example.com", "같은층둘");
+		Member withdrawn = members.onboard("field-count-gone@example.com", "떠난층두더지");
+		testUsers.withdraw(withdrawn.userId());
+
+		// 넷 다 서울 2층에서 시작한다(Members.onboard). 탈퇴한 한 명을 빼고 나를 포함해 3
+		mockMvc.perform(get(FIELDS, steps.currentTermId()).cookie(viewer.session()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.items[1].campusFloorId").value(testUsers.seoulFloorId(2)))
+				.andExpect(jsonPath("$.data.items[1].isEmpty").value(false))
+				.andExpect(jsonPath("$.data.items[1].burrowCount").value(3))
+				.andExpect(jsonPath("$.data.items[0].burrowCount").value(0));
 	}
 
 	@Test

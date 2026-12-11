@@ -21,12 +21,14 @@ public interface BurrowEntranceRepository extends JpaRepository<BurrowEntrance, 
 	/** 땅굴의 입구. 땅굴 하나에 하나다. */
 	Optional<BurrowEntrance> findByBurrowId(Long burrowId);
 
+	/** 학기의 층마다 입구 수. 들판 상세({@link #findFieldEntrances})와 같이 활동 중인 계정만 센다. 입구가 없는 층은 빠진다. */
 	@Query("""
-			SELECT DISTINCT e.campusFloorId
+			SELECT new com.itting.burrow.repository.FloorBurrowCountRow(e.campusFloorId, COUNT(e))
 			FROM BurrowEntrance e JOIN Burrow b ON b.id = e.burrowId JOIN User u ON u.id = b.userId
 			WHERE e.termId = :termId AND u.status = com.itting.user.domain.UserStatus.ACTIVE
+			GROUP BY e.campusFloorId
 			""")
-	List<Long> findOccupiedFloorIds(@Param("termId") Long termId);
+	List<FloorBurrowCountRow> countBurrowsByFloor(@Param("termId") Long termId);
 
 	@Query("""
 			SELECT new com.itting.burrow.repository.FieldEntranceRow(b.id, u.id, e.slot, p.intro)

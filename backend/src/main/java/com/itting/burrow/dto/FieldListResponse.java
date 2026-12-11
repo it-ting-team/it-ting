@@ -7,7 +7,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public record FieldListResponse(List<FieldResponse> items) {
 
 	public record FieldResponse(Long campusFloorId,
-			@Schema(description = "그 학기와 층에 입구가 하나도 없는지") boolean isEmpty) {
+			@Schema(description = "그 학기와 층에 입구가 하나도 없는지") boolean isEmpty,
+			@Schema(description = "그 학기와 층의 땅굴 수(활동 중인 계정만, 내 땅굴 포함). 비었으면 0", example = "10") int burrowCount) {
 	}
 
 }
