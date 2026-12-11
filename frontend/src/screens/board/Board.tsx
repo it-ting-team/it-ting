@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from '@/lib/nav'
+import Dropdown from '../../components/Dropdown'
 import Footer from '../../components/Footer'
 import Pagination from '../../components/Pagination'
 import ProfilePopup from '../../components/ProfilePopup'
@@ -22,6 +23,7 @@ export { BoardPost } from './BoardPost'
 export { BoardWrite, BoardEdit } from './BoardWrite'
 
 const SORTS: PostSortLabel[] = ['최신순', '인기순', '댓글순']
+const SORT_OPTIONS = SORTS.map((x) => ({ value: x, label: x }))
 const asCat = (v: string | null): '전체' | PostCategory => (BOARD_CATS.includes(v as PostCategory) ? (v as PostCategory) : '전체')
 /** 검색어는 입력이 멈춘 뒤에 부른다 (api 08 "화면마다 부르는 API") */
 const SEARCH_DELAY = 300
@@ -97,9 +99,8 @@ export function BoardList() {
               <span className={s.switch} aria-hidden />
               내 관심사만
             </label>
-            <select className={s.sort} value={sort} onChange={(e) => set({ sort: e.target.value === '최신순' ? null : e.target.value })} aria-label="정렬">
-              {SORTS.map((x) => <option key={x}>{x}</option>)}
-            </select>
+            {/* 정렬: 브라우저 기본 select 대신 공용 드롭다운 (KAN-134) */}
+            <Dropdown label="정렬" value={sort} options={SORT_OPTIONS} onChange={(v) => set({ sort: v === '최신순' ? null : v })} />
           </div>
           {interest && (
             <p className={s.activeFilter}>

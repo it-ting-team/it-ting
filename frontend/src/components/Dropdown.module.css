@@ -1,0 +1,47 @@
+/* 디굴디굴 드롭다운 (KAN-134). 파란색 없이 tokens.css 색만 씀 */
+.dd { position: relative; display: inline-block; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-800);
+  cursor: pointer;
+}
+.btn:hover:not(:disabled) { background: var(--surface-item); }
+.btn:disabled { cursor: default; opacity: .6; }
+.chevron { flex: none; color: var(--ink-500); transition: transform .15s var(--ease-out); }
+.btn[aria-expanded='true'] .chevron { transform: rotate(180deg); }
+.placeholder { color: var(--ink-400); }
+
+/* 게시판 정렬: "내 관심사만" 토글과 같은 높이 34 · 모서리 17 */
+.pill .btn { height: 34px; padding: 0 12px 0 14px; border-radius: 17px; font-family: var(--font-display); font-size: 14px; }
+
+/* 내 정보 수정 캠퍼스 · 층: 옆 기수 입력칸과 같은 높이 42 · 바탕 · 모서리 6, 꺾쇠는 오른쪽 안쪽 16px */
+.field { display: block; width: 100%; }
+.field .btn {
+  width: 100%; height: 42px; padding: 0 15px 0 12px; border-radius: 6px; border-color: transparent; /* 글자 시작은 입력칸과 같은 12, 꺾쇠는 테두리 1 + 15 = 오른쪽 끝에서 16 */
+  background: var(--surface-sunken); font-family: var(--font-body); font-size: 14px; color: var(--ink-900); text-align: left;
+}
+.field .btn:hover:not(:disabled) { background: var(--surface-sunken); border-color: var(--line-strong); }
+.field .btn[aria-expanded='true'] { border-color: var(--brown-600); }
+.field .btn[data-invalid] { border-color: var(--alert); } /* 고를 값이 없음 (층을 다시 골라야 할 때) */
+.field .menu { right: 0; }
+
+/* 열린 메뉴: 카드 바탕 · 얇은 베이지 테두리 · 부드러운 그림자 · 둥근 모서리 */
+.menu {
+  position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; min-width: 100%;
+  margin: 0; padding: 6px; list-style: none;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md);
+  box-shadow: var(--shadow-menu);
+}
+.menu li {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 14px 8px 8px; border-radius: var(--radius-sm);
+  white-space: nowrap; cursor: pointer;
+  font-family: var(--font-display); font-size: 14px; color: var(--ink-500);
+}
+.field .menu li { font-family: var(--font-body); }
+/* 마우스 올림 · 키보드 포커스: 연한 베이지 바탕 (전역 포커스 테두리 대신) */
+.menu li:hover, .menu li:focus { background: var(--surface-item); outline: none; }
+/* 고른 항목: 진한 갈색 글자 + 왼쪽 ✓ */
+.menu li.on { color: var(--ink-900); }
+.check { width: 14px; flex: none; text-align: center; color: var(--brown-600); }

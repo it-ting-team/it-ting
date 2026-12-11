@@ -23,6 +23,8 @@ export interface FieldStatusDto {
   campusFloorId: Id
   /** 땅굴이 하나도 없는지 (내 땅굴도 셈) */
   isEmpty: boolean
+  /** 그 학기 · 그 층의 땅굴 수 (활동 중인 계정만, 내 땅굴 포함). 비었으면 0 (KAN-133) */
+  burrowCount: number
 }
 export type FieldStatusesDto = ItemsDto<FieldStatusDto>
 

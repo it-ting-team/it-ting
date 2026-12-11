@@ -24,6 +24,7 @@ import MyInfoEdit, { INTRO_MAX } from './MyInfoEdit'
 import { lengthOf } from '../../lib/validation'
 import DecorPanel from './DecorPanel'
 import BurrowTour from './BurrowTour'
+import { NoteReopenButton } from './RoomNote'
 import { useMailboxLight } from './useMailboxLight'
 import { DECOR_HINT_MS, markTourSeen, shouldShowTour } from '../../lib/burrowTour'
 import { useGpuPopupOpen } from '../../lib/gpuNotice'
@@ -223,9 +224,7 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
           </section>
         </aside>
       ) : (
-        <button className={s.reopen} onClick={() => setPanelOpen(true)} aria-expanded="false" data-tour="roomnote">
-          <span className="display">방노트</span>
-        </button>
+        <NoteReopenButton onClick={() => setPanelOpen(true)} data-tour="roomnote" />
       ))}
 
       <GuestbookModal

@@ -215,13 +215,16 @@ export function placeLabelOf(place: FieldPlace | null, campuses: CampusOption[],
   return t && !t.isCurrent ? `${t.label} ${name}` : name
 }
 
+/** 층 목록 오른쪽 글: 땅굴이 있으면 "N명", 없으면 "비어 있음", 모르면 없음 (KAN-133) */
+export const floorCountText = (n: number | undefined): string | null => n == null ? null : n > 0 ? `${n}명` : '비어 있음'
+
 /**
  * 캠퍼스 5칸 + 세로 스크롤 층 목록 (00 공통 19, 05 캠퍼스-층 고르기 2 ~ 3).
  * - 캠퍼스를 바꾸면 층 선택을 비움 (부르는 쪽 onCampus 에서)
  * - 층은 많아야 20개라 층 번호 검색은 두지 않음 (hotfix-v1 16)
- * - 땅굴 개수는 보여 주지 않고, 땅굴이 하나도 없는 층에만 "비어 있음" (empty 를 줄 때만)
+ * - 층마다 땅굴 수: 1개 이상이면 "N명", 하나도 없으면 "비어 있음" (counts 를 줄 때만, KAN-133)
  */
-export function CampusFloorPicker({ campuses, campusId, onCampus, selected, onSelect, currentFloorId, empty, label }: {
+export function CampusFloorPicker({ campuses, campusId, onCampus, selected, onSelect, currentFloorId, counts, label }: {
   campuses: CampusOption[]
   campusId: string | null
   onCampus: (id: string) => void
@@ -230,8 +233,8 @@ export function CampusFloorPicker({ campuses, campusId, onCampus, selected, onSe
   onSelect: (campusFloorId: string) => void
   /** "현재 위치" 배지를 붙일 캠퍼스-층 id */
   currentFloorId?: string | null
-  /** 캠퍼스-층 id → 비었으면 true (캠퍼스-층 고르기). 없으면 "비어 있음"을 안 그림 */
-  empty?: Map<string, boolean>
+  /** 캠퍼스-층 id → 그 층의 땅굴 수 (캠퍼스-층 고르기). 없으면 인원 · "비어 있음"을 안 그림 */
+  counts?: Map<string, number>
   label?: string
 }) {
   const campus = campuses.find((c) => c.id === campusId)
@@ -259,7 +262,7 @@ export function CampusFloorPicker({ campuses, campusId, onCampus, selected, onSe
                     {currentFloorId === f.id && <em className={x.floorBadge}>현재 위치</em>}
                   </span>
                   <span className={x.floorCount}>
-                    {empty?.get(f.id) && '비어 있음'}
+                    {floorCountText(counts?.get(f.id))}
                     <svg className={x.floorCheck} width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden style={{ visibility: picked ? 'visible' : 'hidden' }}><path d="M3.5 8.5l3 3 6-7" /></svg>
                   </span>
                 </button>
@@ -278,7 +281,7 @@ export function CampusFloorPicker({ campuses, campusId, onCampus, selected, onSe
  * 맨 위 "현재 위치" 줄 → (학기가 둘 이상이면 학기 줄) → 캠퍼스 → 층 목록 → 아래 "서울 · 3층"과 [들어가기].
  * 층을 누르면 고르기만 하고(✓), [들어가기]를 눌러야 이동. 지금 있는 층을 고르거나 층을 안 골랐으면 [들어가기]는 꺼짐.
  * 학기를 바꾸면 그 학기의 목록으로 바꾸고 층 선택을 비움 (05 캠퍼스-층 고르기 5). 다른 소속의 캠퍼스-층에도 들어갈 수 있음.
- * "비어 있음" = GET /terms/{termId}/fields. 사다리를 눌러도 열림
+ * 층마다 "N명" · "비어 있음" = GET /terms/{termId}/fields 의 burrowCount. 사다리를 눌러도 열림
  */
 export function FloorPickerModal({ open, current, onClose, onPick }: { open: boolean; current: FieldPlace; onClose: () => void; onPick: (p: FieldPlace) => void }) {
   const termsQ = useTerms()
@@ -316,7 +319,7 @@ export function FloorPickerModal({ open, current, onClose, onPick }: { open: boo
               </div>
             )}
             <CampusFloorPicker key={resetKey} campuses={campuses} campusId={campusId} onCampus={(id) => { setCampusId(id); setSel(null) }}
-              selected={sel} onSelect={setSel} currentFloorId={termId === current.termId ? current.campusFloorId : null} empty={statuses.data} />
+              selected={sel} onSelect={setSel} currentFloorId={termId === current.termId ? current.campusFloorId : null} counts={statuses.data} />
           </>
         )}
         <div className={x.pfFoot}>
