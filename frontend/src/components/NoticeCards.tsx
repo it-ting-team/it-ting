@@ -15,7 +15,10 @@ import styles from './NoticeCards.module.css'
  * seq 가 바뀌면(같은 알림이 다시 옴) 처음부터 다시 센다
  */
 function Card({ card, onOpen, onClose }: { card: NoticeCard; onOpen: (n: AppNotice) => void; onClose: (id: string) => void }) {
-  const [held, setHeld] = useState(false)
+  // 마우스가 올라가 있는지와 초점이 안에 있는지는 따로 센다. 하나라도 남아 있으면 멈춘다 (마우스만 나가도 초점이 있으면 남는다)
+  const [hover, setHover] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const held = hover || focused
   const n = card.notice
   const k = KIND_META[n.kind]
   useEffect(() => {
@@ -25,8 +28,9 @@ function Card({ card, onOpen, onClose }: { card: NoticeCard; onOpen: (n: AppNoti
   }, [held, card.id, card.seq, onClose])
   return (
     <div className={styles.card}
-      onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)}
-      onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
+      onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false) }}>
       <button type="button" className={styles.main} onClick={() => onOpen(n)} title={n.label}>
         <span className={styles.kind} style={{ background: k.bg }} aria-hidden>{k.label}</span>
         <span className={styles.body}>

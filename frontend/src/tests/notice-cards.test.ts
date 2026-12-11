@@ -278,6 +278,37 @@ describe('새 알림 카드 (화면)', () => {
     expect(screen.queryByText(/내 글에 댓글이 달렸어요/)).toBeNull()
   })
 
+  it('마우스가 나가도 초점이 카드에 있으면 남고, 초점이 나가도 마우스가 올라가 있으면 남는다', async () => {
+    await show()
+    await act(async () => { mockEvents.emit(NOTIFICATION_CREATED, dto()) })
+    const title = await screen.findByText(/내 글에 댓글이 달렸어요/)
+    vi.useFakeTimers()
+    const main = title.closest('button')!
+    const card = main.parentElement!
+    const close = screen.getByRole('button', { name: '알림 닫기' })
+    act(() => { fireEvent.mouseEnter(card) })
+    act(() => { main.focus() })
+    // 마우스만 나감 → 초점이 남아 있어 세지 않는다
+    act(() => { fireEvent.mouseLeave(card) })
+    act(() => { vi.advanceTimersByTime(NOTICE_CARD_MS * 2) })
+    expect(screen.queryByText(/내 글에 댓글이 달렸어요/)).not.toBeNull()
+    // 카드 안에서 초점이 옮겨 가는 것은 나간 것이 아니다
+    act(() => { close.focus() })
+    act(() => { vi.advanceTimersByTime(NOTICE_CARD_MS * 2) })
+    expect(screen.queryByText(/내 글에 댓글이 달렸어요/)).not.toBeNull()
+    // 마우스가 올라가 있으면 초점이 나가도 세지 않는다
+    act(() => { fireEvent.mouseEnter(card) })
+    act(() => { close.blur() })
+    act(() => { vi.advanceTimersByTime(NOTICE_CARD_MS * 2) })
+    expect(screen.queryByText(/내 글에 댓글이 달렸어요/)).not.toBeNull()
+    // 둘 다 나가면 그때부터 5초
+    act(() => { fireEvent.mouseLeave(card) })
+    act(() => { vi.advanceTimersByTime(NOTICE_CARD_MS - 100) })
+    expect(screen.queryByText(/내 글에 댓글이 달렸어요/)).not.toBeNull()
+    act(() => { vi.advanceTimersByTime(200) })
+    expect(screen.queryByText(/내 글에 댓글이 달렸어요/)).toBeNull()
+  })
+
   it('팝업이 열려 앱 바탕(#root)이 막혀 있어도 카드를 누를 수 있다 (바탕 밖 body 아래에 그린다)', async () => {
     const root = document.body.appendChild(document.createElement('div'))
     root.id = 'root'
