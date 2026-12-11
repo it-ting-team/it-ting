@@ -26,6 +26,12 @@ interface Props {
  * 하나라도 열려 있으면 앱 바탕(#root)에 inert → 뒤 화면은 Tab·클릭·화면 읽기 프로그램에서 빠짐
  */
 const stack: HTMLElement[] = []
+/**
+ * 팝업 위에 떠서 팝업이 열려 있어도 누를 수 있는 영역 (새 알림 카드, components/NoticeCards.tsx — #root 밖에 그린다).
+ * 초점이 여기로 가도 팝업으로 되돌리지 않고, Tab 이 팝업 안을 돈 뒤 이 영역으로 이어진다
+ */
+const OVER_MODAL = '[data-over-modal]'
+const overModal = () => Array.from(document.querySelectorAll<HTMLElement>(OVER_MODAL))
 function setBackgroundInert(on: boolean) {
   const root = document.getElementById('root')
   if (!root) return
@@ -36,7 +42,7 @@ function setBackgroundInert(on: boolean) {
 /**
  * 공용 팝업. 배경 클릭·Esc로 닫힌다. 접근성 (docs/frontend-hardening.md "접근성"):
  * - 열면 팝업 상자에 초점 (안에 autoFocus 칸이 있으면 그 칸). 제목(labelledBy)을 읽어 줌
- * - Tab · Shift+Tab 은 팝업 안에서만 돎 (포커스 가두기), 뒤 화면은 inert
+ * - Tab · Shift+Tab 은 팝업 안에서만 돎 (포커스 가두기), 뒤 화면은 inert. 팝업 위에 뜬 새 알림 카드가 있으면 그 카드까지 돎
  * - 닫으면 열기 전에 초점이 있던 버튼으로 돌아감
  * - 팝업 위에 팝업이 뜨면 맨 위 것만 Esc 로 닫힘
  */
@@ -67,18 +73,26 @@ export default function Modal({ open, onClose, width = 480, labelledBy, children
         return
       }
       if (e.key !== 'Tab') return
-      const items = focusablesIn(el)
+      // 팝업 안을 돌고, 팝업 위에 뜬 영역(새 알림 카드)이 있으면 그 뒤에 이어서 돈다
+      const mine = focusablesIn(el)
+      const over = overModal()
+      const extra = over.flatMap(focusablesIn)
+      const items = [...mine, ...extra]
       if (items.length === 0) { e.preventDefault(); el.focus(); return }
       const first = items[0], last = items[items.length - 1]
       const at = document.activeElement
-      if (e.shiftKey && (at === first || at === el || !el.contains(at))) { e.preventDefault(); last.focus() }
-      else if (!e.shiftKey && (at === last || !el.contains(at))) { e.preventDefault(); first.focus() }
+      const inside = !!at && (el.contains(at) || over.some((x) => x.contains(at)))
+      if (e.shiftKey) {
+        if (at === first || at === el || !inside) { e.preventDefault(); last.focus() }
+        else if (extra.length > 0 && at === extra[0]) { e.preventDefault(); (mine[mine.length - 1] ?? el).focus() }
+      } else if (at === last || !inside) { e.preventDefault(); first.focus() }
+      else if (extra.length > 0 && (at === mine[mine.length - 1] || (mine.length === 0 && at === el))) { e.preventDefault(); extra[0].focus() }
     }
     // 초점이 어떻게든 밖으로 나가면(스크립트·브라우저 UI) 다시 안으로
     const onFocusIn = (e: FocusEvent) => {
       if (!top()) return
       const t = e.target as Node | null
-      if (t && !el.contains(t) && !(t as HTMLElement).closest?.('[role="dialog"]')) el.focus()
+      if (t && !el.contains(t) && !(t as HTMLElement).closest?.(`[role="dialog"], ${OVER_MODAL}`)) el.focus()
     }
     document.addEventListener('keydown', onKey, true)
     document.addEventListener('focusin', onFocusIn)

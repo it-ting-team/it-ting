@@ -12,7 +12,7 @@ export interface MyBurrowAnswerDto {
   introQuestionId: Id
   /** 질문 문구 */
   question: string
-  /** 10 ~ 50자 */
+  /** 1 ~ 50자 */
   answer: string
 }
 /** 이번 학기 들판에 놓인 내 땅굴 입구 ("탐색"을 누르면 이 들판으로). null 이 오지 않음 */

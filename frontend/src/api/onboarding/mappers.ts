@@ -15,7 +15,7 @@ export * from './interestMap'
 
 /* ===== 자기소개 질문 ===== */
 /** 서버 질문에 예시 답변이 없을 때 입력칸 안내 */
-export const ANSWER_PLACEHOLDER = '10자 이상 50자 이하로 답해 주세요'
+export const ANSWER_PLACEHOLDER = '50자 이하로 답해 주세요'
 
 /**
  * GET /intro-questions → 앱 질문 (data/questions Question 모양).

@@ -24,7 +24,7 @@
 | `POST` | `/api/v1/chat-requests/{chatRequestId}/accept` | 받은 요청을 수락해 1:1 대화방을 만든다 | 필요 | 받은 요청 5 |
 | `POST` | `/api/v1/chat-requests/{chatRequestId}/reject` | 받은 요청을 거절한다 | 필요 | 받은 요청 5, 거절 확인 팝업 3 |
 | `POST` | `/api/v1/chat-requests/{chatRequestId}/cancel` | 보낸 요청을 취소한다 | 필요 | 보낸 요청 2 |
-| `GET` | `/api/v1/me/event-stream` | 새 메시지, 요청 수, 안 읽은 알림 수의 변화를 실시간으로 준다 | 필요(새 학기를 고르기 전에도) | 00 공통 2 |
+| `GET` | `/api/v1/me/event-stream` | 새 메시지, 요청 수, 새 알림, 안 읽은 알림 수의 변화를 실시간으로 준다 | 필요(새 학기를 고르기 전에도) | 00 공통 2 |
 
 대화 요청을 보내는 API는 [탐색 · 방문 API](05-explore-visit.md#post-apiv1chat-requests)에 있다. 모임 상세의 모임 대화 미리보기는 프론트엔드가 [메시지 조회](#get-apiv1chat-roomschatroomidmessages)를 `size=3`으로 불러 그린다([모임 API](07-meetup.md#모임-대화방)).
 
@@ -219,11 +219,11 @@ KAN-50은 내 모임 목록에 필요한 방 ID와 안 읽은 수를 `chat/repos
 
 ### 실시간 소식
 
-화면을 새로 열지 않아도 바로 바뀌는 것은 넷이다(00 공통 2). 열려 있는 대화의 메시지, 대화 목록의 안 읽은 수, 알림 아이콘의 빨간 점, 채팅의 "요청 N"이다.
+화면을 새로 열지 않아도 바로 바뀌는 것은 다섯이다(00 공통 2). 열려 있는 대화의 메시지, 대화 목록의 안 읽은 수, 알림 아이콘의 빨간 점, 채팅의 "요청 N", 새 알림 카드다.
 
 - 받는 길은 [`GET /api/v1/me/event-stream`](#get-apiv1meevent-stream) 하나다. 로그인한 뒤 한 번 연결해 두면 서버가 그 계정에 알릴 일이 생길 때마다 소식을 보낸다. 대화방마다 따로 연결하지 않는다.
 - 보내는 길은 일반 API다. 메시지를 보낼 때는 [`POST /api/v1/chat-rooms/{chatRoomId}/messages`](#post-apiv1chat-roomschatroomidmessages)를 부른다.
-- 채팅의 소식은 `CHAT_MESSAGE_CREATED`와 `CHAT_REQUEST_COUNT_CHANGED` 둘이다. 알림 아이콘의 빨간 점에 쓰는 소식 `NOTIFICATION_UNREAD_CHANGED`는 [알림 API](09-notification.md#실시간-소식)에 있고 같은 연결로 온다.
+- 채팅의 소식은 `CHAT_MESSAGE_CREATED`와 `CHAT_REQUEST_COUNT_CHANGED` 둘이다. 알림 아이콘의 빨간 점에 쓰는 소식 `NOTIFICATION_UNREAD_CHANGED`와 새 알림 카드에 쓰는 소식 `NOTIFICATION_CREATED`는 [알림 API](09-notification.md#실시간-소식)에 있고 같은 연결로 온다.
 - 그 밖의 것(공지, 보낸 요청의 목록, 모임 정보)은 화면을 열거나 새로 고칠 때 바뀐다.
 
 ## GET /api/v1/me/chat-rooms
@@ -1360,7 +1360,7 @@ data: {"receivedCount":3}
 
 줄의 `:` 뒤 공백은 있을 수도 없을 수도 있다. `EventSource`는 둘을 똑같이 읽는다. 소식 한 건은 빈 줄로 끝난다.
 
-소식의 이름은 enum이다. 채팅의 것은 아래 둘이다. 알림의 `NOTIFICATION_UNREAD_CHANGED`도 이 연결로 오고, 값은 [알림 API](09-notification.md#실시간-소식)에 적었다.
+소식의 이름은 enum이다. 채팅의 것은 아래 둘이다. 알림의 `NOTIFICATION_CREATED`와 `NOTIFICATION_UNREAD_CHANGED`도 이 연결로 오고, 값은 [알림 API](09-notification.md#실시간-소식)에 적었다.
 
 | 이름 | 보내는 때 | 받는 사람 |
 |---|---|---|

@@ -166,7 +166,7 @@ class OnboardingApiTests {
 	}
 
 	@Test
-	void 관심사가_2개이고_두_번째_답변이_짧으면_400과_어긋난_필드를_모두_준다() throws Exception {
+	void 관심사가_2개이고_두_번째_답변이_공백뿐이면_400과_어긋난_필드를_모두_준다() throws Exception {
 		long userId = testUsers.createEmailUser("mole@example.com", PASSWORD);
 		List<Long> questions = steps.questionIds(3);
 
@@ -177,7 +177,7 @@ class OnboardingApiTests {
 				  "interestIds": %s,
 				  "answers": [
 				    { "introQuestionId": %d, "answer": "운동하고 나면 무조건 제로 콜라를 마셔요" },
-				    { "introQuestionId": %d, "answer": "짧아요" },
+				    { "introQuestionId": %d, "answer": "   " },
 				    { "introQuestionId": %d, "answer": "출퇴근용으로 산 접이식 자전거가 최고예요" }
 				  ]
 				}
@@ -191,7 +191,7 @@ class OnboardingApiTests {
 						    "code": "INVALID_INPUT",
 						    "message": "입력값이 올바르지 않습니다.",
 						    "fields": [
-						      { "field": "answers[1].answer", "message": "10자 이상 50자 이하로 써야 합니다." },
+						      { "field": "answers[1].answer", "message": "1자 이상 50자 이하로 써야 합니다." },
 						      { "field": "interestIds", "message": "3개 이상 10개 이하로 골라야 합니다." }
 						    ],
 						    "detail": null
@@ -326,8 +326,8 @@ class OnboardingApiTests {
 		long userId = testUsers.createEmailUser("mole@example.com", PASSWORD);
 		testUsers.createEmailUser("other@example.com", PASSWORD);
 		List<Long> questions = steps.questionIds(3);
-		String fiveEmoji = "😀".repeat(5);
-		String thirtyEmoji = "😀".repeat(30);
+		String fiftyOneEmoji = "😀".repeat(51);
+		String fiftyEmoji = "😀".repeat(50);
 		String body = """
 				{
 				  "nickname": "%s",
@@ -341,18 +341,65 @@ class OnboardingApiTests {
 				}
 				""";
 
-		complete(login("other@example.com"), body.formatted("이모지다섯", steps.interestIds(3), questions.get(0),
-				fiveEmoji, questions.get(1), questions.get(2)))
+		complete(login("other@example.com"), body.formatted("이모지쉰하나", steps.interestIds(3), questions.get(0),
+				fiftyOneEmoji, questions.get(1), questions.get(2)))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.error.fields[0].field").value("answers[0].answer"))
-				.andExpect(jsonPath("$.error.fields[0].message").value("10자 이상 50자 이하로 써야 합니다."));
+				.andExpect(jsonPath("$.error.fields[0].message").value("1자 이상 50자 이하로 써야 합니다."));
 
-		complete(login("mole@example.com"), body.formatted("이모지서른", steps.interestIds(3), questions.get(0),
-				thirtyEmoji, questions.get(1), questions.get(2)))
+		complete(login("mole@example.com"), body.formatted("이모지쉰", steps.interestIds(3), questions.get(0),
+				fiftyEmoji, questions.get(1), questions.get(2)))
 				.andExpect(status().isCreated());
 		entityManager.flush();
 		assertThat(jdbcTemplate.queryForObject("SELECT answer FROM user_answer WHERE user_id = ? AND slot = 1",
-				String.class, userId)).isEqualTo(thirtyEmoji);
+				String.class, userId)).isEqualTo(fiftyEmoji);
+	}
+
+	@Test
+	void 한_글자_답변도_저장하고_앞뒤_공백은_지운다() throws Exception {
+		long userId = testUsers.createEmailUser("mole@example.com", PASSWORD);
+		List<Long> questions = steps.questionIds(3);
+
+		complete(login("mole@example.com"), answersBody("단답두더지", questions, "네", "  좋아요  ", "ㅇ"))
+				.andExpect(status().isCreated());
+		entityManager.flush();
+
+		assertThat(jdbcTemplate.queryForList("SELECT answer FROM user_answer WHERE user_id = ? ORDER BY slot",
+				String.class, userId)).containsExactly("네", "좋아요", "ㅇ");
+	}
+
+	@Test
+	void 답변이_비었거나_50자를_넘으면_400이고_저장하지_않는다() throws Exception {
+		long userId = testUsers.createEmailUser("mole@example.com", PASSWORD);
+		Cookie session = login("mole@example.com");
+		List<Long> questions = steps.questionIds(3);
+
+		for (String wrong : List.of("", " ", "가".repeat(51))) {
+			complete(session, answersBody("단답두더지", questions, "네", wrong, "좋아요"))
+					.andExpect(status().isBadRequest())
+					.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+					.andExpect(jsonPath("$.error.fields.length()").value(1))
+					.andExpect(jsonPath("$.error.fields[0].field").value("answers[1].answer"))
+					.andExpect(jsonPath("$.error.fields[0].message").value("1자 이상 50자 이하로 써야 합니다."));
+		}
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM user_answer WHERE user_id = ?", Long.class,
+				userId)).isZero();
+	}
+
+	private String answersBody(String nickname, List<Long> questions, String first, String second, String third) {
+		return """
+				{
+				  "nickname": "%s",
+				  "mole": { "head": null, "face": null, "neck": null, "hand": null },
+				  "interestIds": %s,
+				  "answers": [
+				    { "introQuestionId": %d, "answer": "%s" },
+				    { "introQuestionId": %d, "answer": "%s" },
+				    { "introQuestionId": %d, "answer": "%s" }
+				  ]
+				}
+				""".formatted(nickname, steps.interestIds(3), questions.get(0), first, questions.get(1), second,
+				questions.get(2), third);
 	}
 
 	@Test

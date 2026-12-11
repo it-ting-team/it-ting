@@ -8,6 +8,7 @@
  *   useReadNotification()        한 줄 누름 → 읽음           (POST /notifications/{id}/read)
  *   useReadAllNotifications()    모두 읽음                   (POST /me/notifications/read-all)
  *   useNotificationRealtime()    로그인 영역에 한 번 (AppHeader): 소식 → 빨간 점 바로 바꾸기 + 열린 팝업 · 목록 다시 받기, 다시 붙으면 모두 다시 받기
+ *   useNotificationCreated(fn)   새 알림 한 줄 받기 (SSE NOTIFICATION_CREATED) → 새 알림 카드 (components/NoticeCards.tsx, KAN-130)
  *   useUnreadGuestbookNotices()  내 땅굴 우체통: 안 읽은 새 방명록 알림의 id (GET /me/notifications?category=BURROW + SSE, KAN-122)
  *   useReadGuestbookNotices()    방명록을 열면 그 알림들을 읽음 (POST /notifications/{id}/read 를 하나씩)
  */
@@ -26,8 +27,9 @@ import { NOTIFICATION_ERRORS } from './errors'
 import { NO_UNREAD, toAppNoticeList, toAppNoticePopup, type AppNotice } from './mappers'
 import { installMockNotificationServer } from './mock'
 import {
-  NOTIFICATION_UNREAD_CHANGED,
-  type NotificationCategory, type NotificationDto, type NotificationPopupDto, type NotificationUnreadChangedEvent, type NotificationUnreadDto,
+  NOTIFICATION_CREATED, NOTIFICATION_UNREAD_CHANGED,
+  type NotificationCategory, type NotificationCreatedEvent, type NotificationDto, type NotificationPopupDto,
+  type NotificationUnreadChangedEvent, type NotificationUnreadDto,
 } from './types'
 
 /** 캐시 키 (첫 칸 'notifications') */
@@ -90,6 +92,17 @@ export function useNotificationRealtime() {
     void qc.invalidateQueries({ queryKey: notificationKeys.guestbookUnread() })
   })
   useRefetchOnReconnect([notificationKeys.all])
+}
+
+/**
+ * 새 알림 한 줄 받기 (명세 09 "실시간 소식" NOTIFICATION_CREATED, KAN-130). 화면이 떠 있는 동안만 받고, 끊긴 동안의 소식은 오지 않는다.
+ * 알림 한 줄의 모양이 아닌 값은 넘기지 않는다
+ */
+export function useNotificationCreated(handler: (d: NotificationCreatedEvent) => void) {
+  useEventStream<NotificationCreatedEvent>(NOTIFICATION_CREATED, (d) => {
+    if (!d || typeof d !== 'object' || typeof d.type !== 'string' || !d.target || typeof d.target !== 'object') return
+    handler(d)
+  })
 }
 
 /* ===== 내 땅굴 우체통 (KAN-122, 명세 04 내 땅굴 8) ===== */

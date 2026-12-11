@@ -291,11 +291,11 @@ SSAFY 인증이 완료되면 기수와 캠퍼스·층을 저장한다. 프로필
 | `user_id` | `BIGINT` | 복합 PK, FK → `user.id` | `NOT NULL`, 개별 UNIQUE 없음 | 질문에 답한 사용자 |
 | `slot` | `TINYINT` | 복합 PK | `NOT NULL`, 개별 UNIQUE 없음, `1`, `2`, `3`만 허용 | 자기소개에서 질문과 답변이 보이는 자리 |
 | `intro_question_id` | `BIGINT` | FK → `intro_question.id` | `NOT NULL`, 개별 UNIQUE 없음 | 선택한 자기소개 질문 |
-| `answer` | `VARCHAR(50)` | — | `NOT NULL`, 개별 UNIQUE 없음, 10~50자 | 선택 질문에 작성한 답변 |
+| `answer` | `VARCHAR(50)` | — | `NOT NULL`, 개별 UNIQUE 없음, 1~50자 | 선택 질문에 작성한 답변 |
 | `created_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 행이 만들어진 시각 |
 | `updated_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 행이 마지막으로 바뀐 시각 |
 
-복합 기본키 `PK(user_id, slot)`는 같은 사용자의 자리 중복을 막는다. 복합 UNIQUE `UNIQUE(user_id, intro_question_id)`는 같은 사용자가 한 질문을 여러 자리에 고르는 것을 막는다. `slot`의 1 ~ 3과 답변의 10 ~ 50자는 CHECK 제약으로 지킨다(KAN-44).
+복합 기본키 `PK(user_id, slot)`는 같은 사용자의 자리 중복을 막는다. 복합 UNIQUE `UNIQUE(user_id, intro_question_id)`는 같은 사용자가 한 질문을 여러 자리에 고르는 것을 막는다. `slot`의 1 ~ 3과 답변의 1 ~ 50자는 CHECK 제약으로 지킨다(KAN-44). 답변의 최소 길이는 처음에 10자였고 KAN-132에서 1자로 낮췄다(`V20261211_1128__relax_user_answer_length.sql`).
 
 온보딩 최종 확정 시 서로 다른 질문 3개와 각 답변을 저장한다. 질문을 다시 고르면 같은 자리의 질문 ID와 답변을 갱신한다.
 

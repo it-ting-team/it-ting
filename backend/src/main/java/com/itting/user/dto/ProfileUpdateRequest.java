@@ -54,13 +54,20 @@ public record ProfileUpdateRequest(
 
 	/**
 	 * @param introQuestionId 질문의 id. 세 질문은 서로 달라야 한다
-	 * @param answer 답변. 10 ~ 50자. 이모지도 한 자로 센다(DB의 {@code CHAR_LENGTH}와 같은 기준)
+	 * @param answer 답변. 앞뒤 공백을 지우고 1 ~ 50자. 이모지도 한 자로 센다(DB의 {@code CHAR_LENGTH}와 같은 기준)
 	 */
 	public record Answer(
 			@Schema(description = "질문의 id", example = "5", requiredMode = Schema.RequiredMode.REQUIRED)
 			@NotNull Long introQuestionId,
-			@Schema(description = "답변. 10 ~ 50자", example = "운동하고 나면 무조건 제로 콜라를 마셔요", requiredMode = Schema.RequiredMode.REQUIRED)
-			@NotNull @CodePointLength(min = 10, max = 50, message = "10자 이상 50자 이하로 써야 합니다.") String answer) {
+			@Schema(description = "답변. 1 ~ 50자", example = "운동하고 나면 무조건 제로 콜라를 마셔요", requiredMode = Schema.RequiredMode.REQUIRED)
+			@NotNull @CodePointLength(min = 1, max = 50, message = "1자 이상 50자 이하로 써야 합니다.") String answer) {
+
+		public Answer {
+			if (answer != null) {
+				answer = answer.strip();
+			}
+		}
+
 	}
 
 }
