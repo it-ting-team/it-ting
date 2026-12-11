@@ -24,7 +24,6 @@
 .toggle input:checked + .switch { background: var(--green); }
 .toggle input:checked + .switch::after { transform: translateX(14px); }
 .toggle:has(input:focus-visible) { outline: 2px solid var(--accent); }
-.sort { height: 34px; border-radius: 8px; border: 1px solid var(--line-strong); background: #fff; padding: 0 8px; font-size: 13px; color: var(--ink-800); }
 .activeFilter { margin-top: 12px; font-size: 13px; color: var(--ink-700); display: flex; align-items: center; gap: 8px; }
 .activeFilter strong { color: var(--accent); }
 .activeFilter button { font-size: 12px; color: var(--ink-500); text-decoration: underline; }

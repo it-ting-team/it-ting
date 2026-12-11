@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode, type Ref } from 'react'
 import Avatar from '../../components/Avatar'
 import InterestChip from '../../components/InterestChip'
+import SceneButton from '../../components/SceneButton'
 import { FlagIcon } from '../../components/Icons'
 import { affOf } from '../../data/field'
 import type { User } from '../../data/types'
@@ -45,10 +46,16 @@ export function NotePanel({ panel, title, children }: { panel: NotePanelState; t
       <div className={s.noteBody}>{children}</div>
     </aside>
   ) : (
-    <button ref={panel.openBtn} className={s.reopen} onClick={(e) => panel.toggle(true, e)} aria-expanded="false">
-      <span className="display">방노트</span>
-    </button>
+    <NoteReopenButton ref={panel.openBtn} onClick={(e) => panel.toggle(true, e)} />
   )
+}
+
+/**
+ * 방노트가 접혔을 때 오른쪽 위 "방노트" 버튼 — 내 땅굴 · 남의 땅굴 · 탐색(마을 탐험 · 마을지도)이 같이 씀 (KAN-134)
+ * 왼쪽 위 장면 버튼(SceneButton)과 같은 모양 · 높이 47 · 윗선 48, 오른쪽 여백은 왼쪽 버튼의 왼쪽 여백 35 와 같게 (Burrow.module.css .reopen)
+ */
+export function NoteReopenButton({ ref, ...rest }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'className'> & { ref?: Ref<HTMLButtonElement> }) {
+  return <SceneButton ref={ref} tone="paper" className={s.reopen} aria-expanded="false" {...rest}>방노트</SceneButton>
 }
 
 /**
