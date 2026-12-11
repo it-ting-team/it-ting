@@ -93,7 +93,7 @@ button.cardWho:hover span { text-decoration: underline; }
 .hot li { display: flex; gap: 10px; align-items: center; font-size: 14px; min-width: 0; }
 .hot li span { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; flex: none; background: var(--brown-700); color: var(--on-brown); font-size: 12px; }
 .hot li:nth-child(n+4) span { background: #f1e2d3; color: var(--ink-700); }
-.hot a { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-800); }
+.hot a { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-800); font-weight: var(--fw-body-strong); }
 .hot a:hover { text-decoration: underline; }
 .interestGrid { display: flex; flex-wrap: wrap; gap: 4px; }
 .i, .iOn { padding: 2px; border-radius: 8px; border: 2px solid transparent; }
