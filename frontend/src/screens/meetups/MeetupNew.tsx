@@ -9,7 +9,7 @@ import InterestChip from '../../components/InterestChip'
 import MeetupCard from '../../components/MeetupCard'
 import Modal from '../../components/Modal'
 import MonthCalendar from '../../components/MonthCalendar'
-import MoleAvatar from '../../components/MoleAvatar'
+import MoundMole from '../../components/MoundMole'
 import { ChevronLeft, ChevronRight } from '../../components/Icons'
 import { ME_ID } from '../../data/mock'
 import { MEETUP_CATEGORIES } from '../../data/meetupCategory'
@@ -161,7 +161,8 @@ function MeetupForm({ editing }: { editing?: MeetupDetailVM }) {
     <div className={s.detailWrap}>
       <nav className={s.crumb}><Link to="/meetups">모임</Link> / <span>{editing ? '모임 수정' : '모임 만들기'}</span></nav>
       <header className={s.newHead}>
-        <MoleAvatar size={64} radius={10} />
+        {/* 제목 옆 그림: 옛 2D 두더지(MoleAvatar) → 확정 두더지 MoundMole (KAN-124) */}
+        <span className={s.newHeadArt} aria-hidden><MoundMole width={56} height={36} /></span>
         <div>
           <h1 className={`display ${s.newTitle}`}>{editing ? '모임 수정' : '모임 만들기'}</h1>
           <p className={s.newLead}>{editing ? '바꾼 내용은 신청자와 참여자 모두에게 알림으로 가요.' : '열고 싶은 모임을 알려주세요. 만든 뒤에도 고칠 수 있어요.'}</p>
@@ -262,7 +263,7 @@ function MeetupForm({ editing }: { editing?: MeetupDetailVM }) {
                     <button type="button" key={c.id} aria-pressed={c.name === d.category} className={c.name === d.category ? s.pickOn : s.pick} onClick={() => set('category', c.name)}><InterestChip label={c.name === d.category ? `✓ ${c.name}` : c.name} tone={c.tone} /></button>
                   ))}
                 </div>
-                <span className="hint">내 관심사와 관계없이 카테고리 하나를 골라요. 고른 카테고리가 모임 카드 색, 표지판, 캘린더 라벨 색을 정해요.</span>
+                <span className="hint">내 관심사와 관계없이 카테고리 하나를 골라요. 고른 카테고리가 카테고리 칩과 캘린더 라벨 색을 정해요.</span>
               </div>
             </section>
           </fieldset>
@@ -333,7 +334,7 @@ function CreatedModal({ id, form, onGo }: { id: string; form: Draft; onGo: () =>
     setCopied(true)
   }
   return (
-    <Modal open onClose={onGo} width={480} labelledBy="created-title">
+    <Modal open onClose={onGo} width={480} labelledBy="created-title" className={s.doneBox} closeClassName={s.doneClose}>
       <div className={s.done}>
         <SignHero m={{ title: form.title.trim(), date: form.ymd, area, mode: form.mode }} small />
         <h2 id="created-title" className="display">모임이 만들어졌어요</h2>

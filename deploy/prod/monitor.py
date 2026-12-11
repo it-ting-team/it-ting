@@ -150,10 +150,16 @@ DAILY_JOBS = ('NotificationCleanupJob.run', 'CommunityCleanupJob.run', 'Activity
               'WeeklyMetricJob.run')
 
 
+# 늘 보내는 4xx 코드(API가 쓰는 것, docs/api-convention.md). 없던 5분에도 0을 보내 그래프의 선이 끊기지 않게 한다.
+# 이 밖의 4xx는 나온 5분에만 보낸다.
+COMMON_4XX = ('400', '401', '403', '404', '409', '429')
+
+
 def access_values(log_lines):
-    """프록시 접근 로그(최근 5분) → 요청 수, 5xx 수, p95."""
+    """프록시 접근 로그(최근 5분) → 요청 수, 5xx 수, 상태 코드별 4xx 수, 4xx 비율, p95."""
     durations = []
     errors = 0
+    client_errors = dict.fromkeys(COMMON_4XX, 0)
     for line in log_lines:
         start = line.find('{')
         if start < 0:
@@ -165,10 +171,16 @@ def access_values(log_lines):
         if 'status' not in entry or 'request' not in entry:
             continue
         durations.append(float(entry.get('duration', 0)))
-        if int(entry['status']) >= 500:
+        status = int(entry['status'])
+        if status >= 500:
             errors += 1
+        elif status >= 400:
+            client_errors[str(status)] = client_errors.get(str(status), 0) + 1
     out = [('requests_5m', {}, float(len(durations))), ('errors_5xx_5m', {}, float(errors))]
+    out += [('errors_4xx_5m', {'status': code}, float(count)) for code, count in sorted(client_errors.items())]
     if durations:
+        # 요청이 없던 5분에는 비율을 보내지 않는다(0으로 나눌 수 없고, 0%로 보이면 안 된다).
+        out.append(('error_4xx_ratio_5m', {}, sum(client_errors.values()) / len(durations)))
         durations.sort()
         out.append(('response_p95_seconds_5m', {}, durations[min(len(durations) - 1, int(len(durations) * 0.95))]))
     return out
@@ -275,7 +287,7 @@ def send(values):
         'valueType': 'DOUBLE',
         'points': [{'interval': {'endTime': end}, 'value': {'doubleValue': float(value)}}],
     } for name, labels, value in values]
-    # 한 번에 200개까지 받는다. 지금은 40개쯤이다.
+    # 한 번에 200개까지 받는다. 지금은 50개쯤이다.
     for start in range(0, len(series), 200):
         request = urllib.request.Request(
             f'https://monitoring.googleapis.com/v3/projects/{project}/timeSeries',

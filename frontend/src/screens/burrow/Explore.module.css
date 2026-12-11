@@ -11,21 +11,6 @@
 .redDot { width: 8px; height: 8px; border-radius: 50%; background: var(--alert); display: inline-block; }
 .caret { font-size: 11px; margin-left: -4px; }
 
-/* 안내판 카드(.signCard 아래)는 탐색 시안 A~D(explore-designs/common.tsx)가 씀. 땅굴 탐색 본 화면은 2026-11-20 부터 방노트 안 버튼으로 바뀜 */
-.signCard { border-radius: 14px 14px 4px 14px; }
-.signCard {
-  pointer-events: auto;
-  width: 248px; padding: 18px 18px 16px;
-  background: var(--surface); border-radius: 14px 14px 14px 4px;
-  box-shadow: 0 6px 18px rgba(60, 35, 20, 0.18), 0 2px 0 rgba(116, 74, 50, 0.12);
-  animation: signIn .22s var(--ease-out);
-}
-@keyframes signIn { from { opacity: 0; transform: translateY(6px) scale(.97); } }
-.signOwner { display: flex; align-items: center; gap: 11px; }
-.signOwner strong { display: block; font-family: var(--font-display); font-weight: 400; font-size: 16px; color: var(--ink-900); }
-.signOwner small { font-size: 12px; color: var(--ink-400); }
-.signTags { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
-.signBtn { margin-top: 14px; width: 100%; height: 46px; gap: 8px; }
 /* 방노트 맨 아래 "땅굴 놀러가기 Enter" */
 /* 공용 .btn 의 height 48 을 이기려고 button 을 붙임 */
 button.noteEnter { width: 100%; height: 47px; gap: 8px; margin-top: 16px; }
@@ -93,7 +78,6 @@ button.noteEnter { width: 100%; height: 47px; gap: 8px; margin-top: 16px; }
 }
 .emptyField :global(.btn) { margin-top: 12px; }
 .panelEmpty { margin-top: 18px; font-size: 13px; line-height: 1.7; color: var(--ink-500); }
-.shared { color: var(--green-ink) !important; }
 
 /* 땅굴로 들어갈 때·들판에 나올 때 화면 어두워짐 */
 .fade { position: fixed; inset: 0; z-index: 8; background: #1b120c; pointer-events: none; }

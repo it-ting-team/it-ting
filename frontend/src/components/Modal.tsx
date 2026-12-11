@@ -16,6 +16,9 @@ interface Props {
   /** 모양을 바꿀 때 (사진 보기처럼 어두운 바탕, components/ImageViewer). 포커스 가두기 · Esc · inert 는 그대로 */
   backdropClassName?: string
   boxClassName?: string
+  /** 기본 상자 · 닫기 버튼 모양은 두고 클래스만 더할 때 (예: 모임 생성 완료 팝업의 여백 · 모서리 · 닫기 버튼, KAN-124) */
+  className?: string
+  closeClassName?: string
 }
 
 /**
@@ -37,7 +40,7 @@ function setBackgroundInert(on: boolean) {
  * - 닫으면 열기 전에 초점이 있던 버튼으로 돌아감
  * - 팝업 위에 팝업이 뜨면 맨 위 것만 Esc 로 닫힘
  */
-export default function Modal({ open, onClose, width = 480, labelledBy, children, hideClose, label, backdropClassName, boxClassName }: Props) {
+export default function Modal({ open, onClose, width = 480, labelledBy, children, hideClose, label, backdropClassName, boxClassName, className, closeClassName }: Props) {
   const box = useRef<HTMLDivElement>(null)
   // onClose 는 부를 때마다 새 함수일 수 있음 → ref 로 (예전에는 effect 가 다시 돌면서 상자에 초점을 다시 줘서 안의 입력칸 초점을 뺏었음)
   const closeRef = useRef(onClose)
@@ -98,9 +101,9 @@ export default function Modal({ open, onClose, width = 480, labelledBy, children
   if (!open) return null
   return createPortal(
     <div className={backdropClassName ?? styles.backdrop} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div ref={box} className={boxClassName ?? styles.box} style={boxClassName ? undefined : { width }} role="dialog" aria-modal="true" aria-labelledby={labelledBy} aria-label={label} tabIndex={-1}>
+      <div ref={box} className={[boxClassName ?? styles.box, className].filter(Boolean).join(' ')} style={boxClassName ? undefined : { width }} role="dialog" aria-modal="true" aria-labelledby={labelledBy} aria-label={label} tabIndex={-1}>
         {!hideClose && (
-          <button className={styles.close} onClick={onClose} aria-label="닫기"><CloseIcon size={20} /></button>
+          <button className={[styles.close, closeClassName].filter(Boolean).join(' ')} onClick={onClose} aria-label="닫기"><CloseIcon size={20} /></button>
         )}
         {children}
       </div>

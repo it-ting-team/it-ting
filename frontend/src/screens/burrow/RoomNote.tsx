@@ -9,7 +9,7 @@ import s from './Burrow.module.css'
 /*
  * 방노트 (오른쪽 사이드바) — 탐색(ExploreBurrow)과 방문자 뷰(VisitBurrow)가 같이 씀
  * Figma 탐색 477:12524 · 방문자 뷰 495:13840(접힘) · 510:13152(펼침)
- * 들어오면 접힌 채 시작, 오른쪽 위 "방노트" 버튼으로 펼치고 "접기 ›" 로 접음
+ * 탐색 · 방문자 뷰 모두 펼친 채 시작(KAN-127). 오른쪽 위 "방노트" 버튼으로 펼치고 "접기 ›" 로 접음
  */
 
 /** 접고 펼치기. 키보드로 눌렀을 때만 서로 맞은편 버튼으로 초점을 옮김 (마우스로 눌렀을 땐 그대로 둬서 탐색에서 Enter 가 곧바로 땅굴 들어가기로 감) */
@@ -28,7 +28,9 @@ export function useNotePanel(initialOpen: boolean) {
     if (want === 'fold') foldBtn.current?.focus()
     else if (want === 'open') openBtn.current?.focus()
   }, [open])
-  return { open, toggle, foldBtn, openBtn }
+  /** 접혀 있으면 펼침 (초점은 그대로. 마을지도에서 땅굴을 눌렀을 때, KAN-125) */
+  const show = () => setOpen(true)
+  return { open, toggle, show, foldBtn, openBtn }
 }
 export type NotePanelState = ReturnType<typeof useNotePanel>
 
