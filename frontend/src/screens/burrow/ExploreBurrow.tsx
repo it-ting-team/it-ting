@@ -21,6 +21,8 @@ import Minimap, { type MinimapHandle } from './Minimap'
 import { useNotePanel } from './RoomNote'
 import { ExploreNote } from './ExploreNote'
 import { MyHoleMark } from './myHole'
+import { ControlHint, HelpButton, RightControls, ZoomPill, type ExploreHint } from './ExploreControls'
+import { ExploreViewToggle } from './explore-designs/ViewToggle'
 import SceneBoundary from '../../components/SceneBoundary'
 import { closeSeatsOf, holeFxOf, type HoleFx } from '../../data/interestFx'
 import { stillFor, stillStyle } from '../../three/stills'
@@ -45,13 +47,15 @@ const ENTER_FADE = 450
  *   아래 가운데: 내 땅굴 / 탐색, 왼쪽 아래: 내 땅굴로 돌아가기
  * - 줌 (3D 핸드오프 v3.10, docs/explore-field-v3-10.md): 가까이·중간·멀리 3단계. 휠(누적 ±80 이면 한 단계, 250ms 쉼) · +/− 키 · 오른쪽 아래 버튼.
  *   전환 0.5초. 주소 ?zoom=mid|far 로 기억 (땅굴에 들어갔다 뒤로 오면 같은 단계)
+ * - KAN-140: 위쪽 가운데 "마을 탐험 · 마을지도" 토글(아래 "내 땅굴 · 탐색"과 같은 모양) · 오른쪽 아래 줌 알약 밑 [?] · 아래 안내 바의 × (ExploreControls).
+ *   안내 바는 처음 3번 들어올 때만 저절로 보이고 × 를 누르면 그 뒤로는 안 보임, [?] 로 다시 띄움 (ExploreDesigns 의 useExploreHint)
  * - 작물: 층마다 한 종류 (data/field.ts cropOf)
  * - 2026-11-22 API v1 (docs/backend/api-v1/05-explore-visit.md): 들판 = GET /terms/{termId}/fields/{campusFloorId} (입구 · 주인 카드 값 한 번에),
  *   주소 ?floor=<학기 id>|<캠퍼스-층 id>, 없으면 내 땅굴의 들판(이번 학기 + 내 캠퍼스-층). 추천 친구 빨간 점 = GET /me/daily-recommendation 의 hasReceived.
  *   "접속 중" 표시는 없음 (명세 README "이번 범위에 없는 것"). 방노트에 자기소개는 없음 (명세 탐색 3 은 적지만 들판 API 가 주지 않음, 백엔드 질문)
  * 데모용 쿼리: ?panel=closed (방노트 접힌 채로) · ?modal=regulars|recommend|floor · ?recommend=reset (오늘 받은 추천 지우기, 목 서버) · ?zoom=mid|far
  */
-export default function ExploreBurrow() {
+export default function ExploreBurrow({ hint }: { hint: ExploreHint }) {
   const [params] = useSearchParams()
   const home = useHomePlace()
   const asked = parsePlace(params.get('floor'))
@@ -70,13 +74,14 @@ export default function ExploreBurrow() {
             </div>
           ) : <span className={x.loading} style={{ left: '50%' }} role="status">들판으로 나가는 중…</span>}
         </div>
+        <ExploreViewToggle />
       </main>
     )
   }
-  return <ExploreField field={field} home={home.place} />
+  return <ExploreField field={field} home={home.place} hint={hint} />
 }
 
-function ExploreField({ field, home }: { field: FieldVM; home: FieldPlace | null }) {
+function ExploreField({ field, home, hint }: { field: FieldVM; home: FieldPlace | null; hint: ExploreHint }) {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const qc = useQueryClient()
@@ -267,23 +272,24 @@ function ExploreField({ field, home }: { field: FieldVM; home: FieldPlace | null
         {/* 미니맵 (전체 마을 지도, docs/explore-designs.md). 보이는 범위는 줌 단계를 따라감 */}
         {ready && <Minimap handleRef={mapRef} field={field} floor={floor} seat={seat} moving={moving} view={{ kind: 'camera', focusX, coverRight: panelOpen ? 372 : 0, level: zoom }} onGo={(n) => { handle.current?.goSeat(n) }} onLadder={() => setModal('floor')} />}
 
-        {/* 줌 3단계 (+ 가까이 · 점 = 가까이/중간/멀리 · − 멀리). 이펙트 버튼 위 */}
-        {ready && (
-          <div className={x.zoom} style={{ right: panelOpen ? 388 : 33 }} role="group" aria-label="들판 보기 거리">
-            <button className={x.zoomStep} onClick={() => handle.current?.zoomBy(-1)} disabled={zoomIdx <= 0} aria-label="가까이 보기 (+ 키)" title="가까이 (+)">+</button>
-            {ZOOM_LEVELS.map((lv) => (
-              <button key={lv} className={x.zoomDot} onClick={() => handle.current?.zoom(lv)} aria-pressed={zoom === lv} aria-label={`${ZOOM_NAME[lv]} 보기`} title={ZOOM_NAME[lv]}><i /></button>
-            ))}
-            <button className={x.zoomStep} onClick={() => handle.current?.zoomBy(1)} disabled={zoomIdx >= ZOOM_LEVELS.length - 1} aria-label="멀리 보기 (− 키)" title="멀리 (−)">−</button>
-          </div>
-        )}
+        {/* 오른쪽 아래 (KAN-140): 줌 3단계 알약 (+ 가까이 · 점 = 가까이/중간/멀리 · − 멀리) → [?] 조작 안내 다시 보기 */}
+        <RightControls style={{ right: panelOpen ? 388 : 33 }}>
+          {ready && (
+            <ZoomPill levels={ZOOM_LEVELS} names={ZOOM_NAME} value={zoom} label="들판 보기 거리"
+              onIn={() => handle.current?.zoomBy(-1)} onOut={() => handle.current?.zoomBy(1)} onPick={(lv) => handle.current?.zoom(lv)}
+              canIn={zoomIdx > 0} canOut={zoomIdx < ZOOM_LEVELS.length - 1} inLabel="가까이 보기 (+ 키)" outLabel="멀리 보기 (− 키)" />
+          )}
+          <HelpButton hint={hint} />
+        </RightControls>
 
-        <p className={x.hint} style={{ left: `${focusX * 100}%` }}>
+        <ControlHint hint={hint} className={x.hint} style={{ left: `${focusX * 100}%` }}>
           <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> 옆 구멍으로 · 구멍을 누르면 바로 이동 · 휠 멀리·가까이 · <kbd>Enter</kbd> 땅굴에 들어가기
-        </p>
+        </ControlHint>
         <RoomModeToggle style={{ left: `${focusX * 100}%` }} />
         {!ready && !failed3d && <span className={x.loading} style={{ left: `${focusX * 100}%` }} role="status">들판으로 나가는 중…</span>}
       </div>
+
+      <ExploreViewToggle left={focusX} />
 
       {/* 방노트: 가장 가까운(서 있는) 땅굴 주인 정보 + 땅굴 놀러가기. 접힌 동안은 오른쪽 위 "방노트" 버튼만. 마을지도와 같은 컴포넌트 (ExploreNote, KAN-125) */}
       <ExploreNote panel={note} here={here} onEnter={enter} disabled={moving || leaving} />

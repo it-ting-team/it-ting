@@ -90,7 +90,8 @@ describe('화면 연결', () => {
   })
 
   it('마을 탐험 안내 바: +/− 키 칩만 빠지고 휠 글과 +/− 키 동작은 남음', () => {
-    const hint = explore.slice(explore.indexOf('<p className={x.hint}'), explore.indexOf('</p>', explore.indexOf('<p className={x.hint}')))
+    // 안내 바는 ControlHint 로 감쌈 (오른쪽 끝 ×, KAN-140). 글은 그대로
+    const hint = explore.slice(explore.indexOf('<ControlHint hint={hint} className={x.hint}'), explore.indexOf('</ControlHint>', explore.indexOf('<ControlHint hint={hint} className={x.hint}')))
     expect(hint).toContain('<kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> 옆 구멍으로 · 구멍을 누르면 바로 이동 · 휠 멀리·가까이 · <kbd>Enter</kbd> 땅굴에 들어가기')
     expect(hint).not.toMatch(/<kbd>[+−]<\/kbd>/)
     expect(explore).toMatch(/e\.key === '\+'[^\n]*zoomBy\(-1\)/)
