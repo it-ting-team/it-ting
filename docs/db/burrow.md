@@ -248,7 +248,7 @@ A가 B의 땅굴에 글을 쓰고 B도 A의 땅굴에 글을 쓴 뒤 A가 탈퇴
 | --- | --- | --- |
 | 이번 학기 | `term.id`, `term.opened_at` | 현재 시각까지 개설된 행 중 `opened_at`이 가장 최근인 학기를 고른다. 개설된 학기가 없으면 이번 학기가 비어 있다. |
 | 들판 입구 목록과 비어 있음 | `burrow_entrance.term_id`, `burrow_entrance.campus_floor_id`, `burrow_entrance.slot`, `burrow_entrance.burrow_id` | 선택한 학기와 층이 모두 일치하는 입구를 `slot` 순으로 조회한다. 조회 결과가 0개면 비어 있음이다. |
-| 층마다 땅굴 수 (캠퍼스-층 고르기) | `burrow_entrance.term_id`, `burrow_entrance.campus_floor_id`, `burrow.user_id`, `user.status` | 선택한 학기의 입구를 `campus_floor_id`로 묶어 주인이 `ACTIVE`인 것만 센다. 없는 층은 0(비어 있음)이다. |
+| 층마다 땅굴 수 (캠퍼스-층 고르기) | `burrow_entrance.term_id`, `burrow_entrance.campus_floor_id`, `burrow.user_id`, `user.status` | 선택한 학기의 입구를 `campus_floor_id`로 묶어 주인이 `ACTIVE`인 것만 센다. 0인 층(비어 있음)은 목록에서 뺀다(KAN-142). |
 | 이번 학기 소속 확정 및 안내 여부 | `burrow.user_id`, `burrow_entrance.burrow_id`, `burrow_entrance.term_id` | 사용자 땅굴의 입구가 이번 학기 들판에 있는지 확인한다. 아니면 새 학기 안내를 띄우고, 고를 때까지 다른 기능을 막는다. |
 | 땅굴에서 탐색으로 나갈 들판 | `burrow_entrance.burrow_id`, `burrow_entrance.term_id`, `burrow_entrance.campus_floor_id` | 현재 땅굴의 입구가 놓인 학기와 캠퍼스·층을 사용한다. |
 | 방노트 | `burrow.user_id`, `user_profile.intro`, `user_interest.interest_id`, `user_interest.sort_order`, `interest.name`, `user_answer.slot`, `user_answer.intro_question_id`, `user_answer.answer`, `intro_question.content` | 주인 ID로 프로필·관심사·답변을 조회한다. 관심사는 `sort_order`로, 질문과 답변은 `slot`으로 정렬한다. |

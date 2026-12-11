@@ -27,6 +27,21 @@ describe('층 목록 인원', () => {
     expect(row(2).textContent).toContain('10명')
     expect(row(3).textContent).toContain('1명')
   })
+  it('onlyCounted: 땅굴이 있는 층만 보이고 빈 층은 목록에 없음 (빈 층 빼기)', () => {
+    const counts = new Map([['서울|2', 10], ['서울|3', 1]]) // 서버가 빈 층(1층)을 빼고 줌
+    render(h(CampusFloorPicker, { campuses, campusId: '서울', onCampus: () => {}, selected: null, onSelect: () => {}, counts, onlyCounted: true }))
+    expect(screen.queryByRole('button', { name: /^1층/ })).toBeNull()
+    expect(screen.getByRole('button', { name: /^2층/ }).textContent).toContain('10명')
+    expect(screen.getByRole('button', { name: /^3층/ }).textContent).toContain('1명')
+    expect(screen.queryByText('비어 있음')).toBeNull()
+  })
+  it('onlyCounted: 수를 받기 전에는 층을 그리지 않고 "불러오는 중", 다 비었으면 안내', () => {
+    const { rerender } = render(h(CampusFloorPicker, { campuses, campusId: '서울', onCampus: () => {}, selected: null, onSelect: () => {}, onlyCounted: true }))
+    expect(screen.queryByRole('button', { name: /층/ })).toBeNull()
+    expect(screen.getByText('층을 불러오는 중…')).toBeTruthy()
+    rerender(h(CampusFloorPicker, { campuses, campusId: '서울', onCampus: () => {}, selected: null, onSelect: () => {}, counts: new Map(), onlyCounted: true }))
+    expect(screen.getByText('아직 땅굴이 있는 층이 없어요')).toBeTruthy()
+  })
   it('counts 를 안 주면 인원도 "비어 있음"도 없음', () => {
     render(h(CampusFloorPicker, { campuses, campusId: '서울', onCampus: () => {}, selected: null, onSelect: () => {} }))
     expect(screen.queryByText(/명$|비어 있음/)).toBeNull()
