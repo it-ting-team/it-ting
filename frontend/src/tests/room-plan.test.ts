@@ -32,15 +32,15 @@ function randomPicks(r: () => number, n: number) {
 }
 
 describe('관심사 목록 (v3.9 2026-11-29 KAN-77, 자세한 것은 interest-tags.test.ts)', () => {
-  it('대분류 12 · 소분류 199 · 최대 10개 (F3 2-5)', () => {
+  it('대분류 12 · 소분류 200 · 최대 10개 (F3 2-5)', () => {
     expect(INTEREST_CATS).toHaveLength(12)
-    expect(INTEREST_SUBS).toHaveLength(199)
+    expect(INTEREST_SUBS).toHaveLength(200)
     expect(MAX_PICK).toBe(10)
     expect(MIN_PICK).toBe(3)
   })
   it('소분류 id 와 화면 이름이 겹치지 않음 (subOf 가 이름으로도 찾음)', () => {
-    expect(new Set(INTEREST_SUBS.map((s) => s.id)).size).toBe(199)
-    expect(new Set(INTEREST_SUBS.map((s) => s.name_ko)).size).toBe(199)
+    expect(new Set(INTEREST_SUBS.map((s) => s.id)).size).toBe(200)
+    expect(new Set(INTEREST_SUBS.map((s) => s.name_ko)).size).toBe(200)
   })
   it('모든 세부 관심사의 카테고리가 있음 · 카테고리마다 세부 관심사가 하나 이상', () => {
     for (const s of INTEREST_SUBS) expect(INTEREST_CATS.some((c) => c.id === s.category), s.id).toBe(true)

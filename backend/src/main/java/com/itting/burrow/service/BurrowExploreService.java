@@ -81,12 +81,11 @@ public class BurrowExploreService {
 		termService.getOpenedTerm(termId);
 		Map<Long, Long> counts = entranceRepository.countBurrowsByFloor(termId).stream()
 				.collect(Collectors.toMap(FloorBurrowCountRow::campusFloorId, FloorBurrowCountRow::burrowCount));
+		// 땅굴이 하나도 없는 층은 목록에서 뺀다(캠퍼스-층 고르기에서 빈 층을 보이지 않음). 순서는 캠퍼스 목록 순서 그대로
 		List<FieldResponse> fields = campusService.getCampuses().items().stream()
 				.flatMap(campus -> campus.floors().stream())
-				.map(floor -> {
-					int count = counts.getOrDefault(floor.id(), 0L).intValue();
-					return new FieldResponse(floor.id(), count == 0, count);
-				})
+				.filter(floor -> counts.getOrDefault(floor.id(), 0L) > 0)
+				.map(floor -> new FieldResponse(floor.id(), false, counts.get(floor.id()).intValue()))
 				.toList();
 		return new FieldListResponse(fields);
 	}

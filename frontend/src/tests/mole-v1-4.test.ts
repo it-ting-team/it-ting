@@ -46,6 +46,50 @@ describe('mole_v1_4 glb', () => {
   })
 })
 
+describe('mole_sit_talk 팔 회전 키 (KAN-146)', () => {
+  // glb 의 BIN 청크에서 accessor(float32) 값을 읽음. 동작 키는 Draco 압축 대상이 아니라 그대로 들어 있음
+  const buf = fs.readFileSync(FILE)
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength)
+  const jsonLen = dv.getUint32(12, true)
+  const binStart = 20 + jsonLen + 8
+  const raw = JSON.parse(new TextDecoder().decode(buf.subarray(20, 20 + jsonLen))) as {
+    accessors: { bufferView: number; byteOffset?: number; count: number; componentType: number; type: string }[]
+    bufferViews: { byteOffset?: number; byteStride?: number }[]
+    animations: { name: string; samplers: { output: number }[]; channels: { sampler: number; target: { node: number; path: string } }[] }[]
+  }
+  const quats = (ai: number) => {
+    const a = raw.accessors[ai]
+    expect(a.componentType).toBe(5126)
+    expect(a.type).toBe('VEC4')
+    const bv = raw.bufferViews[a.bufferView]
+    const base = binStart + (bv.byteOffset ?? 0) + (a.byteOffset ?? 0)
+    const stride = bv.byteStride ?? 16
+    return Array.from({ length: a.count }, (_, i) => [0, 1, 2, 3].map((c) => dv.getFloat32(base + i * stride + c * 4, true)))
+  }
+  /** 이웃 키 사이 회전 각(도) 중 가장 큰 값. q 와 -q 는 같은 회전이라 |q1·q2| 로 잼 */
+  const maxTurn = (qs: number[][]) => {
+    let m = 0
+    for (let i = 1; i < qs.length; i++) {
+      const d = Math.min(1, Math.abs(qs[i].reduce((s, x, c) => s + x * qs[i - 1][c], 0)))
+      m = Math.max(m, (2 * Math.acos(d) * 180) / Math.PI)
+    }
+    return m
+  }
+  it('팔 · 윗몸 회전 키가 이웃 키와 30도 넘게 튀지 않음 (고치기 전 29 · 53프레임에서 70~115도 → 앞발이 몸 안으로 꺾임)', () => {
+    const talk = raw.animations.find((a) => a.name === 'mole_sit_talk')!
+    const checked: string[] = []
+    for (const c of talk.channels) {
+      const name = j.nodes[c.target.node].name ?? ''
+      if (c.target.path !== 'rotation' || !/^(arm_L|arm_R|upper_body)$/.test(name)) continue
+      const qs = quats(talk.samplers[c.sampler].output)
+      expect(qs).toHaveLength(61)
+      expect(maxTurn(qs), name).toBeLessThan(30)
+      checked.push(name)
+    }
+    expect(checked.sort()).toEqual(['arm_L', 'arm_R', 'upper_body'])
+  })
+})
+
 describe('높이: mole 노드 +0.03', () => {
   it('glb 의 mole 노드 y 가 MOLE_NODE_Y 와 같음', () => {
     const mole = j.nodes.find((n) => n.name === 'mole')!

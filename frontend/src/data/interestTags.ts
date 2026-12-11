@@ -1,6 +1,7 @@
 /**
  * 관심사 태그 확정본 (2026-11-18 사용자 확정): 대분류 12 · 소분류 90  → docs/interest-tags-2026-11-18.md
  * v3.9 (2026-11-29, KAN-77 · 78): 소분류 90 → 199. 묶인 관심사를 나누고(카페/커피 → 카페, 커피) 새 관심사를 더함, 기타언어는 뺌.
+ * KAN-144 (2026-12-11): 음악·댄스에 발라드(ballad)를 K-POP 다음에 더해 200. 가구는 피아노 오르골(3D 데이터 sub 하나 · 단어 하나).
  *   목록 · 순서 = 명세 00 공통 5 표 = 백엔드 KAN-78 csv = 3D 데이터 interest_words_v3_9.json. 이름이 바뀐 49개는 코드를 그대로 둠(카페 = cafe_coffee),
  *   새 110개의 코드는 3D 데이터의 sub.code (docs/work/KAN-77.md 정한 것 11)
  *
@@ -53,7 +54,7 @@ export const TAG_TREE: readonly TagCategoryDef[] = [
   },
   {
     id: 'music_dance', name: '음악·댄스', emoji: '🎵', tone: 'lilac',
-    subs: [['kpop', 'K-POP'], ['pop_song', '팝송/해외음악'], ['jpop_ost', 'J-POP'], ['ost', 'OST'], ['hiphop_rock', '힙합'], ['rock', '락'], ['jazz_classical', '재즈'],
+    subs: [['kpop', 'K-POP'], ['ballad', '발라드'], ['pop_song', '팝송/해외음악'], ['jpop_ost', 'J-POP'], ['ost', 'OST'], ['hiphop_rock', '힙합'], ['rock', '락'], ['jazz_classical', '재즈'],
       ['classical', '클래식'], ['dance', '댄스'], ['dance_art', '무용'], ['vocal', '보컬'], ['guitar_bass', '기타'], ['bass', '베이스'], ['electric_guitar', '일렉'],
       ['drums_orchestra', '드럼'], ['piano_keys', '피아노'], ['keyboard', '건반'], ['orchestral', '관현악기'], ['compose_dj', '작곡/미디'], ['dj', 'DJ'], ['gugak', '국악']],
   },

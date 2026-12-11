@@ -28,7 +28,7 @@ const TAG_COUNTS: Record<string, number> = {
   pc_game: 3200 /* 목(임시) */, mobile_game: 2900 /* 목(임시) */, board_game: 1900 /* 보드게임 */, escape_room: 1500 /* 목(임시) */,
   console_game: 640 /* 레트로게임 */, vr_arcade: 450 /* 아케이드 */, puzzle_cube: 190 /* 스피드큐브 */, go_chess: 260 /* 체스 */,
   // 음악·댄스
-  kpop: 3000 /* 목(임시) */, pop_song: 2300 /* 목(임시) */, jpop_ost: 1600 /* 목(임시) */, hiphop_rock: 2800 /* 목(임시) */, jazz_classical: 2100 /* 재즈 */,
+  kpop: 3000 /* 목(임시) */, ballad: 1500 /* 목(임시) */, pop_song: 2300 /* 목(임시) */, jpop_ost: 1600 /* 목(임시) */, hiphop_rock: 2800 /* 목(임시) */, jazz_classical: 2100 /* 재즈 */,
   dance: 700 /* 목(임시) */, vocal: 1200 /* 목(임시) */, guitar_bass: 2700 /* 기타연주 */, piano_keys: 1320 /* 피아노 */, drums_orchestra: 980 /* 드럼 */,
   compose_dj: 640 /* 신스·작곡 */,
   // 아웃도어

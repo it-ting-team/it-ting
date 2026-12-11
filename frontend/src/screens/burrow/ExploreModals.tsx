@@ -215,7 +215,7 @@ export function placeLabelOf(place: FieldPlace | null, campuses: CampusOption[],
   return t && !t.isCurrent ? `${t.label} ${name}` : name
 }
 
-/** 층 목록 오른쪽 글: 땅굴이 있으면 "N명", 없으면 "비어 있음", 모르면 없음 (KAN-133) */
+/** 층 목록 오른쪽 글: 땅굴이 있으면 "N명", 없으면 "비어 있음", 모르면 없음 (KAN-133). 캠퍼스-층 고르기는 빈 층을 목록에서 빼서 "N명"만 보임 */
 export const floorCountText = (n: number | undefined): string | null => n == null ? null : n > 0 ? `${n}명` : '비어 있음'
 
 /**
@@ -223,8 +223,9 @@ export const floorCountText = (n: number | undefined): string | null => n == nul
  * - 캠퍼스를 바꾸면 층 선택을 비움 (부르는 쪽 onCampus 에서)
  * - 층은 많아야 20개라 층 번호 검색은 두지 않음 (hotfix-v1 16)
  * - 층마다 땅굴 수: 1개 이상이면 "N명", 하나도 없으면 "비어 있음" (counts 를 줄 때만, KAN-133)
+ * - onlyCounted: counts 에 있는 층(땅굴이 있는 층)만 보임. 서버가 빈 층을 빼고 주므로 빈 층은 목록에 없음. counts 를 받기 전에는 "불러오는 중"
  */
-export function CampusFloorPicker({ campuses, campusId, onCampus, selected, onSelect, currentFloorId, counts, label }: {
+export function CampusFloorPicker({ campuses, campusId, onCampus, selected, onSelect, currentFloorId, counts, onlyCounted, label }: {
   campuses: CampusOption[]
   campusId: string | null
   onCampus: (id: string) => void
@@ -235,10 +236,14 @@ export function CampusFloorPicker({ campuses, campusId, onCampus, selected, onSe
   currentFloorId?: string | null
   /** 캠퍼스-층 id → 그 층의 땅굴 수 (캠퍼스-층 고르기). 없으면 인원 · "비어 있음"을 안 그림 */
   counts?: Map<string, number>
+  /** 땅굴이 있는 층(counts 에 1 이상으로 있는 층)만 보임 (캠퍼스-층 고르기) */
+  onlyCounted?: boolean
   label?: string
 }) {
   const campus = campuses.find((c) => c.id === campusId)
-  const floors = campus?.floors ?? []
+  const all = campus?.floors ?? []
+  const loading = !!onlyCounted && !counts
+  const floors = onlyCounted ? (counts ? all.filter((f) => (counts.get(f.id) ?? 0) > 0) : []) : all
   return (
     <>
       <div className={x.pfBlock}>
@@ -269,7 +274,7 @@ export function CampusFloorPicker({ campuses, campusId, onCampus, selected, onSe
               </li>
             )
           })}
-          {!floors.length && <li className={x.floorNone}>아직 층이 없어요</li>}
+          {!floors.length && <li className={x.floorNone}>{loading ? '층을 불러오는 중…' : onlyCounted && all.length ? '아직 땅굴이 있는 층이 없어요' : '아직 층이 없어요'}</li>}
         </ul>
       </div>
     </>
@@ -281,7 +286,7 @@ export function CampusFloorPicker({ campuses, campusId, onCampus, selected, onSe
  * 맨 위 "현재 위치" 줄 → (학기가 둘 이상이면 학기 줄) → 캠퍼스 → 층 목록 → 아래 "서울 · 3층"과 [들어가기].
  * 층을 누르면 고르기만 하고(✓), [들어가기]를 눌러야 이동. 지금 있는 층을 고르거나 층을 안 골랐으면 [들어가기]는 꺼짐.
  * 학기를 바꾸면 그 학기의 목록으로 바꾸고 층 선택을 비움 (05 캠퍼스-층 고르기 5). 다른 소속의 캠퍼스-층에도 들어갈 수 있음.
- * 층마다 "N명" · "비어 있음" = GET /terms/{termId}/fields 의 burrowCount. 사다리를 눌러도 열림
+ * 층마다 "N명" = GET /terms/{termId}/fields 의 burrowCount. 빈 층은 서버가 빼고 주므로 목록에 없음. 사다리를 눌러도 열림
  */
 export function FloorPickerModal({ open, current, onClose, onPick }: { open: boolean; current: FieldPlace; onClose: () => void; onPick: (p: FieldPlace) => void }) {
   const termsQ = useTerms()
@@ -318,8 +323,11 @@ export function FloorPickerModal({ open, current, onClose, onPick }: { open: boo
                 {terms.map((t) => <button key={t.id} role="tab" aria-selected={t.id === termId} className={t.id === termId ? x.segOn : x.segBtn} onClick={() => { if (t.id !== termId) { setTermId(t.id); setSel(null) } }}>{t.label}{t.isCurrent && ' (이번 학기)'}</button>)}
               </div>
             )}
-            <CampusFloorPicker key={resetKey} campuses={campuses} campusId={campusId} onCampus={(id) => { setCampusId(id); setSel(null) }}
-              selected={sel} onSelect={setSel} currentFloorId={termId === current.termId ? current.campusFloorId : null} counts={statuses.data} />
+            {/* 땅굴이 있는 층만 보이므로 수를 못 받으면 층을 그릴 수 없음 → 다시 시도 */}
+            {statuses.error && !statuses.data ? <ErrorState error={statuses.error} onRetry={() => { void statuses.refetch() }} compact /> : (
+              <CampusFloorPicker key={resetKey} campuses={campuses} campusId={campusId} onCampus={(id) => { setCampusId(id); setSel(null) }}
+                selected={sel} onSelect={setSel} currentFloorId={termId === current.termId ? current.campusFloorId : null} counts={statuses.data} onlyCounted />
+            )}
           </>
         )}
         <div className={x.pfFoot}>

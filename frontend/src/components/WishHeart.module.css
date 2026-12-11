@@ -1,0 +1,13 @@
+/* 모임 찜 하트 (KAN-143) */
+.heart { display: block; transform-origin: 50% 55%; }
+.pop { animation: wishPop 280ms var(--ease-out); }
+
+@keyframes wishPop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pop { animation: none; }
+}

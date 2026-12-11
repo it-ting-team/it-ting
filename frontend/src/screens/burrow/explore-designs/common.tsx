@@ -21,6 +21,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query'
 import { FloorPickerModal, RecommendModal, RegularsModal } from '../ExploreModals'
 import { isActivatable, shortcutAllowed } from '../../../lib/a11y'
+import { ExploreViewToggle } from './ViewToggle'
 import s from '../Burrow.module.css'
 import x from '../Explore.module.css'
 import rv from '../../../components/RoomView.module.css'
@@ -55,6 +56,7 @@ export function FieldGate({ children }: { children: (field: FieldVM, home: Field
             </div>
           ) : <span className={x.loading} style={{ left: '50%' }} role="status">들판으로 나가는 중…</span>}
         </div>
+        <ExploreViewToggle />
       </main>
     )
   }

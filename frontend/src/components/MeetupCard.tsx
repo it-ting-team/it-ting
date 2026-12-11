@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from '@/lib/nav'
 import { meetupToneOf } from '../data/meetupCategory'
+import WishHeart from './WishHeart'
 import type { Meetup } from '../data/types'
 import { dateLabel } from '../lib/format'
 import InterestChip from './InterestChip'
@@ -52,7 +53,7 @@ export default function MeetupCard({ m, badge, actions, people, place, done: don
         {wish && (
           <button type="button" className={wish.on ? `${styles.wish} ${styles.wishOn}` : styles.wish} aria-pressed={wish.on} aria-label={wish.on ? '찜 해제' : '찜하기'}
             onClick={(e) => { e.preventDefault(); e.stopPropagation(); wish.onToggle() }}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill={wish.on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z" /></svg>
+            <WishHeart on={wish.on} size={16} strokeWidth={2} />
           </button>
         )}
       </div>
