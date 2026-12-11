@@ -79,17 +79,6 @@
 @keyframes waddle { 0%, 100% { margin-top: 0; rotate: -4deg; } 50% { margin-top: -5px; rotate: 4deg; } }
 @media (prefers-reduced-motion: reduce) { .mole[data-walking] { animation: none; } }
 
-/* 안내판 (두더지 왼쪽 위, 왼쪽 끝이면 오른쪽) */
-.sign {
-  position: absolute; z-index: 6; pointer-events: auto;
-  left: calc(var(--px) * 1px + var(--x) * var(--k) * 1px);
-  top: calc(var(--py) * 1px + var(--z) * var(--k) * 1px);
-  transform: translate(34px, calc(-100% - 6px));
-}
-.sign[data-side='left'] { transform: translate(calc(-100% - 30px), calc(-100% - 6px)); }
-.sign > div { border-radius: 14px 14px 14px 4px; }
-.sign[data-side='left'] > div { border-radius: 14px 14px 4px 14px; }
-
 /* 위쪽 가운데 필터 */
 .filters {
   position: absolute; top: 48px; z-index: 5; transform: translateX(-50%);

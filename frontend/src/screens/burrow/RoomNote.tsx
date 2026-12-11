@@ -28,7 +28,9 @@ export function useNotePanel(initialOpen: boolean) {
     if (want === 'fold') foldBtn.current?.focus()
     else if (want === 'open') openBtn.current?.focus()
   }, [open])
-  return { open, toggle, foldBtn, openBtn }
+  /** 접혀 있으면 펼침 (초점은 그대로. 마을지도에서 땅굴을 눌렀을 때, KAN-125) */
+  const show = () => setOpen(true)
+  return { open, toggle, show, foldBtn, openBtn }
 }
 export type NotePanelState = ReturnType<typeof useNotePanel>
 
