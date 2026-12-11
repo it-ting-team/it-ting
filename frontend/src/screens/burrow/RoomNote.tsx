@@ -52,10 +52,11 @@ export function NotePanel({ panel, title, children }: { panel: NotePanelState; t
 
 /**
  * 방노트가 접혔을 때 오른쪽 위 "방노트" 버튼 — 내 땅굴 · 남의 땅굴 · 탐색(마을 탐험 · 마을지도)이 같이 씀 (KAN-134)
+ * 탐색은 글자만 "방노트 | 이웃 목록" (children, KAN-147)
  * 왼쪽 위 장면 버튼(SceneButton)과 같은 모양 · 높이 47 · 윗선 48, 오른쪽 여백은 왼쪽 버튼의 왼쪽 여백 35 와 같게 (Burrow.module.css .reopen)
  */
-export function NoteReopenButton({ ref, ...rest }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'className'> & { ref?: Ref<HTMLButtonElement> }) {
-  return <SceneButton ref={ref} tone="paper" className={s.reopen} aria-expanded="false" {...rest}>방노트</SceneButton>
+export function NoteReopenButton({ ref, children = '방노트', ...rest }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'className'> & { ref?: Ref<HTMLButtonElement>; children?: ReactNode }) {
+  return <SceneButton ref={ref} tone="paper" className={s.reopen} aria-expanded="false" {...rest}>{children}</SceneButton>
 }
 
 /**
@@ -64,8 +65,9 @@ export function NoteReopenButton({ ref, ...rest }: Omit<ButtonHTMLAttributes<HTM
  * mine 이면 겹침이 없어 범례를 뺌. "접속 중" 표시는 없음 (명세 README "이번 범위에 없는 것")
  * onReport 를 주면(방문자 뷰) 프로필 오른쪽 위에 신고 깃발 버튼 (Figma 510:13152)
  * intro={false} 면 자기소개 칸을 뺌. 탐색의 가까운 주인 정보도 이제 자기소개를 보임(들판 API 입구 항목 intro, 명세 05 dev 2862f69 KAN-46)
+ * introAction 은 자기소개 박스 안 "자기소개" 제목 줄의 오른쪽 끝 (탐색의 단골 버튼, KAN-147). 박스 안쪽 여백 16 그대로라 위 · 오른쪽 여백 = 제목의 위 · 왼쪽 여백
  */
-export function RoomNoteBody({ owner, shared, mine = false, onReport, intro = true, children }: { owner: User; shared: string[]; mine?: boolean; onReport?: () => void; intro?: boolean; children?: ReactNode }) {
+export function RoomNoteBody({ owner, shared, mine = false, onReport, intro = true, introAction, children }: { owner: User; shared: string[]; mine?: boolean; onReport?: () => void; intro?: boolean; introAction?: ReactNode; children?: ReactNode }) {
   // 겹치는 것이 하나도 없으면 모두 보통으로 (전부 흐리면 읽기 어려움)
   const dimOthers = !mine && owner.interests.some((i) => shared.includes(i))
   return (
@@ -82,7 +84,7 @@ export function RoomNoteBody({ owner, shared, mine = false, onReport, intro = tr
       </div>
       {intro && (
         <div className={`${s.introBox} ${s.introRead}`}>
-          <span className={s.introHead}><strong>자기소개</strong></span>
+          <span className={`${s.introHead} ${introAction ? s.introHeadAction : ''}`}><strong>자기소개</strong>{introAction}</span>
           <p className={s.introP}>{owner.intro || '아직 작성한 자기소개가 없어요.'}</p>
         </div>
       )}

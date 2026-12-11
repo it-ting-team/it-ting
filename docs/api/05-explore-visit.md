@@ -14,9 +14,9 @@
 | `GET` | `/api/v1/terms/{termId}/fields` | 그 학기의 들판마다 비어 있는지를 준다 | 필요 | 캠퍼스-층 고르기 3 |
 | `GET` | `/api/v1/terms/{termId}/fields/{campusFloorId}` | 들판 하나에 놓인 땅굴 입구를 준다 | 필요 | 탐색 1 ~ 3, 6 |
 | `POST` | `/api/v1/me/burrow/move` | 내 땅굴을 이번 학기의 고른 층으로 이사한다 | 필요(새 학기를 고르기 전에도) | 새 학기 안내 3 |
-| `GET` | `/api/v1/me/regular-burrows` | 내 단골 땅굴 목록을 준다 | 필요 | 단골 땅굴 목록 1 |
-| `PUT` | `/api/v1/burrows/{burrowId}/regular` | 땅굴을 단골로 담는다 | 필요 | 방문자 뷰 2 |
-| `DELETE` | `/api/v1/burrows/{burrowId}/regular` | 단골에서 뺀다 | 필요 | 방문자 뷰 2, 단골 땅굴 목록 3 |
+| `GET` | `/api/v1/me/regular-burrows` | 내 단골 땅굴 목록을 준다 | 필요 | 단골 땅굴 목록 1, 탐색 3 · 7 |
+| `PUT` | `/api/v1/burrows/{burrowId}/regular` | 땅굴을 단골로 담는다 | 필요 | 방문자 뷰 2, 탐색 3 |
+| `DELETE` | `/api/v1/burrows/{burrowId}/regular` | 단골에서 뺀다 | 필요 | 방문자 뷰 2, 탐색 3, 단골 땅굴 목록 3 |
 | `GET` | `/api/v1/me/daily-recommendation` | 오늘의 추천을 받았는지와 받은 결과를 준다 | 필요 | 탐색 5, 추천 결과 1 · 4, 답변 보기 1 |
 | `POST` | `/api/v1/me/daily-recommendation` | 오늘의 추천을 받는다 | 필요 | 추천 받기 전 2 · 4 |
 | `GET` | `/api/v1/users/{userId}/burrow` | 남의 땅굴과 방노트의 값을 준다 | 필요 | 방문자 뷰 1 ~ 6, 방노트 1 ~ 4 |
@@ -34,6 +34,8 @@
 | 새 학기 안내 | "이 층으로 정하기" | `POST /api/v1/me/burrow/move` | 완료 토스트 |
 | 탐색 | 들어올 때, 들판을 옮길 때 | `GET /api/v1/terms/{termId}/fields/{campusFloorId}` | 들판 지도와 자리 번호마다의 화면 위치, 두더지 움직임, 가장 가까운 주인의 방노트, 나와 같은 관심사 수, 빈 상태 |
 | 탐색 | 들어올 때 | `GET /api/v1/me/daily-recommendation` | 추천 친구 버튼의 빨간 점 |
+| 탐색 | 들어올 때 | `GET /api/v1/me/regular-burrows` | 지도 · 미니맵의 단골 별, 이웃 목록 · 마을지도 강조 칩의 단골 숫자와 거르기 |
+| 탐색 · 방노트 | “☆ 단골” | `PUT /api/v1/burrows/{burrowId}/regular`. 다시 누르면 `DELETE` | 버튼의 모습, 토스트, 단골 별 · 숫자 · 단골 땅굴 목록을 응답 전에 바꾸고 실패하면 되돌리기 |
 | 캠퍼스-층 고르기 | 열 때 | [`GET /api/v1/campuses`](00-common.md#get-apiv1campuses), [`GET /api/v1/terms`](00-common.md#get-apiv1terms) | "현재 위치" 배지, 학기가 하나면 학기 줄 숨기기 |
 | 캠퍼스-층 고르기 | 열 때, 학기를 바꿀 때 | `GET /api/v1/terms/{termId}/fields` | 땅굴이 있는 층만 "N명"과 함께 표시 |
 | 단골 땅굴 목록 | 열 때 | `GET /api/v1/me/regular-burrows` | 빈 상태 |

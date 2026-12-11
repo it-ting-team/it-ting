@@ -142,11 +142,11 @@ function VisitBurrowView({ b }: { b: BurrowVM }) {
     setReportOpen(false)
     run.mutate({ call: () => api.community.createReport(reportBody('MEMBER', owner.id, picked)), errorTitle: '신고를 접수하지 못했어요' }, { onSuccess: () => setReported(true) })
   }
-  /** 단골: 상대 수락 없이 바로 (PUT), 다시 누르면 해제 (DELETE). 실패하면 되돌림 */
+  /** 단골: 상대 수락 없이 바로 (PUT), 다시 누르면 해제 (DELETE). 실패하면 되돌림. 같은 땅굴의 앞 요청이 끝나기 전에는 보내지 않음 (토스트도 없음) */
   const toggleRegular = () => {
     const on = !regular
+    if (!act.setRegular(on, { onError: () => setRegToast(null) })) return
     setRegToast(on ? '단골 땅굴에 추가했어요' : `${owner.nickname}님을 단골에서 뺐어요`)
-    act.setRegular(on, { onError: () => setRegToast(null) })
   }
   /** 대화 요청하기 말풍선: 상대가 먼저 보낸 요청에 아직 답하지 않았으면 팝업 대신 안내 (방문자 뷰 4) */
   const openRequest = () => {
