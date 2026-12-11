@@ -322,7 +322,9 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
   const itemFeet: Foot[] = []
   /** 우체통 발자리 */
   let mailboxFeet: Foot[] = []
-  const syncFeet = () => { feet.length = 0; feet.push(...baseFeet, ...itemFeet, ...mailboxFeet) }
+  /** 발자리가 바뀔 때마다 +1 (걷는 중인 두더지가 길을 다시 정함, moleActor nav.version) */
+  let feetVer = 0
+  const syncFeet = () => { feet.length = 0; feet.push(...baseFeet, ...itemFeet, ...mailboxFeet); feetVer++ }
   /** 칠하기·모양 (three/roomStyle.ts) */
   let style = opts.style
   let styler: Styler | null = null
@@ -362,6 +364,7 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
   const nav = testParam('nav') === '0' ? undefined : {
     plan: (from: { x: number; z: number }, to: { x: number; z: number }) => planPath(from, to, navRects(), ROOM_R - .5),
     clear: (a: { x: number; z: number }, b: { x: number; z: number }) => clearPath(a, b, navRects()),
+    version: () => feetVer,
   }
   // 시험용 손잡이 ?navdbg=1: 두더지 자리 · 장애물 · 걷기 · 바닥 점의 화면 좌표 (헤드리스 크롬 확인)
   if (testParam('navdbg') === '1') {

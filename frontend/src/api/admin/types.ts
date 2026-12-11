@@ -30,7 +30,7 @@ export interface AdminReportTargetDto {
   postId: Id | null
   title: string | null
   content: string | null
-  /** 대상을 쓴 사람(사용자 신고면 그 사용자). 알 수 없으면 null */
+  /** 신고당한 사람: 대상을 쓴 사람(사용자 신고면 그 사용자). 알 수 없으면 null */
   owner: UserDisplayDto | null
   ownerHistory: { actionedCount: number; suspensionCount: number } | null
   reasons: ReportReason[]
