@@ -20,7 +20,7 @@ export interface MockReportTarget {
   targetId: number
   state: 'PUBLIC' | 'HIDDEN' | 'DELETED'
   postId: number | null
-  /** 쓴 사람 (data/mock.ts 의 사람 id). 사용자 신고면 그 사용자 */
+  /** 신고당한 사람: 대상을 쓴 사람 (data/mock.ts 의 사람 id). 사용자 신고면 그 사용자 */
   ownerId: string
   /** 글 · 댓글의 버전 (마지막이 지금 보이는 것). 방명록 글은 하나, 사용자는 없음 */
   versions: { version: number; title: string | null; content: string; createdAt: string }[]

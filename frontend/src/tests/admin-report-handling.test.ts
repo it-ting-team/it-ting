@@ -1,6 +1,6 @@
 /**
  * 관리자 – 신고 처리 화면: 마지막 페이지의 대상을 모두 처리해 페이지 수가 줄어도 남은 대상으로 돌아오는지,
- * 쓴 사람을 눌러 사용자 조치(정지 · 해제)를 하는지
+ * 신고당한 사람을 눌러 사용자 조치(정지 · 해제)를 하는지, 사용자 신고의 자세히 보기에 "신고당한 사람"이 보이는지
  * 목 서버를 그대로 써서 화면 → 훅 → 목 서버 → 응답 → 화면까지 한 번에 본다 (?api=fast)
  * (vitest 설정이 *.test.ts 만 읽어서 JSX 대신 createElement)
  */
@@ -54,7 +54,7 @@ describe('신고 처리', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: '다음' })).toBeNull())
   })
 
-  it('쓴 사람을 누르면 사용자 조치가 열리고, 7일 정지와 해제를 함', async () => {
+  it('신고당한 사람을 누르면 사용자 조치가 열리고, 7일 정지와 해제를 함', async () => {
     reportTargetStore.set({ list: targets(2) })
     suspensionStore.set({ seq: 1, list: [
       { id: 1, userId: 'ha', reason: '스팸·홍보: 반복된 홍보 글', startsAt: '2026-10-01T02:00:00Z', endsAt: '2026-10-08T02:00:00Z', liftedAt: null, liftReason: null },
@@ -92,5 +92,25 @@ describe('신고 처리', () => {
     await screen.findByText('신고 자세히')
     expect(screen.queryByText('사용자 조치')).toBeNull()
     await waitFor(() => expect(within(screen.getByRole('dialog')).getAllByText('신고받은 글 2').length).toBeGreaterThan(0))
+  })
+
+  it('사용자 신고는 표와 자세히 보기에서 신고한 사람이 아닌 "신고당한 사람"으로 보임', async () => {
+    reportTargetStore.set({ list: [{
+      targetType: 'MEMBER', targetId: 9003, state: 'PUBLIC', postId: null, ownerId: 'seobeok',
+      versions: [],
+      reports: [{ id: 1, reason: 'ETC', detail: '채팅에서 계속 말을 걸어요', targetVersion: null, createdAt: '2026-11-15T06:00:00Z', closing: null }],
+      restores: [],
+    }] })
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(h(QueryClientProvider, { client: qc }, h(MemoryRouter, null, h(ReportHandling))))
+    await waitFor(() => expect(rows()).toBe(1))
+
+    expect(screen.getByRole('columnheader', { name: '신고당한 사람' })).toBeTruthy()
+    expect(screen.queryByRole('columnheader', { name: '쓴 사람' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: '자세히' }))
+    const dialog = await screen.findByRole('dialog')
+    await within(dialog).findByText('사용자 · 신고당한 사람 서벅이')
+    expect(within(dialog).queryByText(/쓴 사람/)).toBeNull()
   })
 })
