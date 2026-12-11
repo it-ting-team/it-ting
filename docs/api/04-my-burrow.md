@@ -12,6 +12,7 @@
 | 메서드 | 주소 | 하는 일 | 로그인 | 명세의 화면 · 항목 |
 |---|---|---|---|---|
 | `GET` | `/api/v1/me/burrow` | 내 땅굴과 내 정보를 준다 | 필요 | 내 땅굴 2 ~ 4, 6 ~ 8 |
+| `GET` | `/api/v1/me/burrow/today-visitors` | 오늘 내 땅굴에 다녀간 사람 수를 준다. 내 땅굴의 "방문자수" 배지 | 필요 | [오늘 방문자 수](../spec/04-my-burrow.md#오늘-방문자-수) |
 | `PATCH` | `/api/v1/me/mole` | 두더지 아이템을 바꾼다 | 필요 | 꾸미기 모드 · 두더지 탭 4 |
 | `PATCH` | `/api/v1/me/profile` | 내 정보를 바꾼다 | 필요 | 내 정보 수정 1 ~ 6 |
 | `GET` | `/api/v1/burrows/{burrowId}/guestbook-entries` | 땅굴의 방명록 글 목록을 준다 | 필요 | 방명록 전체 보기 1, 2, 4, 05 방문자 뷰 · 방명록 2 |
@@ -23,7 +24,7 @@
 
 | 화면 | 부르는 때 | API | API 없이 프론트엔드가 하는 것 |
 |---|---|---|---|
-| 땅굴 메인 – 내 땅굴 | 화면을 열 때 | `GET /api/v1/me/burrow`, `GET /api/v1/me/notifications?category=BURROW` | 가구와 땅굴 무드, 가구의 말풍선, 우체통의 깃발과 편지(안 읽은 새 방명록 알림), 내 정보 카드 접기와 "방노트" 버튼, 꾸미기 안내 말풍선 |
+| 땅굴 메인 – 내 땅굴 | 화면을 열 때 | `GET /api/v1/me/burrow`, `GET /api/v1/me/notifications?category=BURROW`, `GET /api/v1/me/burrow/today-visitors` | 가구와 땅굴 무드, 가구의 말풍선, 우체통의 깃발과 편지(안 읽은 새 방명록 알림), 내 정보 카드 접기와 "방노트" 버튼, 꾸미기 안내 말풍선 |
 | 방명록 전체 보기 | 열 때, 페이지 번호를 누를 때 | `GET /api/v1/burrows/{burrowId}/guestbook-entries` | 시간 표기, 글이 없을 때의 문구 |
 | 방명록 전체 보기 | 열 때, 열려 있는 동안 새 방명록 알림이 올 때 | 안 읽은 `GUESTBOOK_ENTRY_CREATED`마다 `POST /api/v1/notifications/{notificationId}/read` | 닫으면 우체통 끄기 |
 | 방명록 삭제 확인 | "삭제" | `DELETE /api/v1/guestbook-entries/{guestbookEntryId}` | 확인 문구, 완료 토스트 |
@@ -35,6 +36,8 @@
 | 내 정보 수정 | "저장하기" | `PATCH /api/v1/me/profile` | 저장한 뒤 내 정보 카드로 돌아가기 |
 
 방명록 글의 "신고"는 [`POST /api/v1/reports`](08-community.md#post-apiv1reports)에 `targetType`을 `GUESTBOOK`으로 보낸다.
+
+`GET /api/v1/me/burrow/today-visitors`의 `count`는 내 땅굴의 "방문자수 N명" 배지에 쓴다. 누르면 뜨는 "방문자수는 매일 초기화됩니다"는 API 없이 프론트엔드가 띄운다(KAN-141).
 
 ## 영역 규칙
 
@@ -158,6 +161,49 @@ GET /api/v1/me/burrow
     "guestbookCount": 3,
     "entrance": { "termId": 4, "campusFloorId": 12, "slot": 31 }
   },
+  "error": null
+}
+```
+
+### 에러
+
+공통 에러 코드만 쓴다.
+
+## GET /api/v1/me/burrow/today-visitors
+
+오늘(한국 시간) 내 땅굴에 다녀간 사람 수를 준다. 조회수가 아니라 사람 수다. 누가 다녀갔는지는 주지 않는다. 내 땅굴의 "방문자수" 배지에 쓴다(KAN-141).
+
+- 로그인: 필요
+- 명세: [오늘 방문자 수](../spec/04-my-burrow.md#오늘-방문자-수)
+
+### 요청
+
+없다.
+
+```text
+GET /api/v1/me/burrow/today-visitors
+```
+
+### 응답 `data`
+
+| 이름 | 타입 | 설명 | 값이 오는 곳 |
+|---|---|---|---|
+| `count` | 숫자 | 오늘 내 땅굴에 다녀간 사람 수. 아무도 오지 않았으면 `0` | 계산: `burrow_visit`에서 `burrow_id`가 내 땅굴이고 `visited_on`이 오늘인 줄 수 |
+
+### 주는 방식
+
+- 세션의 계정으로 내 땅굴을 찾아 그 땅굴의 수만 준다. 주소에 id를 받지 않으므로 남의 수는 볼 수 없다.
+- "오늘"은 한국 시간 달력의 하루(00:00 ~ 24:00)다. 자정이 지나면 `0`부터 다시 센다.
+- 방문은 방문자 뷰가 [`POST /api/v1/burrows/{burrowId}/visits`](05-explore-visit.md#post-apiv1burrowsburrowidvisits)로 남긴다. 같은 사람은 하루 한 번만 센다. 나는 세지 않는다. 관리자도 다른 회원과 같이 센다.
+- 오늘 다녀간 뒤 탈퇴한 사람은 탈퇴할 때 기록이 지워져 빠진다. 다녀간 뒤 정지된 사람은 그대로 센다.
+- 누가 다녀갔는지 목록은 어떤 API로도 주지 않는다.
+
+### 응답 예시
+
+```json
+{
+  "success": true,
+  "data": { "count": 3 },
   "error": null
 }
 ```
@@ -536,6 +582,7 @@ DELETE /api/v1/guestbook-entries/204
 - **관심사를 뺐을 때의 질문**: 뺀 관심사의 분야에 딸린 질문과 답변은 그대로 둔다. 온보딩에서 질문을 내 관심사의 분야로 제한하지 않기로 한 것과 같다.
 - **방명록 API를 주인과 방문자가 함께 쓰기**: 목록과 삭제를 한 API로 두고, 글마다 `canDelete`와 `canReport`로 지금 보는 사람이 할 수 있는 일을 알린다.
 - **이번 학기의 입구**: 내 땅굴 조회가 `entrance`로 준다. "탐색"을 누르면 갈 들판을 프론트엔드가 이 값으로 안다.
+- **오늘 방문자 수를 따로 주기**(사용자 결정 2026-12-11, KAN-141): 프론트엔드가 쓰는 `GET /api/v1/me/burrow` 응답을 바꾸지 않고 `GET /api/v1/me/burrow/today-visitors`로 따로 준다. 화면에 붙일지 정해지지 않았고, 내 땅굴을 열 때마다 세는 쿼리가 늘지 않는다.
 
 ## 구현 단계로 넘기는 것
 

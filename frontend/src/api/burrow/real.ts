@@ -11,6 +11,7 @@ import type { GuestbookEntryDto, GuestbookQuery, MoleUpdateRequest, MyBurrowDto,
 
 export const ENDPOINTS: readonly string[] = [
   'GET /api/v1/me/burrow',
+  'GET /api/v1/me/burrow/today-visitors',
   'PATCH /api/v1/me/mole',
   'PATCH /api/v1/me/profile',
   'GET /api/v1/burrows/{burrowId}/guestbook-entries',
@@ -23,6 +24,8 @@ export const GUESTBOOK_PAGE_SIZE = 5
 export const real = {
   /** GET /me/burrow — 내 땅굴 · 내 정보 카드 · 단골 수 · 방명록 글 수 · 입구 */
   myBurrow: (signal?: AbortSignal) => http.get<MyBurrowDto>('/me/burrow', undefined, signal),
+  /** 오늘(한국 시간) 내 땅굴에 다녀간 사람 수 (KAN-141). 내 땅굴의 "방문자수" 배지 */
+  todayVisitors: (signal?: AbortSignal) => http.get<{ count: number }>('/me/burrow/today-visitors', undefined, signal),
   /** PATCH /me/mole — 네 부위 모두. 응답은 저장한 두더지 */
   updateMole: (body: MoleUpdateRequest) => http.patch<MoleDto>('/me/mole', body),
   /** PATCH /me/profile — 다섯 값 모두. 응답은 바뀐 내 땅굴 전체 (다시 조회하지 않음) */

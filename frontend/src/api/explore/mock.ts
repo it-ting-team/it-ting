@@ -142,7 +142,7 @@ export const startMockNewTerm = () => startNewTermDemo()
 export const resetMockDaily = () => resetToday()
 
 /* ===== 목 서버 ===== */
-/** GET /terms/{termId}/fields 항목의 isEmpty · burrowCount (KAN-133) */
+/** GET /terms/{termId}/fields 항목의 isEmpty · burrowCount (KAN-133). 빈 층은 목록에 없어서 isEmpty 는 늘 false */
 const countOf = (n: number) => ({ isEmpty: n === 0, burrowCount: n })
 
 export const mock: ExploreApi = {
@@ -151,9 +151,10 @@ export const mock: ExploreApi = {
   fieldStatuses: (termId, signal) => mockRead(() => {
     guard()
     const term = termOf(termId)
+    // 빈 층(땅굴 0)은 목록에서 뺌 (서버와 같음)
     return items(campusesInOrder().flatMap((c) => [...c.floors].sort((a, b) => a - b).map((fl) => ({
       campusFloorId: toDtoId(cfKey(c.campus, fl)), ...countOf(fieldOf(floorObj(term, c.campus, fl)).residents.length),
-    }))))
+    }))).filter((x) => x.burrowCount > 0))
   }, { signal }),
 
   field: (termId, campusFloorId, signal) => mockRead(() => {
@@ -203,6 +204,12 @@ export const mock: ExploreApi = {
   }),
 
   userBurrow: (userId, signal) => mockRead(() => { guard(); return userBurrowDto(toAppId(userId)) }, { signal, detail: 'BURROW' }),
+  /** 방문 남기기: 받기만 한다. 목 서버의 내 방문자수는 고정 값이라 세지 않는다 (KAN-141) */
+  recordVisit: (burrowId) => mockWrite(() => {
+    guard()
+    ownerOfBurrow(burrowId)
+    return null
+  }),
 
   writeGuestbook: (burrowId, content) => mockWrite(() => {
     guard()

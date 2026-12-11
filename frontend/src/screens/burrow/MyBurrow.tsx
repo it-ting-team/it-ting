@@ -14,7 +14,7 @@ import { NO_SAVED_ROOM, roomLookOf } from '../../data/roomLook'
 import { useQueryClient } from '@tanstack/react-query'
 import { toastApiError } from '../../api'
 import {
-  BURROW_ERRORS, burrowKeys, useDeleteGuestbookEntry, useGuestbookEntries, useMyBurrow, useUpdateMole, type MyBurrowVM,
+  BURROW_ERRORS, burrowKeys, useDeleteGuestbookEntry, useGuestbookEntries, useMyBurrow, useTodayVisitors, useUpdateMole, type MyBurrowVM,
 } from '../../api/burrow'
 import { useReport } from '../../api/community'
 import { useInterestCountsForRoom } from '../../api/onboarding'
@@ -38,7 +38,7 @@ const MY_FX = {}
 /**
  * 땅굴 메인 – 내 땅굴 (명세 04, 2026-11-22 API v1 맞춤). 값은 모두 GET /me/burrow (api/burrow useMyBurrow)
  * 1 "두더지 꾸미기" → 꾸미기 모드(두더지 탭만, 명세 dev 9ea6698. 가구 탭은 2026-11-23 다시 뺌). 마우스를 올리면 아래에 안내 말풍선(닫기 버튼 없음, 벗어나면 사라짐)
- * 2 상태 배지 "단골 N명" (regularCount, 숫자만)
+ * 2 상태 배지 "단골 N명" (regularCount, 숫자만) · "방문자수 N명" (GET /me/burrow/today-visitors, 누르면 "방문자수는 매일 초기화됩니다", KAN-141)
  * 3 땅굴을 화면 전체에. 가구 · 무드는 API 없이 관심사로 정함 (가구는 세부 관심사마다 정해진 하나 = 맨 앞 단어, 무드는 대표 관심사의 대분류). 가구를 누르면 관심사 이름 말풍선
  * 4 내 정보 카드: 닉네임, 캠퍼스 · 기수 · 층, 자기소개, 관심사 태그 / 7 관심사 아래 질문 3개와 답변(펼친 채로)
  * 5 연필 → 내 정보 수정 (카드가 수정 패널로, PATCH /me/profile) / 6 자기소개가 없으면 안내 + "자기소개 쓰기" → 내 정보 수정
@@ -61,6 +61,8 @@ export default function MyBurrow() {
 }
 
 function MyBurrowView({ b }: { b: MyBurrowVM }) {
+  const visitors = useTodayVisitors() // 방문자수 배지 (KAN-141)
+  const [visitHint, setVisitHint] = useState(false) // 방문자수를 누르면 "매일 초기화" 안내
   const [params, setParams] = useSearchParams()
   const [panelOpen, setPanelOpen] = useState(params.get('panel') !== 'closed')
   const [mode, setMode] = useState<Mode>(() => (params.get('mode') === 'edit' ? 'edit' : params.get('mode') === 'decor' ? 'decor' : 'info'))
@@ -170,6 +172,13 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
               )}
             </span>
             <span className={m.regulars} aria-label={`단골 ${b.regularCount}명`} data-tour="regulars"><i aria-hidden />단골 <b>{b.regularCount}명</b></span>
+            {visitors.data != null && (
+              <span className={m.decorWrap}>
+                <button type="button" className={`${m.regulars} ${m.visitors}`} aria-label={`방문자수 ${visitors.data}명`} aria-expanded={visitHint} aria-describedby={visitHint ? 'visit-hint' : undefined}
+                  onClick={() => setVisitHint((v) => !v)} onBlur={() => setVisitHint(false)}><i aria-hidden />방문자수 <b>{visitors.data}명</b></button>
+                {visitHint && <p id="visit-hint" className={`${s.decorHint} ${m.decorHint} ${m.visitHint}`} role="tooltip">방문자수는 매일 초기화됩니다</p>}
+              </span>
+            )}
           </div>
         )}
         {mode !== 'decor' && <RoomModeToggle style={{ left: `${(showPanel ? 0.408 : 0.515) * 100}%` }} />}

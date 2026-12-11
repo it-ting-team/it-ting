@@ -7,7 +7,7 @@
 | 문서 | 테이블 |
 |---|---|
 | [계정 · 프로필 · 관심사 · 질문](account.md) | `user`, `user_withdrawal`, `user_profile`, `user_suspension`, `admin_role_history`, `user_visit`, `interest_category`, `interest`, `user_interest`, `intro_question`, `user_answer`, `generation`, `mattermost_webhook` |
-| [들판 · 땅굴 입구 · 방명록 · 단골 · 추천](burrow.md) | `term`, `campus`, `campus_floor`, `burrow`, `burrow_entrance`, `guestbook_entry`, `regular_burrow`, `daily_recommendation`, `daily_recommendation_member` |
+| [들판 · 땅굴 입구 · 방명록 · 단골 · 추천](burrow.md) | `term`, `campus`, `campus_floor`, `burrow`, `burrow_entrance`, `guestbook_entry`, `regular_burrow`, `burrow_visit`, `daily_recommendation`, `daily_recommendation_member` |
 | [채팅](chat.md) | `chat_request`, `chat_room`, `chat_room_member`, `chat_message`, `chat_message_image` |
 | [모임](meetup.md) | `meetup`, `meetup_application`, `meetup_application_history`, `meetup_like` |
 | [커뮤니티 · 신고](community.md) | `post`, `post_version`, `post_image`, `uploaded_image`, `post_interest`, `comment`, `comment_version`, `post_like`, `comment_like`, `post_bookmark`, `report`, `report_action` |
@@ -15,7 +15,7 @@
 | [행동 기록](activity.md) | `activity_event` |
 | [주간 지표](metrics.md) | `weekly_metric` |
 
-테이블은 모두 45개다. 인증 코드와 비밀번호 재설정 링크, 가입 진행 기록, 잠깐 맡아 둔 닉네임은 DB가 아니라 임시 저장소(Redis)에 둔다.
+테이블은 모두 46개다. 인증 코드와 비밀번호 재설정 링크, 가입 진행 기록, 잠깐 맡아 둔 닉네임은 DB가 아니라 임시 저장소(Redis)에 둔다.
 
 ## 설계 원칙: 저장하는 것과 화면에 그리는 것을 나눈다
 
@@ -48,14 +48,14 @@
 | 칼럼 | 두는 곳 | 빼는 곳과 까닭 |
 |---|---|---|
 | `created_at` | 모든 테이블 | `chat_room_member`는 `joined_at`이 같은 뜻이다. `daily_recommendation_member`, `post_interest`, `chat_message_image`는 부모 행에 딸려 함께 생기므로 부모의 시각을 따른다 |
-| `updated_at` | 만든 뒤에 값이 바뀌는 테이블 | 한 번 쓰면 바뀌지 않는 테이블(버전, 메시지, 좋아요 · 저장 · 단골, 조치 기록, 탈퇴 기록, 접속 기록)에는 두지 않는다. `chat_request.responded_at`, `meetup_application.status_changed_at`, `notification.read_at`은 같은 뜻이라 따로 두지 않는다 |
+| `updated_at` | 만든 뒤에 값이 바뀌는 테이블 | 한 번 쓰면 바뀌지 않는 테이블(버전, 메시지, 좋아요 · 저장 · 단골, 조치 기록, 탈퇴 기록, 접속 기록, 땅굴 방문 기록)에는 두지 않는다. `chat_request.responded_at`, `meetup_application.status_changed_at`, `notification.read_at`은 같은 뜻이라 따로 두지 않는다 |
 | `deleted_at` | 지워도 줄을 남겨야 하는 테이블(`interest_category`, `interest`, `campus`, `campus_floor`, `meetup`, `post`, `comment`, `notice`) | 아래 네 경우 |
 
 `deleted_at`을 두지 않는 경우는 넷이다.
 
 - **켜고 끄는 관계**(`user_interest`, `regular_burrow`, `meetup_like`, `post_like`, `comment_like`, `post_bookmark`): 지운 줄이 남아 있으면 다시 켤 때 기본키에 걸린다. 끄면 줄을 지운다.
 - **상태나 다른 시각이 그 역할을 하는 테이블**: `user`는 `status`와 `user_withdrawal`, `chat_request`와 `meetup_application`은 `status`, `chat_room_member`는 `left_at`으로 안다.
-- **지우지 않는 기록**(`post_version`, `comment_version`, `report`, `report_action`, `user_suspension`, `admin_role_history`, `user_withdrawal`, `user_visit`, `chat_message`, `intro_question`, `daily_recommendation`, `daily_recommendation_member`), **기간이 지나면 정리하는 줄**(`notification`은 30일, `activity_event`는 1년), **지우면 줄을 바로 지우는 글**(`guestbook_entry`. 시간이 지나도 지우지 않는다).
+- **지우지 않는 기록**(`post_version`, `comment_version`, `report`, `report_action`, `user_suspension`, `admin_role_history`, `user_withdrawal`, `user_visit`, `chat_message`, `intro_question`, `daily_recommendation`, `daily_recommendation_member`), **기간이 지나면 정리하는 줄**(`notification`은 30일, `activity_event`는 1년, `burrow_visit`은 7일. `burrow_visit`은 탈퇴해도 지운다), **지우면 줄을 바로 지우는 글**(`guestbook_entry`. 시간이 지나도 지우지 않는다).
 - **탈퇴하면 실제로 지우는 개인 정보**(`user_profile`, `user_interest`, `user_answer`, `burrow`, `burrow_entrance`, `push_subscription`, `notification_setting`, 받은 `notification`).
 
 ## 전체 관계
@@ -78,6 +78,8 @@ erDiagram
     user ||--o{ guestbook_entry : ""
     user ||--o{ regular_burrow : ""
     burrow ||--o{ regular_burrow : ""
+    burrow ||--o{ burrow_visit : ""
+    user ||--o{ burrow_visit : ""
     user ||--o{ daily_recommendation : ""
     user ||--o{ chat_request : ""
     chat_request |o--o| chat_room : ""

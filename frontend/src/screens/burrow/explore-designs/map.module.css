@@ -79,9 +79,9 @@
 @keyframes waddle { 0%, 100% { margin-top: 0; rotate: -4deg; } 50% { margin-top: -5px; rotate: 4deg; } }
 @media (prefers-reduced-motion: reduce) { .mole[data-walking] { animation: none; } }
 
-/* 위쪽 가운데 필터 */
+/* 위쪽 가운데 필터: 보기 토글(top 12 + 42) 아래로 10px 띄움 (KAN-140) */
 .filters {
-  position: absolute; top: 48px; z-index: 5; transform: translateX(-50%);
+  position: absolute; top: 64px; z-index: 5; transform: translateX(-50%);
   display: flex; gap: 4px; padding: 4px; border-radius: 12px;
   background: rgba(251, 248, 244, .92); box-shadow: 0 2px 0 rgba(116, 74, 50, .18), 0 3px 8px rgba(80, 50, 30, .12);
   transition: left .45s var(--ease-out);
@@ -95,16 +95,4 @@
 .fOn { background: var(--brown-650); color: var(--on-brown); }
 .fOn span { background: rgba(255, 255, 255, .2); }
 
-/* 확대·축소 */
-.zoom {
-  position: absolute; bottom: 33px; z-index: 5;
-  display: flex; flex-direction: column; gap: 6px;
-  transition: right .3s var(--ease-out);
-}
-.zoom button {
-  width: 42px; height: 40px; border-radius: 10px; background: var(--surface);
-  border: 1.5px solid rgba(116, 74, 50, .45); box-shadow: 0 2px 0 rgba(116, 74, 50, .22);
-  font-family: var(--font-display); font-size: 20px; color: var(--brown-600);
-}
-.zoom button:hover { background: #fff; }
-.zoom .zoomWide { font-size: 13px; }
+/* 확대 알약 · 나 · ? 는 마을 탐험과 같은 ExploreControls.module.css (KAN-140) */

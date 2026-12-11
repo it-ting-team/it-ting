@@ -65,9 +65,9 @@ describe('들판 (GET /terms/{termId}/fields · /fields/{campusFloorId})', () =>
     const other = dto.items.find((x) => !x.isMine && x.interests.some((t) => t.isShared))!
     expect(vm.residents.find((r) => r.seat === other.slot)!.shared).toEqual(other.interests.filter((t) => t.isShared).map((t) => t.name))
   })
-  it('들판마다 땅굴 수 (캠퍼스 순서), 빈 층은 isEmpty · 0 (KAN-133)', async () => {
+  it('들판마다 땅굴 수 (캠퍼스 순서), 빈 층은 목록에 없음 (KAN-133, 빈 층 빼기)', async () => {
     const past = P.toFieldStatuses(await B.fieldStatuses(id(PAST)))
-    expect(past.get('부울경|1')).toBe(0)
+    expect(past.has('부울경|1')).toBe(false)
     const cur = await B.fieldStatuses(id(CUR))
     expect(D.toAppId(cur.items[0].campusFloorId)).toBe('서울|2')
     const seoul2 = cur.items.find((x) => D.toAppId(x.campusFloorId) === '서울|2')!
@@ -75,7 +75,7 @@ describe('들판 (GET /terms/{termId}/fields · /fields/{campusFloorId})', () =>
     // 목 서버의 땅굴 수 = 그 들판의 입구 수
     const field = await B.field(id(CUR), id('서울|2'))
     expect(seoul2.burrowCount).toBe(field.items.length)
-    expect(cur.items.every((x) => x.isEmpty === (x.burrowCount === 0))).toBe(true)
+    expect(cur.items.every((x) => !x.isEmpty && x.burrowCount > 0)).toBe(true)
   })
   it('실제 서버 모양: burrowCount 를 그대로, isEmpty 면 0 (KAN-133)', () => {
     const m = P.toFieldStatuses({ items: [{ campusFloorId: 11, isEmpty: false, burrowCount: 10 }, { campusFloorId: 21, isEmpty: true, burrowCount: 0 }] })

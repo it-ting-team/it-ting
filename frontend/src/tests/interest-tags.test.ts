@@ -1,5 +1,5 @@
 /**
- * 관심사 태그 (2026-11-18 확정본 대분류 12 · 소분류 90 → v3.9 2026-11-29 소분류 199, KAN-77) → docs/interest-tags-2026-11-18.md
+ * 관심사 태그 (2026-11-18 확정본 대분류 12 · 소분류 90 → v3.9 2026-11-29 소분류 199, KAN-77 → 발라드 더해 200, KAN-144) → docs/interest-tags-2026-11-18.md
  * - 사용자가 준 목록(아래 USER_LIST: 2026-11-27 회의 뒤 목록 = 3D interest_v3_9_server_changes.csv = 명세 00 공통 5 표)과
  *   data/interestTags.ts 가 이름·순서·개수까지 같은지
  * - id 는 영어 소문자(백엔드 enum 후보) · 겹치지 않음 · 모든 소분류가 대분류에 속함
@@ -27,13 +27,13 @@ import { wordsOfSub } from '../data/interestWords'
 /** 캠핑/글램핑의 두 단어 모델 (v3.9 데이터에서 읽음) */
 const CAMP = wordsOfSub('camping')!.words.map((w) => w.node)
 
-/** v3.9 목록 (2026-11-27 사용자 확정, 3D 핸드오프 v3.9 interest_v3_9_server_changes.csv 순서) */
+/** v3.9 목록 (2026-11-27 사용자 확정, 3D 핸드오프 v3.9 interest_v3_9_server_changes.csv 순서). 발라드는 KAN-144(2026-12-11)에서 K-POP 다음에 더함 */
 const USER_LIST = `
 🍽️ 음식·음료 (22) │ 맛집탐방, 카페, 디저트, 커피, 소주, 맥주, 와인, 위스키, 전통주, 다이어트, 샐러드, 비건, 요리/레시피, 베이킹, 차, 다도, 한식, 중식, 일식, 양식, 아시안, 편의점/간식
 🏃 스포츠 (26) │ 헬스, 필라테스, 요가, 러닝, 마라톤, 클라이밍, 축구, 야구, 농구, 배구, 골프, 탁구, 테니스, 배드민턴, 당구, 포켓볼, 볼링, 스키, 스노보드, 썰매, 격투기, 무술, 수상레저, 피겨스케이팅, 스케이트보드/인라인, 수영
 🎬 문화생활 (18) │ 영화, 드라마, 예능, 애니메이션, 콘서트, 페스티벌, 미술관, 전시, 연극, 뮤지컬, OTT/정주행, 마술, 다큐, 코미디, 코인노래방, 쇼핑, 집콕/휴식, 사주/타로
 🎮 게임 (17) │ FPS, PC게임, 모바일게임, 보드게임, 방탈출/추리, 닌텐도, 플레이스테이션, VR, 오락실, 큐브, 퍼즐/두뇌, 바둑, 장기, 체스, 인형뽑기, 다트, 카드게임
-🎵 음악·댄스 (21) │ K-POP, 팝송/해외음악, J-POP, OST, 힙합, 락, 재즈, 클래식, 댄스, 무용, 보컬, 기타, 베이스, 일렉, 드럼, 피아노, 건반, 관현악기, 작곡/미디, DJ, 국악
+🎵 음악·댄스 (22) │ K-POP, 발라드, 팝송/해외음악, J-POP, OST, 힙합, 락, 재즈, 클래식, 댄스, 무용, 보컬, 기타, 베이스, 일렉, 드럼, 피아노, 건반, 관현악기, 작곡/미디, DJ, 국악
 🏕️ 아웃도어 (13) │ 국내여행, 해외여행, 당일치기, 등산/트레킹, 캠핑/글램핑, 자전거, 바이크, 드라이브, 낚시, 천체관측, 피크닉, 산책, 탐조
 📚 외국어·자기계발 (13) │ 영어, 일본어, 중국어, 스페인어, 독일어, 프랑스어, 러시아어, 베트남어, 코딩/개발, 자격증, 명상, 금융/투자/재테크, 봉사
 📖 책·글 (13) │ 독서모임, 소설, 시, 에세이, 웹툰/만화, 웹소설, 시사/경제, 역사, 철학, 인문, 글쓰기/필사, 블로그, 토론
@@ -51,12 +51,12 @@ const PARSED = USER_LIST.trim().split('\n').map((line) => {
 const catIds = INTEREST_CATS.map((c) => c.id)
 
 describe('확정본 목록 그대로 (사용자 문구 · 개수 · 순서)', () => {
-  it('대분류 12 · 소분류 199 · 최대 10개', () => {
+  it('대분류 12 · 소분류 200 · 최대 10개', () => {
     expect(PARSED).toHaveLength(12)
-    expect(PARSED.reduce((n, c) => n + c.n, 0)).toBe(199)
-    expect(PARSED.map((c) => c.n)).toEqual([22, 26, 18, 17, 21, 13, 13, 13, 12, 16, 15, 13])
+    expect(PARSED.reduce((n, c) => n + c.n, 0)).toBe(200)
+    expect(PARSED.map((c) => c.n)).toEqual([22, 26, 18, 17, 22, 13, 13, 13, 12, 16, 15, 13])
     expect(INTEREST_CATS).toHaveLength(12)
-    expect(INTEREST_SUBS).toHaveLength(199)
+    expect(INTEREST_SUBS).toHaveLength(200)
     expect(MAX_PICK).toBe(10)
     for (const c of INTEREST_CATS) expect(c.max_pick).toBe(10)
   })
@@ -72,9 +72,9 @@ describe('확정본 목록 그대로 (사용자 문구 · 개수 · 순서)', ()
       expect(subs.length, p.name).toBe(p.n)
     })
   })
-  it('화면용 CATEGORIES(이모지·칩 색·인원수)도 같은 12 · 199', () => {
+  it('화면용 CATEGORIES(이모지·칩 색·인원수)도 같은 12 · 200', () => {
     expect(CATEGORIES.map((c) => c.name)).toEqual(PARSED.map((c) => c.name))
-    expect(CATEGORIES.flatMap((c) => c.tags)).toHaveLength(199)
+    expect(CATEGORIES.flatMap((c) => c.tags)).toHaveLength(200)
   })
 })
 
@@ -84,8 +84,8 @@ describe('id (백엔드 enum 후보)', () => {
   })
   it('대분류 id · 소분류 id · 소분류 이름이 겹치지 않음 (subOf 가 id 와 이름 둘 다로 찾음)', () => {
     expect(new Set(catIds).size).toBe(12)
-    expect(new Set(INTEREST_SUBS.map((s) => s.id)).size).toBe(199)
-    expect(new Set(INTEREST_SUBS.map((s) => s.name_ko)).size).toBe(199)
+    expect(new Set(INTEREST_SUBS.map((s) => s.id)).size).toBe(200)
+    expect(new Set(INTEREST_SUBS.map((s) => s.name_ko)).size).toBe(200)
     for (const s of INTEREST_SUBS) {
       expect(subOf(s.id)).toBe(s)
       expect(subOf(s.name_ko)).toBe(s)

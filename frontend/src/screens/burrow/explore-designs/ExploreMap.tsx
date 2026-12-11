@@ -12,6 +12,8 @@ import { FIELD_BOUNDS, LADDER, MAP_COLORS, cellKey, nearestInDir, route, type Di
 import { Mole2D } from './parts'
 import { useMyWorn } from '../../../data/moleItems'
 import { HomeIcon } from '../../../components/Icons'
+import { ControlHint, HelpButton, RightControls, RoundButton, ZoomPill, type ExploreHint } from '../ExploreControls'
+import { ExploreViewToggle } from './ViewToggle'
 import s from '../Burrow.module.css'
 import rv from '../../../components/RoomView.module.css'
 import d from './designs.module.css'
@@ -19,7 +21,9 @@ import b from './map.module.css'
 
 /*
  * 탐색 보기 "마을지도" (2D 일러스트 탑뷰, 05 탐색). 2026-11-16, docs/explore-designs.md. 2026-12-09 실제 들판 API 로 옮김 (hotfix-v1 11)
- * - 층 하나(마을)를 지도처럼: 끌어서 옮기기 · 휠/버튼으로 확대·축소 · 전체 보기 · 내 두더지 보기
+ * - 층 하나(마을)를 지도처럼: 끌어서 옮기기 · 휠/+·− 키로 확대·축소 · 0 키 전체 보기
+ * - 오른쪽 아래 (KAN-140, 마을 탐험과 같은 모양): 확대 알약(+ · 가까이/중간/멀리 점 · −) → 나(내 두더지로) → ?(조작 안내 다시 보기).
+ *   가장 멀리 단계 = 켜진 구역 전체 보기(예전 '전체' 버튼). 휠 · +/− 키는 단계 사이도 부드럽게, 점은 지금 배율에 가장 가까운 단계
  * - 땅굴(구멍)을 누르면 두더지가 길을 따라 걸어감. 방향키 = 그 방향 ±45° 가장 가까운 땅굴(디자인 A 와 같은 규칙)
  * - 오른쪽 방노트는 마을 탐험과 같은 컴포넌트(ExploreNote). 펼친 채 시작(?panel=closed 면 접힌 채), 접혀 있을 때 땅굴을 누르면 다시 펼침.
  *   두더지 옆 안내판 카드는 없앰 (KAN-125, 같은 관심사 · 칩 · 땅굴 놀러가기는 방노트에)
@@ -31,19 +35,27 @@ import b from './map.module.css'
 const BASE = 10 // 바탕 SVG 기본 배율 (px/m)
 const G = { x0: FIELD_BOUNDS.x0 - 6, z0: FIELD_BOUNDS.z0 - 6, w: FIELD_BOUNDS.x1 - FIELD_BOUNDS.x0 + 12, h: FIELD_BOUNDS.z1 - FIELD_BOUNDS.z0 + 12 }
 const K_MIN = 5, K_MAX = 30
-// 화면에서 지도가 잘 보이는 곳: 위 필터 아래 ~ 모드 토글 위, 왼쪽 버튼·미니맵 줄 오른쪽 (가운데 맞추기·따라가기 기준)
-const TOP_SAFE = 96, BOTTOM_SAFE = 140, LEFT_SAFE = 320
+// 화면에서 지도가 잘 보이는 곳: 위 보기 토글 · 필터 아래 ~ 모드 토글 위, 왼쪽 버튼·미니맵 줄 오른쪽 (가운데 맞추기·따라가기 기준)
+const TOP_SAFE = 120, BOTTOM_SAFE = 140, LEFT_SAFE = 320
 const START_K = 12
+/** 확대 알약 단계 (가까이 → 멀리). 멀리 = 켜진 구역 전체가 들어오는 배율(farK), 가까이 · 중간은 고정 배율 (KAN-140) */
+const LEVELS = ['near', 'mid', 'far'] as const
+type Level = (typeof LEVELS)[number]
+const LEVEL_NAME: Record<Level, string> = { near: '가까이', mid: '중간', far: '멀리 (전체)' }
+const NEAR_K = 20
+/** 단계 사이를 같은 단계로 보는 여유 (배율 비) */
+const LEVEL_EPS = 1.04
+type ZoomState = { lv: Level; canIn: boolean; canOut: boolean }
 type Filter = 'all' | 'regular' | 'shared'
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2)
 const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** 들판을 받은 뒤 그림. 들판이 바뀌면 새로 만듦 (key) */
-export default function ExploreMap() {
-  return <FieldGate>{(field, home) => <MapView key={field.floor.id} field={field} home={home} />}</FieldGate>
+export default function ExploreMap({ hint }: { hint: ExploreHint }) {
+  return <FieldGate>{(field, home) => <MapView key={field.floor.id} field={field} home={home} hint={hint} />}</FieldGate>
 }
 
-function MapView({ field: fieldIn, home }: { field: FieldVM; home: FieldPlace | null }) {
+function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPlace | null; hint: ExploreHint }) {
   const base = useExploreBase(fieldIn, home)
   const { field, bySeat, floor } = base
   const v = useVillage(field)
@@ -56,6 +68,8 @@ function MapView({ field: fieldIn, home }: { field: FieldVM; home: FieldPlace | 
   const [walking, setWalking] = useState(false)
   const [filter, setFilter] = useState<Filter>('all')
   const [hover, setHover] = useState<number | null>(null)
+  // 확대 알약의 켜진 점 · +/− 쓸 수 있는지 (배율이 바뀌어 달라질 때만 다시 그림)
+  const [zs, setZs] = useState<ZoomState>({ lv: 'mid', canIn: true, canOut: true })
   const scene = useRef<HTMLDivElement>(null)
   const ground = useRef<SVGSVGElement>(null)
   const layer = useRef<HTMLDivElement>(null)
@@ -98,6 +112,7 @@ function MapView({ field: fieldIn, home }: { field: FieldVM; home: FieldPlace | 
       L.style.setProperty('--k', String(k)); L.style.setProperty('--px', String(px)); L.style.setProperty('--py', String(py))
       L.dataset.tier = k < 9 ? 'far' : k < 16 ? 'mid' : 'near'
     }
+    syncZoom(k)
     const u = usable()
     // 미니맵의 보이는 곳 = 오른쪽 카드에 가리지 않는 장면 전체
     mm.current?.setView([[(0 - px) / k, (u.H - py) / k], [(u.x1 - px) / k, (u.H - py) / k], [(u.x1 - px) / k, (0 - py) / k], [(0 - px) / k, (0 - py) / k]])
@@ -129,11 +144,39 @@ function MapView({ field: fieldIn, home }: { field: FieldVM; home: FieldPlace | 
     }
     camAnim.current = requestAnimationFrame(step)
   }
-  const fitAll = (ms = 450) => {
-    if (!v) return
+  /** 켜진 구역 전체가 들어오는 배율 (멀리 단계). 중간보다는 늘 멀게 */
+  const fitK = () => {
+    if (!v) return K_MIN
     const u = usable(), lb = v.litBox, pad = 4
     const k = Math.min(14, Math.max(K_MIN, Math.min((u.x1 - u.x0 - 60) / (lb.x1 - lb.x0 + pad * 2), (u.y1 - u.y0) / (lb.z1 - lb.z0 + pad * 2))))
-    centerOn((lb.x0 + lb.x1) / 2, (lb.z0 + lb.z1) / 2, k, ms)
+    return Math.min(k, START_K / 1.3)
+  }
+  const levelK = (lv: Level) => (lv === 'near' ? NEAR_K : lv === 'mid' ? START_K : fitK())
+  /** 지금 배율에 가장 가까운 단계 (로그 거리) · 더 가까이 · 더 멀리 갈 단계가 있는지 */
+  const syncZoom = (k: number) => {
+    let lv: Level = 'mid', best = Infinity
+    for (const l of LEVELS) { const d = Math.abs(Math.log(k / levelK(l))); if (d < best) { best = d; lv = l } }
+    const next: ZoomState = { lv, canIn: k * LEVEL_EPS < NEAR_K, canOut: k > fitK() * LEVEL_EPS }
+    setZs((p) => (p.lv === next.lv && p.canIn === next.canIn && p.canOut === next.canOut ? p : next))
+  }
+  /** 단계로: 멀리(전체)는 켜진 구역 가운데로, 가까이 · 중간은 화면 가운데를 그대로 두고 배율만 */
+  const goLevel = (lv: Level, ms = 450) => {
+    if (lv === 'far') {
+      if (!v) return
+      const lb = v.litBox
+      centerOn((lb.x0 + lb.x1) / 2, (lb.z0 + lb.z1) / 2, fitK(), ms)
+      return
+    }
+    animateCam(zoomBy(levelK(lv) / cam.current.k), ms)
+  }
+  /** + · − 버튼: 지금 배율보다 한 단계 가까이 · 멀리 (휠로 단계 사이에 있으면 가까운 쪽 다음 단계) */
+  const stepLevel = (dir: 1 | -1) => {
+    const k = cam.current.k
+    const ks = LEVELS.map((l) => [l, levelK(l)] as const)
+    const pick = dir < 0
+      ? ks.filter(([, lk]) => lk > k * LEVEL_EPS).sort((a, b) => a[1] - b[1])[0]
+      : ks.filter(([, lk]) => lk * LEVEL_EPS < k).sort((a, b) => b[1] - a[1])[0]
+    if (pick) goLevel(pick[0], 300)
   }
   const zoomBy = (f: number, at?: { x: number; y: number }) => {
     const c = cam.current, u = usable()
@@ -211,7 +254,7 @@ function MapView({ field: fieldIn, home }: { field: FieldVM; home: FieldPlace | 
     if (!v) return
     const [x, z] = holePos(seat)
     Object.assign(mole.current, { x, z })
-    // 내 두더지 둘레부터 (이름표가 보이는 배율). 마을 전체는 '전체' 버튼 · 0 키 · 미니맵
+    // 내 두더지 둘레부터 (이름표가 보이는 배율, 중간 단계). 마을 전체는 알약의 멀리 단계 · 0 키 · 미니맵
     centerOn(x, z, START_K, 0)
     drawMole()
   }, [v]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -280,7 +323,7 @@ function MapView({ field: fieldIn, home }: { field: FieldVM; home: FieldPlace | 
     key: (e) => {
       if (e.key === '+' || e.key === '=') { animateCam(zoomBy(1.35), 220); return true }
       if (e.key === '-' || e.key === '_') { animateCam(zoomBy(1 / 1.35), 220); return true }
-      if (e.key === '0') { fitAll(); return true }
+      if (e.key === '0') { goLevel('far'); return true }
       return false
     },
   })
@@ -352,25 +395,32 @@ function MapView({ field: fieldIn, home }: { field: FieldVM; home: FieldPlace | 
             </button>
           ))}
         </div>
-        <div className={b.zoom} data-ui style={{ right: cover + 22 }}>
-          <button onClick={() => animateCam(zoomBy(1.35), 220)} aria-label="확대">＋</button>
-          <button onClick={() => animateCam(zoomBy(1 / 1.35), 220)} aria-label="축소">－</button>
-          <button onClick={() => fitAll()} aria-label="켜진 구역 전체 보기" title="전체 보기 (0)" className={b.zoomWide}>전체</button>
-          <button onClick={() => { const p = mole.current; centerOn(p.x, p.z, Math.max(cam.current.k, 14)) }} aria-label="내 두더지 보기" title="내 두더지 보기" className={b.zoomWide}>나</button>
+        {/* 오른쪽 아래 (KAN-140): 확대 알약 → 나 → ?. 마을 탐험과 같은 모양 · 자리 */}
+        <div data-ui>
+          <RightControls style={{ right: panelOpen ? 388 : 33 }}>
+            <ZoomPill levels={LEVELS} names={LEVEL_NAME} value={zs.lv} label="지도 보기 거리"
+              onIn={() => stepLevel(-1)} onOut={() => stepLevel(1)} onPick={(lv) => goLevel(lv)}
+              canIn={zs.canIn} canOut={zs.canOut} inLabel="가까이 보기 (+ 키)" outLabel="멀리 보기 (− 키)" />
+            <RoundButton onClick={() => { const p = mole.current; centerOn(p.x, p.z, Math.max(cam.current.k, 14)) }} aria-label="내 두더지 보기" title="내 두더지 보기">나</RoundButton>
+            <HelpButton hint={hint} />
+          </RightControls>
         </div>
 
         <div data-ui><EmptyField base={base} left={focusX} top="16%" /></div>
         <div data-ui>
           <Minimap field={field} floor={floor} seat={seat} view={{ kind: 'external' }} handleRef={mm} onGo={walkTo} onLadder={() => base.setModal('floor')}
-            selected={seat} onExpand={() => fitAll()} />
+            selected={seat} onExpand={() => goLevel('far')} />
         </div>
         <span data-ui><HomeButton base={base} atHome={seat === field.mySeat} onHome={goHome} /></span>
-        <p className={d.keyHint} style={{ left: `${focusX * 100}%` }}>
-          <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> 옆 땅굴로 · 땅굴을 누르면 길 따라 이동 · 끌어서 지도 옮기기 · <kbd>Enter</kbd> 들어가기
-        </p>
+        <div data-ui>
+          <ControlHint hint={hint} className={d.keyHint} style={{ left: `${focusX * 100}%` }}>
+            <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> 옆 땅굴로 · 땅굴을 누르면 길 따라 이동 · 끌어서 지도 옮기기 · <kbd>Enter</kbd> 들어가기
+          </ControlHint>
+        </div>
         <span data-ui><RoomModeToggle style={{ left: `${focusX * 100}%` }} /></span>
       </div>
 
+      <ExploreViewToggle left={focusX} />
       <ExploreNote panel={note} here={here} onEnter={enter} disabled={walking || base.leaving} />
       <ExploreOverlays base={base} />
     </main>

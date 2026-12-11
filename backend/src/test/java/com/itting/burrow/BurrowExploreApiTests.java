@@ -61,24 +61,33 @@ class BurrowExploreApiTests {
 	}
 
 	@Test
-	void 층_목록의_순서를_유지하고_내_입구만_있는_층도_비어있지_않다() throws Exception {
+	void 빈_층은_빼고_땅굴이_있는_층만_캠퍼스_목록_순서로_준다() throws Exception {
 		Member viewer = members.onboard("field-list@example.com", "들판목록");
+		Member onFourth = members.onboard("field-list-4@example.com", "사층두더지");
+		Member onDeleted = members.onboard("field-list-3@example.com", "삼층두더지");
+		Member onOtherCampus = members.onboard("field-list-dj@example.com", "대전두더지");
 		int deletedFloor = (int) testUsers.seoulFloorId(3);
-		jdbc.update("UPDATE campus_floor SET deleted_at = UTC_TIMESTAMP(6) WHERE id = ?", deletedFloor);
 		int otherCampusFloor = jdbc.queryForObject("""
 				SELECT f.id FROM campus_floor f JOIN campus c ON c.id = f.campus_id WHERE c.name = '대전' AND f.floor = 1
 				""", Integer.class);
+		long termId = steps.currentTermId();
+		// 넷 다 서울 2층에서 시작한다(Members.onboard). 셋을 다른 층으로 옮긴다
+		moveEntrance(onFourth.userId(), termId, testUsers.seoulFloorId(4));
+		moveEntrance(onDeleted.userId(), termId, deletedFloor);
+		moveEntrance(onOtherCampus.userId(), termId, otherCampusFloor);
+		jdbc.update("UPDATE campus_floor SET deleted_at = UTC_TIMESTAMP(6) WHERE id = ?", deletedFloor);
 		jdbc.update("UPDATE campus SET deleted_at = UTC_TIMESTAMP(6) WHERE name = '대전'");
 
-		mockMvc.perform(get(FIELDS, steps.currentTermId()).cookie(viewer.session()))
+		// 서울 1층(빈 층), 지운 층, 지운 캠퍼스의 층은 없고 서울 2층 → 4층 순서
+		mockMvc.perform(get(FIELDS, termId).cookie(viewer.session()))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.items[0].campusFloorId").value(testUsers.seoulFloorId(1)))
-				.andExpect(jsonPath("$.data.items[0].isEmpty").value(true))
-				.andExpect(jsonPath("$.data.items[0].burrowCount").value(0))
-				.andExpect(jsonPath("$.data.items[1].campusFloorId").value(testUsers.seoulFloorId(2)))
-				.andExpect(jsonPath("$.data.items[1].isEmpty").value(false))
+				.andExpect(jsonPath("$.data.items.length()").value(2))
+				.andExpect(jsonPath("$.data.items[0].campusFloorId").value(testUsers.seoulFloorId(2)))
+				.andExpect(jsonPath("$.data.items[0].isEmpty").value(false))
+				.andExpect(jsonPath("$.data.items[0].burrowCount").value(1))
+				.andExpect(jsonPath("$.data.items[1].campusFloorId").value(testUsers.seoulFloorId(4)))
 				.andExpect(jsonPath("$.data.items[1].burrowCount").value(1))
-				.andExpect(jsonPath("$.data.items[2].campusFloorId").value(testUsers.seoulFloorId(4)))
+				.andExpect(jsonPath("$.data.items[*].campusFloorId", not(hasItem((int) testUsers.seoulFloorId(1)))))
 				.andExpect(jsonPath("$.data.items[*].campusFloorId", not(hasItem(deletedFloor))))
 				.andExpect(jsonPath("$.data.items[*].campusFloorId", not(hasItem(otherCampusFloor))));
 	}
@@ -91,13 +100,33 @@ class BurrowExploreApiTests {
 		Member withdrawn = members.onboard("field-count-gone@example.com", "떠난층두더지");
 		testUsers.withdraw(withdrawn.userId());
 
-		// 넷 다 서울 2층에서 시작한다(Members.onboard). 탈퇴한 한 명을 빼고 나를 포함해 3
+		// 넷 다 서울 2층에서 시작한다(Members.onboard). 탈퇴한 한 명을 빼고 나를 포함해 3. 다른 층은 모두 비어 목록에 없다
 		mockMvc.perform(get(FIELDS, steps.currentTermId()).cookie(viewer.session()))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.data.items[1].campusFloorId").value(testUsers.seoulFloorId(2)))
-				.andExpect(jsonPath("$.data.items[1].isEmpty").value(false))
-				.andExpect(jsonPath("$.data.items[1].burrowCount").value(3))
-				.andExpect(jsonPath("$.data.items[0].burrowCount").value(0));
+				.andExpect(jsonPath("$.data.items.length()").value(1))
+				.andExpect(jsonPath("$.data.items[0].campusFloorId").value(testUsers.seoulFloorId(2)))
+				.andExpect(jsonPath("$.data.items[0].isEmpty").value(false))
+				.andExpect(jsonPath("$.data.items[0].burrowCount").value(3));
+	}
+
+	@Test
+	void 탈퇴한_계정만_있는_층은_비어_목록에서_빠진다() throws Exception {
+		Member viewer = members.onboard("field-gone-viewer@example.com", "남은두더지");
+		Member gone = members.onboard("field-gone-only@example.com", "혼자떠남");
+		long termId = steps.currentTermId();
+		moveEntrance(gone.userId(), termId, testUsers.seoulFloorId(5));
+		testUsers.withdraw(gone.userId());
+
+		mockMvc.perform(get(FIELDS, termId).cookie(viewer.session()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.items[*].campusFloorId", not(hasItem((int) testUsers.seoulFloorId(5)))));
+	}
+
+	private void moveEntrance(long userId, long termId, long campusFloorId) {
+		jdbc.update("""
+				UPDATE burrow_entrance e JOIN burrow b ON b.id = e.burrow_id
+				SET e.campus_floor_id = ? WHERE b.user_id = ? AND e.term_id = ?
+				""", campusFloorId, userId, termId);
 	}
 
 	@Test
