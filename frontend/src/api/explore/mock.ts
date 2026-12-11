@@ -142,6 +142,9 @@ export const startMockNewTerm = () => startNewTermDemo()
 export const resetMockDaily = () => resetToday()
 
 /* ===== 목 서버 ===== */
+/** GET /terms/{termId}/fields 항목의 isEmpty · burrowCount (KAN-133) */
+const countOf = (n: number) => ({ isEmpty: n === 0, burrowCount: n })
+
 export const mock: ExploreApi = {
   terms: (signal) => mockRead(() => items(TERMS.map(termDto)), { signal }),
 
@@ -149,7 +152,7 @@ export const mock: ExploreApi = {
     guard()
     const term = termOf(termId)
     return items(campusesInOrder().flatMap((c) => [...c.floors].sort((a, b) => a - b).map((fl) => ({
-      campusFloorId: toDtoId(cfKey(c.campus, fl)), isEmpty: fieldOf(floorObj(term, c.campus, fl)).residents.length === 0,
+      campusFloorId: toDtoId(cfKey(c.campus, fl)), ...countOf(fieldOf(floorObj(term, c.campus, fl)).residents.length),
     }))))
   }, { signal }),
 
