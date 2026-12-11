@@ -42,7 +42,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * {@code GET /api/v1/interest-categories}. 처음 값은 마이그레이션이 넣은 대분류 12개 · 세부 관심사 199개다
+ * {@code GET /api/v1/interest-categories}. 처음 값은 마이그레이션이 넣은 대분류 12개 · 세부 관심사 200개다
  * (명세 00 공통 5의 표. 처음 90개에서 이름 바꿈 49 · 숨김 1 · 추가 110, KAN-78).
  */
 @SpringBootTest
@@ -63,7 +63,7 @@ class InterestCategoryApiTests {
 	TestUsers testUsers;
 
 	@Test
-	void 대분류_12개와_세부_관심사_199개를_명세_표_순서대로_준다() throws Exception {
+	void 대분류_12개와_세부_관심사_200개를_명세_표_순서대로_준다() throws Exception {
 		testUsers.createEmailUser("mole@example.com", PASSWORD);
 
 		ResultActions result = mockMvc.perform(get("/api/v1/interest-categories").cookie(login("mole@example.com")))
@@ -71,7 +71,7 @@ class InterestCategoryApiTests {
 				.andExpect(jsonPath("$.success").value(true))
 				.andExpect(jsonPath("$.data.items[*].name").value(contains("음식·음료", "스포츠", "문화생활", "게임",
 						"음악·댄스", "아웃도어", "외국어·자기계발", "책·글", "사진·영상", "미술·수공예", "덕질·수집", "반려동물·식물")))
-				.andExpect(jsonPath("$.data.items[*].interests[*]", hasSize(199)))
+				.andExpect(jsonPath("$.data.items[*].interests[*]", hasSize(200)))
 				.andExpect(jsonPath("$.data.items[0].interests[*].name").value(contains("맛집탐방", "카페", "디저트",
 						"커피", "소주", "맥주", "와인", "위스키", "전통주", "다이어트", "샐러드", "비건", "요리/레시피", "베이킹",
 						"차", "다도", "한식", "중식", "일식", "양식", "아시안", "편의점/간식")))
@@ -79,7 +79,7 @@ class InterestCategoryApiTests {
 						"기니피그", "토끼", "물고기", "새", "곤충", "파충류", "테라리움", "반려식물/식집사", "가드닝/분재",
 						"그외동물")))
 				.andExpect(jsonPath("$.data.items[0].interests[0].userCount").value(0));
-		int[] counts = { 22, 26, 18, 17, 21, 13, 13, 13, 12, 16, 15, 13 };
+		int[] counts = { 22, 26, 18, 17, 22, 13, 13, 13, 12, 16, 15, 13 };
 		for (int i = 0; i < counts.length; i++) {
 			result.andExpect(jsonPath("$.data.items[" + i + "].interests", hasSize(counts[i])));
 		}
@@ -219,7 +219,7 @@ class InterestCategoryApiTests {
 			}
 		}
 		assertThat(table).hasSize(12);
-		assertThat(table.values().stream().mapToInt(List::size).sum()).isEqualTo(199);
+		assertThat(table.values().stream().mapToInt(List::size).sum()).isEqualTo(200);
 		return table;
 	}
 

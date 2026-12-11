@@ -55,19 +55,20 @@ describe('두더지 코드 (명세: 영어 대문자 · 숫자 · 밑줄)', () =
 })
 
 describe('00 목록 · 프로필 (목 서버)', () => {
-  it('GET /interest-categories: 대분류 12 · 세부 199, 숫자 id, userCount', async () => {
+  it('GET /interest-categories: 대분류 12 · 세부 200, 숫자 id, userCount', async () => {
     const d = await onboarding.interestCategories()
     expect(d.items).toHaveLength(12)
-    expect(d.items.flatMap((c) => c.interests)).toHaveLength(199)
+    expect(d.items.flatMap((c) => c.interests)).toHaveLength(200)
     expect(typeof d.items[0].interests[0].id).toBe('number')
     const cat = toInterestCatalog(d)
     expect(cat.unmapped).toEqual([])
     expect(cat.categories[0].tags[1]).toMatchObject({ id: 'cafe_coffee', name: '카페' })
     // DB 와 같은 번호: 대분류 1 ~ 12 는 00 공통 5 표 순서. 세부는 표 순서(display_order)로 오고, id 는 처음 값 1 ~ 90 + v3.9 새 관심사 91 ~ 200
+    // + 발라드 201 (KAN-144 마이그레이션)
     // (숨긴 기타언어 55 는 빠짐. KAN-78 마이그레이션)
     expect(d.items.map((c) => c.id)).toEqual(Array.from({ length: 12 }, (_, i) => i + 1))
     expect(d.items.flatMap((c) => c.interests.map((i) => i.id)).sort((a, b) => Number(a) - Number(b)))
-      .toEqual(Array.from({ length: 200 }, (_, i) => i + 1).filter((i) => i !== 55))
+      .toEqual(Array.from({ length: 201 }, (_, i) => i + 1).filter((i) => i !== 55))
     expect(d.items[0]).toMatchObject({ id: 1, name: '음식·음료' })
     expect(d.items[0].interests.slice(0, 6).map((i) => [i.id, i.name])).toEqual([[1, '맛집탐방'], [2, '카페'], [91, '디저트'], [92, '커피'], [93, '소주'], [3, '맥주']])
     expect(d.items[1].interests.slice(0, 4).map((i) => [i.id, i.name])).toEqual([[8, '헬스'], [106, '필라테스'], [107, '요가'], [9, '러닝']])
