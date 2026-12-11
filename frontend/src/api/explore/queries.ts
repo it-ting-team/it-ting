@@ -161,18 +161,31 @@ export function useRemoveRegular() {
  */
 export function useFieldRegular() {
   const run = useOptimistic()
-  const set = (r: { burrowId: string; owner: RegularVM['owner'] }, on: boolean, cb?: { onError?: () => void }) => run.mutate({
-    call: () => (on ? exploreApi.addRegular(toDtoId(r.burrowId)) : exploreApi.removeRegular(toDtoId(r.burrowId))),
-    errorTitle: '단골을 바꾸지 못했어요', errors: EXPLORE_ERRORS,
-    patches: [patch<RegularVM[]>(exploreKeys.regulars, (l) => {
-      const rest = l.filter((x) => x.burrowId !== r.burrowId)
-      // 최근에 담은 것부터 (GET /me/regular-burrows 순서)
-      return on ? [{ burrowId: r.burrowId, owner: r.owner, since: Date.now() }, ...rest] : rest
-    })],
-    invalidate: [exploreKeys.regulars, exploreKeys.burrow(r.owner.id)],
-  }, { onError: cb?.onError })
-  return { set, pending: run.isPending }
+  /** 보냈으면 true. 같은 땅굴의 앞 요청이 아직 안 끝났으면 보내지 않고 false (PUT 이 끝나기 전에 DELETE 가 앞질러 서버에 단골이 남지 않게) */
+  const set = (r: { burrowId: string; owner: RegularVM['owner'] }, on: boolean, cb?: { onError?: () => void }) => {
+    if (regularInFlight.has(r.burrowId)) return false
+    regularInFlight.add(r.burrowId)
+    run.mutate({
+      // 끝나면 풀어 줌: mutationFn 안이라 버튼이 언마운트돼도 실행됨
+      call: () => (on ? exploreApi.addRegular(toDtoId(r.burrowId)) : exploreApi.removeRegular(toDtoId(r.burrowId)))
+        .finally(() => { regularInFlight.delete(r.burrowId) }),
+      errorTitle: '단골을 바꾸지 못했어요', errors: EXPLORE_ERRORS,
+      patches: [patch<RegularVM[]>(exploreKeys.regulars, (l) => {
+        const rest = l.filter((x) => x.burrowId !== r.burrowId)
+        // 최근에 담은 것부터 (GET /me/regular-burrows 순서)
+        return on ? [{ burrowId: r.burrowId, owner: r.owner, since: Date.now() }, ...rest] : rest
+      })],
+      invalidate: [exploreKeys.regulars, exploreKeys.burrow(r.owner.id)],
+    }, { onError: cb?.onError })
+    return true
+  }
+  return { set }
 }
+/**
+ * 단골 담기 · 빼기를 보내 놓고 응답을 기다리는 땅굴 id.
+ * 컴포넌트 상태(isPending)가 아니라 모듈에 둠: 탭을 바꿔 단골 버튼이 다시 그려져도 남아 있게 (PR #170 Codex 리뷰)
+ */
+const regularInFlight = new Set<string>()
 
 /** 오늘의 추천 받기 → 받은 결과를 캐시에 (탐색의 빨간 점도 꺼짐) */
 export function useDrawRecommendation() {

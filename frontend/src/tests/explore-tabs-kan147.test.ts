@@ -176,6 +176,25 @@ describe('3 방노트 탭 단골 버튼', () => {
     expect(errorToastStore.get().toast?.title).toBe('단골을 바꾸지 못했어요')
   })
 
+  it('담는 중에 탭을 오가 버튼이 새로 그려져도 응답 전에는 빼기를 보내지 않음 (PR #170 Codex 리뷰)', async () => {
+    let done!: () => void
+    api.addRegular.mockImplementation(() => new Promise((r) => { done = () => r({ isRegular: true }) }))
+    mount({ here: yerin })
+    fireEvent.click(screen.getByRole('button', { name: '단골 땅굴에 추가' }))
+    expect(await screen.findByRole('button', { name: '단골 땅굴에서 빼기' })).toBeTruthy()
+    // 이웃 목록 탭 → 방노트 탭: 단골 버튼이 언마운트됐다 다시 그려짐
+    fireEvent.click(tab('이웃 목록'))
+    fireEvent.click(tab('방노트'))
+    fireEvent.click(screen.getByRole('button', { name: '단골 땅굴에서 빼기' }))
+    expect(api.removeRegular).not.toHaveBeenCalled()
+    expect(toasts).toEqual(['단골 땅굴에 추가됐어요']) // 보내지 않은 요청의 토스트도 없음
+    // 응답이 오면 다시 누를 수 있음
+    await act(async () => { done() })
+    await waitFor(() => expect(regularIds()).toEqual(['u7', 'u3']))
+    fireEvent.click(screen.getByRole('button', { name: '단골 땅굴에서 빼기' }))
+    await waitFor(() => expect(api.removeRegular).toHaveBeenCalledWith(17))
+  })
+
   it('이미 단골이면 ★로 시작, 내 땅굴 · 빈 들판엔 버튼 없음', () => {
     const { unmount } = mount({ here: minho })
     expect(screen.getByRole('button', { name: '단골 땅굴에서 빼기' }).getAttribute('aria-pressed')).toBe('true')

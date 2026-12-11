@@ -19,10 +19,10 @@ export function RegularToggle({ resident, onToast }: { resident: Resident; onToa
   const burrowId = resident.burrowId
   if (!burrowId) return null
   const click = () => {
-    if (reg.pending) return // 앞의 요청이 끝날 때까지 (연달아 눌러 순서가 꼬이지 않게)
     const next = !on
+    // 같은 땅굴의 앞 요청이 끝날 때까지는 보내지 않음 (탭을 오가 버튼이 다시 그려져도, useFieldRegular). 보냈을 때만 토스트
+    if (!reg.set({ burrowId, owner: resident.user }, next, { onError: () => onToast?.(null) })) return
     onToast?.(next ? '단골 땅굴에 추가됐어요' : '단골 땅굴에서 뺐어요')
-    reg.set({ burrowId, owner: resident.user }, next, { onError: () => onToast?.(null) })
   }
   const label = on ? '단골 땅굴에서 빼기' : '단골 땅굴에 추가'
   return (
