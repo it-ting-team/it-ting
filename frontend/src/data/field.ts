@@ -122,7 +122,9 @@ export function moveMyBurrow(campus: string, floor: number) {
   Object.assign(MY_FLOOR, { id: floorId(CURRENT_TERM, campus, floor), campus, floor })
   residentCache.clear()
   const fill = FLOOR_FILL[MY_FLOOR.id]
-  mySeatNow = campus === '서울' && floor === 2 ? MY_SEAT : (fill?.max ?? 5 + (hash(MY_FLOOR.id) % 30)) + 1
+  // 보는 동안 온 이웃(addMockNeighbor)이 쓴 번호와 겹치지 않게 그 뒤 번호
+  const taken = Math.max(fill?.max ?? 5 + (hash(MY_FLOOR.id) % 30), ...(liveChanges.get(MY_FLOOR.id)?.added.map((r) => r.seat) ?? []))
+  mySeatNow = campus === '서울' && floor === 2 ? MY_SEAT : taken + 1
 }
 
 /* ---------- 시드 난수 ---------- */
@@ -255,10 +257,42 @@ export function fieldOf(f: Floor): FieldData {
   }
   // 내 자리가 배정된 번호보다 뒤면 (이사해 와서 다음 번호를 받음) 맨 뒤에 둠
   if (isMine && mySeat > fill.max) residents.push({ seat: mySeat, user: me(), mine: true })
-  const maxSeat = Math.max(fill.max, isMine ? mySeat : 0)
-  const data: FieldData = { floor: f, residents, maxSeat, zones: Math.max(1, Math.ceil(maxSeat / 25)), mySeat: isMine ? mySeat : null }
+  // 보는 동안 생기거나 사라진 땅굴 (KAN-159 시연 · 시험, 아래 addMockNeighbor · removeMockBurrow)
+  const live = liveChanges.get(f.id)
+  const shown = live ? [...residents, ...live.added].filter((r) => !live.gone.has(r.seat)) : residents
+  const maxSeat = Math.max(fill.max, isMine ? mySeat : 0, ...(live ? live.added.map((r) => r.seat) : []))
+  const data: FieldData = { floor: f, residents: shown, maxSeat, zones: Math.max(1, Math.ceil(maxSeat / 25)), mySeat: isMine ? mySeat : null }
   residentCache.set(f.id, data)
   return data
+}
+
+/** 들판마다 보는 동안 새로 온 이웃과 사라진 자리 (목 서버. 들판 값을 다시 만들어도 남음) */
+const liveChanges = new Map<string, { added: Resident[]; gone: Set<number> }>()
+const liveOf = (f: Floor) => {
+  let live = liveChanges.get(f.id)
+  if (!live) liveChanges.set(f.id, (live = { added: [], gone: new Set() }))
+  return live
+}
+/**
+ * 이 들판의 다음 번호에 새 이웃 한 명을 놓음 (서버의 온보딩 확정 · 이사 흉내: 가장 큰 번호 + 1, 빈 번호는 다시 쓰지 않음).
+ * 다음 fieldOf 부터 이 이웃이 들어 있음. 소식(FIELD_ENTRANCES_CHANGED)은 api/explore/mock 이 보냄
+ */
+export function addMockNeighbor(f: Floor): Resident {
+  const seat = fieldOf(f).maxSeat + 1
+  const user = makeUser(f, seat)
+  byId.set(user.id, user); USERS[user.id] ??= user
+  const r: Resident = { seat, user }
+  liveOf(f).added.push(r)
+  residentCache.delete(f.id)
+  return r
+}
+/** 그 자리의 땅굴을 없앰 (이사 · 탈퇴 흉내). 내 땅굴이거나 없는 자리면 false */
+export function removeMockBurrow(f: Floor, seat: number): boolean {
+  const r = fieldOf(f).residents.find((x) => x.seat === seat)
+  if (!r || r.mine) return false
+  liveOf(f).gone.add(seat)
+  residentCache.delete(f.id)
+  return true
 }
 
 export function me(): FieldUser {

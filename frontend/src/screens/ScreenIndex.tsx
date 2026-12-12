@@ -33,6 +33,8 @@ const GROUPS: { title: string; items: [string, string, string, boolean?][] }[] =
     ['탐색 – 오늘의 추천 친구 (받기 전 · 오늘 받은 추천 지움)', '/burrow/explore?modal=recommend&recommend=reset', '05 추천 받기 전'],
     ['탐색 – 캠퍼스-층 고르기 (학기 · 비어 있음)', '/burrow/explore?modal=floor', '05 캠퍼스-층 고르기'],
     ['새 학기 안내 (목 서버 시연: 지난 학기 들판에 남은 계정)', '/burrow/explore?newterm=demo', '05 새 학기 안내'],
+    ['탐색 · 보는 동안 새 이웃이 옴 (목 서버 시연: 5초 뒤 한 명, 새로고침 없이 땅굴 + 토스트)', '/burrow/explore?newcomer=demo', '05 탐색 1'],
+    ['탐색 · 마을지도에서 보는 동안 새 이웃이 옴 (목 서버 시연)', '/burrow/explore?design=b&newcomer=demo', '05 탐색 1'],
     ['방문자 뷰 (예린이의 땅굴)', '/burrow/yerin', '510:13663'],
     ['방문자 뷰 – 대화 요청 팝업', '/burrow/yerin?modal=request', '495:13898'],
     ['방문자 뷰 – 우체통(방명록 쓰기 · 목록)', '/burrow/yerin?modal=guestbook', '510:13663', true],

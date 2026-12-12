@@ -14,6 +14,7 @@ import n from './ExploreNote.module.css'
  * - 방노트 탭: 제목("○○님 땅굴" / "내 땅굴") → 프로필 → 자기소개(남의 땅굴이면 제목 줄 오른쪽에 단골 버튼) → 관심사 → 땅굴 놀러가기 Enter → Q&A
  * - 이웃 목록 탭: 제목 "서울-6층 이웃" + 모두 · 단골 · 겹치는 관심사 필터 + 목록. [이동] · 이름 = 그 땅굴로 + 방노트 탭
  * - 접힌 동안은 오른쪽 위 버튼 하나 "방노트 | 이웃 목록". 어디를 눌러도 방노트 탭으로 펼침
+ * - 서 있던 땅굴이 보는 동안 사라지면(gone, KAN-159) 방노트 탭에 "이 땅굴은 이사 갔어요". 들어가기 버튼은 없음
  */
 
 export type NoteTab = 'note' | 'neighbors'
@@ -46,9 +47,11 @@ export interface NeighborProps {
   onGo: (seat: number) => void
 }
 
-export function ExploreNote({ panel, here, onEnter, disabled, neighbors, onToast }: {
+export function ExploreNote({ panel, here, gone, onEnter, disabled, neighbors, onToast }: {
   panel: ExploreNotePanel
   here: Resident | undefined
+  /** 서 있던 땅굴이 보는 동안 사라짐 (이사 · 탈퇴, KAN-159). here 가 없을 때 빈 들판 문구 대신 알림 */
+  gone?: boolean
   onEnter: () => void
   disabled?: boolean
   neighbors: NeighborProps
@@ -93,7 +96,7 @@ export function ExploreNote({ panel, here, onEnter, disabled, neighbors, onToast
   const shared = owner && !mine ? here?.shared ?? [] : []
   const title = tab === 'neighbors'
     ? `${neighbors.label} 이웃`
-    : !owner ? '빈 들판' : mine ? '내 땅굴' : <><span className="nick-text">{owner.nickname}</span>님 땅굴</>
+    : !owner ? (gone ? '빈 자리' : '빈 들판') : mine ? '내 땅굴' : <><span className="nick-text">{owner.nickname}</span>님 땅굴</>
 
   return (
     <div className={n.dock}>
@@ -120,6 +123,8 @@ export function ExploreNote({ panel, here, onEnter, disabled, neighbors, onToast
                 {mine ? '내 땅굴 들어가기' : '땅굴 놀러가기'} <kbd className={x.kbd}>Enter</kbd>
               </button>
             </RoomNoteBody>
+          ) : gone ? (
+            <p className={x.panelEmpty} role="status">이 땅굴은 이사 갔어요. 다른 땅굴로 옮겨 가 보세요.</p>
           ) : (
             <p className={x.panelEmpty}>이 들판엔 아직 땅굴이 없어요. 사다리를 누르거나 왼쪽 위 캠퍼스-층 버튼으로 다른 들판에 가 보세요.</p>
           )}
