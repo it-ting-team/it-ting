@@ -7,8 +7,9 @@ import { EmptyField, ExploreOverlays, ExploreTools, FieldGate, HomeButton, PANEL
 import { ExploreNote, useExploreNotePanel } from '../ExploreNote'
 import { NEIGHBOR_FILTERS, neighborMatch, useNeighborFilter, type NeighborFilter } from '../neighborFilter'
 import { FieldArt } from './FieldArt'
+import { DECOR_BOUNDS } from './MapDecor'
 import { MyHoleMark } from '../myHole'
-import { FIELD_BOUNDS, LADDER, MAP_COLORS, cellKey, nearestInDir, route, type Dir } from './fieldGeo'
+import { LADDER, MAP_COLORS, cellKey, nearestInDir, route, type Dir } from './fieldGeo'
 import { Mole2D } from './parts'
 import { useMyWorn } from '../../../data/moleItems'
 import { HomeIcon } from '../../../components/Icons'
@@ -35,8 +36,8 @@ import b from './map.module.css'
  */
 
 const BASE = 10 // 바탕 SVG 기본 배율 (px/m)
-const G = { x0: FIELD_BOUNDS.x0 - 6, z0: FIELD_BOUNDS.z0 - 6, w: FIELD_BOUNDS.x1 - FIELD_BOUNDS.x0 + 12, h: FIELD_BOUNDS.z1 - FIELD_BOUNDS.z0 + 12 }
-const K_MIN = 5, K_MAX = 30
+const G = { x0: DECOR_BOUNDS.x0, z0: DECOR_BOUNDS.z0, w: DECOR_BOUNDS.x1 - DECOR_BOUNDS.x0, h: DECOR_BOUNDS.z1 - DECOR_BOUNDS.z0 }
+const K_MIN = 2, K_MAX = 30
 // 화면에서 지도가 잘 보이는 곳: 위 보기 토글 · 필터 아래 ~ 모드 토글 위, 왼쪽 버튼 줄 오른쪽 (가운데 맞추기·따라가기 기준. KAN-147 에서 미니맵이 빠졌지만 여유는 그대로)
 const TOP_SAFE = 120, BOTTOM_SAFE = 140, LEFT_SAFE = 320
 const START_K = 12
@@ -98,7 +99,7 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
     c.k = Math.min(K_MAX, Math.max(K_MIN, c.k))
     if (!v) return
     // 화면(쓸 수 있는 곳) 가운데가 켜진 구역 둘레 안에 있게
-    const lb = v.litBox, m = 6
+    const lb = DECOR_BOUNDS, m = 6
     const cx = (u.x0 + u.x1) / 2, cy = (u.y0 + u.y1) / 2
     const wx = (cx - c.px) / c.k, wz = (cy - c.py) / c.k
     const nx = Math.min(lb.x1 + m, Math.max(lb.x0 - m, wx)), nz = Math.min(lb.z1 + m, Math.max(lb.z0 - m, wz))
@@ -142,10 +143,12 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
     }
     camAnim.current = requestAnimationFrame(step)
   }
-  /** 켜진 구역 전체가 들어오는 배율 (멀리 단계). 중간보다는 늘 멀게 */
+  // 전체 보기에서 가장자리 나무는 상단 필터 양옆까지 사용한다. 기본 시점의 여유는 유지.
+  const overview = () => { const { W, H } = size(); return { x0: 170, x1: W - cover - 45, y0: 30, y1: H - 75 } }
+  /** 울타리와 주변 장식이 들어오는 배율. 중간보다는 늘 멀게 */
   const fitK = () => {
     if (!v) return K_MIN
-    const u = usable(), lb = v.litBox, pad = 4
+    const u = overview(), lb = DECOR_BOUNDS, pad = 1
     const k = Math.min(14, Math.max(K_MIN, Math.min((u.x1 - u.x0 - 60) / (lb.x1 - lb.x0 + pad * 2), (u.y1 - u.y0) / (lb.z1 - lb.z0 + pad * 2))))
     return Math.min(k, START_K / 1.3)
   }
@@ -161,8 +164,9 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
   const goLevel = (lv: Level, ms = 450) => {
     if (lv === 'far') {
       if (!v) return
-      const lb = v.litBox
-      centerOn((lb.x0 + lb.x1) / 2, (lb.z0 + lb.z1) / 2, fitK(), ms)
+      const lb = DECOR_BOUNDS
+      const u = overview(), k = fitK()
+      animateCam({ k, px: (u.x0 + u.x1) / 2 - (lb.x0 + lb.x1) / 2 * k, py: (u.y0 + u.y1) / 2 - (lb.z0 + lb.z1) / 2 * k }, ms)
       return
     }
     animateCam(zoomBy(levelK(lv) / cam.current.k), ms)
@@ -348,7 +352,7 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
         {v && (
           <svg ref={ground} className={b.ground} viewBox={`${G.x0} ${G.z0} ${G.w} ${G.h}`} width={G.w * BASE} height={G.h * BASE} aria-hidden>
             <rect x={G.x0} y={G.z0} width={G.w} height={G.h} fill={MAP_COLORS.grass} />
-            <FieldArt v={v} detail="rich" />
+            <FieldArt v={v} detail="rich" floorId={floor.id} />
           </svg>
         )}
         <div ref={layer} className={b.layer} data-tier="mid" data-filter={filter}>
@@ -381,7 +385,7 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
             </button>
           )}
           <div ref={moleEl} className={b.mole} data-walking={walking ? '' : undefined} aria-hidden>
-            <Mole2D worn={worn} size={44} className={b.moleSvg} />
+            <Mole2D worn={worn} size={30} className={b.moleSvg} />
           </div>
         </div>
 
