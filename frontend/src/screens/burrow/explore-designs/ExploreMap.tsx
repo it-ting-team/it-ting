@@ -9,7 +9,7 @@ import { NEIGHBOR_FILTERS, neighborMatch, useNeighborFilter, type NeighborFilter
 import { FieldArt } from './FieldArt'
 import { DECOR_BOUNDS } from './MapDecor'
 import { MyHoleMark } from '../myHole'
-import { LADDER, MAP_COLORS, cellKey, nearestInDir, route, type Dir } from './fieldGeo'
+import { LADDER, MAP_COLORS, cellKey, keptHole, nearestInDir, route, type Dir } from './fieldGeo'
 import { Mole2D } from './parts'
 import { useMyWorn } from '../../../data/moleItems'
 import { HomeIcon } from '../../../components/Icons'
@@ -318,6 +318,7 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
   const here = bySeat.get(seat)
   // 보는 동안 새 이웃이 오면 토스트, 서 있던 땅굴이 사라졌으면 방노트에 알림 (here 가 없어 들어가기는 안 됨)
   const { gone } = useFieldChanges(field, seat, base.setToast)
+  const kept = keptHole(v, seat, (n) => bySeat.has(n))
   const enter = () => { if (!walking) base.enter(here) }
   useExploreKeys(!base.leaving, {
     dir: (dir: Dir) => {
@@ -378,6 +379,12 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
               </button>
             )
           })}
+          {/* 서 있던 땅굴이 보는 동안 사라짐: 그 입구는 두더지가 다른 땅굴로 옮길 때까지 남김 (이름 없고 누를 수 없음. 명세 05 탐색 1, KAN-159) */}
+          {kept && (
+            <span className={b.hole} data-here="" data-kept="" aria-hidden style={{ '--x': kept.x, '--z': kept.z, '--ring': kept.ring, pointerEvents: 'none' } as CSSProperties}>
+              <span className={b.ring} aria-hidden />
+            </span>
+          )}
           {v && (
             <button className={b.ladder} style={ladderStyle} onClick={() => !suppressClick.current && base.setModal('floor')} aria-label="사다리: 다른 캠퍼스-층으로">
               <span className={b.ladderIcon} aria-hidden />

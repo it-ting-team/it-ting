@@ -109,6 +109,11 @@ export interface HoleFieldOptions {
   mySeat: number | null
   /** 두더지가 처음 서는 자리 */
   startSeat: number
+  /**
+   * 배정된 자리(occupied)에 없어도 구멍으로 남길 자리 (KAN-159). 보는 동안 서 있던 땅굴이 사라진 채로 장면을 다시 만들 때 화면이 startSeat 와 같은 값을 넘김:
+   * 두더지가 그 구멍에 그대로 서고, 다른 구멍으로 옮기면 빈 자리가 됨 (keptSeat). 없으면 null
+   */
+  keepSeat?: number | null
   worn: string[]
   events: HoleFieldEvents
   /** 관심사 이펙트 (three/interestFx/fieldFx.ts, docs/interest-effects.md): 자리마다 대표 관심사·겹침·접속 */
@@ -320,8 +325,12 @@ export function mountHoleField(container: HTMLElement, opts: HoleFieldOptions): 
   /** 배정된 자리 · 관심사 이펙트 자리 (처음은 opts 값, 보는 동안 setOccupied 로 바뀜. KAN-159) */
   let occSeats = opts.occupied
   let fxSeats = opts.fx
-  /** 배정이 풀렸지만 두더지가 서 있어서 남겨 둔 구멍 (떠나면 빈 자리로) */
-  let keptSeat: number | null = null
+  /**
+   * 배정이 풀렸지만 두더지가 서 있어서 남겨 둔 구멍 (떠나면 빈 자리로).
+   * 장면을 다시 만들 때는 화면이 넘긴 값(opts.keepSeat)으로 시작: 처음 서는 자리이고 배정에 없을 때만 (서 있지 않은 자리는 남기지 않음)
+   */
+  let keptSeat: number | null = opts.keepSeat != null && opts.keepSeat === opts.startSeat && opts.keepSeat !== opts.mySeat && !opts.occupied.includes(opts.keepSeat)
+    ? opts.keepSeat : null
   /** setOccupied 로 받았지만 이동 중이라 아직 장면에 놓지 못함 (frame 이 조용해지면 놓음) */
   let pendingSeats = false
   /** 구멍 · 빈 자리를 지금 occSeats · keptSeat 로 다시 놓음 (build 가 만듦. 그 전에는 null) */

@@ -2,7 +2,7 @@ import { useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProp
 import { useRegularOwnerIds } from '../../api/explore'
 import { floorLabel, type FieldData, type Floor, type Resident } from '../../data/field'
 import { FieldArt } from './explore-designs/FieldArt'
-import { FIELD_BOUNDS, LADDER, MAP_COLORS, buildVillage, camFootprint, camTarget, layoutNow, loadLayout, type Layout, type Village } from './explore-designs/fieldGeo'
+import { FIELD_BOUNDS, LADDER, MAP_COLORS, buildVillage, camFootprint, camTarget, keptHole, layoutNow, loadLayout, type Hole, type Layout, type Village } from './explore-designs/fieldGeo'
 import { MY_HOLE_EMOJI, MyHoleMark } from './myHole'
 import { STAR_PATH } from './RegularToggle'
 import m from './Minimap.module.css'
@@ -281,7 +281,7 @@ export default function Minimap({
         <svg ref={svg} className={m.map} viewBox={fr.vb} width={fr.pw} height={fr.ph} onPointerMove={onMove} onPointerLeave={() => setHover(null)} onClick={onClick} aria-hidden>
           <rect x={fr.x} y={fr.y} width={fr.w} height={fr.h} fill={MAP_COLORS.grass} />
           {v && <FieldArt v={v} detail="mini" floorId={floor.id} />}
-          {v && <Holes v={v} bySeat={bySeat} regulars={regulars} scale={holeScale} selected={selected} hoverSeat={hover?.seat ?? null} />}
+          {v && <Holes v={v} bySeat={bySeat} regulars={regulars} scale={holeScale} selected={selected} hoverSeat={hover?.seat ?? null} kept={keptHole(v, seat, (n) => bySeat.has(n))} />}
           <polygon ref={viewP} className={m.view} points="" style={{ display: 'none' }} />
           <g ref={moleG} className={m.mole}><MoleMark pulseKey={seat} /></g>
         </svg>
@@ -304,8 +304,10 @@ export default function Minimap({
 }
 
 /* ---------- 구멍 ---------- */
-function Holes({ v, bySeat, regulars, scale, selected, hoverSeat }: {
+function Holes({ v, bySeat, regulars, scale, selected, hoverSeat, kept }: {
   v: Village; bySeat: Map<number, Resident>; regulars: string[]; scale: number; selected?: number | null; hoverSeat: number | null
+  /** 보는 동안 사라졌지만 두더지가 서 있어 남겨 둔 입구 (fieldGeo keptHole). 주인 표시 없이 구멍만 */
+  kept?: Hole
 }) {
   // 관심사 이펙트 "미니맵 관심사 색" (docs/interest-effects.md F12): 땅굴 링을 대표 관심사(맨 앞) 카테고리 색으로
   const fxMap = fxOn('f_minimap')
@@ -326,6 +328,12 @@ function Holes({ v, bySeat, regulars, scale, selected, hoverSeat }: {
           </g>
         )
       })}
+      {kept && (
+        <g transform={`translate(${kept.x} ${kept.z})`} data-kept="">
+          <circle r={1.1 * scale} fill={kept.ring} stroke="rgba(90,55,30,.55)" strokeWidth={0.22 * scale} />
+          <circle r={1.1 * scale * 0.45} fill={MAP_COLORS.holeIn} />
+        </g>
+      )}
     </g>
   )
 }

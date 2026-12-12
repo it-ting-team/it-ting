@@ -13,12 +13,15 @@ const seatsKey = (occupied: number[], fx: HoleFx[] | undefined) => `${occupied.j
  * deps(fieldKey: 들판 id + 구역 수 + 내 자리)가 바뀌면 장면을 새로 만든다. 이벤트는 ref 로 늘 최신 함수를 부름.
  * 같은 장면에서 배정된 자리(occupied) · 관심사 이펙트(fx)만 바뀌면 장면을 새로 만들지 않고 handle.setOccupied 로 구멍만 다시 놓는다 (KAN-159)
  */
-export default function HoleFieldCanvas({ fieldKey, occupied, zones, mySeat, startSeat, worn, focusX, events, onReady, className, label, fx, crop, zoom }: {
+export default function HoleFieldCanvas({ fieldKey, occupied, zones, mySeat, startSeat, keepSeat, worn, focusX, events, onReady, className, label, fx, crop, zoom }: {
   fieldKey: string
   occupied: number[]
   zones: number
   mySeat: number | null
+  /** 장면을 만들 때 두더지가 설 자리 (장면을 새로 만들 때만 읽음) */
   startSeat: number
+  /** 배정에 없어도 구멍으로 남길 자리: 보는 동안 사라진 땅굴에 두더지가 서 있음 (장면을 새로 만들 때만 읽음, holeField keepSeat) */
+  keepSeat?: number | null
   worn: string[]
   focusX: number
   events: HoleFieldEvents
@@ -34,8 +37,8 @@ export default function HoleFieldCanvas({ fieldKey, occupied, zones, mySeat, sta
 }) {
   const ev = useRef(events)
   ev.current = events
-  const init = useRef({ occupied, zones, mySeat, startSeat, worn, fx, crop, zoom })
-  init.current = { occupied, zones, mySeat, startSeat, worn, fx, crop, zoom }
+  const init = useRef({ occupied, zones, mySeat, startSeat, keepSeat, worn, fx, crop, zoom })
+  init.current = { occupied, zones, mySeat, startSeat, keepSeat, worn, fx, crop, zoom }
   /** 지금 장면과 그 장면에 마지막으로 넘긴 배정 · 이펙트 */
   const live = useRef<{ handle: HoleFieldHandle; key: string } | null>(null)
   useEffect(() => {

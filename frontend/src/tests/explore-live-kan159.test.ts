@@ -6,6 +6,8 @@
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createBatcher, fieldDiff, newcomerToast, steadyZones } from '../api/explore/fieldDiff'
+import layout from '../data/fieldLayout150.json'
+import { buildVillage, keptHole, type Layout } from '../screens/burrow/explore-designs/fieldGeo'
 import type { FieldData, FieldUser, Floor, Resident } from '../data/field'
 import type * as MockMod from '../api/explore/mock'
 import type * as MapMod from '../api/explore/mappers'
@@ -60,6 +62,23 @@ describe('steadyZones: 보는 동안 구역 수는 줄지 않음', () => {
     expect(steadyZones({ id: FLOOR.id, zones: 2 }, one)).toBe(2) // 26번이 사라져도 그대로
     expect(steadyZones({ id: FLOOR.id, zones: 1 }, two)).toBe(2) // 26번이 생기면 늘어남
     expect(steadyZones({ id: '다른 들판', zones: 4 }, one)).toBe(1)
+  })
+})
+
+describe('keptHole: 서 있던 땅굴이 사라져도 마을지도 · 미니맵에 그 입구를 남김 (명세 05 탐색 1)', () => {
+  const L = layout as unknown as Layout
+  it('서 있는 자리가 들판 값에 없으면 그 자리, 땅굴이 있거나 자리가 없으면 없음', () => {
+    const burrows = new Set([1, 2, 3, 26])
+    const v = buildVillage(L, 2, [...burrows], null)
+    const has = (n: number) => burrows.has(n)
+    const kept = keptHole(v, 5, has)! // 5번 땅굴이 보는 동안 사라졌고 두더지가 거기 서 있음
+    expect(kept).toMatchObject({ seat: 5, occupied: false })
+    expect(v.holes.some((h) => h.seat === 5)).toBe(false) // 받은 값의 구멍 목록에는 없음 → 따로 그려야 남음
+    expect([kept.x, kept.z]).toEqual([v.seats.get(5)!.x, v.seats.get(5)!.z])
+    expect(keptHole(v, 2, has)).toBeUndefined() // 땅굴이 그대로 있음
+    expect(keptHole(v, 0, has)).toBeUndefined() // 빈 들판의 사다리 옆
+    expect(keptHole(v, 60, has)).toBeUndefined() // 켜지지 않은 구역
+    expect(keptHole(null, 5, has)).toBeUndefined() // 배치를 아직 못 받음
   })
 })
 
