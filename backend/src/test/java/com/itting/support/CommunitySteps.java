@@ -228,7 +228,7 @@ public class CommunitySteps {
 		KeyHolder keyHolder = new GeneratedKeyHolder();
 		jdbcTemplate.update(connection -> {
 			var statement = connection.prepareStatement(
-					"INSERT INTO burrow (user_id, created_at) VALUES (?, UTC_TIMESTAMP(6))", new String[] { "id" });
+					"INSERT INTO burrow (user_id, created_at, updated_at) VALUES (?, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))", new String[] { "id" });
 			statement.setLong(1, userId);
 			return statement;
 		}, keyHolder);

@@ -185,6 +185,39 @@ class MyProfileApiTests {
 	}
 
 	@Test
+	void 대표_관심사를_다른_대분류로_바꿔도_고른_벽지는_그대로다() throws Exception {
+		List<Long> interests = steps.interestIds(3);
+		Member mole = members.onboard("mole@example.com", "두더지왕", interests, steps.questionIds(3));
+		Long otherCategoryInterest = jdbcTemplate.queryForObject("""
+				SELECT id FROM interest
+				WHERE deleted_at IS NULL
+				  AND interest_category_id <> (SELECT interest_category_id FROM interest WHERE id = ?)
+				ORDER BY id LIMIT 1
+				""", Long.class, interests.get(0));
+		mockMvc.perform(patch("/api/v1/me/burrow")
+						.cookie(mole.session())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{ "wallpaper": "WALLPAPER_07_FOREST" }
+								"""))
+				.andExpect(status().isOk());
+		List<Long> newInterests = List.of(otherCategoryInterest, interests.get(0), interests.get(1));
+
+		changeProfile(mole.session(), profileBody("두더지왕", testUsers.seoulFloorId(2), newInterests,
+				steps.questionIds(3), "null"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.interests[0].id").value(otherCategoryInterest.intValue()))
+				.andExpect(jsonPath("$.data.wallpaper").value("WALLPAPER_07_FOREST"));
+		entityManager.flush();
+
+		assertThat(jdbcTemplate.queryForObject("SELECT wallpaper FROM burrow WHERE id = ?", String.class,
+				mole.burrowId())).isEqualTo("WALLPAPER_07_FOREST");
+		mockMvc.perform(get("/api/v1/me/burrow").cookie(mole.session()))
+				.andExpect(jsonPath("$.data.interests[0].id").value(otherCategoryInterest.intValue()))
+				.andExpect(jsonPath("$.data.wallpaper").value("WALLPAPER_07_FOREST"));
+	}
+
+	@Test
 	void 캠퍼스_층을_바꾸면_입구가_새_들판의_다음_자리로_옮겨지고_빈_자리는_다시_쓰지_않는다() throws Exception {
 		Member first = members.onboard("first@example.com", "첫째두더지");
 		Member second = members.onboard("second@example.com", "둘째두더지");

@@ -110,19 +110,21 @@ export const leadCategory = (picks: string[]) => subOf(toSubIds(picks)[0] ?? '')
 /** 관심사로 계산한 벽지 (저장한 벽지가 없을 때. 방 모습 전체는 data/roomLook.ts roomLookOf) */
 export const moodWallpaper = (picks: string[]) => wallpaperForCategory(leadCategory(picks))
 
-/* ---------- 내가 저장한 방 (서버 BurrowDto.room 의 내 것, data/roomLook.ts SavedRoom) ---------- */
+/* ---------- 내가 저장한 방 (목 서버의 "DB": burrow.wallpaper, KAN-161) ---------- */
 /**
- * 꾸미기에서 직접 고른 것만 저장 (가구 선택은 아래 FURN_KEY 에 따로). 관심사로 계산되는 값(벽지 기본값 등)은 저장하지 않음 →
+ * 꾸미기에서 직접 고른 것만 저장. 관심사로 계산되는 값(벽지 기본값 등)은 저장하지 않음 →
  * 관심사를 바꾸면 계산 값이 따라 바뀌고, 남이 볼 때도 같은 계산(roomLookOf)을 거침.
  * 예전에는 온보딩·관심사 수정 때 계산한 벽지를 'digul.myWallpaper' 에 저장해서, 그 값이 남이 보는 벽지(다른 규칙)와 어긋났음 (2026-11-18)
+ * 화면은 이 값을 바로 읽지 않는다. 목 서버(api/burrow/mock updateBurrow · myBurrowDto, api/explore/mock userBurrowDto)만 읽고 쓴다
  */
 export interface MyRoomPick {
-  wallpaperId: string | null
+  /** 고른 벽지의 서버 코드 그대로 (WALLPAPER_02_STARS). 고르지 않았으면 null = 대표 관심사를 따름 */
+  wallpaper: string | null
   /** 꾸미기에서 고른 색 테마 (null = 대표 관심사 대분류의 묶음, data/roomStyle CATEGORY_THEMES) */
   themeId: string | null
 }
 const ROOM_KEY = 'digul.myRoom.v1'
-export const getMyRoomPick = (): MyRoomPick => ({ wallpaperId: null, themeId: null, ...load<Partial<MyRoomPick>>(ROOM_KEY, {}) })
+export const getMyRoomPick = (): MyRoomPick => ({ wallpaper: null, themeId: null, ...load<Partial<MyRoomPick>>(ROOM_KEY, {}) })
 export const setMyRoomPick = (p: Partial<MyRoomPick>) => save(ROOM_KEY, { ...getMyRoomPick(), ...p })
 /** 온보딩을 새로 마치면 꾸민 것을 처음으로 */
 export function resetMyRoom() { save(ROOM_KEY, {}) }

@@ -43,7 +43,7 @@
 | 추천 받기 전 | 열 때 | [`GET /api/v1/campuses`](00-common.md#get-apiv1campuses), [`GET /api/v1/generations`](00-common.md#get-apiv1generations) | 안내 문구 |
 | 추천 받기 전 | "추천 받기" | `POST /api/v1/me/daily-recommendation` | 추천 결과로 바꾸기 |
 | 추천 결과 · 답변 보기 | 열 때 | 없음. 탐색에 들어올 때 받은 값이나 "추천 받기"의 응답을 쓴다 | 카드 뒤집기 |
-| 방문자 뷰 · 방노트 | 열 때 | `GET /api/v1/users/{userId}/burrow` | 가구와 땅굴 무드, 겹치는 관심사 수, 가구의 체크 표시, 대화 버튼의 문구, 방노트 펼치기 |
+| 방문자 뷰 · 방노트 | 열 때 | `GET /api/v1/users/{userId}/burrow` | 가구와 땅굴 무드(벽지는 주인이 고른 `wallpaper`가 있으면 그 벽지), 겹치는 관심사 수, 가구의 체크 표시, 대화 버튼의 문구, 방노트 펼치기 |
 | 방문자 뷰 | 땅굴을 다 받은 뒤 한 번 | `POST /api/v1/burrows/{burrowId}/visits`. 결과를 기다리지 않고 실패해도 알리지 않는다 | 다시 받거나 화면을 다시 그려도 땅굴마다 한 번만 부르기 |
 | 방문자 뷰 | "단골 추가" | `PUT /api/v1/burrows/{burrowId}/regular`. 다시 누르면 `DELETE` | 버튼의 모습 |
 | 대화 요청 팝업 | "요청 보내기" | `POST /api/v1/chat-requests` | 빠른 멘트, 완료 토스트. 대화방이 바로 열렸으면 그 대화방으로 가기 |
@@ -703,6 +703,7 @@ GET /api/v1/users/52/burrow
 | `isMine` | 참/거짓 | 내 땅굴인지. `true`면 프론트엔드가 내 땅굴 화면으로 보낸다 | 계산: `userId`가 요청한 사람인지 |
 | `owner` | 객체 | 땅굴 주인의 [사용자 표시](00-common.md#사용자-표시) | |
 | `intro` | 문자열 | 주인의 자기소개. 쓰지 않았으면 `null` | `user_profile.intro` |
+| `wallpaper` | 문자열 | 주인이 고른 [벽지 코드](04-my-burrow.md#벽지-코드). 고르지 않았으면 `null`이고 주인의 대표 관심사로 그린다 | `burrow.wallpaper` |
 | `interests` | 목록 | 주인의 [관심사 태그](00-common.md#관심사-태그). 고른 순서이고 첫 번째가 대표 관심사다 | |
 | `answers` | 목록 | 주인의 [질문과 답변](#질문과-답변) 3개 | |
 | `guestbookCount` | 숫자 | 방명록 글 수. 방문자 뷰의 우체통은 이 값과 상관없이 켜지 않는다(명세 05 방문자 뷰 6) | 계산: `guestbook_entry`에서 이 땅굴에 달리고 가려지지 않은 줄 수 |
@@ -718,11 +719,11 @@ GET /api/v1/users/52/burrow
 ### 주는 방식
 
 - 계정 id로 `burrow`를 찾아 그 땅굴 하나의 값을 준다. 땅굴은 한 사람에 하나다.
-- 겹치는 값(`owner`, `intro`, `interests`, `answers`, `guestbookCount`, `entrance`)은 [내 땅굴 조회](04-my-burrow.md#get-apiv1meburrow)와 이름과 모양이 같다.
+- 겹치는 값(`owner`, `intro`, `wallpaper`, `interests`, `answers`, `guestbookCount`, `entrance`)은 [내 땅굴 조회](04-my-burrow.md#get-apiv1meburrow)와 이름과 모양이 같다.
 - "겹치는 관심사" 수는 주지 않는다. 프론트엔드가 `interests`에서 `isShared`가 `true`인 것을 센다. 가구의 체크 표시도 `isShared`로 그린다.
 - 단골 수는 주지 않는다. 단골이 몇 명인지는 주인만 본다.
 - 땅굴 하나에 입구는 하나다. 주인이 이번 학기에 아직 접속하지 않았으면 `entrance`는 지난 학기 들판을 가리킨다.
-- 가구, 무드, 우체통의 모습은 담지 않는다. 방명록 글의 내용도 담지 않고 글 수만 준다.
+- 가구, 색, 우체통의 모습은 담지 않는다. 벽지는 주인이 직접 고른 코드만 `wallpaper`로 준다(KAN-161). 주인이 벽지를 바꿔도 방문해 있는 사람에게 실시간으로 알리지 않는다. 방명록 글의 내용도 담지 않고 글 수만 준다.
 - 내 계정 id로 부르면 `isMine`이 `true`, `isRegular`가 `false`, `chat.status`가 `NONE`이다.
 - 정지된 사람의 땅굴도 준다.
 - `isRegular`는 요청한 사람이 단골로 담았는지에 따라 정한다. `chat`은 [대화 버튼의 상태](#대화-버튼의-상태)의 순서로 정한다.
@@ -747,6 +748,7 @@ GET /api/v1/users/52/burrow
       "isWithdrawn": false
     },
     "intro": "주말마다 달리고 캠핑 가는 14기입니다.",
+    "wallpaper": "WALLPAPER_07_FOREST",
     "interests": [
       { "id": 12, "code": "running", "name": "러닝", "interestCategoryId": 3, "isShared": true },
       { "id": 61, "code": "camping", "name": "캠핑", "interestCategoryId": 5, "isShared": false },
@@ -766,7 +768,7 @@ GET /api/v1/users/52/burrow
 }
 ```
 
-겹치는 관심사는 1개(러닝)다.
+겹치는 관심사는 1개(러닝)다. 주인이 벽지를 "숲"으로 골라 두어서, 대표 관심사(러닝)의 벽지가 아니라 숲 벽지로 그린다.
 
 ### 에러
 
