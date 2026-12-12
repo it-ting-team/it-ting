@@ -86,9 +86,14 @@ export interface RoomSceneHandle extends SceneHandle {
   setFurniture?(choice: FurnChoice): void
   /**
    * 관심사가 바뀜 (내 정보 수정 저장): 장면을 다시 만들지 않고 방 배치를 다시 계산해, 새로 들어온 관심사의 소품만 떨어뜨림
-   * (이미 있던 건 제자리, 빠진 관심사의 소품은 사라짐). 벽지가 바뀌면 장면을 새로 만들어야 해서 RoomCanvas 가 deps 로 처리
+   * (이미 있던 건 제자리, 빠진 관심사의 소품은 사라짐). 벽지가 함께 바뀌면 RoomCanvas 가 setWallpaper 를 부름
    */
   setInterests?(interests: string[]): void
+  /**
+   * 벽지가 바뀜 (꾸미기 모드에서 고름 · 대표 관심사의 대분류가 달라짐, KAN-161): 장면을 다시 만들지 않고 벽지 타일만 갈아 끼움.
+   * 타일 그림을 받는 동안은 지금 벽지가 그대로 보이고, 받으면 지금 꾸미기 값(벽 색)과 함께 입힘. 모르는 id 는 기본 벽지
+   */
+  setWallpaper?(id: string): void
 }
 
 /** S 선명한 방 그림 (같은 탭 안에서만, 최근 3개). 키 = 방 주인·관심사·벽지·크기·카메라 */
@@ -250,12 +255,14 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
   /** 굽고 있는 그림의 캐시 키 */
   let bakeKey = ''
   const sharpOff = () => { settle = 0; baker?.cancel(); if (sharpOk) { sharpOk = false; if (sharpCv) sharpCv.style.visibility = 'hidden' } }
+  /** 선명한 방 그림 키에 넣는 벽지 값. 벽지를 갈아 끼우면(setWallpaper) 그 id 로 바뀜 */
+  let wallKey = opts.wallpaper ?? ''
   /** 방(layer 0)을 고해상도로 그려 2D 캔버스에 옮김. 끝나면 원래 해상도로 */
   const sharpKeyOf = (out: number) => {
     camera.updateMatrixWorld()
     const r = (a: ArrayLike<number>) => Array.from(a, (v) => v.toFixed(4)).join(',')
     // STYLE_VERSION: 테마 색처럼 코드에 있는 꾸미기 값이 바뀌면 키가 바뀜 → 예전에 구운 방 그림(IndexedDB)이 남지 않음
-    return [opts.ownerId, curInterests.join('+'), furnKey, opts.wallpaper ?? '', opts.still ? 1 : 0, `s${STYLE_VERSION}${stylePatterns ? 'p' : 'c'}`, JSON.stringify(style ?? ''), season ?? '', W, H, out, r(camera.matrixWorld.elements), r(camera.projectionMatrix.elements)].join('|')
+    return [opts.ownerId, curInterests.join('+'), furnKey, wallKey, opts.still ? 1 : 0, `s${STYLE_VERSION}${stylePatterns ? 'p' : 'c'}`, JSON.stringify(style ?? ''), season ?? '', W, H, out, r(camera.matrixWorld.elements), r(camera.projectionMatrix.elements)].join('|')
   }
   const ensureSharpCv = () => {
     if (!sharpCv) {
@@ -538,6 +545,38 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
   ;(globalThis as unknown as { __roomLook?: Record<string, unknown> }).__roomLook = { owner: opts.ownerId ?? null, wallpaper: wall.id, furniture: opts.furniture ?? {}, style: opts.style ?? null, season: season ?? null }
   const tileSrc = tileUrl(wall.id, q.level === 'low' ? 512 : 1024)
   let wallMat: THREE.MeshBasicMaterial | null = null
+  /** 지금 벽지 (handle.setWallpaper 로 바뀜). 껍데기를 받기 전에 바뀌면 다 차려진 뒤 갈아 끼움 (shellReady) */
+  let wallNow = wall
+  let wallSeq = 0
+  /** 새 벽지 타일을 받는 중: 이때 온 꾸미기 값(setStyle)은 타일이 온 뒤 함께 입힘 (옛 벽지에 새 벽 색이 잠깐 보이지 않게) */
+  let wallLoading = false
+  let shellReady = false
+  /** 지금 꾸미기 값(style)을 다시 입힘. 값이 없으면 디자이너 원래 모습. 방 그림이 바뀌므로 배경(A)·선명한 방(S)도 다시 */
+  const restyle = () => {
+    if (!styler) return
+    if (style) styler.apply(style); else styler.reset()
+    syncTableFood()
+    measureBase()
+    backdrop?.invalidate(); sharpOff(); fullNext = true
+    loop.wake()
+  }
+  /** 벽지 재질의 타일을 지금 벽지(wallNow)로 갈아 끼우고 꾸미기 값을 다시 입힘. 타일을 받는 사이 또 바뀌면 마지막 것만 */
+  const swapWall = () => {
+    const w = wallNow, seq = ++wallSeq
+    const put = (tile: THREE.Texture | null) => {
+      if (disposed || seq !== wallSeq) { tile?.dispose(); return }
+      wallLoading = false
+      if (wallMat) {
+        swapWallpaper(wallMat, tile, w.solid_color)
+        styler?.setWall(tile ? w.avg_color_srgb : w.solid_color ?? '#F0B47A', !tile)
+      } else tile?.dispose()
+      restyle()
+    }
+    const src = tileUrl(w.id, q.level === 'low' ? 512 : 1024)
+    if (!src) { put(null); return }
+    wallLoading = true
+    void loadTile(src).then(put)
+  }
   const fixedRows = FURNITURE_CATALOG.filter((r) => (r.type === 'base' || r.type === 'deco') && r.status !== 'unused' && urlOf(r))
   const fixedUrls = [...new Set(fixedRows.map((r) => urlOf(r)!))]
   /** 카탈로그에서 뺀(unused) 고정 장식: 같은 glb 에 노드가 남아 있어서 불러온 뒤 장면에서 지움 (KAN-75: 과녁처럼 보이던 작은 러그 2개) */
@@ -786,6 +825,9 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     syncFeet()
     if (style) { styler.apply(style); measureBase() }
     syncTableFood()
+    // 껍데기를 받는 동안 벽지가 바뀌었으면 지금 값으로 갈아 끼움
+    shellReady = true
+    if (wallNow.id !== wall.id) swapWall()
 
     // 천장 구멍
     holeObj = holeS
@@ -1387,7 +1429,8 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     const bd = backdrop!
     if (bd.isDirty()) { bd.capture(scene, camera); full = true }
     if (stepBake()) full = true
-    else if (sharp && !sharpOk && !baker?.busy() && !baker?.broken && mole && settle >= .35) { captureSharp(); full = true }
+    // 벽지 타일을 받는 중에는 굽지 않음: 캐시 키(wallKey)는 이미 새 벽지인데 장면은 아직 옛 벽지라, 옛 그림이 새 키로 남음 (KAN-161)
+    else if (sharp && !sharpOk && !wallLoading && !baker?.busy() && !baker?.broken && mole && settle >= .35) { captureSharp(); full = true }
     const cur: Rect = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }
     for (const a of [mole, host]) if (a && a.object.visible) actorRect(a, cur)
     if (mailboxDirty) mailboxRect(cur)
@@ -1545,13 +1588,19 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
       style = next ?? undefined
       const g = globalThis as unknown as { __roomLook?: Record<string, unknown> }
       if (g.__roomLook) g.__roomLook = { ...g.__roomLook, style: next ?? null }
-      if (!styler) return
-      if (next) styler.apply(next); else styler.reset()
-      syncTableFood()
-      measureBase()
-      // 방 그림이 바뀜 → 배경(A)·선명한 방(S) 다시
-      backdrop?.invalidate(); sharpOff(); fullNext = true
-      loop.wake()
+      // 벽지 타일을 받는 중이면 타일이 온 뒤 swapWall 이 이 값으로 입힘
+      if (wallLoading) return
+      restyle()
+    },
+    setWallpaper(id) {
+      const next = wallpaperOf(id)
+      if (next.id === wallNow.id) return
+      wallNow = next
+      wallKey = next.id
+      const g = globalThis as unknown as { __roomLook?: Record<string, unknown> }
+      if (g.__roomLook) g.__roomLook = { ...g.__roomLook, wallpaper: next.id }
+      // 껍데기를 아직 받는 중이면 다 차려진 뒤 갈아 끼움 (위 shellReady)
+      if (shellReady) swapWall()
     },
     styleTargets: () => (styler && style ? styler.info(style) : styler?.info({ theme: 'base', parts: {}, shape: {} }) ?? []),
     setPickMode(cb) { pickCb = cb; hint.style.opacity = '0' },
@@ -1635,19 +1684,34 @@ export function applyWallpaper(root: THREE.Object3D, tile: THREE.Texture | null,
       const shade = src.emissiveMap
       if (shade) shade.channel = 0
       made = new THREE.MeshBasicMaterial({ name: 'wall_inner_wallpaper', side: src.side, lightMap: shade, lightMapIntensity: SHADE_INTENSITY })
-      if (tile) {
-        tile.colorSpace = THREE.SRGBColorSpace
-        tile.wrapS = tile.wrapT = THREE.RepeatWrapping
-        tile.channel = 1
-        tile.repeat.set(WALLPAPER_REPEAT, WALLPAPER_REPEAT)
-        tile.anisotropy = 4
-        made.map = tile
-      } else made.color.set(solid ?? '#F0B47A')
+      if (tile) made.map = prepTile(tile)
+      else made.color.set(solid ?? '#F0B47A')
     }
     m.material = made
   })
   if (!made) tile?.dispose()
   return made
+}
+
+/** 벽지 타일 그림을 벽 재질에 맞춤: 두 번째 UV(wall_uv), 둘레 N번 반복 */
+function prepTile(tile: THREE.Texture) {
+  tile.colorSpace = THREE.SRGBColorSpace
+  tile.wrapS = tile.wrapT = THREE.RepeatWrapping
+  tile.channel = 1
+  tile.repeat.set(WALLPAPER_REPEAT, WALLPAPER_REPEAT)
+  tile.anisotropy = 4
+  return tile
+}
+
+/**
+ * 이미 만든 벽지 재질(applyWallpaper)의 타일만 갈아 끼움 (handle.setWallpaper, KAN-161). 타일이 없으면(01 기본 · 그림을 못 받음) 단색.
+ * 재질 색은 꾸미기가 물들이기 전의 값(타일은 흰색, 단색은 그 색)으로 돌려놓으므로, 부른 쪽이 꾸미기를 다시 입힘
+ */
+export function swapWallpaper(mat: THREE.MeshBasicMaterial, tile: THREE.Texture | null, solid?: string) {
+  mat.map?.dispose()
+  if (tile) { mat.map = prepTile(tile); mat.color.set('#FFFFFF') }
+  else { mat.map = null; mat.color.set(solid ?? '#F0B47A') }
+  mat.needsUpdate = true
 }
 
 /** 벽지 타일 그림. 메인 스레드는 img, Worker(D 시험판)는 ImageBitmap. 둘 다 glTF UV 방향이라 flipY 끔 */

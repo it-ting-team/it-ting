@@ -10,11 +10,11 @@ import { TOAST, Toast, type ToastSpec } from '../../components/Feedback'
 import { QueryGate, SkeletonLines } from '../../components/AsyncState'
 import { PenIcon } from '../../components/Icons'
 import { ME_ID } from '../../data/mock'
-import { NO_SAVED_ROOM, roomLookOf } from '../../data/roomLook'
+import { pickedRoom, roomLookOf } from '../../data/roomLook'
 import { useQueryClient } from '@tanstack/react-query'
 import { toastApiError } from '../../api'
 import {
-  BURROW_ERRORS, burrowKeys, useDeleteGuestbookEntry, useGuestbookEntries, useMyBurrow, useTodayVisitors, useUpdateMole, type MyBurrowVM,
+  BURROW_ERRORS, burrowKeys, useDeleteGuestbookEntry, useGuestbookEntries, useMyBurrow, useTodayVisitors, useUpdateMole, useUpdateWallpaper, type MyBurrowVM,
 } from '../../api/burrow'
 import { useReport } from '../../api/community'
 import { useInterestCountsForRoom } from '../../api/onboarding'
@@ -37,9 +37,10 @@ const MY_FX = {}
 
 /**
  * 땅굴 메인 – 내 땅굴 (명세 04, 2026-11-22 API v1 맞춤). 값은 모두 GET /me/burrow (api/burrow useMyBurrow)
- * 1 "두더지 꾸미기" → 꾸미기 모드(두더지 탭만, 명세 dev 9ea6698. 가구 탭은 2026-11-23 다시 뺌). 마우스를 올리면 아래에 안내 말풍선(닫기 버튼 없음, 벗어나면 사라짐)
+ * 1 "땅굴 꾸미기" → 꾸미기 모드(두더지 · 벽지 탭, KAN-161. 가구 탭은 2026-11-23 다시 뺌). 마우스를 올리면 아래에 안내 말풍선(닫기 버튼 없음, 벗어나면 사라짐)
  * 2 상태 배지 "단골 N명" (regularCount, 숫자만) · "방문자수 N명" (GET /me/burrow/today-visitors, 누르면 "방문자수는 매일 초기화됩니다", KAN-141)
- * 3 땅굴을 화면 전체에. 가구 · 무드는 API 없이 관심사로 정함 (가구는 세부 관심사마다 정해진 하나 = 맨 앞 단어, 무드는 대표 관심사의 대분류). 가구를 누르면 관심사 이름 말풍선
+ * 3 땅굴을 화면 전체에. 가구 · 색은 API 없이 관심사로 정함 (가구는 세부 관심사마다 정해진 하나 = 맨 앞 단어, 색은 대표 관심사의 대분류).
+ *   벽지는 꾸미기 모드에서 직접 고른 값(GET /me/burrow 의 wallpaper)이 있으면 그 벽지, 없으면 대표 관심사의 대분류 (KAN-161). 가구를 누르면 관심사 이름 말풍선
  * 4 내 정보 카드: 닉네임, 캠퍼스 · 기수 · 층, 자기소개, 관심사 태그 / 7 관심사 아래 질문 3개와 답변(펼친 채로)
  * 5 연필 → 내 정보 수정 (카드가 수정 패널로, PATCH /me/profile) / 6 자기소개가 없으면 안내 + "자기소개 쓰기" → 내 정보 수정
  * 8 우체통(방명록): 안 읽은 새 방명록 알림(GUESTBOOK_ENTRY_CREATED)이 있을 때만 깃발 · 편지 · 빛 (KAN-122, useMailboxLight).
@@ -68,6 +69,8 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
   const [mode, setMode] = useState<Mode>(() => (params.get('mode') === 'edit' ? 'edit' : params.get('mode') === 'decor' ? 'decor' : 'info'))
   const intro = params.get('intro') === '0' ? '' : b.intro
   const [wornDraft, setWornDraft] = useState<string[]>(b.worn)
+  // 꾸미는 중인 벽지 (앱 id, null = "자동"). 저장하기 전에도 방에 바로 보임
+  const [wallDraft, setWallDraft] = useState<string | null>(b.wallpaperId)
   const [hintOn, setHintOn] = useState(params.get('hint') === '1')
   const [focusIntro, setFocusIntro] = useState(false)
   const [allOpen, setAllOpen] = useState(params.get('modal') === 'guestbook')
@@ -95,6 +98,8 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
   }, [hintAuto])
 
   const mole = useUpdateMole()
+  const wallpaper = useUpdateWallpaper()
+  const [savingDecor, setSavingDecor] = useState(false)
   const gb = useGuestbookEntries(b.burrowId, gbPage, { enabled: allOpen })
   const delGb = useDeleteGuestbookEntry(b.burrowId)
   // 우체통: 안 읽은 새 방명록이 있을 때만 켜짐. 열면 읽음, 닫으면 꺼짐 (명세 04 내 땅굴 8)
@@ -115,22 +120,42 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
 
   const [editDirty, setEditDirty] = useState(false)
   const [askDecor, setAskDecor] = useState(false)
-  const goDecor = () => { setWornDraft(b.worn); setMode('decor'); setHintOn(false); setHintAuto(false) }
+  const goDecor = () => { setWornDraft(b.worn); setWallDraft(b.wallpaperId); setMode('decor'); setHintOn(false); setHintAuto(false) }
   // 내 정보 수정에서 바꾼 것이 있으면 꾸미기로 넘어가기 전에 저장 전 확인 (00 공통 18 "아직 저장되지 않았습니다")
   const startDecor = () => { if (mode === 'edit' && editDirty) setAskDecor(true); else goDecor() }
-  const decorDirty = wornDraft.join(',') !== b.worn.join(',')
+  // 꾸미기에서 바꾼 것: 두더지 · 벽지를 따로 봄 ("저장하기"가 바뀐 값의 API 만 부름). 둘 중 하나라도 바뀌었으면 저장 전 확인 (00 공통 18)
+  const moleDirty = wornDraft.join(',') !== b.worn.join(',')
+  const wallDirty = wallDraft !== b.wallpaperId
+  const decorDirty = moleDirty || wallDirty
   const showPanel = panelOpen || mode !== 'info'
   const focusX = showPanel ? 0.403 : 0.5
-  // 방 모습: 관심사로만 정함 (명세: 가구는 세부 관심사마다 하나로 정해져 있고 방을 꾸미는 값을 저장하는 API 는 없음). 남이 내 땅굴을 볼 때와 같은 함수 (data/roomLook.ts)
+  // 방 모습: 관심사 + 직접 고른 벽지 (명세: 가구는 세부 관심사마다 하나로 정해져 있고, 방을 꾸미는 값은 벽지만 저장함). 남이 내 땅굴을 볼 때와 같은 함수 (data/roomLook.ts)
   // 꾸미기 씨앗 = 실제 회원 id (남이 내 땅굴을 볼 때 VisitBurrow 와 같은 값이라 같은 방이 보임, KAN-123). 목 데이터면 'me'
   const roomOwner = b.owner.id || ME_ID
-  const look = useMemo(() => roomLookOf(roomOwner, b.interests, NO_SAVED_ROOM), [roomOwner, b.interests])
+  // 꾸미는 동안은 고르는 중인 벽지, 그 밖에는 저장된 벽지 (취소하면 들어오기 전 벽지로)
+  const wallShown = mode === 'decor' ? wallDraft : b.wallpaperId
+  const look = useMemo(() => roomLookOf(roomOwner, b.interests, pickedRoom(wallShown)), [roomOwner, b.interests, wallShown])
+  // "자동"일 때의 벽지 (대표 관심사로 계산). 꾸미기 패널의 "자동" 견본에 그림
+  const autoWallpaper = useMemo(() => roomLookOf(roomOwner, b.interests, null).wallpaper, [roomOwner, b.interests])
   useInterestCountsForRoom()
 
-  const saveDecor = () => mole.mutate(wornDraft, {
-    onSuccess: () => { setMode('info'); setToast(TOAST.edited) },
-    onError: (e) => toastApiError(e, '두더지를 저장하지 못했어요', BURROW_ERRORS),
-  })
+  /**
+   * 꾸미기 "저장하기": 바뀐 값만 저장 (두더지 → 벽지 순서). 모두 성공하면 내 땅굴로 돌아가 완료 토스트 한 번.
+   * 하나가 실패하면 꾸미기 모드에 남아 실패 토스트. 먼저 성공한 쪽은 저장된 값이 되어 "바뀐 것"에서 빠지므로, 다시 누르면 실패한 쪽만 부름
+   */
+  const saveDecor = async () => {
+    if (savingDecor) return
+    setSavingDecor(true)
+    try {
+      if (moleDirty) {
+        try { await mole.mutateAsync(wornDraft) } catch (e) { toastApiError(e, '두더지를 저장하지 못했어요', BURROW_ERRORS); return }
+      }
+      if (wallDirty) {
+        try { await wallpaper.mutateAsync(wallDraft) } catch (e) { toastApiError(e, '벽지를 저장하지 못했어요', BURROW_ERRORS); return }
+      }
+      setMode('info'); setToast(TOAST.edited)
+    } finally { setSavingDecor(false) }
+  }
   const onSaved = (next: MyBurrowVM, moved: boolean) => {
     setMode('info'); setFocusIntro(false)
     setToast(moved ? { title: TOAST.edited.title, desc: `이번 학기 들판의 내 땅굴 입구가 ${next.campus}-${next.floor}층으로 옮겨졌어요` } : TOAST.edited)
@@ -164,10 +189,10 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
         ) : (
           <div className={s.sceneTools}>
             <span className={m.decorWrap} onMouseEnter={() => setHintOn(true)} onMouseLeave={() => setHintOn(false)}>
-              <SceneButton tone="cream" onClick={startDecor} onFocus={() => setHintOn(true)} onBlur={() => { setHintOn(false); setHintAuto(false) }} aria-describedby={hintOn ? 'decor-hint' : undefined}>두더지 꾸미기</SceneButton>
+              <SceneButton tone="cream" onClick={startDecor} onFocus={() => setHintOn(true)} onBlur={() => { setHintOn(false); setHintAuto(false) }} aria-describedby={hintOn ? 'decor-hint' : undefined}>땅굴 꾸미기</SceneButton>
               {hintOn && (
                 <p id="decor-hint" className={`${s.decorHint} ${m.decorHint}`} role="tooltip">
-                  내 두더지를 꾸밀 수 있어요.<br />가구는 고른 관심사로 정해져요!
+                  두더지와 벽지를 꾸밀 수 있어요.<br />가구는 고른 관심사로 정해져요!
                 </p>
               )}
             </span>
@@ -189,9 +214,10 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
       )}
 
       {mode === 'decor' && (
-        <DecorPanel worn={wornDraft} setWorn={setWornDraft} dirty={decorDirty} saving={mole.isPending}
-          onCancel={() => { setWornDraft(b.worn); setMode('info') }}
-          onSave={saveDecor} />
+        <DecorPanel worn={wornDraft} setWorn={setWornDraft} wallpaperId={wallDraft} setWallpaperId={setWallDraft} autoWallpaperId={autoWallpaper}
+          dirty={decorDirty} saving={savingDecor}
+          onCancel={() => { setWornDraft(b.worn); setWallDraft(b.wallpaperId); setMode('info') }}
+          onSave={() => void saveDecor()} />
       )}
 
       {mode === 'info' && (panelOpen ? (

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import NotFound from '../../components/NotFound'
-import { roomLookOf } from '../../data/roomLook'
+import { pickedRoom, roomLookOf } from '../../data/roomLook'
 import { Navigate, useConsumeArrivalToast, useNavigate, useParams, useSearchParams } from '@/lib/nav'
 import RoomView from '../../components/RoomView'
 import { useMyWorn } from '../../data/moleItems'
@@ -105,8 +105,9 @@ function VisitBurrowView({ b }: { b: BurrowVM }) {
   // 관심사 이펙트: 관심사 카드의 "같이 좋아함" · 인사하면 겹치는 관심사 (가구 빛 · "나도" 배지 r_shared 는 KAN-121 에서 끔)
   // viewer 는 이펙트가 주인 관심사와 겹치는 것만 골라 쓰므로, 서버가 겹친다고 한 것(isShared)을 그대로 넘긴다
   const [fx] = useState(() => ({ viewer: shared }))
-  // 방 모습: 관심사로 계산 (명세: 가구는 세부 관심사마다 하나로 정해져 있고 고르지 않음, 무드는 대표 관심사). 내 땅굴과 같은 함수 (data/roomLook.ts)
-  const look = useMemo(() => roomLookOf(owner.id, owner.interests), [owner.id, owner.interests])
+  // 방 모습: 관심사로 계산 (명세: 가구는 세부 관심사마다 하나로 정해져 있고 고르지 않음, 무드는 대표 관심사).
+  // 벽지는 주인이 직접 고른 값(GET /users/{userId}/burrow 의 wallpaper)이 있으면 그 벽지 (KAN-161). 내 땅굴과 같은 함수 (data/roomLook.ts)
+  const look = useMemo(() => roomLookOf(owner.id, owner.interests, pickedRoom(b.wallpaperId)), [owner.id, owner.interests, b.wallpaperId])
   useInterestCountsForRoom() // 관심사 카드의 고른 사람 수 (서버 userCount, KAN-123)
   const myWorn = useMyWorn()
 

@@ -1,6 +1,7 @@
 /**
  * 땅굴 벽지 (3D 핸드오프 v3.5.1, design/digul_3d_handoff_v3_5_1/wallpapers/wallpapers.json 그대로 복사)
- * - 온보딩 4단계 "땅굴 무드"(대표 관심사의 대분류 → 그 대분류의 3D 세트) → mood_map → 벽지 id. 사용자 프로필에 wallpaper_id 로 저장
+ * - 온보딩 4단계 "땅굴 무드"(대표 관심사의 대분류 → 그 대분류의 3D 세트) → mood_map → 벽지 id.
+ *   주인이 꾸미기 모드에서 직접 고르면 그 벽지 (서버 burrow.wallpaper, 코드는 api/common/wallpaperCodes, KAN-161)
  * - 01 기본은 타일 없이 단색 solid_color (#F0B47A = v2 벽 색)
  * - 3D 적용은 three/roomScene.ts (돔 안쪽 면 wall_inner 에만)
  * 타일 그림은 assets/wallpapers/ 에 512·1024 WebP (01 은 단색이라 안 넣음)

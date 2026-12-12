@@ -7,6 +7,7 @@ import { toPersonFromDisplay, type CampusOption, type Person } from '../common/m
 import type { Id, PageDto } from '../common/types'
 import { interestIdsOf, wornOfMole, type InterestCatalog } from '../onboarding'
 import { tagName } from '../common'
+import { wallpaperIdOfCode } from '../common/wallpaperCodes'
 import type { GuestbookEntry } from '../../data/types'
 import type { GuestbookEntryDto, MyBurrowDto, ProfileUpdateRequest } from './types'
 
@@ -23,7 +24,9 @@ export interface MyBurrowVM {
   intro: string
   /** 프로필 사진으로 쓰는 사진의 앱 id. 없으면 null (주소는 owner.photo) */
   profileImageId: string | null
-  /** 앱 관심사 이름 (고른 순서, 첫 번째가 대표 관심사 → 땅굴 무드) */
+  /** 직접 고른 벽지의 앱 id (data/wallpapers). 고르지 않았거나 모르는 코드면 null → 대표 관심사로 그림 */
+  wallpaperId: string | null
+  /** 앱 관심사 이름 (고른 순서, 첫 번째가 대표 관심사 → 벽지를 고르지 않았으면 땅굴 무드) */
   interests: string[]
   /** 저장돼 있는 관심사의 (이름 → 서버 id). 내 정보 수정이 전부터 골라 둔 관심사를 원래 id 로 저장하는 데 쓴다 */
   interestIds: Record<string, Id>
@@ -43,7 +46,8 @@ export function toMyBurrow(d: MyBurrowDto): MyBurrowVM {
   return {
     burrowId: toAppId(d.burrowId), owner,
     nickname: d.owner.nickname ?? '', campus: d.owner.campusName ?? '', gen: d.owner.generation, floor: d.owner.floor ?? 0,
-    campusFloorId: toAppId(d.campusFloorId), intro: d.intro ?? '', profileImageId: d.profileImageId == null ? null : toAppId(d.profileImageId), interests, interestIds: Object.fromEntries(d.interests.map((i) => [i.name, i.id])),
+    campusFloorId: toAppId(d.campusFloorId), intro: d.intro ?? '', profileImageId: d.profileImageId == null ? null : toAppId(d.profileImageId),
+    wallpaperId: wallpaperIdOfCode(d.wallpaper), interests, interestIds: Object.fromEntries(d.interests.map((i) => [i.name, i.id])),
     answers: [...d.answers].sort((a, b) => a.slot - b.slot).map((a) => ({ slot: a.slot, questionId: toAppId(a.introQuestionId), question: a.question, answer: a.answer })),
     worn, regularCount: d.regularCount, guestbookCount: d.guestbookCount,
     entrance: { termId: toAppId(d.entrance.termId), campusFloorId: toAppId(d.entrance.campusFloorId), slot: d.entrance.slot },
