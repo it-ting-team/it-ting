@@ -2,7 +2,8 @@
  * 12월 한정 크리스마스 트리 (KAN-149, data/season.ts · three/roomScene.ts)
  * - 한국 시간 12월 1일 00:00 ~ 31일 23:59 에만 트리. 기기 시간대와 상관없이 한국 날짜로 봄
  * - 시연 손잡이 ?season=xmas → 늘 트리, ?season=off → 늘 화분, 모르는 값은 날짜대로
- * - 트리 glb: 노드 xmas_tree, 꾸미기 칠하기(팔레트 재질 M_<자리>)를 받지 않는 M_xmas_* 재질만
+ * - 장식 glb(v2): 노드 xmas_tree(선물 상자 더미 포함) · xmas_snowman, 꾸미기 칠하기(팔레트 재질 M_<자리>)를 받지 않는 M_xmas_* 재질만.
+ *   전구 장식 · 별은 발광 재질(조명 없음), 노드 extras 로 접지 그림자판 자리 · 지름
  * - 방 기본 glb 의 화분(floor_plant_big)은 메시 묶음이라 메시만 숨기고 트리를 자식으로 넣을 수 있음
  */
 import fs from 'node:fs'
@@ -54,16 +55,31 @@ const glbJson = (file: string) => {
   const buf = fs.readFileSync(file)
   const len = buf.readUInt32LE(12)
   return JSON.parse(buf.subarray(20, 20 + len).toString('utf8')) as {
-    nodes: { name: string; mesh?: number; children?: number[] }[]
+    nodes: { name: string; mesh?: number; children?: number[]; translation?: number[]; extras?: { shadow_center?: number[]; shadow_d?: number } }[]
     meshes: { primitives: { material?: number }[] }[]
-    materials: { name: string }[]
+    materials: { name: string; emissiveFactor?: number[] }[]
   }
 }
 
-describe('크리스마스 트리 모델', () => {
-  const tree = glbJson('src/assets/models/room/xmas_tree_v1_draco_webp.glb')
-  it('노드 xmas_tree 하나', () => {
-    expect(tree.nodes.map((n) => n.name)).toEqual(['xmas_tree'])
+describe('크리스마스 장식 모델', () => {
+  const tree = glbJson('src/assets/models/room/xmas_v2_draco_webp.glb')
+  it('노드는 트리와 눈사람 둘 (화분 로컬 좌표, 그림자판 자리 · 지름 extras)', () => {
+    expect(tree.nodes.map((n) => n.name).sort()).toEqual(['xmas_snowman', 'xmas_tree'])
+    for (const n of tree.nodes) {
+      expect(n.extras?.shadow_d, n.name).toBeGreaterThan(0.3)
+      expect(n.extras?.shadow_center, n.name).toHaveLength(2)
+    }
+    // 눈사람은 트리 옆 바닥 (화분 원점에서 0.5 ~ 1.5m)
+    const s = tree.nodes.find((n) => n.name === 'xmas_snowman')!
+    expect(Math.hypot(s.translation![0], s.translation![2])).toBeGreaterThan(0.5)
+    expect(Math.hypot(s.translation![0], s.translation![2])).toBeLessThan(1.5)
+    expect(s.translation![1]).toBe(0)
+  })
+  it('전구 장식 5색 · 별은 발광 재질 (조명 없이 은은하게)', () => {
+    const glow = tree.materials.filter((m) => /^M_xmas_(light_|star)/.test(m.name))
+    expect(glow.map((m) => m.name).sort()).toEqual(['M_xmas_light_cream', 'M_xmas_light_gold', 'M_xmas_light_green', 'M_xmas_light_red', 'M_xmas_light_sky', 'M_xmas_star'])
+    for (const m of glow) expect(Math.max(...(m.emissiveFactor ?? [0])), m.name).toBeGreaterThan(0.3)
+    expect((tree as unknown as { extensionsUsed?: string[] }).extensionsUsed ?? []).not.toContain('KHR_lights_punctual')
   })
   it('재질은 모두 M_xmas_* (꾸미기 칠하기 · 테마 색을 받지 않음)', () => {
     const names = tree.materials.map((m) => m.name)

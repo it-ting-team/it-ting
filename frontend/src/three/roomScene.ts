@@ -1,4 +1,4 @@
-import { markShadows } from './contactShadow'
+import { markShadows, placeShadow } from './contactShadow'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
@@ -105,11 +105,14 @@ const MODEL_KEYS = new Set(Object.keys(MODEL_LAZY))
 /** 모델 키(파일 경로) → glb */
 const loadModel = async (k: string) => loadGlb(await MODEL_LAZY[k]())
 /**
- * 12월 한정 크리스마스 트리 (KAN-149, design-work/room_xmas). 카탈로그 행이 아니라 큰 바닥 화분(floor_plant_big) 노드 안에 끼움:
- * 화분 메시만 숨기고 트리를 자식으로 넣어서 자리 · 회전 · 접지 그림자판 · 발자리 · 누르기는 화분 것을 그대로 씀.
- * 트리 재질은 M_xmas_* 라 꾸미기 칠하기(팔레트 재질 M_<자리>)를 받지 않음. 12월이 아니면 파일을 받지 않음
+ * 12월 한정 크리스마스 장식 (KAN-149, design-work/room_xmas v2). 카탈로그 행이 아니라 큰 바닥 화분(floor_plant_big) 자리에 끼움.
+ * - 트리(xmas_tree, 선물 상자 더미 포함): 화분 메시만 숨기고 화분 노드의 자식으로 넣어서 자리 · 회전 · 발자리 · 누르기는 화분 것을 그대로 씀.
+ *   화분 자리에서 앞으로 조금 옮겨 키웠으므로(glb 화분 로컬 좌표) 접지 그림자판은 트리 아래로 옮기고 키움(노드 extras shadow_center · shadow_d)
+ * - 눈사람(xmas_snowman): 화분 로컬 좌표에 있지만 화분 노드의 형제로 넣음(화분 발자리 상자가 눈사람까지 덮지 않게). 발자리는 따로 잼(seasonFeet).
+ *   누르면 바닥을 누른 것과 같음(가구 이름표 · 칠하기 없음)
+ * 재질은 M_xmas_* 라 꾸미기 칠하기(팔레트 재질 M_<자리>)를 받지 않음. 12월이 아니면 파일을 받지 않음
  */
-const XMAS_TREE_KEY = '../assets/models/room/xmas_tree_v1_draco_webp.glb'
+const XMAS_TREE_KEY = '../assets/models/room/xmas_v2_draco_webp.glb'
 const XMAS_TREE_SLOT = 'floor_plant_big'
 /** sit_clip_set(v3.3) 또는 옛 seat_type → 앉는 동작 묶음. 모르는 값은 방석 */
 const seatKind = (v?: string): Seat['kind'] => (v === 'beanbag' || v === 'chair' ? v : 'cushion')
@@ -371,11 +374,12 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
   /** 기본 가구 발자리 (모양을 바꾸면 다시 잼) / 관심사 가구 발자리 */
   let baseFeet: Foot[] = []
   const itemFeet: Foot[] = []
-  /** 우체통 발자리 */
+  /** 우체통 발자리 / 12월 눈사람 발자리 */
   let mailboxFeet: Foot[] = []
+  let seasonFeet: Foot[] = []
   /** 발자리가 바뀔 때마다 +1 (걷는 중인 두더지가 길을 다시 정함, moleActor nav.version) */
   let feetVer = 0
-  const syncFeet = () => { feet.length = 0; feet.push(...baseFeet, ...itemFeet, ...mailboxFeet); feetVer++ }
+  const syncFeet = () => { feet.length = 0; feet.push(...baseFeet, ...itemFeet, ...mailboxFeet, ...seasonFeet); feetVer++ }
   /** 칠하기·모양 (three/roomStyle.ts) */
   let style = opts.style
   let styler: Styler | null = null
@@ -662,6 +666,23 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
         const t = tree.clone(true); t.position.set(0, 0, 0); t.rotation.set(0, 0, 0); t.scale.set(1, 1, 1); t.name = 'xmas_tree'
         markShadows(t)
         pot.add(t)
+        const potShadow = pot.children.find((o) => /^shadow_/.test(o.name) && (o as THREE.Mesh).isMesh) as THREE.Mesh | undefined
+        if (potShadow) placeShadow(potShadow, tree.userData)
+        // 눈사람: 화분 로컬 자리 → 화분 부모 좌표 (화분 노드 행렬 × 눈사람 노드 행렬)
+        const snowSrc = treeG.scene.getObjectByName('xmas_snowman')
+        if (snowSrc && pot.parent) {
+          const s = snowSrc.clone(true); s.name = 'xmas_snowman'
+          pot.updateMatrix(); s.updateMatrix()
+          s.matrix.multiplyMatrices(pot.matrix, s.matrix); s.matrix.decompose(s.position, s.quaternion, s.scale)
+          pot.parent.add(s)
+          s.updateWorldMatrix(true, true)
+          const f = yawBox(s, new THREE.Box3().setFromObject(s))
+          seasonFeet = [boxPoly(f.cx, f.cz, f.hw, f.hd, f.ry, navPad)]
+          if (potShadow) {
+            const sh = potShadow.clone(); sh.name = 'shadow_xmas_snowman'; sh.position.set(0, potShadow.position.y, 0); sh.rotation.set(0, 0, 0)
+            s.add(sh); placeShadow(sh, s.userData)
+          }
+        }
       }
     }
     // 칠하기·모양: 기본 가구·전구 줄·러그를 등록하고 먼저 한 번 적용 (모양이 바뀐 상태로 발자리·앉는 높이를 잼)
