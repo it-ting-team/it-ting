@@ -7,6 +7,7 @@ import {
   type AdminReportTargetDto, type ReportAdminDto, type ReportHandling as Handling, type ReportTargetStatus,
 } from '../../api/admin'
 import { errorText, fieldErrorText } from '../../api/common'
+import type { UserDisplayDto } from '../../api/common/types'
 import type { ReportReason, ReportTargetType } from '../../api/community'
 import { clock, dotDate, parseIso } from '../../lib/time'
 import UserAction from './UserAction'
@@ -25,16 +26,23 @@ const DONE_KO: Record<Handling, string> = { RESTORE: '복구했어요', DELETE: 
 const when = (iso: string) => { const ms = parseIso(iso); return `${dotDate(ms)} ${clock(ms)}` }
 const adminName = (a: ReportAdminDto) => a.nickname ?? '탈퇴한 관리자'
 const ownerName = (t: AdminReportTargetDto) => (!t.owner ? '알 수 없음' : t.owner.isWithdrawn ? '탈퇴한 사용자' : t.owner.nickname ?? '알 수 없음')
+/** 신고한 사람: 닉네임, 탈퇴했으면 "탈퇴한 사용자" (신고당한 사람과 같은 표기) */
+const reporterName = (u: UserDisplayDto) => (u.isWithdrawn ? '탈퇴한 사용자' : u.nickname ?? '알 수 없음')
+/** 소속 "SSAFY 16기 · 서울 · 2층" (사용자 조치 화면과 같은 표기). 탈퇴한 사람은 없다 */
+const affOf = (u: UserDisplayDto) => (!u.isWithdrawn && u.generation !== null ? `SSAFY ${u.generation}기 · ${u.campusName} · ${u.floor}층` : null)
 /** 표의 "내용" 한 줄: 글은 제목, 댓글 · 방명록 글은 본문, 사용자는 닉네임 */
 const summary = (t: AdminReportTargetDto) => (t.targetType === 'MEMBER' ? ownerName(t) : t.title ?? t.content ?? '지워져서 내용이 없어요')
 
 type Key = { targetType: ReportTargetType; targetId: number }
 
 /**
- * 관리자 – 신고 처리 (명세 11): 신고를 대상별로 묶은 목록, 자세히 보기(고치기 전 버전 · 신고 하나하나 · 처리 기록), 복구 · 삭제 · 문제없음.
+ * 관리자 – 신고 처리 (명세 11): 신고를 대상별로 묶은 목록, 자세히 보기(고치기 전 버전 · 신고 하나하나와 신고한 사람 · 처리 기록), 복구 · 삭제 · 문제없음.
  * - 무엇을 할 수 있는지는 서버가 준다(allowedActions): 가려진 대상은 복구 · 삭제, 가려지지 않은 대상은 문제없음 · 삭제, 사용자는 문제없음만
- * - 한 번 처리하면 그 대상의 신고가 모두 닫힌다. 신고한 사람과 계정 정보는 서버가 주지 않는다
- * - 신고당한 사람(대상을 쓴 사람, 사용자 신고면 그 사용자)을 누르면 사용자 조치(이력 · 정지 · 해제)가 열린다. 사용자 조치로 가는 길은 여기뿐이다
+ * - 한 번 처리하면 그 대상의 신고가 모두 닫힌다. 이메일 같은 계정 정보는 서버가 주지 않는다
+ * - 신고한 사람은 자세히 보기의 신고마다 닉네임과 소속으로 보인다 (명세 신고 처리 6, KAN-160). 목록에는 없다.
+ *   내가 신고당한 대상이면 서버가 주지 않는다 (신고당한 사람에게는 누가 신고했는지 알리지 않는다).
+ *   신고당한 사람을 알 수 없는 대상(쓴 사람이나 땅굴 주인이 지운 방명록 글)도 주지 않는다: 내가 쓴 글일 수 있어서다
+ * - 신고당한 사람(대상을 쓴 사람, 사용자 신고면 그 사용자)이나 신고한 사람을 누르면 사용자 조치(이력 · 정지 · 해제)가 열린다. 사용자 조치로 가는 길은 여기뿐이다
  */
 export default function ReportHandling() {
   const [status, setStatus] = useState<ReportTargetStatus>('OPEN')
@@ -111,7 +119,7 @@ export default function ReportHandling() {
         </div>
       )}
 
-      <DetailModal target={detail} onClose={() => setDetail(null)} />
+      <DetailModal target={detail} onClose={() => setDetail(null)} onOpenUser={(id) => { setDetail(null); setUserId(id) }} />
       <UserAction userId={userId} onClose={() => setUserId(null)} onDone={setToast} onOpenReport={(target) => { setUserId(null); setDetail(target) }} />
       <ActionModal acting={acting} onClose={() => setActing(null)} onDone={(a) => setToast(DONE_KO[a])} />
       <Toast open={!!toast} title={toast ?? ''} onClose={() => setToast(null)} />
@@ -119,8 +127,11 @@ export default function ReportHandling() {
   )
 }
 
-/** 자세히: 지금 내용, 고치기 전 버전, 신고 하나하나(사유 · 기타 내용 · 어느 버전을 보고 신고했는지), 처리 기록 */
-function DetailModal({ target, onClose }: { target: Key | null; onClose: () => void }) {
+/**
+ * 자세히: 지금 내용, 고치기 전 버전, 신고 하나하나(신고한 사람 · 사유 · 기타 내용 · 어느 버전을 보고 신고했는지), 처리 기록.
+ * 신고한 사람을 누르면 이 팝업을 닫고 그 사람의 사용자 조치를 연다
+ */
+function DetailModal({ target, onClose, onOpenUser }: { target: Key | null; onClose: () => void; onOpenUser: (userId: number) => void }) {
   const q = useAdminReportTarget(target)
   return (
     <Modal open={!!target} onClose={onClose} width={640} labelledBy="report-detail-title">
@@ -151,11 +162,19 @@ function DetailModal({ target, onClose }: { target: Key | null; onClose: () => v
               ) : q.data.target.content ? <p>{q.data.target.content}</p>
                 : q.data.target.targetType !== 'MEMBER' && <p className={s.caption}>지워져서 내용이 없어요.</p>}
               <table className={s.table}>
-                <thead><tr><th>신고한 때</th><th>사유</th><th>본 버전</th><th>처리</th></tr></thead>
+                <thead><tr><th>신고한 때</th><th>신고한 사람</th><th>사유</th><th>본 버전</th><th>처리</th></tr></thead>
                 <tbody>
                   {q.data.reports.map((r) => (
                     <tr key={r.id}>
                       <td>{when(r.createdAt)}</td>
+                      <td>
+                        {!r.reporter ? <>볼 수 없어요<small className={s.memo}>{q.data.target.owner ? '내가 신고당한 대상이에요' : '신고당한 사람을 알 수 없는 대상이에요'}</small></> : (
+                          <>
+                            <button type="button" className={s.link} title="신고한 사람의 사용자 조치 열기" onClick={() => onOpenUser(r.reporter!.id)}>{reporterName(r.reporter)}</button>
+                            {affOf(r.reporter) && <small className={s.memo}>{affOf(r.reporter)}</small>}
+                          </>
+                        )}
+                      </td>
                       <td>{REASON_KO[r.reason]}{r.detail && <small className={s.memo}>{r.detail}</small>}</td>
                       <td>{r.targetVersion ?? '—'}</td>
                       <td>

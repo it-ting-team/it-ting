@@ -58,6 +58,8 @@ export interface MoleDress {
   setWorn(ids: string[]): void
   /** 손 소품을 통째로 숨김 (채팅방 4명 이상, handHiddenInChat). 동작에 따른 숨김과 따로 겹쳐 적용 */
   setHandsHidden(hidden: boolean): void
+  /** 쓴 모자의 맨 위 월드 y (지금 자세). 머리 아이템이 없으면 null. 채팅방 이름표 높이용 (KAN-156) */
+  hatTopY(): number | null
   /** mixer.update 다음에 부름. clip = 지금 두더지가 하는 동작 이름 (손 소품 숨김용), moving = 걷는 중 (리본 흔들림 세기) */
   update(dt: number, clip: string, moving?: boolean): void
   dispose(): void
@@ -125,6 +127,13 @@ export function createMoleDress(model: THREE.Object3D, acc: GLTF): MoleDress {
   return {
     setWorn, update,
     setHandsHidden(h) { handsHidden = h },
+    hatTopY() {
+      const id = worn.find((w) => itemOf(w)?.part === '머리')
+      const o = id ? on.get(id) : undefined
+      if (!o) return null
+      const b = new THREE.Box3().setFromObject(o, true)
+      return b.isEmpty() ? null : b.max.y
+    },
     dispose() { ribbonMixer?.stopAllAction(); for (const o of on.values()) o.removeFromParent(); on.clear() },
   }
 }

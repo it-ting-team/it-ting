@@ -14,4 +14,7 @@ public interface MeetupChatRooms {
 
 	void leave(Long meetupId, Long userId, Instant now);
 
+	/** 시간 · 장소가 바뀌었다는 안내 메시지를 넣는다. {@code content}는 바뀐 내용이다. */
+	void announceUpdate(Long meetupId, Long hostId, String content);
+
 }

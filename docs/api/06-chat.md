@@ -98,9 +98,9 @@ A가 B에게 요청을 보냈고 B가 거절했다. 그 요청이 만료되기 �
 | 이름 | 타입 | 설명 | 값이 오는 곳 |
 |---|---|---|---|
 | `id` | 숫자 | 메시지의 id. 같은 방 안에서 클수록 나중 메시지다 | `chat_message.id` |
-| `type` | enum | `TEXT`, `ACCEPTED`, `JOINED`, `LEFT`, `WITHDRAWN` 가운데 하나 | `chat_message.type` |
+| `type` | enum | `TEXT`, `ACCEPTED`, `JOINED`, `LEFT`, `WITHDRAWN`, `MEETUP_UPDATED` 가운데 하나 | `chat_message.type` |
 | `sender` | 객체 | 보낸 사람, 또는 안내를 일으킨 사람의 [사용자 표시](00-common.md#사용자-표시) | |
-| `content` | 문자열 | 본문. 안내 메시지와, 글 없이 사진만 보낸 메시지는 `null` | `chat_message.content` |
+| `content` | 문자열 | 본문. `MEETUP_UPDATED`는 바뀐 내용을 한 줄에 하나씩 적은 글. 그 밖의 안내 메시지와, 글 없이 사진만 보낸 메시지는 `null` | `chat_message.content` |
 | `meetupCard` | 객체 | 본문에 모임 링크가 있을 때의 모임 카드. 없으면 `null` | |
 | `meetupCard.meetupId` | 숫자 | 모임의 id. "모임 보기"가 이 모임의 상세로 간다 | `meetup.id` |
 | `meetupCard.title` | 문자열 | 모임 이름 | `meetup.title` |
@@ -121,6 +121,7 @@ A가 B에게 요청을 보냈고 B가 거절했다. 그 요청이 만료되기 �
 | `JOINED` | 모임 대화방에 들어옴 | 들어온 사람 |
 | `LEFT` | 대화방에서 나감. 1:1의 대화 나가기, 모임의 참여 취소 · 내보내기 · 대화방에서만 나가기가 모두 이 값이다 | 나간 사람 |
 | `WITHDRAWN` | 서비스에서 탈퇴함 | 탈퇴한 사람 |
+| `MEETUP_UPDATED` | 모임의 시간 · 장소 · 접속 링크가 바뀜. 모임 대화방에만 있다 | 주최자 |
 
 - `TEXT`가 아닌 것은 안내 메시지다. 일이 일어날 때 서버가 메시지로 넣는다. "새벽산책님이 대화 요청을 수락했어요" 같은 문구는 프론트엔드가 `type`과 `sender`의 닉네임으로 만든다.
 - 사진은 메시지 하나에 3장까지 붙는다. 먼저 [`POST /api/v1/images`](08-community.md#post-apiv1images)로 올려 id를 받고, 메시지를 보낼 때 그 id를 담는다. 받는 형식과 크기는 [커뮤니티 API](08-community.md#사진)와 같다.
@@ -208,8 +209,8 @@ KAN-50은 내 모임 목록에 필요한 방 ID와 안 읽은 수를 `chat/repos
 | 1:1 | 언제나 | `LEAVE_ROOM` | 보인다 | 나가기 | 내 목록에서 사라진다. 상대의 목록에는 읽기 전용으로 남는다 |
 | 모임 | 모임이 취소됐거나 끝남 | `LEAVE_ROOM` | 보인다 | 나가기 | 대화방에서만 나간다. 주최자도 나갈 수 있다. 참여 기록은 그대로다 |
 | 모임 | 취소되지도 끝나지도 않았고, 내가 주최자 | `NOT_ALLOWED` | 보여 주지 않는다 | 없음 | 나갈 수 없다 |
-| 모임 | 취소되지도 끝나지도 않았고, 시작 24시간 전이 지나지 않음 | `CANCEL_PARTICIPATION` | 보인다 | 모임의 참여 취소 | 참여가 취소되고 대화방에서도 빠진다. 같은 모임에 다시 신청할 수 없다 |
-| 모임 | 취소되지도 끝나지도 않았고, 시작 24시간 전이 지남 | `NOT_ALLOWED` | 꺼 둔다 | 없음 | 나갈 수 없다 |
+| 모임 | 취소되지도 끝나지도 않았고, 시작 24시간 전이 지나지 않음(시간이나 장소가 바뀐 모임은 시작하지 않음) | `CANCEL_PARTICIPATION` | 보인다 | 모임의 참여 취소 | 참여가 취소되고 대화방에서도 빠진다. 같은 모임에 다시 신청할 수 없다 |
+| 모임 | 취소되지도 끝나지도 않았고, 시작 24시간 전이 지남(시간이나 장소가 바뀐 모임은 시작함) | `NOT_ALLOWED` | 꺼 둔다 | 없음 | 나갈 수 없다 |
 
 - 모임이 끝났는지는 지금 시각이 `meetup.ends_at`을 지났는지로 본다. `ends_at`이 비어 있으면 `meetup.starts_at`으로 본다([DB 설계](../db/chat.md)).
 - 취소되지도 끝나지도 않은 모임의 대화방에서 나가기를 부르면 `409`와 `CHAT_ROOM_LEAVE_NOT_ALLOWED`로 답한다.
@@ -884,7 +885,7 @@ POST /api/v1/chat-rooms/21/leave
 | 상태 | `code` | 때 |
 |---|---|---|
 | `404` | `CHAT_ROOM_NOT_FOUND` | 없는 대화방이거나 내가 들어갈 수 없는 대화방. 이미 나간 대화방도 여기에 든다 |
-| `409` | `CHAT_ROOM_LEAVE_NOT_ALLOWED` | 취소되지도 끝나지도 않은 모임의 대화방. 참여자는 시작 24시간 전까지 모임의 참여 취소로 나간다 |
+| `409` | `CHAT_ROOM_LEAVE_NOT_ALLOWED` | 취소되지도 끝나지도 않은 모임의 대화방. 참여자는 시작 24시간 전까지(시간이나 장소가 바뀐 모임은 시작 전까지) 모임의 참여 취소로 나간다 |
 
 ## PUT /api/v1/chat-rooms/{chatRoomId}/notice
 
@@ -1428,7 +1429,7 @@ data: {"receivedCount":3}
 - 그 대화방이 열려 있지 않으면 대화 목록에서 마지막 메시지와 안 읽은 수를 바꾸고 맨 위로 올린다.
 - 대화 목록에 없는 대화방이면 [대화 목록](#get-apiv1mechat-rooms)을 다시 부른다. 내 요청이 수락됐거나 모임 참여가 확정돼 새 대화방이 생긴 경우다.
 - 1:1 대화방에서 `type`이 `LEFT`나 `WITHDRAWN`인 메시지를 받으면 그 대화방을 읽기 전용으로 바꾼다.
-- 모임 대화방에서 `type`이 `JOINED`, `LEFT`, `WITHDRAWN`인 메시지를 받으면 [대화방 조회](#get-apiv1chat-roomschatroomid)를 다시 불러 참여자를 맞춘다.
+- 모임 대화방에서 `type`이 `JOINED`, `LEFT`, `WITHDRAWN`, `MEETUP_UPDATED`인 메시지를 받으면 [대화방 조회](#get-apiv1chat-roomschatroomid)를 다시 불러 참여자와 모임 정보를 맞춘다.
 - 요청이 만료돼 수가 줄 때는 소식이 오지 않는다. 채팅에 들어올 때 받은 [요청 수](#get-apiv1mechat-requestscount)로 맞춘다.
 
 소식의 순서:
