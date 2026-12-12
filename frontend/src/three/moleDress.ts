@@ -34,18 +34,24 @@ export const moleBoneName = (n: string) => n.replace(/_\d+$/, '')
  * 몸 뼈 가중치로 붙는 아이템(KAN-149 물감 자국 · 볼 반창고)을 착용한 두더지 뼈에 다시 묶음.
  * - glb 의 스킨 메시는 두더지와 같은 뼈대(이름 · 기본 자세 같음)에 묶여 있음 → 같은 이름의 두더지 뼈로 바꿔 끼우고 역행렬은 glb 것을 그대로 씀
  * - 스킨 메시는 붙인 곳의 위치와 상관없이 뼈를 따라 그려짐(attached). 떼기 쉽게 소켓 아래에 둠
- * - 뼈를 못 찾으면 null (엉뚱한 자리에 그리지 않음)
+ * - glb 메시는 재질마다 primitive 가 하나라 GLTFLoader 가 재질별 SkinnedMesh 여럿으로 읽음(물감 3 · 반창고 2) → 모두 묶어 그룹 하나로 돌려줌
+ * - 뼈를 하나라도 못 찾으면 null (엉뚱한 자리에 그리지 않음)
  */
-export function bindToMole(src: THREE.Object3D, model: THREE.Object3D): THREE.SkinnedMesh | null {
-  const from = src.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh | undefined
-  if (!from) return null
-  const bones = from.skeleton.bones.map((b) => model.getObjectByName(moleBoneName(b.name)) as THREE.Bone | undefined)
-  if (bones.some((b) => !b?.isBone)) return null
-  const m = from.clone() as THREE.SkinnedMesh
-  m.bind(new THREE.Skeleton(bones as THREE.Bone[], from.skeleton.boneInverses), from.bindMatrix)
-  m.name = src.name
-  m.userData = { ...src.userData }
-  return m
+export function bindToMole(src: THREE.Object3D, model: THREE.Object3D): THREE.Object3D | null {
+  const froms: THREE.SkinnedMesh[] = []
+  src.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) froms.push(o as THREE.SkinnedMesh) })
+  if (!froms.length) return null
+  const out = new THREE.Group()
+  for (const from of froms) {
+    const bones = from.skeleton.bones.map((b) => model.getObjectByName(moleBoneName(b.name)) as THREE.Bone | undefined)
+    if (bones.some((b) => !b?.isBone)) return null
+    const m = from.clone() as THREE.SkinnedMesh
+    m.bind(new THREE.Skeleton(bones as THREE.Bone[], from.skeleton.boneInverses), from.bindMatrix)
+    out.add(m)
+  }
+  out.name = src.name
+  out.userData = { ...src.userData }
+  return out
 }
 
 export interface MoleDress {

@@ -53,10 +53,11 @@ describe('몸 뼈 가중치로 붙는 아이템 (KAN-149)', () => {
     acc.scene.updateMatrixWorld(true)
     mole.updateMatrixWorld(true)
     const src = skinOf(molePaint)
-    const m = bindToMole(molePaint, mole)!
-    expect(m).toBeTruthy()
-    expect(m.name).toBe('paint_smudge')
-    expect(m.userData.skin).toBe('mole')
+    const out = bindToMole(molePaint, mole)!
+    expect(out).toBeTruthy()
+    expect(out.name).toBe('paint_smudge')
+    expect(out.userData.skin).toBe('mole')
+    const m = skinOf(out) // 첫 재질 메시 (glb 의 첫 메시와 같은 것)
     expect(m.skeleton.bones.every((b, k) => b.name === MOLE_BONES[k] && mole.getObjectById(b.id))).toBe(true)
     m.updateMatrixWorld(true)
     const n = m.geometry.attributes.position.count
@@ -69,6 +70,23 @@ describe('몸 뼈 가중치로 붙는 아이템 (KAN-149)', () => {
     mole.updateMatrixWorld(true)
     m.skeleton.update()
     expect(at(m, 0).distanceTo(before)).toBeGreaterThan(1e-3)
+  })
+
+  it('재질마다 나뉜 스킨 메시(물감 3 · 반창고 2)가 하나도 빠지지 않고 모두 두더지 뼈에 묶임 (PR #174 Codex P1)', () => {
+    const mole = acc.scene.getObjectByName('bandage')!.clone(true) // 두더지 대신: 같은 뼈대
+    for (const id of ['paint_smudge', 'bandage']) {
+      const src = acc.scene.getObjectByName(id)!
+      const srcMeshes: THREE.SkinnedMesh[] = []
+      src.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) srcMeshes.push(o as THREE.SkinnedMesh) })
+      expect(srcMeshes.length, id).toBe(id === 'paint_smudge' ? 3 : 2)
+      const out = bindToMole(src, mole)!
+      const outMeshes: THREE.SkinnedMesh[] = []
+      out.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) outMeshes.push(o as THREE.SkinnedMesh) })
+      expect(outMeshes.length, id).toBe(srcMeshes.length)
+      const matName = (m: THREE.SkinnedMesh) => (m.material as THREE.Material).name
+      expect(outMeshes.map(matName).sort(), id).toEqual(srcMeshes.map(matName).sort())
+      for (const m of outMeshes) expect(m.skeleton.bones.every((b, k) => b.name === MOLE_BONES[k] && mole.getObjectById(b.id)), id).toBe(true)
+    }
   })
 
   it('두더지에 뼈가 없으면 붙이지 않음 (엉뚱한 자리에 그리지 않음)', () => {
