@@ -361,7 +361,7 @@ function RoomView({ room, onProfile, onToast }: { room: ChatRoomVM; onProfile: (
             </ul>
             <Link to={`/meetups/${meetup.id}`} className="btn btn-line btn-block">모임 상세 보기</Link>
             {room.leaveType === 'NOT_ALLOWED' ? (
-              // 주최자에게는 보여 주지 않고, 시작 24시간 전이 지난 참여자에게는 꺼 둠 (명세)
+              // 주최자에게는 보여 주지 않고, 시작 24시간 전이 지난 참여자에게는 꺼 둠 (명세, 시간 · 장소가 바뀐 모임은 시작 전까지 켜 둠)
               meetup.hostId === myId ? null : <><button className={s.quit} disabled>모임 나가기</button><p className={s.quitNote}>시작 24시간 전부터는 나갈 수 없어요</p></>
             ) : (
               <button className={s.quit} onClick={() => { setInfo(false); setQuit(true) }}>모임 나가기</button>
@@ -491,7 +491,7 @@ function Message({ m, room, myId, onProfile, onRetry, onDiscard }: {
     const start = room.kind === 'dm' && m.type === 'ACCEPTED'
     return (
       <div className={s.sysWrap}>
-        <p className={s.system}>{start && '✓ '}{noticeText(m, room.kind, myId, room.counterpart?.nickname)}</p>
+        <p className={`${s.system} ${m.type === 'MEETUP_UPDATED' ? s.systemLong : ''}`}>{start && '✓ '}{noticeText(m, room.kind, myId, room.counterpart?.nickname)}</p>
         {start && room.sharedInterests.length > 0 && (
           <p className={s.topics}>함께 이야기할 관심사 {room.sharedInterests.map((t) => <CheckChip key={t} label={t} />)}</p>
         )}

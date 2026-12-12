@@ -46,7 +46,7 @@ export const isNoticeMessage = (m: Pick<ChatMessage, 'type'>) => m.type !== 'TEX
  * 안내 메시지 문구 (명세: 프론트가 type 과 sender 닉네임으로 만듦)
  * kind: 그 방의 종류. myId: 내 계정 (내가 일으킨 안내는 "나" 기준 문구)
  */
-export function noticeText(m: Pick<ChatMessage, 'type' | 'authorId' | 'author'>, kind: 'dm' | 'group', myId: string, counterpartName = ''): string {
+export function noticeText(m: Pick<ChatMessage, 'type' | 'authorId' | 'author' | 'text'>, kind: 'dm' | 'group', myId: string, counterpartName = ''): string {
   const me = m.authorId === myId
   const who = m.author.id === GONE_ID ? '탈퇴한 사용자' : m.author.nickname
   switch (m.type) {
@@ -54,6 +54,7 @@ export function noticeText(m: Pick<ChatMessage, 'type' | 'authorId' | 'author'>,
     case 'JOINED': return `${me ? '내가' : `${who}님이`} 모임에 참여했어요`
     case 'LEFT': return kind === 'dm' ? (me ? '대화방을 나갔어요' : '상대방이 대화방을 나갔습니다') : `${me ? '내가' : `${who}님이`} 모임 대화방을 나갔어요`
     case 'WITHDRAWN': return kind === 'dm' ? '상대방이 탈퇴했습니다' : '참여자 한 명이 탈퇴했어요'
+    case 'MEETUP_UPDATED': return m.text ? `모임 일정이 바뀌었어요\n${m.text}` : '모임 일정이 바뀌었어요'
     default: return ''
   }
 }

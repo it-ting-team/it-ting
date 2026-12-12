@@ -9,7 +9,7 @@
  *   → 기록이 없거나 스스로 신청을 취소한 경우만 다시 신청할 수 있다
  * - 처리 안 된 신청은 모집 마감 시각에 자동 미승인 (마감 일시가 없으면 모임이 시작될 때). 정원이 차도 기다리던 신청은 남는다
  * - 시작 시각이 지나면 바로 지난 모임 (M14). 모집 완료 = 정원이 찼거나 모집 마감 시각이 지남
- * - 참여 취소는 시작 24시간 전까지 (data/chat.ts canQuitMeetup 과 같은 규칙), 수정은 12시간 전까지, 취소는 시작 전까지 (M5)
+ * - 참여 취소는 시작 24시간 전까지, 시간 · 장소가 바뀐 모임은 시작 전까지 (data/chat.ts canQuitMeetup 과 같은 규칙). 수정 · 취소는 시작 전까지 (M5, KAN-157)
  * - 참여 확정자(주최자 제외)가 0명이면 삭제, 1명 이상이면 취소(기록 남음)
  * - 시간 기준: 목 모드는 목 데이터의 오늘(mock TODAY) 정오 (채팅과 같음), 실제 모드(meetups 영역 real)는 페이지를 연 때의 서울 날짜 · 시각
  */
@@ -34,6 +34,8 @@ export interface MeetupX extends Meetup {
   deadline?: string
   /** 찜한 사람 수 (인기순) */
   likes: number
+  /** 만든 뒤 시간 · 장소가 바뀐 적이 있음 → 시작 24시간 안에도 참여를 취소할 수 있음 (KAN-157) */
+  scheduleChanged?: boolean
   /** 등록 순서 (최신등록순) */
   seq: number
 }
@@ -236,12 +238,14 @@ export function myOf(id: string, s = state): Mine | undefined {
 /** 모집 마감 시각(없으면 시작 시각)이 지났는지 — 처리 안 된 신청이 자동 미승인되는 때 */
 export const recruitClosedByTime = (m: MeetupX) => (m.deadline ? deadlinePassed(m) : isPast(m))
 export const canReapply = (r?: Mine) => !r || r.st === 'withdrawn'
-/** 참여 취소(모임 나가기) — data/chat.ts canQuitMeetup 과 같은 규칙: 주최자 아님 · 시작 24시간 전까지 */
-export function canQuit(m: MeetupX) { return m.hostId !== ME_ID && startMs(m) - nowMs() >= 24 * HOUR }
-/** 수정은 시작 12시간 전까지 */
-export const canEdit = (m: MeetupX) => startMs(m) - nowMs() >= 12 * HOUR
-/** 취소·삭제는 시작 전까지 */
-export const canCancel = (m: MeetupX) => !isPast(m) && !m.cancelled
+/** 참여 취소(모임 나가기) — data/chat.ts canQuitMeetup 과 같은 규칙: 주최자 아님 · 시작 24시간 전까지, 시간 · 장소가 바뀐 모임은 시작 전까지 */
+export function canQuit(m: MeetupX) {
+  if (m.hostId === ME_ID || m.cancelled || isPast(m)) return false
+  return !!m.scheduleChanged || startMs(m) - nowMs() >= 24 * HOUR
+}
+/** 수정·취소·삭제는 시작 전까지 */
+export const canEdit = (m: MeetupX) => !isPast(m) && !m.cancelled
+export const canCancel = canEdit
 
 /** 모임 카테고리 이름과 색 (관심사와 관계없음 — 명세 07) */
 export const catNameOf = (category: string) => meetupCategoryOf(category)?.name ?? category
@@ -355,6 +359,11 @@ export function updateMeetup(id: string, d: Draft) {
     link: d.mode === '온라인' ? d.link.trim() || undefined : undefined,
     capacity: d.cap, prep: d.prep.trim() || undefined, askMsg: d.askMsg,
   }))
+  emit()
+}
+/** 시간 · 장소가 바뀐 모임으로 표시 */
+export function markScheduleChanged(id: string) {
+  state.list = state.list.map((m) => (m.id === id ? { ...m, scheduleChanged: true } : m))
   emit()
 }
 /** 취소: 기록은 남고(취소됨), 신청 대기는 "모임 취소로 마감"으로. 참여 확정은 그대로 (명세 POST …/cancel) */
