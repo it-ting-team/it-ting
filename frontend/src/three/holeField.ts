@@ -16,6 +16,7 @@ import { createFieldFx, type FieldFx } from './interestFx/fieldFx'
 import type { HoleFx } from '../data/interestFx'
 import { CAM_FOV, CAM_PITCH, ZOOM_DIST, ZOOM_LEVELS, ZOOM_LOD, ZOOM_SEC, camTargetAt, distAt, dragLimits, dragTarget, easeStd, holeScaleAt, lodAt, moleScaleAt, type ZoomLevel } from './fieldCam'
 import { clipRingPiece, closurePieces, ringOf } from './fieldFence'
+import { holeInDir, keptSeatAfter, keptSeatAtStart, keptSeatWhileLoading, type Dir } from './fieldSeats'
 import groundUrl from '../assets/models/field/explore_ground_150_v3.glb?url'
 import holeUrl from '../assets/models/field/hole_v2.glb?url'
 import haloUrl from '../assets/models/field/hole_mine_halo.glb?url'
@@ -80,7 +81,7 @@ export interface FieldLayout {
 }
 
 export interface HoleInfo { seat: number; x: number; z: number }
-export type Dir = 'up' | 'down' | 'left' | 'right'
+export type { Dir }
 
 export interface HoleFieldEvents {
   /** 두더지가 구멍에 섰을 때 (처음 + 이동 끝). seat = 그 자리 번호 */
@@ -327,10 +328,10 @@ export function mountHoleField(container: HTMLElement, opts: HoleFieldOptions): 
   let fxSeats = opts.fx
   /**
    * 배정이 풀렸지만 두더지가 서 있어서 남겨 둔 구멍 (떠나면 빈 자리로).
-   * 장면을 다시 만들 때는 화면이 넘긴 값(opts.keepSeat)으로 시작: 처음 서는 자리이고 배정에 없을 때만 (서 있지 않은 자리는 남기지 않음)
+   * 장면을 다시 만들 때는 화면이 넘긴 값(opts.keepSeat)으로 시작: 처음 서는 자리이고 배정에 없을 때만 (서 있지 않은 자리는 남기지 않음).
+   * 그 뒤로는 배정이 바뀔 때마다 같은 규칙(fieldSeats keptSeatAfter)으로 다시 정함: 불러오는 중(setOccupied 의 build 전 가지) · 불러온 뒤(applyOccupied)
    */
-  let keptSeat: number | null = opts.keepSeat != null && opts.keepSeat === opts.startSeat && opts.keepSeat !== opts.mySeat && !opts.occupied.includes(opts.keepSeat)
-    ? opts.keepSeat : null
+  let keptSeat: number | null = keptSeatAtStart(opts.startSeat, opts.keepSeat, opts.occupied, opts.mySeat)
   /** setOccupied 로 받았지만 이동 중이라 아직 장면에 놓지 못함 (frame 이 조용해지면 놓음) */
   let pendingSeats = false
   /** 구멍 · 빈 자리를 지금 occSeats · keptSeat 로 다시 놓음 (build 가 만듦. 그 전에는 null) */
@@ -585,8 +586,7 @@ export function mountHoleField(container: HTMLElement, opts: HoleFieldOptions): 
    */
   function applyOccupied() {
     pendingSeats = false
-    const occ = new Set(occSeats)
-    keptSeat = holes.has(curSeat) && !occ.has(curSeat) && curSeat !== opts.mySeat ? curSeat : null
+    keptSeat = keptSeatAfter(curSeat, holes.has(curSeat), occSeats, opts.mySeat)
     placeSeats!()
     if (holeScale !== 1) rescale(lodGroups.hole, holeScale)
     rehash()
@@ -828,20 +828,11 @@ export function mountHoleField(container: HTMLElement, opts: HoleFieldOptions): 
   }
 
   function move(dir: Dir): boolean {
-    if (anim || zoomAnim || zoomWait || !holes.has(curSeat)) return false
-    const c = holes.get(curSeat)!
-    // 화면 기준 방향 = 들판 기준 (카메라가 좌우로 돌지 않음): 위 = -z, 오른쪽 = +x
-    const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[dir]
-    let best: number | null = null, bd = Infinity
-    holes.forEach((h) => {
-      if (h.seat === curSeat) return
-      const vx = h.x - c.x, vz = h.z - c.z, len = Math.hypot(vx, vz)
-      const cos = (vx * d[0] + vz * d[1]) / len
-      if (cos < Math.SQRT1_2 - 1e-6) return // ±45° 밖
-      // 가장 가까운 구멍. 거리가 비슷하면 방향이 더 곧은 쪽 (각도 1° 당 2cm 가산)
-      const score = len + (1 - cos) * 6
-      if (score < bd) { bd = score; best = h.seat }
-    })
+    if (anim || zoomAnim || zoomWait || !mole) return false
+    // 서 있는 구멍에서 그 방향의 가장 가까운 구멍으로 (fieldSeats holeInDir).
+    // 구멍 위가 아니면(빈 들판의 사다리 옆에 서 있다가 첫 땅굴이 생김, KAN-159) 두더지가 있는 곳에서 찾음: 전에는 여기서 막혀 방향키가 듣지 않았음
+    const c = holes.get(curSeat) ?? { x: mole.object.position.x, z: mole.object.position.z }
+    const best = holeInDir(holes.values(), c, curSeat, dir)
     return best != null && jump(best)
   }
 
@@ -1636,10 +1627,17 @@ export function mountHoleField(container: HTMLElement, opts: HoleFieldOptions): 
     setOccupied(occupied, fx) {
       if (disposed) return
       const same = occupied.length === occSeats.length && occupied.every((n, i) => n === occSeats[i])
-      occSeats = occupied; fxSeats = fx
       // 아직 장면을 만들기 전(불러오는 중): 값만 바꿔 둠 → build 가 이 배정으로 놓고, 구운 그림 키도 이 배정으로.
+      // 처음 서는 자리의 땅굴이 그 사이에 사라졌으면 남겨 둘 구멍으로 적어 둠 (구멍이 아직 없어서 "앞 배정에 있었나 · 이미 남기기로 했나"로 판단).
+      //   전에는 배정만 바꿔서 build 가 그 구멍을 만들지 않았고, 두더지가 사다리 옆에 선 채 방향키도 듣지 않았음 (PR #180 리뷰)
       // 들어오자마자 보여 준 옛 배정의 구운 그림이 있으면 내림 (아래 getCachedStill 은 해시가 달라졌으면 보여 주지 않음)
-      if (!placeSeats) { if (!same) { rehash(); hideSharp() } return }
+      if (!placeSeats) {
+        if (!same) keptSeat = keptSeatWhileLoading(curSeat, occSeats, keptSeat, occupied, opts.mySeat)
+        occSeats = occupied; fxSeats = fx
+        if (!same) { rehash(); hideSharp() }
+        return
+      }
+      occSeats = occupied; fxSeats = fx
       if (same && !pendingSeats) {
         // 자리는 그대로고 주인 정보(관심사)만 바뀜 → 이펙트만 새로. 두더지를 만들기 전이면 불러오기가 fxSeats 로 만듦
         if (mole) { makeFieldFx(); loop.wake() }
