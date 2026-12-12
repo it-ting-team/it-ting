@@ -38,9 +38,9 @@ export const layoutNow = () => layoutV
 
 /* ---------- 색 (3D 재질 색을 화면 톤으로) ---------- */
 export const MAP_COLORS = {
-  grass: '#8CC56A', // 잔디 (바닥 전체 · 안 켠 구역, 3D 테마 grass_color 와 같은 색)
+  grass: 'var(--map-grass)', // 잔디 (바닥 전체 · 안 켠 구역, 3D 테마 grass_color 와 같은 색)
   grassDim: '#97CB76',
-  grassLit: '#93C971', // 켜진 구역 바탕 (안 켠 구역과 살짝 구분)
+  grassLit: 'var(--map-grass-lit)', // 켜진 구역 바탕 (안 켠 구역과 살짝 구분)
   soil: '#EFB27A', // 흙 띠 (테마 soil_color #F0B47A 를 화면 톤으로)
   soilEdge: '#D9925A',
   patch: '#9FD077', // (v3.9 잔디 덩어리, 지금은 마을 지도 꾸밈에만)
