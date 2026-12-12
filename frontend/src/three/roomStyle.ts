@@ -486,6 +486,17 @@ export function createStyler(renderer: THREE.WebGLRenderer, opts: { patterns?: b
         wall: wallMat ? { mat: wallMat, base: wallMat.color.clone(), avg: new THREE.Color(wallAvg), solid: wallSolid } : null,
       }
     },
+    /**
+     * 벽지를 갈아 끼움 (roomScene swapWall, KAN-161): 벽 재질의 지금 색을 "꾸미기 전 색"으로 다시 기억하고 타일 평균색 · 단색 여부를 바꿈.
+     * 부른 쪽이 재질의 타일 · 색을 새 벽지의 원래 값으로 바꾼 뒤 부르고, 이어서 apply · reset 으로 벽 색을 다시 입힘
+     */
+    setWall(wallAvg: string, wallSolid: boolean) {
+      const w = shell?.wall
+      if (!w) return
+      w.base.copy(w.mat.color)
+      w.avg.set(wallAvg)
+      w.solid = wallSolid
+    },
     /** 러그 메시 (껍데기 복제본) */
     registerRug(mesh: THREE.Mesh) {
       const orig = mesh.material as THREE.MeshStandardMaterial

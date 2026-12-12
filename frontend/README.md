@@ -51,7 +51,7 @@ npm run typecheck && npm run lint && npm test && npm run build && npm run smoke 
 
 - `NEXT_PUBLIC_*` 는 **빌드할 때** JS 에 박힌다. 바꾸면 `npm run build` 를 다시 하거나 개발 서버를 다시 켠다. 비밀값은 넣지 않는다
 - `API_PROXY_TARGET` 도 `next build` 때 정해진다 (rewrites 가 빌드 결과에 들어감). `next start` 만 다시 해서는 안 바뀐다
-- 배포용 값은 저장소의 `deploy/test/frontend.build.env`(테스트 서버) · `deploy/mock/frontend.build.env`(목 사이트, Vercel)에 있다. 배포 방법은 `docs/infra/test-server.md`
+- 배포용 값은 저장소의 `deploy/test/frontend.build.env`(테스트 서버) · `deploy/prod/frontend.build.env`(운영 서버)에 있다. 배포 방법은 `docs/infra/test-server.md` · `docs/infra/prod-server.md`
 
 ## 목 서버 ↔ 실제 서버
 
