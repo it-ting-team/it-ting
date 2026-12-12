@@ -196,6 +196,47 @@ describe('꾸미기 화면: 벽지 탭', () => {
     expect(wall).not.toHaveBeenCalled()
   })
 
+  /** 두더지 저장을 붙잡아 두었다가 풀어 줌: 응답을 기다리는 사이에 일어나는 일을 시험 */
+  function holdMole(burrow: { updateMole: (...a: never[]) => Promise<unknown> }) {
+    let release = () => {}
+    const real = burrow.updateMole.bind(burrow)
+    const mole = vi.spyOn(burrow, 'updateMole').mockImplementationOnce(async (...a: never[]) => {
+      await new Promise<void>((r) => { release = r })
+      return real(...a)
+    })
+    const settle = async () => { release(); await mole.mock.results[0]?.value; await new Promise((r) => setTimeout(r, 30)) }
+    return { mole, settle }
+  }
+  const changeBoth = () => {
+    fireEvent.click(screen.getByRole('button', { name: MOLE_ITEMS.find((x) => x.part === '머리')!.name }))
+    openWallTab()
+    pick('별자리')
+    save()
+  }
+
+  it('두더지 저장을 기다리는 사이 계정이 바뀌면 벽지 저장을 보내지 않음 (새 계정의 벽지를 덮어쓰지 않게)', async () => {
+    const burrow = await openDecor()
+    const { newSession } = await import('../api/queryClient')
+    const { mole, settle } = holdMole(burrow as never)
+    const wall = vi.spyOn(burrow, 'updateBurrow')
+    changeBoth()
+    await waitFor(() => expect(mole).toHaveBeenCalledTimes(1))
+    newSession()
+    await settle()
+    expect(wall).not.toHaveBeenCalled()
+  })
+
+  it('두더지 저장을 기다리는 사이 화면을 떠나면 벽지 저장을 보내지 않음', async () => {
+    const burrow = await openDecor()
+    const { mole, settle } = holdMole(burrow as never)
+    const wall = vi.spyOn(burrow, 'updateBurrow')
+    changeBoth()
+    await waitFor(() => expect(mole).toHaveBeenCalledTimes(1))
+    cleanup()
+    await settle()
+    expect(wall).not.toHaveBeenCalled()
+  })
+
   it('벽지 저장이 실패하면 꾸미기 모드에 남고, 다시 저장하면 벽지만 다시 부름', async () => {
     const burrow = await openDecor()
     const mole = vi.spyOn(burrow, 'updateMole')

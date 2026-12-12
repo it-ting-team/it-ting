@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { affiliationOf } from '../../api/common/mappers'
 import { useSearchParams } from '@/lib/nav'
 import RoomView from '../../components/RoomView'
@@ -13,6 +13,7 @@ import { ME_ID } from '../../data/mock'
 import { pickedRoom, roomLookOf } from '../../data/roomLook'
 import { useQueryClient } from '@tanstack/react-query'
 import { toastApiError } from '../../api'
+import { sessionGeneration } from '../../api/queryClient'
 import {
   BURROW_ERRORS, burrowKeys, useDeleteGuestbookEntry, useGuestbookEntries, useMyBurrow, useTodayVisitors, useUpdateMole, useUpdateWallpaper, type MyBurrowVM,
 } from '../../api/burrow'
@@ -100,6 +101,9 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
   const mole = useUpdateMole()
   const wallpaper = useUpdateWallpaper()
   const [savingDecor, setSavingDecor] = useState(false)
+  /** 화면이 아직 떠 있는지 (저장 도중 떠났으면 뒤이은 요청을 보내지 않음, saveDecor) */
+  const mounted = useRef(true)
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   const gb = useGuestbookEntries(b.burrowId, gbPage, { enabled: allOpen })
   const delGb = useDeleteGuestbookEntry(b.burrowId)
   // 우체통: 안 읽은 새 방명록이 있을 때만 켜짐. 열면 읽음, 닫으면 꺼짐 (명세 04 내 땅굴 8)
@@ -142,13 +146,17 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
   /**
    * 꾸미기 "저장하기": 바뀐 값만 저장 (두더지 → 벽지 순서). 모두 성공하면 내 땅굴로 돌아가 완료 토스트 한 번.
    * 하나가 실패하면 꾸미기 모드에 남아 실패 토스트. 먼저 성공한 쪽은 저장된 값이 되어 "바뀐 것"에서 빠지므로, 다시 누르면 실패한 쪽만 부름
+   * 두더지 응답을 기다리는 사이 화면을 떠났거나 계정이 바뀌었으면 벽지 요청을 보내지 않음: 뒤이은 요청은 그때의 쿠키로 나가 새 계정의 벽지를 덮어씀 (PR #178 Codex 리뷰 P1)
    */
   const saveDecor = async () => {
     if (savingDecor) return
+    const gen = sessionGeneration()
+    const stale = () => !mounted.current || gen !== sessionGeneration()
     setSavingDecor(true)
     try {
       if (moleDirty) {
-        try { await mole.mutateAsync(wornDraft) } catch (e) { toastApiError(e, '두더지를 저장하지 못했어요', BURROW_ERRORS); return }
+        try { await mole.mutateAsync(wornDraft) } catch (e) { if (!stale()) toastApiError(e, '두더지를 저장하지 못했어요', BURROW_ERRORS); return }
+        if (stale()) return
       }
       if (wallDirty) {
         try { await wallpaper.mutateAsync(wallDraft) } catch (e) { toastApiError(e, '벽지를 저장하지 못했어요', BURROW_ERRORS); return }
