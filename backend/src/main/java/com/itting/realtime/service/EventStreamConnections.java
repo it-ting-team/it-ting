@@ -153,6 +153,24 @@ public class EventStreamConnections {
 		}
 	}
 
+	/**
+	 * 이 서버에 붙어 있는 모든 계정의 모든 연결로 소식 한 건을 보낸다. 받는 사람을 고르지 않는 소식에만 쓴다. 값은 누가 받아도 되는
+	 * 것이어야 한다(개인 정보를 담지 않는다). 붙어 있는 연결이 없으면 아무것도 하지 않는다.
+	 *
+	 * @param event 소식의 이름
+	 * @param data 소식의 값. 응답과 같은 규칙의 JSON으로 바꿔 보낸다. 모든 연결에 같은 값이 간다
+	 */
+	public void sendAll(String event, Object data) {
+		List<EventStreamConnection> connections = all();
+		if (connections.isEmpty()) {
+			return;
+		}
+		String json = jsonMapper.writeValueAsString(data);
+		for (EventStreamConnection connection : connections) {
+			connection.sendEvent(event, json);
+		}
+	}
+
 	/** 이 로그인 세션으로 연 연결을 끊는다. */
 	public void closeSession(String sessionId) {
 		for (EventStreamConnection connection : all()) {
