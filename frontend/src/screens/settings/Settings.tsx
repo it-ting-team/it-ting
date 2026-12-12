@@ -78,6 +78,8 @@ export default function Settings() {
           <div className={s.menuGroup}>
             <h2>정보</h2>
             {item('/settings/notices', '공지사항', false)}
+            {/* 처음 방문 둘러보기 다시 보기 (KAN-158, 명세 10 설정 메뉴 1 · 04 내 땅굴 11) */}
+            <Link to="/burrow?tour=1" className={s.menuItem}>디굴디굴 사용법 다시보기<ChevronRight size={16} /></Link>
             <div className={s.menuStatic}>버전 정보<span>{APP_VERSION}</span></div>
             {item('/settings/credits', '3D 모델 크레딧')}
             <Link to="/terms" className={s.menuItem}>이용약관<ChevronRight size={16} /></Link>
