@@ -30,6 +30,7 @@ import { createStyler, type Styler } from './roomStyle'
 import { STYLE_VERSION, type RoomStyle } from '../data/roomStyle'
 import { createRoomFx, type RoomFx } from './interestFx/roomFx'
 import { pushBack, wallFitOf } from './wallFit'
+import { currentSeason, type RoomSeason } from '../data/season'
 
 /*
  * 땅굴 방 장면 — 3D 핸드오프 v2 (design/digul_3d_handoff_v2, docs/room_spec.md) + v3 (design/digul_3d_handoff_v3)
@@ -71,6 +72,11 @@ export interface RoomSceneOptions {
   style?: RoomStyle
   /** 관심사 이펙트 (three/interestFx/roomFx.ts, docs/interest-effects.md). 있으면 켬. viewer = 남의 땅굴에서 내 관심사 */
   fx?: { viewer?: string[] }
+  /**
+   * 계절 장식 (KAN-149, data/season.ts): 'xmas' 면 큰 바닥 화분 자리에 크리스마스 트리, null 이면 원래 화분.
+   * 화면(RoomCanvas)이 정해 넘김(Worker 에서는 주소 ?season= 을 못 읽어서). 안 넘기면(실험실 등) 여기서 정함
+   */
+  season?: RoomSeason | null
 }
 
 /** 땅굴 장면 손잡이: 공통 + 우체통 상태 바꾸기 + 고른 가구 바꾸기 */
@@ -98,6 +104,13 @@ const MODEL_LAZY = import.meta.glob<string>('../assets/models/room/*.glb', { que
 const MODEL_KEYS = new Set(Object.keys(MODEL_LAZY))
 /** 모델 키(파일 경로) → glb */
 const loadModel = async (k: string) => loadGlb(await MODEL_LAZY[k]())
+/**
+ * 12월 한정 크리스마스 트리 (KAN-149, design-work/room_xmas). 카탈로그 행이 아니라 큰 바닥 화분(floor_plant_big) 노드 안에 끼움:
+ * 화분 메시만 숨기고 트리를 자식으로 넣어서 자리 · 회전 · 접지 그림자판 · 발자리 · 누르기는 화분 것을 그대로 씀.
+ * 트리 재질은 M_xmas_* 라 꾸미기 칠하기(팔레트 재질 M_<자리>)를 받지 않음. 12월이 아니면 파일을 받지 않음
+ */
+const XMAS_TREE_KEY = '../assets/models/room/xmas_tree_v1_draco_webp.glb'
+const XMAS_TREE_SLOT = 'floor_plant_big'
 /** sit_clip_set(v3.3) 또는 옛 seat_type → 앉는 동작 묶음. 모르는 값은 방석 */
 const seatKind = (v?: string): Seat['kind'] => (v === 'beanbag' || v === 'chair' ? v : 'cushion')
 /** 카탈로그 행 → 모델 키 (파일이 없으면 undefined) */
@@ -180,6 +193,7 @@ function makeBlock(row: FurnitureRow, size: { w: number; d: number; h: number },
 export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = {}): RoomSceneHandle {
   // 품질 (engine.ts): 저사양이면 해상도 0.55배·안티앨리어싱 끔·15fps·가만히 있으면 멈춤. 그림자·후처리는 원래 안 씀
   const q = quality()
+  const season = opts.season !== undefined ? opts.season : currentSeason()
   /*
    * 부분 그리기 (저사양으로 시작했을 때만, 2026-11-11 사용자 제안 "방은 한 번 그려 두고 캐릭터만 움직이게"):
    * 카메라·줌·패널 이동·크기 변경·천장 구멍·가구 낙하·먼지가 없을 때는 두더지(들)가 차지하는 화면 사각형만
@@ -238,7 +252,7 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     camera.updateMatrixWorld()
     const r = (a: ArrayLike<number>) => Array.from(a, (v) => v.toFixed(4)).join(',')
     // STYLE_VERSION: 테마 색처럼 코드에 있는 꾸미기 값이 바뀌면 키가 바뀜 → 예전에 구운 방 그림(IndexedDB)이 남지 않음
-    return [opts.ownerId, curInterests.join('+'), furnKey, opts.wallpaper ?? '', opts.still ? 1 : 0, `s${STYLE_VERSION}${stylePatterns ? 'p' : 'c'}`, JSON.stringify(style ?? ''), W, H, out, r(camera.matrixWorld.elements), r(camera.projectionMatrix.elements)].join('|')
+    return [opts.ownerId, curInterests.join('+'), furnKey, opts.wallpaper ?? '', opts.still ? 1 : 0, `s${STYLE_VERSION}${stylePatterns ? 'p' : 'c'}`, JSON.stringify(style ?? ''), season ?? '', W, H, out, r(camera.matrixWorld.elements), r(camera.projectionMatrix.elements)].join('|')
   }
   const ensureSharpCv = () => {
     if (!sharpCv) {
@@ -517,7 +531,7 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
   // 벽지: 화면이 정해 넘긴 값(data/roomLook.ts roomLookOf). 안 넘긴 화면(시작 화면 등)은 같은 규칙(대표 관심사의 대분류)으로
   const wall = wallpaperOf(opts.wallpaper ?? moodWallpaper(opts.interests ?? []))
   // 시험·비교 도구가 읽는 값 (tools/room-diversity: 내 땅굴과 방문자 뷰가 같은 방 모습인지). Worker(D)에는 window 가 없어서 globalThis
-  ;(globalThis as unknown as { __roomLook?: Record<string, unknown> }).__roomLook = { owner: opts.ownerId ?? null, wallpaper: wall.id, furniture: opts.furniture ?? {}, style: opts.style ?? null }
+  ;(globalThis as unknown as { __roomLook?: Record<string, unknown> }).__roomLook = { owner: opts.ownerId ?? null, wallpaper: wall.id, furniture: opts.furniture ?? {}, style: opts.style ?? null, season: season ?? null }
   const tileSrc = tileUrl(wall.id, q.level === 'low' ? 512 : 1024)
   let wallMat: THREE.MeshBasicMaterial | null = null
   const fixedRows = FURNITURE_CATALOG.filter((r) => (r.type === 'base' || r.type === 'deco') && r.status !== 'unused' && urlOf(r))
@@ -618,7 +632,8 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     loadGlb(dustUrl).catch(() => null),
     tileSrc ? loadTile(tileSrc) : Promise.resolve(null),
     mailboxUrl ? loadModel(mailboxUrl).catch((e) => { console.warn('[3D] 우체통 모델을 못 불러왔어요', e); return null }) : Promise.resolve(null),
-  ]).then(async ([shell, hole, moleG, acc, fixedG, planG, dust, tile, mailboxG]) => {
+    season === 'xmas' && MODEL_KEYS.has(XMAS_TREE_KEY) ? loadModel(XMAS_TREE_KEY).catch((e) => { console.warn('[3D] 트리 모델을 못 불러와서 화분을 그대로 둬요', e); return null }) : Promise.resolve(null),
+  ]).then(async ([shell, hole, moleG, acc, fixedG, planG, dust, tile, mailboxG, treeG]) => {
     if (disposed) { tile?.dispose(); return }
     dustG = dust
     // glb 는 캐시를 같이 씀 → 장면마다 복제 (재질·텍스처는 공유)
@@ -636,6 +651,19 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
       ;(isBase ? furniture : scene).add(root)
       markShadows(root)
     })
+    // 12월 트리: 꾸미기 등록(styler.register 가 보이기 상태를 저장) 전에 화분 메시를 숨기고 트리를 넣음
+    if (treeG) {
+      const pot = [...roots.values()].map((r) => r.getObjectByName(XMAS_TREE_SLOT)).find((o) => !!o)
+      const tree = treeG.scene.getObjectByName('xmas_tree')
+      // 화분 노드는 묶음(재질별 메시 5개 + 접지 그림자판). 노드 자체가 메시면(재질이 하나로 바뀐 glb) 숨기면 트리도 숨어서 화분을 그대로 둠
+      if (pot && tree && !(pot as THREE.Mesh).isMesh) {
+        // 숨긴 메시도 레이캐스터는 맞히므로(three 는 보이기를 보지 않음) 누르기에서도 뺌. 트리를 누르면 화분을 누른 것과 같음
+        for (const o of pot.children) if (!/^shadow_/.test(o.name)) { o.visible = false; o.traverse((m) => { m.raycast = () => {} }) }
+        const t = tree.clone(true); t.position.set(0, 0, 0); t.rotation.set(0, 0, 0); t.scale.set(1, 1, 1); t.name = 'xmas_tree'
+        markShadows(t)
+        pot.add(t)
+      }
+    }
     // 칠하기·모양: 기본 가구·전구 줄·러그를 등록하고 먼저 한 번 적용 (모양이 바뀐 상태로 발자리·앉는 높이를 잼)
     styler = createStyler(renderer, { patterns: stylePatterns })
     for (const c of fixedRows) {
