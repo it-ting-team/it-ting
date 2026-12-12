@@ -1,7 +1,6 @@
 package com.itting.meetup.service;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneId;
@@ -48,7 +47,7 @@ public class MeetupDashboardService {
 			RoomReadState room = rooms.get(row.card().id());
 			boolean canEdit = row.myStatus() == MeetupViewerStatus.HOST
 					&& row.card().recruitStatus() != RecruitStatus.CANCELED
-					&& now.isBefore(row.card().startsAt().minus(Duration.ofHours(12)));
+					&& now.isBefore(row.card().startsAt());
 			return new MyMeetupResponse.ItemResponse(row.card(), row.myStatus(), row.liked(), row.vacancyAlert(),
 					row.pendingCount(), canEdit, room == null ? null : room.roomId(), room == null ? 0 : room.unreadCount());
 		}).toList());

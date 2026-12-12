@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -47,17 +48,23 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+@RecordApplicationEvents
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import({TestcontainersConfiguration.class, MeetupApplicationApiTests.TestClock.class})
 @Transactional
 class MeetupApplicationApiTests {
+
+	@Autowired
+	ApplicationEvents events;
 
 	private static final String MEETUP = "/api/v1/meetups/{id}";
 	private static final String APPLICATION = "/api/v1/meetup-applications/{id}";
@@ -182,6 +189,53 @@ class MeetupApplicationApiTests {
 		action(MEETUP, "/cancel-participation", boundary.meetupId(), attendee).andExpect(status().isConflict())
 				.andExpect(jsonPath("$.error.code").value("MEETUP_PARTICIPATION_CANCEL_NOT_ALLOWED"));
 		assertThat(state(boundaryId)).isEqualTo("CONFIRMED");
+	}
+
+	@Test
+	void 시간이_바뀌면_대화방과_Mattermost로_알리고_24시간_안이라도_참여를_취소할_수_있다() throws Exception {
+		Member host = onboard("변경주최자");
+		Member attendee = onboard("변경확정자");
+		Member waiting = onboard("변경대기자");
+		Member muted = onboard("변경알림끔");
+		Instant start = NOW.plus(Duration.ofHours(5));
+		Room room = room(host, 5, start, null, false);
+		long id = applicationId(apply(room, attendee, "{}"));
+		action(APPLICATION, "/accept", id, host).andExpect(status().isOk());
+		apply(room, waiting, "{}").andExpect(status().isCreated());
+		apply(room, muted, "{}").andExpect(status().isCreated());
+		jdbc.update("""
+				INSERT INTO notification_setting (user_id, meetup_on, created_at, updated_at)
+				VALUES (?, FALSE, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))
+				ON DUPLICATE KEY UPDATE meetup_on = FALSE
+				""", muted.userId());
+
+		// 이름만 바꾸면 대화방과 Mattermost로는 알리지 않고, 참여 취소도 열리지 않는다.
+		edit(room, host, "새 이름", start).andExpect(status().isOk());
+		assertThat(announcements(room, "MEETUP_UPDATED", host)).isZero();
+		assertThat(events.stream(MeetupScheduleChangedEvent.class)).isEmpty();
+		action(MEETUP, "/cancel-participation", room.meetupId(), attendee).andExpect(status().isConflict());
+
+		edit(room, host, "새 이름", start.plus(Duration.ofHours(1))).andExpect(status().isOk());
+		String change = "일시: 11월 25일(수) 17:00 → 11월 25일(수) 18:00";
+		assertThat(jdbc.queryForList("SELECT content FROM chat_message WHERE chat_room_id = ? AND type = 'MEETUP_UPDATED'",
+				String.class, room.roomId())).containsExactly(change);
+		assertThat(events.stream(MeetupScheduleChangedEvent.class)).singleElement().satisfies(event -> {
+			assertThat(event.changes()).containsExactly(change);
+			assertThat(event.receiverIds()).containsExactlyInAnyOrder(attendee.userId(), waiting.userId());
+		});
+		mvc.perform(get(MEETUP, room.meetupId()).cookie(attendee.session()))
+				.andExpect(jsonPath("$.data.canCancelParticipation").value(true));
+		action(MEETUP, "/cancel-participation", room.meetupId(), attendee).andExpect(status().isOk());
+		assertThat(state(id)).isEqualTo("CANCELED");
+	}
+
+	private ResultActions edit(Room room, Member host, String title, Instant startsAt) throws Exception {
+		return mvc.perform(patch(MEETUP, room.meetupId()).cookie(host.session()).contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{"title":"%s","category":"STUDY","description":null,"capacity":5,"supplies":null,
+						 "isMessageEnabled":false,"startsAt":"%s","endsAt":null,
+						 "mode":"ONLINE","place":null,"placeDetail":null,"joinUrl":null}
+						""".formatted(title, startsAt)));
 	}
 
 	@Test
