@@ -35,3 +35,18 @@ export function markShadows(root: THREE.Object3D) {
     }
   })
 }
+
+/**
+ * 접지 그림자판을 부모 로컬 (cx, cz) 아래 지름 d 로 놓음 (12월 트리 · 눈사람, KAN-149: glb 노드 extras shadow_center · shadow_d).
+ * 판 메시 가운데가 원점에서 치우쳐 있어서(위) 배율을 바꾼 뒤 그 치우침만큼 되돌림. d 가 없으면 그대로
+ */
+export function placeShadow(sh: THREE.Mesh, ex: { shadow_center?: number[]; shadow_d?: number }) {
+  const [cx, cz] = ex.shadow_center ?? [0, 0], d = ex.shadow_d
+  if (!d) return
+  sh.geometry.computeBoundingBox()
+  const b = sh.geometry.boundingBox!, w = b.max.x - b.min.x, dd = b.max.z - b.min.z
+  if (!(w > 0 && dd > 0)) return
+  sh.scale.set(d / w, sh.scale.y, d / dd)
+  sh.position.x = cx - sh.scale.x * (b.min.x + b.max.x) / 2
+  sh.position.z = cz - sh.scale.z * (b.min.z + b.max.z) / 2
+}

@@ -1,12 +1,13 @@
 import { useSyncExternalStore } from 'react'
 /**
- * 두더지 꾸미기 액세서리 54개 (3D 핸드오프 accessories v1.2 43개 + KAN-145 마이크 = v1.3, + KAN-148 10개 = v1.4, 규칙은 v1.2 핸드오프 docs/accessories_v1_2.md)
+ * 두더지 꾸미기 액세서리 55개 (3D 핸드오프 accessories v1.2 43개 + KAN-145 마이크 = v1.3, + KAN-148 10개 = v1.4, + KAN-149 선물 상자 = v1.5, 규칙은 v1.2 핸드오프 docs/accessories_v1_2.md)
  *   마이크(prop_mic)는 응원봉과 같은 크기 · 쥐는 자리라 숨김 규칙이 응원봉과 같음 (따로 규칙 없음, docs/work/KAN-145.md)
+ *   선물 상자(prop_gift_box)는 앞발 위에 얹어 내미는 모양. 숨김 규칙 · 같이 못 끼는 조합 없음 (마이크와 같음, docs/work/KAN-149.md)
  * - 부위 4곳(머리·얼굴·목·손)마다 하나씩, 최대 4개
  * - 같이 못 끼는 조합: 등 리본 + 작은 캐리어, 산타 수염 + 나비넥타이 · 넥타이 · 목걸이 카메라 · 앞치마, 듀렉 + 산타 보따리 (하나를 끼면 다른 하나는 못 고름)
- * - 관심사 연결 없음(v1.2): 54개 모두 처음부터 고를 수 있음. 레벨 잠금도 없음(2026-11-12 제거: Figma 에 없음).
+ * - 관심사 연결 없음(v1.2): 55개 모두 처음부터 고를 수 있음. 레벨 잠금도 없음(2026-11-12 제거: Figma 에 없음).
  *   glb 안 userData.interest · interest_catalog 의 accessories 는 안 씀
- * - 아이콘: design/digul_3d_handoff_accessories_v1_2/icons (512px) → 160px WebP (assets/mole-items/). prop_mic는 KAN-145, KAN-148 10개는 같은 카메라 · 조명 · 배경으로 렌더
+ * - 아이콘: design/digul_3d_handoff_accessories_v1_2/icons (512px) → 160px WebP (assets/mole-items/). prop_mic는 KAN-145, KAN-148 10개 · KAN-149 선물 상자는 같은 카메라 · 조명 · 배경으로 렌더
  * - id = glb 노드 이름. 3D 착용은 src/three/moleDress.ts
  */
 import none from '../assets/mole-items/none.png'
@@ -75,7 +76,7 @@ const ROWS: Row[] = [
   ['tie', '넥타이', '목'],
   ['apron', '앞치마', '목'],
   ['back_santa_sack', '산타 보따리', '목'], // 등에 멤 (#171 리뷰에서 손 → 목)
-  // 손 14
+  // 손 15
   ['prop_flower', '꽃 한 송이', '손'],
   ['prop_cup', '커피잔', '손'],
   ['prop_balloon', '풍선', '손'],
@@ -90,6 +91,7 @@ const ROWS: Row[] = [
   ['prop_suitcase', '작은 캐리어', '손'],
   ['prop_lightstick', '응원봉', '손'],
   ['prop_mic', '마이크', '손'],
+  ['prop_gift_box', '선물 상자', '손'], // KAN-149
 ]
 
 export const MOLE_ITEMS: MoleItem[] = ROWS.map(([id, name, part]) => ({ id, name, part, icon: iconOf(id) }))
