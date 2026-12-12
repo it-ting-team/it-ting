@@ -11,9 +11,10 @@ import { markShadows } from './contactShadow'
 import { applyWallpaper } from './roomScene'
 import { approach, createRenderer, destroyRenderer, quality, startLoop, testParam } from './engine'
 import { createMoleDress, handHiddenInChat, loadAccessories, type MoleDress } from './moleDress'
+import { CROWN_ABOVE_SOCKET } from './moleActor'
 import {
   CAM_PRESETS, CAM_SECONDS, CUSHION_AHEAD, DRINK_EVERY, EMPTY_MARK, FIRST_TALK, MAX_SEATED, SEAT_MIN_MS, SIT_Y, ease, firstDrinkAt, fovFor, idlePhase,
-  initialSeated, presetFor, seatOrder, seatToVacate, seatsFor, tagPoint, talkDelayAfterDrink, type CamPreset, type PresetName, type Seat,
+  initialSeated, presetFor, seatOrder, seatToVacate, seatsFor, TAG_GAP, placeTagBoxes, talkDelayAfterDrink, type CamPreset, type PresetName, type Seat,
 } from './chatRoomLayout'
 
 /*
@@ -73,6 +74,10 @@ interface Actor {
   cushion: THREE.Object3D | null
   hit: THREE.Mesh
   tag: HTMLElement
+  /** 이름표 기준점: 머리(모자) 꼭대기, root 기준 (KAN-156) */
+  top: THREE.Vector3
+  /** 이름표 크기 px (글이 바뀔 때만 다시 잼) */
+  tagSize: { w: number; h: number } | null
   /** 자리 목표 (월드) */
   target: { x: number; z: number; yaw: number }
   /** 퐁 등장 · 쏙 사라짐 진행 (초). appear: 0→POP_SECONDS, leaving: 0→POP_SECONDS 후 제거 */
@@ -153,6 +158,21 @@ export function mountChatRoom(el: HTMLElement, init: ChatRoomInit): ChatRoomHand
     return g
   }
 
+  /** 앉은 자세의 머리 꼭대기를 잼 (모자를 썼으면 모자 꼭대기). 만들 때 · 꾸민 것이 바뀔 때만: 동작마다 재면 이름표가 흔들림 */
+  function measureTop(a: Actor) {
+    const s = a.root.scale.x
+    a.root.scale.setScalar(1)
+    a.mixer.update(0)
+    a.root.updateMatrixWorld(true)
+    const sock = a.model.getObjectByName('socket_head')
+    if (sock) {
+      sock.getWorldPosition(a.top)
+      a.top.y = Math.max(a.top.y + CROWN_ABOVE_SOCKET, a.dress?.hatTopY() ?? -Infinity)
+      a.root.worldToLocal(a.top)
+    }
+    a.root.scale.setScalar(s)
+  }
+
   function makeActor(member: ChatMember, seat: Seat, delay: number): Actor {
     const g = moleG!
     const model = cloneSkinned(g.scene)
@@ -206,11 +226,12 @@ export function mountChatRoom(el: HTMLElement, init: ChatRoomInit): ChatRoomHand
     el.appendChild(tag)
 
     const a: Actor = {
-      id: member.id, member, root, model, mixer, aUpper, aLower, aDrink, aTalk, dress, cushion, hit, tag,
+      id: member.id, member, root, model, mixer, aUpper, aLower, aDrink, aTalk, dress, cushion, hit, tag, top: new THREE.Vector3(0, 1, 0), tagSize: null,
       target: { x: seat.x, z: seat.z, yaw: seat.yaw },
       state: delay > 0 ? 'waiting' : 'appearing', stateT: 0, waitFor: delay,
       overlay: null, pending: null, wantTalk: false, t: 0, nextDrink: firstDrinkAt(Math.random()), nextTalk: FIRST_TALK + Math.random() * 2,
     }
+    measureTop(a)
     root.visible = false
     if (cushion) cushion.visible = false
     return a
@@ -313,9 +334,9 @@ export function mountChatRoom(el: HTMLElement, init: ChatRoomInit): ChatRoomHand
     for (const a of actors.values()) {
       const m = members.find((x) => x.id === a.id)
       if (!m) continue
-      if (m.worn.join('+') !== a.member.worn.join('+')) a.dress?.setWorn(m.worn)
+      if (m.worn.join('+') !== a.member.worn.join('+')) { a.dress?.setWorn(m.worn); measureTop(a) }
       a.member = m
-      if (!m.me && !m.gone) a.tag.textContent = m.name
+      if (!m.me && !m.gone && a.tag.textContent !== m.name) { a.tag.textContent = m.name; a.tagSize = null }
     }
     sync()
     for (const a of actors.values()) placeNow(a)
@@ -359,14 +380,20 @@ export function mountChatRoom(el: HTMLElement, init: ChatRoomInit): ChatRoomHand
 
   const v3 = new THREE.Vector3()
   const placeTags = () => {
+    const shown: Actor[] = []
     for (const a of actors.values()) {
-      const seat: Seat = { x: a.root.position.x, z: a.root.position.z, yaw: a.root.rotation.y, cushion: 'yellow' }
-      const p = tagPoint(seat)
-      v3.set(p.x, 0, p.z).project(camera)
-      const x = (v3.x * 0.5 + 0.5) * W, y = (-v3.y * 0.5 + 0.5) * H
-      a.tag.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`
-      a.tag.style.visibility = a.state === 'idle' || a.state === 'appearing' ? 'visible' : 'hidden'
+      const on = a.state === 'idle' || a.state === 'appearing'
+      a.tag.style.visibility = on ? 'visible' : 'hidden'
+      if (on) shown.push(a)
     }
+    const boxes = shown.map((a) => {
+      a.tagSize ??= { w: a.tag.offsetWidth, h: a.tag.offsetHeight }
+      a.root.localToWorld(v3.copy(a.top)).project(camera)
+      return { x: (v3.x * 0.5 + 0.5) * W, y: (-v3.y * 0.5 + 0.5) * H - TAG_GAP, ...a.tagSize }
+    })
+    placeTagBoxes(boxes, W).forEach((b, i) => {
+      shown[i].tag.style.transform = `translate(${b.x.toFixed(1)}px, ${b.y.toFixed(1)}px) translate(-50%, -100%)`
+    })
   }
 
   const angleStep = (cur: number, target: number, dt: number) => {

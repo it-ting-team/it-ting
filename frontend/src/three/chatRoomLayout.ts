@@ -52,9 +52,28 @@ export function fovFor(fov: number, aspect: number) {
   return (Math.atan(k) * 360) / Math.PI
 }
 
-/** "나" 이름표 · 이름표 기준점: 자리 바닥에서 정면으로 0.3m 앞 */
-export const TAG_AHEAD = 0.3
-export const tagPoint = (s: Seat) => ({ x: s.x + Math.sin(s.yaw) * TAG_AHEAD, z: s.z + Math.cos(s.yaw) * TAG_AHEAD })
+/** 이름표(KAN-156): 머리 꼭대기(모자를 썼으면 모자 꼭대기)에서 이만큼(px) 위에 이름표 아래끝 */
+export const TAG_GAP = 4
+/** 이름표와 화면 끝 · 이름표끼리 사이 (px) */
+export const TAG_PAD = 4
+/** 이름표 하나: x 가운데, y 아래끝, w · h 크기 (px) */
+export interface TagBox { x: number; y: number; w: number; h: number }
+/**
+ * 머리 위 이름표 자리 다듬기: 화면 밖으로 나가지 않게 당기고, 서로 겹치면 위쪽 것을 더 위로 올림.
+ * 아래쪽(앞에 앉은 두더지) 이름표부터 자리를 잡아서 앞사람 이름표는 머리에 붙어 있음. 돌려주는 순서는 받은 순서
+ */
+export function placeTagBoxes(tags: readonly TagBox[], W: number): TagBox[] {
+  const out = tags.map((t) => ({ ...t, x: Math.min(Math.max(t.x, t.w / 2 + TAG_PAD), Math.max(t.w / 2 + TAG_PAD, W - t.w / 2 - TAG_PAD)) }))
+  const done: TagBox[] = []
+  for (const t of [...out].sort((a, b) => b.y - a.y)) {
+    // 자리 잡은 것을 아래부터 보며 겹치면 그 위로. 위로만 가므로 한 번 훑으면 됨
+    for (const d of done) if (Math.abs(t.x - d.x) < (t.w + d.w) / 2 + TAG_PAD && t.y > d.y - d.h - TAG_PAD && t.y - t.h < d.y + TAG_PAD) t.y = d.y - d.h - TAG_PAD
+    done.push(t); done.sort((a, b) => b.y - a.y)
+  }
+  // 맨 위로 넘치면 화면 안으로
+  for (const t of out) t.y = Math.max(t.y, t.h + TAG_PAD)
+  return out
+}
 /** 빈자리 표시 (1명일 때만): 2명 배치의 2번 자리, 반지름 0.36, 색 #9A5C40 */
 export const EMPTY_MARK = { x: -1.12, y: 0.032, z: -0.30, radius: 0.36, color: '#9A5C40' }
 
