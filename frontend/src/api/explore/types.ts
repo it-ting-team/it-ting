@@ -169,3 +169,15 @@ export interface ChatRequestCreatedDto {
   expiresAt: UtcInstant | null
   chatRoomId: Id | null
 }
+
+/* ===== 실시간 소식 (SSE, KAN-159) ===== */
+export const FIELD_ENTRANCES_CHANGED = 'FIELD_ENTRANCES_CHANGED'
+/**
+ * FIELD_ENTRANCES_CHANGED 의 값: 땅굴 입구가 생기거나 사라진 들판 (온보딩 확정 · 층 이사 · 새 학기 이사 · 탈퇴).
+ * 누가 왔는지는 없음 → 그 들판을 보고 있으면 GET /terms/{termId}/fields/{campusFloorId} 를 다시 받는다.
+ * 받는 사람을 고르지 않고 붙어 있는 모든 계정에게 오므로, 보고 있는 들판이 아니면 버린다
+ */
+export interface FieldEntrancesChangedEvent {
+  termId: Id
+  campusFloorId: Id
+}

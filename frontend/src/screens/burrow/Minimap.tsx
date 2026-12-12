@@ -2,7 +2,7 @@ import { useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProp
 import { useRegularOwnerIds } from '../../api/explore'
 import { floorLabel, type FieldData, type Floor, type Resident } from '../../data/field'
 import { FieldArt } from './explore-designs/FieldArt'
-import { FIELD_BOUNDS, LADDER, MAP_COLORS, buildVillage, camFootprint, camTarget, layoutNow, loadLayout, type Layout, type Village } from './explore-designs/fieldGeo'
+import { FIELD_BOUNDS, LADDER, MAP_COLORS, buildVillage, camFootprint, camTarget, keptHole, layoutNow, loadLayout, type Hole, type Layout, type Village } from './explore-designs/fieldGeo'
 import { MY_HOLE_EMOJI, MyHoleMark } from './myHole'
 import { STAR_PATH } from './RegularToggle'
 import m from './Minimap.module.css'
@@ -106,7 +106,8 @@ export default function Minimap({
 
   const posOf = (n: number): [number, number] => {
     const h = v?.seats.get(n)
-    return h?.occupied ? [h.x, h.z] : [LADDER.x + 1.9, LADDER.z - 1.4] // 구멍이 없으면 사다리 옆 흙 위 (3D 와 같음)
+    // 자리가 없으면(빈 들판) 사다리 옆 흙 위 (3D 와 같음). 서 있던 땅굴이 보는 동안 사라졌으면 그 자리 그대로 (3D 도 떠날 때까지 구멍을 남김, KAN-159)
+    return h ? [h.x, h.z] : [LADDER.x + 1.9, LADDER.z - 1.4]
   }
   // 줌 단계 (3D 와 같은 거리·타깃 한계, three/fieldCam.ts). zoomT = 줌 전환 중이면 [시작 타깃, 시작 거리, 진행 0~1]
   const level: ZoomLevel = view.kind === 'camera' ? view.level ?? 'near' : 'near'
@@ -162,6 +163,9 @@ export default function Minimap({
 
   // 자리가 바뀌면 두더지(와 보이는 범위)를 옮김. moving 이면 디자인 A 점프 리듬: 두더지 0~moveMs, 카메라 camDelay 뒤 camMs
   const prev = useRef<number | null>(null)
+  /** 두더지가 옮겨 가는 중 (그동안 들판 값이 바뀌어도 아래 [v] 효과가 끼어들지 않음) */
+  const animating = useRef(false)
+  const hasV = !!v
   useEffect(() => {
     if (!v) return
     // 바깥에서 움직이는 경우(디자인 B): 접었다 펴면 마지막 값으로 다시 그림
@@ -175,6 +179,7 @@ export default function Minimap({
     if (!from || !moving || reduceMotion()) { drawMole(to); drawView(footprint(to)); return }
     const camFrom = cur.current.view ? panFrom ?? camTarget(v, from[0], from[1], lvRef.current) : null
     const camEnd = panFrom ? camTarget(v, to[0], to[1], lvRef.current) : null
+    animating.current = true
     let raf = 0
     const t0 = performance.now()
     const step = () => {
@@ -191,11 +196,18 @@ export default function Minimap({
         }
       }
       if (k < 1 || t < camDelayMs + camMs) raf = requestAnimationFrame(step)
-      else { drawMole(to); drawView(footprint(to)) }
+      else { animating.current = false; drawMole(to); drawView(footprint(to)) }
     }
     raf = requestAnimationFrame(step)
-    return () => { cancelAnimationFrame(raf); drawMole(to); drawView(footprint(to)) }
-  }, [seat, v, open]) // eslint-disable-line react-hooks/exhaustive-deps
+    return () => { animating.current = false; cancelAnimationFrame(raf); drawMole(to); drawView(footprint(to)) }
+  }, [seat, hasV, open]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 보는 동안 들판 값이 바뀜 (새 땅굴 · 사라진 땅굴, KAN-159): 옮겨 가는 중이 아니면 두더지 · 보이는 범위만 다시 그림.
+  // 위 효과를 다시 돌리지 않는 까닭: 점프 중이면 끝 자리로 튀고, 끌어 둔 카메라 타깃(panT)이 풀려 3D 와 어긋남
+  useEffect(() => {
+    if (!v || view.kind === 'external' || animating.current) return
+    const p = posOf(seat)
+    drawMole(p); drawView(footprint(p))
+  }, [v]) // eslint-disable-line react-hooks/exhaustive-deps
   // 펼칠 때·카메라 값이 바뀔 때 다시 그림
   useEffect(() => { if (v && view.kind === 'camera') drawView(footprint(cur.current.mole)) }, [view.kind === 'camera' ? view.focusX : 0, view.kind === 'camera' ? view.coverRight : 0, open]) // eslint-disable-line react-hooks/exhaustive-deps
   // 줌 단계가 바뀌면 보이는 범위도 3D 처럼 0.5초 동안 (거리 로그 보간 + 타깃 같은 곡선)
@@ -269,7 +281,7 @@ export default function Minimap({
         <svg ref={svg} className={m.map} viewBox={fr.vb} width={fr.pw} height={fr.ph} onPointerMove={onMove} onPointerLeave={() => setHover(null)} onClick={onClick} aria-hidden>
           <rect x={fr.x} y={fr.y} width={fr.w} height={fr.h} fill={MAP_COLORS.grass} />
           {v && <FieldArt v={v} detail="mini" floorId={floor.id} />}
-          {v && <Holes v={v} bySeat={bySeat} regulars={regulars} scale={holeScale} selected={selected} hoverSeat={hover?.seat ?? null} />}
+          {v && <Holes v={v} bySeat={bySeat} regulars={regulars} scale={holeScale} selected={selected} hoverSeat={hover?.seat ?? null} kept={keptHole(v, seat, (n) => bySeat.has(n))} />}
           <polygon ref={viewP} className={m.view} points="" style={{ display: 'none' }} />
           <g ref={moleG} className={m.mole}><MoleMark pulseKey={seat} /></g>
         </svg>
@@ -292,8 +304,10 @@ export default function Minimap({
 }
 
 /* ---------- 구멍 ---------- */
-function Holes({ v, bySeat, regulars, scale, selected, hoverSeat }: {
+function Holes({ v, bySeat, regulars, scale, selected, hoverSeat, kept }: {
   v: Village; bySeat: Map<number, Resident>; regulars: string[]; scale: number; selected?: number | null; hoverSeat: number | null
+  /** 보는 동안 사라졌지만 두더지가 서 있어 남겨 둔 입구 (fieldGeo keptHole). 주인 표시 없이 구멍만 */
+  kept?: Hole
 }) {
   // 관심사 이펙트 "미니맵 관심사 색" (docs/interest-effects.md F12): 땅굴 링을 대표 관심사(맨 앞) 카테고리 색으로
   const fxMap = fxOn('f_minimap')
@@ -314,6 +328,12 @@ function Holes({ v, bySeat, regulars, scale, selected, hoverSeat }: {
           </g>
         )
       })}
+      {kept && (
+        <g transform={`translate(${kept.x} ${kept.z})`} data-kept="">
+          <circle r={1.1 * scale} fill={kept.ring} stroke="rgba(90,55,30,.55)" strokeWidth={0.22 * scale} />
+          <circle r={1.1 * scale * 0.45} fill={MAP_COLORS.holeIn} />
+        </g>
+      )}
     </g>
   )
 }

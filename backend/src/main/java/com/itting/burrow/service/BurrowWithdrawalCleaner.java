@@ -28,13 +28,17 @@ public class BurrowWithdrawalCleaner {
 
 	private final BurrowVisitRepository visits;
 
+	private final BurrowEventPublisher events;
+
 	public BurrowWithdrawalCleaner(BurrowRepository burrows, BurrowEntranceRepository entrances,
-			RegularBurrowRepository regulars, GuestbookWithdrawalCleaner guestbook, BurrowVisitRepository visits) {
+			RegularBurrowRepository regulars, GuestbookWithdrawalCleaner guestbook, BurrowVisitRepository visits,
+			BurrowEventPublisher events) {
 		this.burrows = burrows;
 		this.entrances = entrances;
 		this.regulars = regulars;
 		this.guestbook = guestbook;
 		this.visits = visits;
+		this.events = events;
 	}
 
 	@Transactional(propagation = Propagation.MANDATORY)
@@ -47,6 +51,9 @@ public class BurrowWithdrawalCleaner {
 			// 온보딩을 마치지 않아 땅굴이 없는 계정이다.
 			return;
 		}
+		// 입구를 지우기 전에 어느 들판이었는지 읽어 둔다. 커밋된 뒤 그 들판이 바뀌었다고 알린다(FIELD_ENTRANCES_CHANGED).
+		entrances.findByBurrowId(burrowId)
+				.ifPresent(entrance -> events.fieldEntrancesChanged(entrance.getTermId(), entrance.getCampusFloorId()));
 		entrances.deleteAllByBurrowId(burrowId);
 		guestbook.cleanReceived(burrowId);
 		// 내 땅굴이 받은 방문 기록. FK의 ON DELETE CASCADE로도 지워지지만 탈퇴가 지우는 것을 여기에 드러낸다.

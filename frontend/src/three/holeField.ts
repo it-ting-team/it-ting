@@ -109,6 +109,11 @@ export interface HoleFieldOptions {
   mySeat: number | null
   /** 두더지가 처음 서는 자리 */
   startSeat: number
+  /**
+   * 배정된 자리(occupied)에 없어도 구멍으로 남길 자리 (KAN-159). 보는 동안 서 있던 땅굴이 사라진 채로 장면을 다시 만들 때 화면이 startSeat 와 같은 값을 넘김:
+   * 두더지가 그 구멍에 그대로 서고, 다른 구멍으로 옮기면 빈 자리가 됨 (keptSeat). 없으면 null
+   */
+  keepSeat?: number | null
   worn: string[]
   events: HoleFieldEvents
   /** 관심사 이펙트 (three/interestFx/fieldFx.ts, docs/interest-effects.md): 자리마다 대표 관심사·겹침·접속 */
@@ -131,6 +136,13 @@ export interface HoleFieldHandle extends SceneHandle {
   /** 한 단계 멀리(+1) / 가까이(−1) */
   zoomBy(step: 1 | -1): boolean
   zoomLevel(): ZoomLevel
+  /**
+   * 배정된 자리가 바뀜 (KAN-159: 보는 동안 새 땅굴이 생기거나 사라짐). 장면을 새로 만들지 않고 구멍 · 빈 자리만 다시 놓고,
+   * 저사양의 구운 배경(A · S · M)은 버리고 다시 찍는다. 이동(점프 · 줌 · 패널) 중이면 끝난 뒤에 반영.
+   * 두더지가 서 있는 구멍은 배정이 풀려도 떠날 때까지 남긴다. 자리가 그대로면 관심사 이펙트(fx)만 바꾼다.
+   * 구역 수 · 내 자리가 바뀌는 것은 다루지 않음 (그때는 장면을 새로 만듦, ExploreBurrow 의 fieldKey)
+   */
+  setOccupied(occupied: number[], fx?: HoleFx[]): void
 }
 
 const CELL = 12 // 컬링 칸 크기 (구역 36m = 3칸)
@@ -310,6 +322,21 @@ export function mountHoleField(container: HTMLElement, opts: HoleFieldOptions): 
   /** 관심사 이펙트 (3D 위 2D 겹 캔버스. 배경 굽기·이동 경로와 상관없음) */
   let fieldFx: FieldFx | null = null
   const holes = new Map<number, HoleInfo>() // 구멍이 있는 자리만
+  /** 배정된 자리 · 관심사 이펙트 자리 (처음은 opts 값, 보는 동안 setOccupied 로 바뀜. KAN-159) */
+  let occSeats = opts.occupied
+  let fxSeats = opts.fx
+  /**
+   * 배정이 풀렸지만 두더지가 서 있어서 남겨 둔 구멍 (떠나면 빈 자리로).
+   * 장면을 다시 만들 때는 화면이 넘긴 값(opts.keepSeat)으로 시작: 처음 서는 자리이고 배정에 없을 때만 (서 있지 않은 자리는 남기지 않음)
+   */
+  let keptSeat: number | null = opts.keepSeat != null && opts.keepSeat === opts.startSeat && opts.keepSeat !== opts.mySeat && !opts.occupied.includes(opts.keepSeat)
+    ? opts.keepSeat : null
+  /** setOccupied 로 받았지만 이동 중이라 아직 장면에 놓지 못함 (frame 이 조용해지면 놓음) */
+  let pendingSeats = false
+  /** 구멍 · 빈 자리를 지금 occSeats · keptSeat 로 다시 놓음 (build 가 만듦. 그 전에는 null) */
+  let placeSeats: (() => void) | null = null
+  /** 구멍 · 빈 자리 인스턴스 묶음 (다시 놓을 때 이것만 지움) */
+  let seatMeshes: THREE.InstancedMesh[] = []
   /** 켜진 구역 (카메라 타깃 한계) */
   let zonesOn: Zone[] = []
   let curSeat = opts.startSeat
@@ -368,7 +395,7 @@ export function mountHoleField(container: HTMLElement, opts: HoleFieldOptions): 
     if (cropG) glbs[cropG.key] = cropG.gltf
     if (disposed) return
     build(layout, { ground, hole, halo, pad, glbs })
-    if (opts.fx) fieldFx = createFieldFx({ container, after: renderer.domElement, camera, holes, seats: opts.fx, here: () => ({ seat: anim ? anim.to : curSeat, moving: !!anim }), dist: () => dist })
+    makeFieldFx()
     // 두더지 (배율은 줌 거리에 따라: near 1 · mid 1.15 · far 1.5)
     const start = holes.has(curSeat) ? holeVec(curSeat, anchorY()) : new THREE.Vector3(1.9, 0, -3.4) // 구멍이 하나도 없으면 사다리 옆 흙 위
     mole = createMoleActor(moleG, {
@@ -486,6 +513,7 @@ export function mountHoleField(container: HTMLElement, opts: HoleFieldOptions): 
     put(L.ladder, q.shadows)
 
     const addInst = (pp: Part[], mats: THREE.Matrix4[], cast: boolean, colors?: THREE.Color[], group?: LodGroup, even = 0) => {
+      const made: THREE.InstancedMesh[] = []
       for (const p of pp) {
         const im = new THREE.InstancedMesh(p.geo, swapMat(p.mat), mats.length)
         mats.forEach((mm, i) => im.setMatrixAt(i, tmpM.multiplyMatrices(mm, p.local)))
@@ -494,31 +522,42 @@ export function mountHoleField(container: HTMLElement, opts: HoleFieldOptions): 
         im.castShadow = cast; im.receiveShadow = true
         scene.add(im)
         group?.push({ im, mats, local: p.local, n: mats.length, even })
+        made.push(im)
       }
+      return made
     }
     buckets.forEach((b) => addInst(parts(b.node), b.mats, b.cast, undefined, b.kind === 'base' ? undefined : lodGroups[b.kind], b.even))
 
-    // 구멍 · 빈 자리 · 내 후광
+    // 구멍 · 빈 자리 · 내 후광. 구멍 · 빈 자리는 보는 동안 배정이 바뀌면 다시 놓으므로(setOccupied, KAN-159) 함수로 둠:
+    // 앞서 놓은 인스턴스 묶음만 지우고(지오메트리 · 재질은 glb 캐시라 그대로) 지금 배정(occSeats) + 남겨 둔 구멍(keptSeat)으로 새로 놓음
     const holeParts = { inner: partsOf(m.hole, 'hole_inner'), rim: partsOf(m.hole, 'hole_rim') }
-    const occupied = new Set(opts.occupied)
-    const hb = new Map<string, { mats: THREE.Matrix4[]; colors: THREE.Color[] }>()
-    const pads = new Map<string, THREE.Matrix4[]>()
-    for (const z of on) for (const [seat, x, zz, ry, s, ring] of z.holes) {
-      const mat = itemMatrix([0, x, 0, zz, ry, s, 1, s])
-      const k = cellKey(x, zz)
-      if (occupied.has(seat) || seat === opts.mySeat) {
-        holes.set(seat, { seat, x, z: zz })
-        let b = hb.get(k); if (!b) hb.set(k, (b = { mats: [], colors: [] }))
-        b.mats.push(mat)
-        b.colors.push(new THREE.Color(seat === opts.mySeat ? L.mineRing : L.rings[ring]))
-      } else {
-        let b = pads.get(k); if (!b) pads.set(k, (b = []))
-        b.push(itemMatrix([0, x, 0, zz, ry, 1, 1, 1]))
-      }
-    }
-    hb.forEach((b) => { addInst(holeParts.inner, b.mats, false, undefined, lodGroups.hole); addInst(holeParts.rim, b.mats, false, b.colors, lodGroups.hole) })
     const padParts = partsOf(m.pad, 'empty_pad')
-    pads.forEach((mats) => addInst(padParts, mats, false))
+    placeSeats = () => {
+      for (const im of seatMeshes) { scene.remove(im); im.dispose() }
+      seatMeshes = []
+      lodGroups.hole.length = 0
+      holes.clear()
+      const occupied = new Set(occSeats)
+      if (keptSeat != null) occupied.add(keptSeat)
+      const hb = new Map<string, { mats: THREE.Matrix4[]; colors: THREE.Color[] }>()
+      const pads = new Map<string, THREE.Matrix4[]>()
+      for (const z of on) for (const [seat, x, zz, ry, s, ring] of z.holes) {
+        const mat = itemMatrix([0, x, 0, zz, ry, s, 1, s])
+        const k = cellKey(x, zz)
+        if (occupied.has(seat) || seat === opts.mySeat) {
+          holes.set(seat, { seat, x, z: zz })
+          let b = hb.get(k); if (!b) hb.set(k, (b = { mats: [], colors: [] }))
+          b.mats.push(mat)
+          b.colors.push(new THREE.Color(seat === opts.mySeat ? L.mineRing : L.rings[ring]))
+        } else {
+          let b = pads.get(k); if (!b) pads.set(k, (b = []))
+          b.push(itemMatrix([0, x, 0, zz, ry, 1, 1, 1]))
+        }
+      }
+      hb.forEach((b) => { seatMeshes.push(...addInst(holeParts.inner, b.mats, false, undefined, lodGroups.hole), ...addInst(holeParts.rim, b.mats, false, b.colors, lodGroups.hole)) })
+      pads.forEach((mats) => seatMeshes.push(...addInst(padParts, mats, false)))
+    }
+    placeSeats()
     if (opts.mySeat && holes.has(opts.mySeat)) {
       const h = holes.get(opts.mySeat)!
       const halo = m.halo.scene.clone(true)
@@ -529,6 +568,36 @@ export function mountHoleField(container: HTMLElement, opts: HoleFieldOptions): 
     }
     applyLod(lodLevel, true)
   }
+
+  /* ---------- 보는 동안 배정이 바뀜 (setOccupied, KAN-159) ---------- */
+  /** 관심사 이펙트를 지금 fxSeats 로 (구멍 위치를 만들 때 읽어 두므로 자리가 바뀌면 새로 만듦) */
+  function makeFieldFx() {
+    fieldFx?.dispose()
+    fieldFx = fxSeats ? createFieldFx({ container, after: renderer.domElement, camera, holes, seats: fxSeats, here: () => ({ seat: anim ? anim.to : curSeat, moving: !!anim }), dist: () => dist }) : null
+  }
+  /** 구멍을 지금 다시 놓아도 되는지: 다 불러왔고(두더지까지), 예열 · 점프 · 줌 · 도착 그림 굽기 · 패널 이동 중이 아님 */
+  const canPlace = () => !!placeSeats && !!mole && !warming && !anim && !zoomAnim && !zoomWait && !prep && focus === focusTarget
+  /**
+   * 구멍 · 빈 자리를 지금 배정으로 다시 놓음. 서 있는 구멍은 배정이 풀려도 남김 (holeVec(curSeat) 를 쓰는 곳이 많고, 발밑 구멍이 갑자기 없어지면 안 됨).
+   * 저사양: 구운 그림이 모두 옛 배정이라 버림 → 창 크기가 바뀔 때(loop.resize)와 같은 길로 다시 찍음.
+   *   A 배경(backdrop) 다시 찍기 · S 선명한 배경 내리고 다시 굽기(굽던 것은 취소) · M 띠에 넣어 둔 그림 버리기 · 이동 중 낮은 해상도 배경(panBd)을 잠깐 더 쓰는 것 끄기.
+   *   구운 그림 기억(IndexedDB)의 키는 배정 해시(occHash)가 바뀌어 옛 그림을 다시 쓰지 않음. 도착 그림 굽기(prep) · 도착 깊이(bdNext)는 canPlace 가 없을 때만 부르므로 건드릴 것이 없음
+   */
+  function applyOccupied() {
+    pendingSeats = false
+    const occ = new Set(occSeats)
+    keptSeat = holes.has(curSeat) && !occ.has(curSeat) && curSeat !== opts.mySeat ? curSeat : null
+    placeSeats!()
+    if (holeScale !== 1) rescale(lodGroups.hole, holeScale)
+    rehash()
+    if (hoverSeat != null && !holes.has(hoverSeat)) { hoverSeat = null; hoverRing.visible = false; ev.onHover?.(null, 0, 0) }
+    makeFieldFx()
+    slideHide(); slideDrop()
+    backdrop?.invalidate(); sharpOff(); hideSharp(); lowActive = false; prevRect = null; fullNext = true; bakeSeat = null
+    lastAnchor = ''
+  }
+  /** 선명한 배경 캔버스를 가림. sharpOff 는 다 구운 그림(sharpOk)만 내려서, 들어오자마자 보여 준 저장된 그림(아직 sharpOk 아님)은 따로 가림 */
+  function hideSharp() { sharpOk = false; if (sharpCv) sharpCv.style.visibility = 'hidden' }
 
   /*
    * 바깥 잔디(outer_grass) 색을 잔디 바닥(field_slab) 가장자리 색에 맞춤 (2026-11-18 화면 확인).
@@ -751,6 +820,8 @@ export function mountHoleField(container: HTMLElement, opts: HoleFieldOptions): 
       anim = null
       targetRing.visible = false
       lastAnchor = ''
+      // 배정이 풀렸는데 서 있어서 남겨 둔 구멍을 떠났음 → 이제 빈 자리로 (KAN-159, 다음 조용한 프레임에)
+      if (keptSeat != null && keptSeat !== curSeat) pendingSeats = true
       ev.onStand?.(curSeat)
     }
     return moved
@@ -1138,7 +1209,13 @@ export function mountHoleField(container: HTMLElement, opts: HoleFieldOptions): 
    * 점프를 시작하면 도착할 자리 그림을 미리 읽어 둠. 시험용 ?stillcache=0 으로 끔
    */
   let occHash = 0
-  for (const n of opts.occupied) occHash = (occHash * 31 + n) | 0
+  /** 배정 해시를 지금 배정으로. 남겨 둔 구멍(keptSeat)이 있으면 그림이 달라서 따로 섞음 (없으면 예전 값과 같아 저장해 둔 그림을 그대로 씀) */
+  function rehash() {
+    occHash = 0
+    for (const n of occSeats) occHash = (occHash * 31 + n) | 0
+    if (keptSeat != null) occHash = (occHash * 31 + 1000 + keptSeat) | 0
+  }
+  rehash()
   /**
    * v3.10: 작물·줌 단계도 키에 (자리마다 단계별 타깃이 정해져 있어서 자리 + 단계면 같은 그림). 들어오기 전(배치를 읽기 전)에도 키를 알 수 있게 자리 기준 그대로.
    * 'f11f': 울타리를 켠 구역 둘레로 닫음(f11 의 그림은 끊긴 울타리). 'f11': v3.10 때 저장한 그림(카메라 타깃 규칙·딸기 모델이 달랐음)을 다시 쓰지 않게 (f10 ← v3.9 의 흙 바닥)
@@ -1474,6 +1551,8 @@ export function mountHoleField(container: HTMLElement, opts: HoleFieldOptions): 
     frame(dt) {
       // 예열 중, 그리고 S 일 때는 다 불러오기 전에도 그리지 않음 (캔버스가 투명 → 아래 정지 그림이 보임)
       if (warming || (sharpField && !mole)) return
+      // 보는 동안 바뀐 배정을 미뤄 뒀으면 조용해진 프레임에 구멍을 다시 놓음 (KAN-159). 이 프레임부터 새 배정으로 그림
+      if (pendingSeats && canPlace()) applyOccupied()
       // M: 도착 자리 준비 (한 프레임에 한 가지). 이미 도착했거나 서 있는데 준비가 끝나면 그때 바꿔 끼움
       if (prep && !(prep.img && prep.depth && prep.loaded)) prepStep()
       if (prepReady() && (!anim || anim.phase === 'up') && !zoomAnim && (focusTr == null || focus === focusTarget)) finishPrep()
@@ -1518,7 +1597,7 @@ export function mountHoleField(container: HTMLElement, opts: HoleFieldOptions): 
       if (anim || zoomAnim || focus !== focusTarget) emitHover()
       if (qshot) reportMole()
     },
-    busy: () => spin || !!anim || !!zoomAnim || zoomWait || !!prep || focus !== focusTarget || (!!mole && !mole.isResting()) || (!!backdrop && (lowActive || (sharpField && !sharpOk && !!mole) || !!baker?.busy())),
+    busy: () => spin || pendingSeats || !!anim || !!zoomAnim || zoomWait || !!prep || focus !== focusTarget || (!!mole && !mole.isResting()) || (!!backdrop && (lowActive || (sharpField && !sharpOk && !!mole) || !!baker?.busy())),
     downgrade(nq) {
       renderer.setPixelRatio(nq.pixelRatio)
       sun.castShadow = false; renderer.shadowMap.enabled = false
@@ -1529,8 +1608,10 @@ export function mountHoleField(container: HTMLElement, opts: HoleFieldOptions): 
 
   // 들어오자마자: 처음 서는 자리의 구운 배경이 있으면 3D 가 준비되기 전부터 보여 줌 (그동안 3D 캔버스는 투명)
   if (baker) {
+    const hash0 = occHash
     void getCachedStill(seatKey(opts.startSeat)).then((bmp) => {
-      if (bmp && !disposed && !sharpOk && !mole) { showSharp(bmp); (window as unknown as { __stillAt?: number }).__stillAt = performance.now() } // 측정용 표시
+      // 기다리는 사이 배정이 바뀌었으면(setOccupied) 옛 그림이라 보여 주지 않음
+      if (bmp && !disposed && !sharpOk && !mole && occHash === hash0) { showSharp(bmp); (window as unknown as { __stillAt?: number }).__stillAt = performance.now() } // 측정용 표시
     })
   }
 
@@ -1552,6 +1633,20 @@ export function mountHoleField(container: HTMLElement, opts: HoleFieldOptions): 
       return i >= 0 && i < ZOOM_LEVELS.length && zoomTo(ZOOM_LEVELS[i])
     },
     zoomLevel: () => level,
+    setOccupied(occupied, fx) {
+      if (disposed) return
+      const same = occupied.length === occSeats.length && occupied.every((n, i) => n === occSeats[i])
+      occSeats = occupied; fxSeats = fx
+      // 아직 장면을 만들기 전(불러오는 중): 값만 바꿔 둠 → build 가 이 배정으로 놓고, 구운 그림 키도 이 배정으로.
+      // 들어오자마자 보여 준 옛 배정의 구운 그림이 있으면 내림 (아래 getCachedStill 은 해시가 달라졌으면 보여 주지 않음)
+      if (!placeSeats) { if (!same) { rehash(); hideSharp() } return }
+      if (same && !pendingSeats) {
+        // 자리는 그대로고 주인 정보(관심사)만 바뀜 → 이펙트만 새로. 두더지를 만들기 전이면 불러오기가 fxSeats 로 만듦
+        if (mole) { makeFieldFx(); loop.wake() }
+        return
+      }
+      if (canPlace()) { applyOccupied(); loop.redraw(); loop.wake() } else { pendingSeats = true; loop.wake() }
+    },
     dispose() {
       disposed = true
       loop.stop()

@@ -7,7 +7,8 @@
  *   eventStream().subscribe('NOTIFICATION_UNREAD_CHANGED', (d) => …)
  *   eventStream().onReconnect(() => …)   다시 붙으면 조회 API 로 맞추기
  *
- * 소식 이름과 값은 그 소식을 만드는 영역의 명세에 있다: 06 채팅(CHAT_MESSAGE_CREATED · CHAT_REQUEST_COUNT_CHANGED), 09 알림(NOTIFICATION_CREATED · NOTIFICATION_UNREAD_CHANGED)
+ * 소식 이름과 값은 그 소식을 만드는 영역의 명세에 있다: 06 채팅(CHAT_MESSAGE_CREATED · CHAT_REQUEST_COUNT_CHANGED), 09 알림(NOTIFICATION_CREATED · NOTIFICATION_UNREAD_CHANGED),
+ * 05 탐색(FIELD_ENTRANCES_CHANGED: 받는 사람을 고르지 않고 붙어 있는 모든 계정에게 옴 → 받는 쪽이 보고 있는 들판인지 고름, KAN-159)
  * 값의 타입은 그 영역 types.ts 에 두고, 받는 코드도 그 영역 queries.ts 에 둔다
  */
 import { areaMode } from '../api/config'
@@ -17,7 +18,7 @@ import { ENV } from '../lib/env'
 import { createEventStream, mockEventSource, mockEvents, type EventSourceFactory, type EventStream } from './eventStream'
 
 /** 명세의 소식 이름 (enum). 새 이름은 그 영역 작업자가 여기 말고 자기 types.ts 에 문자열 상수로 두어도 됨 */
-export type KnownEventName = 'CHAT_MESSAGE_CREATED' | 'CHAT_REQUEST_COUNT_CHANGED' | 'NOTIFICATION_CREATED' | 'NOTIFICATION_UNREAD_CHANGED'
+export type KnownEventName = 'CHAT_MESSAGE_CREATED' | 'CHAT_REQUEST_COUNT_CHANGED' | 'NOTIFICATION_CREATED' | 'NOTIFICATION_UNREAD_CHANGED' | 'FIELD_ENTRANCES_CHANGED'
 
 export const EVENT_STREAM_PATH = '/me/event-stream'
 

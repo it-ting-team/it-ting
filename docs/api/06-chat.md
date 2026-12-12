@@ -24,7 +24,7 @@
 | `POST` | `/api/v1/chat-requests/{chatRequestId}/accept` | 받은 요청을 수락해 1:1 대화방을 만든다 | 필요 | 받은 요청 5 |
 | `POST` | `/api/v1/chat-requests/{chatRequestId}/reject` | 받은 요청을 거절한다 | 필요 | 받은 요청 5, 거절 확인 팝업 3 |
 | `POST` | `/api/v1/chat-requests/{chatRequestId}/cancel` | 보낸 요청을 취소한다 | 필요 | 보낸 요청 2 |
-| `GET` | `/api/v1/me/event-stream` | 새 메시지, 요청 수, 새 알림, 안 읽은 알림 수의 변화를 실시간으로 준다 | 필요(새 학기를 고르기 전에도) | 00 공통 2 |
+| `GET` | `/api/v1/me/event-stream` | 새 메시지, 요청 수, 새 알림, 안 읽은 알림 수, 들판의 땅굴 입구의 변화를 실시간으로 준다 | 필요(새 학기를 고르기 전에도) | 00 공통 2 |
 
 대화 요청을 보내는 API는 [탐색 · 방문 API](05-explore-visit.md#post-apiv1chat-requests)에 있다. 모임 상세의 모임 대화 미리보기는 프론트엔드가 [메시지 조회](#get-apiv1chat-roomschatroomidmessages)를 `size=3`으로 불러 그린다([모임 API](07-meetup.md#모임-대화방)).
 
@@ -220,11 +220,11 @@ KAN-50은 내 모임 목록에 필요한 방 ID와 안 읽은 수를 `chat/repos
 
 ### 실시간 소식
 
-화면을 새로 열지 않아도 바로 바뀌는 것은 다섯이다(00 공통 2). 열려 있는 대화의 메시지, 대화 목록의 안 읽은 수, 알림 아이콘의 빨간 점, 채팅의 "요청 N", 새 알림 카드다.
+화면을 새로 열지 않아도 바로 바뀌는 것은 여섯이다(00 공통 2). 열려 있는 대화의 메시지, 대화 목록의 안 읽은 수, 알림 아이콘의 빨간 점, 채팅의 "요청 N", 새 알림 카드, 탐색 들판의 땅굴 입구다.
 
 - 받는 길은 [`GET /api/v1/me/event-stream`](#get-apiv1meevent-stream) 하나다. 로그인한 뒤 한 번 연결해 두면 서버가 그 계정에 알릴 일이 생길 때마다 소식을 보낸다. 대화방마다 따로 연결하지 않는다.
 - 보내는 길은 일반 API다. 메시지를 보낼 때는 [`POST /api/v1/chat-rooms/{chatRoomId}/messages`](#post-apiv1chat-roomschatroomidmessages)를 부른다.
-- 채팅의 소식은 `CHAT_MESSAGE_CREATED`와 `CHAT_REQUEST_COUNT_CHANGED` 둘이다. 알림 아이콘의 빨간 점에 쓰는 소식 `NOTIFICATION_UNREAD_CHANGED`와 새 알림 카드에 쓰는 소식 `NOTIFICATION_CREATED`는 [알림 API](09-notification.md#실시간-소식)에 있고 같은 연결로 온다.
+- 채팅의 소식은 `CHAT_MESSAGE_CREATED`와 `CHAT_REQUEST_COUNT_CHANGED` 둘이다. 알림 아이콘의 빨간 점에 쓰는 소식 `NOTIFICATION_UNREAD_CHANGED`와 새 알림 카드에 쓰는 소식 `NOTIFICATION_CREATED`는 [알림 API](09-notification.md#실시간-소식)에 있고 같은 연결로 온다. 들판의 땅굴 입구가 바뀐 것을 알리는 소식 `FIELD_ENTRANCES_CHANGED`는 [탐색 · 방문 API](05-explore-visit.md#실시간-소식)에 있고 같은 연결로 온다.
 - 그 밖의 것(공지, 보낸 요청의 목록, 모임 정보)은 화면을 열거나 새로 고칠 때 바뀐다.
 
 ## GET /api/v1/me/chat-rooms
@@ -1337,8 +1337,8 @@ Accept: text/event-stream
 1. 로그인과 계정 상태를 다른 API와 똑같이 본다. 걸리면 연결을 열지 않고 공통 에러로 답한다. 새 학기를 고르지 않은 계정은 연결된다. 프론트엔드가 새 학기 안내를 띄운 채로도 연결해 두기 때문이다.
 2. `Content-Type: text/event-stream`으로 연결을 열어 둔다.
 3. 연결하자마자 한 번, 그 뒤 25초마다 연결을 유지하는 신호를 보낸다. 소식이 아니라 주석 줄(`:ping`)이라 `EventSource`가 화면 코드로 넘기지 않는다.
-4. 이 계정에 알릴 일이 생길 때마다 소식 한 건을 보낸다. 한 건은 이름(`event`)과 값(`data`의 JSON)으로 이뤄진다. 한 계정이 연결을 여러 개 열었으면(탭, 기기) 모두에 보낸다.
-5. 연결이 끊긴 동안 생긴 소식은 다시 보내지 않는다. 브라우저가 다시 연결하면 프론트엔드가 대화 목록, 요청 수, 열려 있는 대화의 메시지를 다시 불러 맞춘다.
+4. 이 계정에 알릴 일이 생길 때마다 소식 한 건을 보낸다. 한 건은 이름(`event`)과 값(`data`의 JSON)으로 이뤄진다. 한 계정이 연결을 여러 개 열었으면(탭, 기기) 모두에 보낸다. 받는 사람을 고르지 않고 붙어 있는 모든 계정에 보내는 소식도 이 연결로 온다([API 공통 규칙](../api-convention.md#실시간-소식)). 지금은 `FIELD_ENTRANCES_CHANGED` 하나다.
+5. 연결이 끊긴 동안 생긴 소식은 다시 보내지 않는다. 브라우저가 다시 연결하면 프론트엔드가 대화 목록, 요청 수, 열려 있는 대화의 메시지, 보고 있는 탐색 들판을 다시 불러 맞춘다.
 6. 계정이 로그아웃하거나 정지되거나 탈퇴하면 연결을 끊는다. 셋 모두 로그인 세션을 지우는 일이고, 서버는 세션이 지워지면 그 세션으로 연 연결을 끊는다. 비밀번호를 바꾸거나 재설정해 다른 기기의 세션이 지워질 때도 그 기기의 연결이 끊긴다. 보통은 바로 끊기고, 늦어도 다음 신호(25초) 때 끊긴다.
 
 연결과 로그인 세션:
@@ -1361,7 +1361,19 @@ data: {"receivedCount":3}
 
 줄의 `:` 뒤 공백은 있을 수도 없을 수도 있다. `EventSource`는 둘을 똑같이 읽는다. 소식 한 건은 빈 줄로 끝난다.
 
-소식의 이름은 enum이다. 채팅의 것은 아래 둘이다. 알림의 `NOTIFICATION_CREATED`와 `NOTIFICATION_UNREAD_CHANGED`도 이 연결로 오고, 값은 [알림 API](09-notification.md#실시간-소식)에 적었다.
+소식의 이름은 enum이다. 채팅의 것은 아래 둘이다. 알림의 `NOTIFICATION_CREATED`와 `NOTIFICATION_UNREAD_CHANGED`도 이 연결로 오고, 값은 [알림 API](09-notification.md#실시간-소식)에 적었다. 탐색의 `FIELD_ENTRANCES_CHANGED`도 이 연결로 오고, 값은 [탐색 · 방문 API](05-explore-visit.md#실시간-소식)에 적었다.
+
+이 연결로 오는 소식 전체:
+
+| 이름 | 영역 | 받는 사람 |
+|---|---|---|
+| `CHAT_MESSAGE_CREATED` | 채팅(이 문서) | 그 대화방에 있는 모든 사람 |
+| `CHAT_REQUEST_COUNT_CHANGED` | 채팅(이 문서) | 요청을 받은 사람 |
+| `NOTIFICATION_CREATED` | [알림](09-notification.md#실시간-소식) | 그 알림을 받는 사람 |
+| `NOTIFICATION_UNREAD_CHANGED` | [알림](09-notification.md#실시간-소식) | 그 알림을 받는 사람 |
+| `FIELD_ENTRANCES_CHANGED` | [탐색 · 방문](05-explore-visit.md#실시간-소식) | 붙어 있는 모든 계정 |
+
+채팅의 소식:
 
 | 이름 | 보내는 때 | 받는 사람 |
 |---|---|---|
@@ -1443,6 +1455,7 @@ data: {"receivedCount":3}
 - **연결과 로그인 세션**: 연결은 그것을 연 세션에 묶인다. 세션이 지워지면 연결을 끊고, 열어 둔 연결은 세션을 늘리지 않는다. 탭만 열어 둬도 로그인이 끝없이 유지되는 것을 막는다(KAN-57).
 - **한 계정이 여는 연결 수**: 제한하지 않는다. 가입한 사람은 모두 SSAFY 인증을 거쳤고, 끊긴 연결은 다음 신호 때 지워져 쌓이지 않는다(KAN-57).
 - **서버가 여러 대일 때**: 소식은 Redis 채널을 거쳐 모든 서버에 전해지고, 서버마다 자기에게 붙어 있는 사람에게 보낸다. 값(메시지, 안 읽은 수)은 받는 사람이 붙어 있는 서버가 계산한다(KAN-57).
+- **모든 계정에 보내는 소식**: 탐색의 `FIELD_ENTRANCES_CHANGED`는 받는 사람을 고르지 않고 서버마다 자기에게 붙어 있는 모든 연결에 보낸다. 서버가 누가 어느 들판을 보고 있는지 모르기 때문이다. 값은 신호에 실린 id 그대로라 DB를 읽지 않는다. 새 학기를 고르지 않은 계정의 연결도 받는다(KAN-159).
 - **소식의 순서**: 메시지 `id` 순서를 보장하지 않는다. 보낼 때 같은 대화방의 메시지를 한 줄로 세우지 않기 때문이다. 프론트엔드가 `id`로 메시지를 줄 세우고, 대화 목록의 마지막 메시지도 `id`를 비교해 바꾼다(KAN-57).
 - **내가 거절한 요청이 남아 있는 사람**: 그 사람에게 대화 요청을 보내면 새 요청을 만들지 않고 거절했던 요청을 수락한 것으로 처리해 바로 대화방을 연다. 05 탐색 · 방문에서 넘어온 결정이고, 대화 요청 보내기 API가 처리한다.
 - **대화 목록**: 한 번에 모두 준다. 필터 탭과 대화 검색은 프론트엔드가 받은 목록에서 거른다. 대화 검색은 메시지 내용을 찾지 않는다.
