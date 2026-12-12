@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import RoomModeToggle from '../../../components/RoomModeToggle'
 import { floorLabel, type Resident } from '../../../data/field'
-import { useRegularOwnerIds, type FieldPlace, type FieldVM } from '../../../api/explore'
+import { useFieldChanges, useRegularOwnerIds, type FieldPlace, type FieldVM } from '../../../api/explore'
 import { useVillage } from '../Minimap'
 import { EmptyField, ExploreOverlays, ExploreTools, FieldGate, HomeButton, PANEL_COVER, capture, useExploreBase, useExploreKeys } from './common'
 import { ExploreNote, useExploreNotePanel } from '../ExploreNote'
@@ -9,7 +9,7 @@ import { NEIGHBOR_FILTERS, neighborMatch, useNeighborFilter, type NeighborFilter
 import { FieldArt } from './FieldArt'
 import { DECOR_BOUNDS } from './MapDecor'
 import { MyHoleMark } from '../myHole'
-import { LADDER, MAP_COLORS, cellKey, nearestInDir, route, type Dir } from './fieldGeo'
+import { LADDER, MAP_COLORS, cellKey, keptHole, nearestInDir, route, type Dir } from './fieldGeo'
 import { Mole2D } from './parts'
 import { useMyWorn } from '../../../data/moleItems'
 import { HomeIcon } from '../../../components/Icons'
@@ -87,7 +87,8 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
 
   const holePos = useCallback((n: number): [number, number] => {
     const h = v?.seats.get(n)
-    return h?.occupied ? [h.x, h.z] : [LADDER.x + 1.9, LADDER.z - 1.4]
+    // 자리가 없으면(빈 들판) 사다리 옆. 서 있던 땅굴이 보는 동안 사라졌으면 그 자리 그대로 (두더지가 사다리로 튀지 않게, KAN-159)
+    return h ? [h.x, h.z] : [LADDER.x + 1.9, LADDER.z - 1.4]
   }, [v])
 
   /* ---------- 카메라 (px/m 배율 k, 들판 원점의 화면 위치 px·py) ---------- */
@@ -249,9 +250,13 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
     walk.current = { raf: requestAnimationFrame(step), seat: target }
   }, [v, base, bySeat]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 처음: 서 있는 자리에 두더지, 켜진 구역 전체가 보이게 (자리가 화면 밖이면 그 자리 쪽으로)
+  // 처음: 서 있는 자리에 두더지, 켜진 구역 전체가 보이게 (자리가 화면 밖이면 그 자리 쪽으로).
+  // 보는 동안 들판 값이 바뀌어(새 땅굴 · 사라진 땅굴, KAN-159) 지도를 다시 계산해도 두더지와 카메라는 그대로 두고 한계만 다시 맞춤
+  const placed = useRef(false)
   useLayoutEffect(() => {
     if (!v) return
+    if (placed.current) { applyCam(); return }
+    placed.current = true
     const [x, z] = holePos(seat)
     Object.assign(mole.current, { x, z })
     // 내 두더지 둘레부터 (이름표가 보이는 배율, 중간 단계). 마을 전체는 알약의 멀리 단계 · 0 키
@@ -311,6 +316,9 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
 
   /* ---------- 키 ---------- */
   const here = bySeat.get(seat)
+  // 보는 동안 새 이웃이 오면 토스트, 서 있던 땅굴이 사라졌으면 방노트에 알림 (here 가 없어 들어가기는 안 됨)
+  const { gone } = useFieldChanges(field, seat, base.setToast)
+  const kept = keptHole(v, seat, (n) => bySeat.has(n))
   const enter = () => { if (!walking) base.enter(here) }
   useExploreKeys(!base.leaving, {
     dir: (dir: Dir) => {
@@ -371,6 +379,12 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
               </button>
             )
           })}
+          {/* 서 있던 땅굴이 보는 동안 사라짐: 그 입구는 두더지가 다른 땅굴로 옮길 때까지 남김 (이름 없고 누를 수 없음. 명세 05 탐색 1, KAN-159) */}
+          {kept && (
+            <span className={b.hole} data-here="" data-kept="" aria-hidden style={{ '--x': kept.x, '--z': kept.z, '--ring': kept.ring, pointerEvents: 'none' } as CSSProperties}>
+              <span className={b.ring} aria-hidden />
+            </span>
+          )}
           {v && (
             <button className={b.ladder} style={ladderStyle} onClick={() => !suppressClick.current && base.setModal('floor')} aria-label="사다리: 다른 캠퍼스-층으로">
               <span className={b.ladderIcon} aria-hidden />
@@ -412,7 +426,7 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
       </div>
 
       <ExploreViewToggle left={focusX} />
-      <ExploreNote panel={note} here={here} onEnter={enter} disabled={walking || base.leaving} onToast={base.setToast}
+      <ExploreNote panel={note} here={here} gone={gone} onEnter={enter} disabled={walking || base.leaving} onToast={base.setToast}
         neighbors={{ residents: field.residents, label: floorLabel(floor), seat, onGo: walkTo }} />
       <ExploreOverlays base={base} hint={hint} />
     </main>
