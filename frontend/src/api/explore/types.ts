@@ -125,6 +125,8 @@ export interface UserBurrowDto {
   owner: UserDisplayDto
   /** 자기소개. 안 썼으면 null */
   intro: string | null
+  /** 주인이 꾸미기 모드에서 고른 벽지의 코드 (WALLPAPER_02_STARS). 고르지 않았으면 null → 대표 관심사로 그림 (KAN-161) */
+  wallpaper: string | null
   /** 고른 순서, 첫 번째가 대표 관심사 */
   interests: InterestTagDto[]
   answers: AnswerDto[]

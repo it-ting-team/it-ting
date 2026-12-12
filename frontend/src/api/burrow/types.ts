@@ -32,6 +32,8 @@ export interface MyBurrowDto {
   intro: string | null
   /** 프로필 사진으로 쓰는 사진의 id. 없으면 null (주소는 owner.profileImageUrl) */
   profileImageId: Id | null
+  /** 내가 꾸미기 모드에서 고른 벽지의 코드 (WALLPAPER_02_STARS). 고르지 않았으면 null → 대표 관심사로 그림 (KAN-161) */
+  wallpaper: string | null
   /** 내 관심사 태그 (고른 순서, 첫 번째가 대표 관심사. isShared 는 모두 false) */
   interests: InterestTagDto[]
   /** 자기소개 질문과 답변 3개 (자리 순서) */
@@ -46,6 +48,16 @@ export interface MyBurrowDto {
 /* ===== PATCH /me/mole ===== */
 /** 요청 · 응답 모두 네 부위 (없음은 null). 코드는 영어 대문자 · 숫자 · 밑줄 30자 이하 */
 export type MoleUpdateRequest = MoleDto
+
+/* ===== PATCH /me/burrow ===== */
+/** 벽지 코드. 키를 꼭 보낸다 (빠지면 400 INVALID_INPUT). null 이면 고른 벽지를 비워 대표 관심사를 따르게 함("자동") */
+export interface BurrowUpdateRequest {
+  wallpaper: string | null
+}
+/** 저장한 벽지 코드 (비웠으면 null) */
+export interface BurrowWallpaperDto {
+  wallpaper: string | null
+}
 
 /* ===== PATCH /me/profile ===== */
 /** 프로필 사진을 뺀 다섯 값을 모두 보낸다 (바꾸지 않은 값도 지금 값으로). 하나라도 빠지면 400 INVALID_INPUT */

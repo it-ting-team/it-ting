@@ -8,6 +8,7 @@ import { useSessionMutation } from '../sessionMutation'
 import { areaMode } from '../config'
 import { setMyWorn } from '../../data/moleItems'
 import { toDtoId } from '../common/ids'
+import { wallpaperCodeOf, wallpaperIdOfCode } from '../common/wallpaperCodes'
 import { onboardingKeys, toMoleDto, wornOfMole } from '../onboarding'
 import { authKeys } from '../auth'
 import { exploreKeys } from '../explore'
@@ -80,6 +81,22 @@ export function useUpdateMole() {
       setMyWorn(worn)
       qc.setQueryData<MyBurrowVM>(burrowKeys.mine, (old) => (old ? { ...old, worn, owner: { ...old.owner, worn } } : old))
       refresh()
+    },
+  })
+}
+
+/**
+ * 땅굴 벽지 저장 (꾸미기 모드 "저장하기", KAN-161). wallpaperId = 앱 벽지 id, null 이면 "자동"(고른 벽지를 비움).
+ * 저장 응답으로 내 땅굴 캐시를 바꾸고(다시 조회하지 않음), 남이 보는 내 땅굴(방문자 뷰 · 비교 실험실)은 새로 받게 함
+ */
+export function useUpdateWallpaper() {
+  const qc = useQueryClient()
+  return useSessionMutation({
+    mutationFn: (wallpaperId: string | null) => burrowApi.updateBurrow({ wallpaper: wallpaperCodeOf(wallpaperId) }),
+    onSuccess: (saved) => {
+      const wallpaperId = wallpaperIdOfCode(saved.wallpaper)
+      qc.setQueryData<MyBurrowVM>(burrowKeys.mine, (old) => (old ? { ...old, wallpaperId } : old))
+      void qc.invalidateQueries({ queryKey: exploreKeys.all })
     },
   })
 }

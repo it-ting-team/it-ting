@@ -16,6 +16,7 @@ import { toAppId, toDtoId } from '../common/ids'
 import type { Id, InterestTagDto } from '../common/types'
 import { ME_ID } from '../../data/mock'
 import { GENERATIONS } from '../../data/auth'
+import { getMyRoomPick } from '../../data/myBurrow'
 import { campusesInOrder } from '../../data/campusFloors'
 import {
   CAMPUS_FLOORS, CURRENT_TERM, TERMS, drawRecommendations, fieldOf, floorId, getRegulars, isNewTermPending, isRegular, locateUser,
@@ -124,6 +125,8 @@ export function userBurrowDto(userId: string): UserBurrowDto {
   const mine = userId === ME_ID
   return {
     burrowId: burrowIdOf(userId), isMine: mine, owner: userDisplay(userId), intro: u.intro || null,
+    // 벽지를 직접 고른 사람은 목 데이터에서 나뿐 (꾸미기 모드에서 저장한 값, api/burrow/mock updateBurrow)
+    wallpaper: mine ? getMyRoomPick().wallpaper : null,
     interests: interestTags(userId), answers: answersOf(userId), guestbookCount: guestbookCountOf(userId),
     isRegular: !mine && isRegular(userId), chat: chatStatusOf(userId), entrance: entranceDto(spot),
   }

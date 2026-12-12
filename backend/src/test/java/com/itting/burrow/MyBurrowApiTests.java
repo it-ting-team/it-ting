@@ -82,6 +82,7 @@ class MyBurrowApiTests {
 				.andExpect(jsonPath("$.data.owner.isWithdrawn").value(false))
 				.andExpect(jsonPath("$.data.campusFloorId").value(testUsers.seoulFloorId(2)))
 				.andExpect(jsonPath("$.data.intro").isEmpty())
+				.andExpect(jsonPath("$.data.wallpaper").isEmpty())
 				.andExpect(jsonPath("$.data.interests[*].id").value(contains(
 						interests.get(2).intValue(), interests.get(0).intValue(), interests.get(1).intValue())))
 				.andExpect(jsonPath("$.data.interests[0].name").value(interestName(interests.get(2))))
