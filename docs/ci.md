@@ -70,7 +70,7 @@ docker build --build-context buildenv=deploy/test --tag it-ting-frontend:ci fron
 bash scripts/ci/check-deploy-scripts.sh
 ```
 
-PR CI 말고 배포 워크플로가 셋 있다. `test`에 병합되면 `deploy-test.yml`이 테스트 서버에, `main`에 병합되면 `deploy-prod.yml`이 운영 서버에, `dev`에 프론트엔드 변경이 병합되면 `deploy-mock.yml`이 목 사이트(Vercel)에 배포한다. 설명은 [테스트 서버와 목 사이트](infra/test-server.md), [운영 서버](infra/prod-server.md).
+PR CI 말고 배포 워크플로가 둘 있다. `test`에 병합되면 `deploy-test.yml`이 테스트 서버에, `main`에 병합되면 `deploy-prod.yml`이 운영 서버에 배포한다. 설명은 [테스트 서버](infra/test-server.md), [운영 서버](infra/prod-server.md).
 
 ## 처음 한 번 (저장소 관리자)
 

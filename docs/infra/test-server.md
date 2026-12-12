@@ -1,17 +1,15 @@
-# 테스트 서버와 목 사이트
+# 테스트 서버
 
-개발하면서 쓰는 배포는 둘이다. 실제 데이터로 도는 테스트 서버(GCP)와 목 데이터로 도는 목 사이트(Vercel). 서비스를 여는 운영 서버는 [운영 서버](prod-server.md)에 있다.
+개발하면서 쓰는 서버다(GCP). 실제 DB로 돌고, 프론트엔드와 백엔드가 맞물리는지 여기서 확인한다. 서비스를 여는 운영 서버는 [운영 서버](prod-server.md)에 있다.
 
-| | 테스트 서버 (GCP) | 목 사이트 (Vercel) |
-|---|---|---|
-| 주소 | https://test.diguldigul.site | https://diguldigul-mock.vercel.app |
-| 올라가는 것 | 프론트엔드, 백엔드, MySQL, Redis, Mailpit | 프론트엔드만 |
-| 데이터 | 실제 DB. 프론트엔드가 모든 영역을 실제 API로 부른다 | 브라우저 안의 목 데이터 |
-| 다시 배포되는 때 | `dev` → `test` PR을 병합할 때 | `dev`에 `frontend/` 변경이 병합될 때 |
-| 워크플로 | `.github/workflows/deploy-test.yml` | `.github/workflows/deploy-mock.yml` |
-| 쓰는 곳 | 실제 가입 · 로그인, 프론트엔드와 백엔드 연동 확인 | 화면과 디자인 확인, 아직 API가 없는 화면 보기 |
-
-테스트 서버에서는 아직 만들지 않은 API의 화면(대화방 등)이 오류로 보인다. 그 화면은 목 사이트에서 본다.
+| 항목 | 내용 |
+|---|---|
+| 주소 | https://test.diguldigul.site |
+| 올라가는 것 | 프론트엔드, 백엔드, MySQL, Redis, Mailpit |
+| 데이터 | 실제 DB. 프론트엔드가 모든 영역을 실제 API로 부른다 |
+| 다시 배포되는 때 | `dev` → `test` PR을 병합할 때 |
+| 워크플로 | `.github/workflows/deploy-test.yml` |
+| 쓰는 곳 | 실제 가입 · 로그인, 프론트엔드와 백엔드 연동 확인 |
 
 ## 테스트 서버의 구성
 
@@ -44,7 +42,6 @@ VM 한 대(GCP Compute Engine `e2-medium`, 서울)에 Docker Compose 묶음 둘�
 | `deploy/test/compose.yaml` | 테스트 서버 |
 | `deploy/test/.env.example` | 서버의 `.env`에 넣을 이름 목록(값 없음) |
 | `deploy/test/frontend.build.env` | 테스트 서버용 프론트엔드 빌드 값(비밀값 아님) |
-| `deploy/mock/frontend.build.env` | 목 사이트용 프론트엔드 빌드 값(비밀값 아님) |
 | `deploy/deploy.sh` | 서버에서 이미지를 받아 다시 띄우는 스크립트 |
 | `deploy/setup-server.sh` | 새 서버를 처음 준비하는 스크립트(Docker, 배포 사용자, 배포 폴더, `.env`) |
 | `deploy/set-env.sh` | 서버의 `.env`에 값을 넣는 스크립트. 값을 화면에 찍지 않는다 |
@@ -52,11 +49,11 @@ VM 한 대(GCP Compute Engine `e2-medium`, 서울)에 Docker Compose 묶음 둘�
 
 스크립트 넷은 운영 서버와 함께 쓴다. 어느 서버인지는 `.env`가 있는 폴더(`test/` 또는 `prod/`)로 안다.
 
-서버에는 `deploy/` 폴더가 `/opt/it-ting/`으로 복사된다(`mock/`, `prod/`는 빼고). 서버에만 있는 파일은 `/opt/it-ting/test/.env` 하나다.
+서버에는 `deploy/` 폴더가 `/opt/it-ting/`으로 복사된다(`prod/`는 빼고). 서버에만 있는 파일은 `/opt/it-ting/test/.env` 하나다.
 
 ### 지킬 것
 
-- MUST NOT: 비밀값(DB 비밀번호, 웹후크 URL, SSH 키, Vercel 토큰)을 저장소의 파일에 적지 않는다. 서버의 `.env`와 GitHub 시크릿에만 둔다.
+- MUST NOT: 비밀값(DB 비밀번호, 웹후크 URL, SSH 키)을 저장소의 파일에 적지 않는다. 서버의 `.env`와 GitHub 시크릿에만 둔다.
 - MUST NOT: `deploy/*/frontend.build.env`에 비밀값을 넣지 않는다. 빌드할 때 JS에 박혀 누구나 볼 수 있다.
 - MUST: 서버 설정을 바꿀 때는 서버에서 파일을 직접 고치지 않고 `deploy/`를 고쳐 PR로 올린다. 다음 배포가 서버의 파일을 덮어쓴다(`.env`만 빼고).
 
@@ -72,17 +69,13 @@ VM 한 대(GCP Compute Engine `e2-medium`, 서울)에 Docker Compose 묶음 둘�
 
 ### 배포 결과 알림
 
-두 배포 워크플로는 끝나면 성공 · 실패, 주소, 커밋, 실행 주소를 Discord의 배포 채널로 보낸다. 웹후크는 시크릿 `DISCORD_WEBHOOK_DEPLOY_URL`에 있다. PR 알림 채널(`DISCORD_WEBHOOK_PR_URL`)과는 다른 채널이다. 시크릿이 없으면 알림만 건너뛰고 배포는 그대로 된다. 취소된 실행은 알리지 않는다.
+`deploy-test` 워크플로는 끝나면 성공 · 실패, 주소, 커밋, 실행 주소를 Discord의 배포 채널로 보낸다. 운영 서버의 배포 결과도 같은 채널로 온다. 웹후크는 시크릿 `DISCORD_WEBHOOK_DEPLOY_URL`에 있다. PR 알림 채널(`DISCORD_WEBHOOK_PR_URL`)과는 다른 채널이다. 시크릿이 없으면 알림만 건너뛰고 배포는 그대로 된다. 취소된 실행은 알리지 않는다.
 
 ### 되돌리기
 
 1. 되돌아갈 커밋의 SHA(40자)를 찾는다. `test` 브랜치의 이전 커밋이다: `git log origin/test --format=%H -5`
 2. Actions → `deploy-test` → Run workflow → 브랜치 `test`, `image_tag`에 그 SHA를 적어 실행한다.
 3. 새로 빌드하지 않고 그 SHA의 이미지를 받아 띄운다. DB는 되돌아가지 않는다. 이미 적용된 마이그레이션은 그대로 남는다.
-
-### 목 사이트에 배포하기
-
-`dev`에 `frontend/`나 `deploy/mock/`의 변경이 병합되면 `deploy-mock` 워크플로가 Vercel에 올린다. 직접 돌리려면 Actions → `deploy-mock` → Run workflow에서 브랜치 `dev`를 고른다.
 
 ## 운영 (서버에서)
 
@@ -297,36 +290,6 @@ PowerShell에서는 `<`를 쓸 수 없다. `Get-Content -Raw ~/.ssh/it-ting-depl
 4. Actions의 실패한 실행에서 Re-run failed jobs를 누른다.
 5. `https://<TEST_HOST>/`가 열리고 가입 · 로그인이 되는지 본다.
 
-## 처음 한 번: 목 사이트 만들기
-
-Vercel 계정과 토큰이 걸린 일이라 사람이 한다. 로그인과 토큰 입력은 값을 묻는 방식이라 터미널에서 직접 실행한다.
-
-1. 내 PC의 `frontend/` 폴더에서 Vercel에 로그인하고 프로젝트를 만든다. 계정이 없으면 로그인 화면에서 무료 요금제(Hobby)로 가입한다. 프로젝트 이름이 주소(`<이름>.vercel.app`)가 된다.
-
-   ```bash
-   cd frontend
-   npx vercel@66.6.0 login
-   npx vercel@66.6.0 link --yes --project <프로젝트 이름>
-   ```
-
-   - "Failed to connect … to project"라고 나오는 것은 괜찮다. CLI가 저장소를 Vercel에 연결하려다 실패한 것이고, 우리는 연결하지 않는다. 올리는 일은 GitHub Actions가 한다.
-   - CLI가 `frontend/.gitignore` 끝에 `.vercel`, `.env*`를 덧붙이고 `frontend/.env.local`을 만든다. `.gitignore`의 변경은 되돌린다(`git checkout -- frontend/.gitignore`). 필요한 줄은 이미 있다.
-   - Vercel 화면의 프로젝트 설정에서 Root Directory는 비워 둔다. 워크플로가 `frontend/` 안에서 명령을 실행한다.
-2. Vercel → Account Settings → Tokens에서 토큰을 만든다.
-3. 저장소 폴더(`frontend/`의 위)에서 시크릿 셋을 넣는다. 앞의 두 줄은 방금 만들어진 `frontend/.vercel/project.json`에서 아이디를 읽어 넣는다. `frontend/` 안에서 실행하면 파일을 찾지 못해 빈 값이 들어간다.
-
-   ```bash
-   node -e "process.stdout.write(require('./frontend/.vercel/project.json').orgId)" | gh secret set VERCEL_ORG_ID
-   node -e "process.stdout.write(require('./frontend/.vercel/project.json').projectId)" | gh secret set VERCEL_PROJECT_ID
-   gh secret set VERCEL_TOKEN
-   ```
-
-   마지막 명령은 값을 물으면 토큰을 붙여 넣는다.
-4. Actions → `deploy-mock` → Run workflow에서 브랜치 `dev`로 실행한다. 끝나면 로그와 Discord 알림에 주소가 나온다.
-5. 주소가 `https://diguldigul-mock.vercel.app`와 다르면 `deploy-mock.yml`의 `MOCK_SITE_URL`을 고친다. 알림에 적히는 주소다.
-
-목 사이트의 설정은 `deploy/mock/frontend.build.env`에 있다: 모든 영역 목, 실험실 켬(목 서버 손잡이 배지), 로그인 검사는 명세대로. 시연 계정은 `frontend/src/data/auth.ts` 맨 위에 있다.
-
 ## 비용
 
 - VM `e2-medium`과 디스크 50GB, 고정 IP로 한 달 약 6만 원 안팎이다(어림한 값. 디스크는 2026-11-25에 50GB로 만들었다). 만들기 전에 GCP 가격 계산기로 다시 확인한다. 운영 서버의 비용은 [운영 서버](prod-server.md#비용)에 있다.
@@ -337,5 +300,3 @@ Vercel 계정과 토큰이 걸린 일이라 사람이 한다. 로그인과 토�
   gcloud compute instances stop it-ting-test --project=it-ting-server --zone=asia-northeast3-a
   gcloud compute instances start it-ting-test --project=it-ting-server --zone=asia-northeast3-a
   ```
-
-- Vercel 목 사이트는 무료 요금제로 시작한다.
