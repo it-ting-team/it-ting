@@ -5,16 +5,17 @@
  *   안 켠 구역은 잔디만. 잔디 덩어리는 없어짐
  */
 import { memo } from 'react'
-import { CROP_COLORS, FIELD_BOUNDS as B, LADDER, MAP_COLORS as C, type Village } from './fieldGeo'
+import { MapDecor } from './MapDecor'
+import { CropArt } from './CropArt'
+import { FIELD_BOUNDS as B, LADDER, MAP_COLORS as C, type Village } from './fieldGeo'
 
-export const FieldArt = memo(function FieldArt({ v, detail }: { v: Village; detail: 'mini' | 'big' | 'rich' }) {
+export const FieldArt = memo(function FieldArt({ v, detail, floorId = '' }: { v: Village; detail: 'mini' | 'big' | 'rich'; floorId?: string }) {
   const rich = detail === 'rich'
   const seats = [...v.seats.values()]
-  const crop = CROP_COLORS[v.crop] ?? CROP_COLORS.pumpkin
   return (
     <g>
       {/* 잔디 슬랩 (바깥 모서리만 둥글게) */}
-      <rect x={B.x0} y={B.z0} width={B.x1 - B.x0} height={B.z1 - B.z0} rx={2.6} fill={C.grass} stroke="#7DB457" strokeWidth={detail === 'mini' ? 0.6 : 0.35} />
+      <rect x={B.x0} y={B.z0} width={B.x1 - B.x0} height={B.z1 - B.z0} rx={2.6} fill={C.grass} stroke="var(--map-leaf)" strokeWidth={detail === 'mini' ? 0.6 : 0.35} />
       {/* 켜진 구역은 살짝 밝게 (안 켠 구역 = 잔디만과 구분) */}
       {v.zonesOn.map((z) => (
         <rect key={`l${z.zone}`} x={Math.min(...z.bounds.x)} y={Math.min(...z.bounds.z)} width={36} height={36} fill={C.grassLit} />
@@ -29,12 +30,8 @@ export const FieldArt = memo(function FieldArt({ v, detail }: { v: Village; deta
         {seats.map((h) => <circle key={h.seat} cx={h.x} cy={h.z} r={2.2} opacity={0.35} />)}
         {seats.map((h) => <circle key={`c${h.seat}`} cx={h.x} cy={h.z} r={1.5} opacity={0.75} />)}
       </g>
-      {rich && (
-        <>
-          <g fill={C.flower} opacity={0.85}>{v.flowers.map((f, i) => <circle key={i} cx={f.x} cy={f.z} r={0.2} />)}</g>
-          <g fill={crop[0]} stroke={crop[1]} strokeWidth={0.1}>{v.crops.map((c, i) => <circle key={i} cx={c.x} cy={c.z} r={0.42 * c.s} />)}</g>
-        </>
-      )}
+      <MapDecor v={v} floorId={floorId} mini={!rich} />
+      <CropArt v={v} mini={!rich} />
       {/* 길 */}
       {rich && <path d={v.pathD} fill="none" stroke="#D99A62" strokeWidth={0.86} strokeLinecap="round" strokeLinejoin="round" opacity={0.55} transform="translate(0 .12)" />}
       <path d={v.pathD} fill="none" stroke={C.path} strokeWidth={detail === 'mini' ? 0.9 : 0.62} strokeLinecap="round" strokeLinejoin="round" opacity={detail === 'mini' ? 0.85 : 1} />

@@ -6,6 +6,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 
 import com.itting.global.error.BusinessException;
 import com.itting.global.error.CommonErrorCode;
@@ -24,6 +25,7 @@ import com.itting.notification.service.NotificationService;
 import com.itting.user.domain.User;
 import com.itting.user.repository.UserRepository;
 import jakarta.validation.Validator;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,17 +38,19 @@ public class MeetupService {
 	private final NotificationService notifications;
 	private final UserRepository users;
 	private final Validator validator;
+	private final ApplicationEventPublisher events;
 	private final Clock clock;
 
 	public MeetupService(MeetupRepository meetups, MeetupParticipationRepository participation,
 			MeetupChatRooms chatRooms, NotificationService notifications, UserRepository users, Validator validator,
-			Clock clock) {
+			ApplicationEventPublisher events, Clock clock) {
 		this.meetups = meetups;
 		this.participation = participation;
 		this.chatRooms = chatRooms;
 		this.notifications = notifications;
 		this.users = users;
 		this.validator = validator;
+		this.events = events;
 		this.clock = clock;
 	}
 
@@ -96,8 +100,14 @@ public class MeetupService {
 		if (before.equals(details)) {
 			return;
 		}
-		meetup.update(details);
-		notifications.notifyAll(recipients(meetupId, confirmed), NotificationType.MEETUP_UPDATED, userId, meetupId);
+		meetup.update(details, now);
+		Set<Long> notified = notifications.notifyAll(recipients(meetupId, confirmed), NotificationType.MEETUP_UPDATED,
+				userId, meetupId);
+		List<String> changes = MeetupScheduleChanges.describe(before, details);
+		if (!changes.isEmpty()) {
+			chatRooms.announceUpdate(meetupId, userId, String.join("\n", changes));
+			events.publishEvent(new MeetupScheduleChangedEvent(meetupId, details.title(), changes, notified));
+		}
 		if (before.capacity() == confirmedCount && details.capacity() > confirmedCount && !meetup.isRecruitmentEnded(now)) {
 			notifications.notifyAll(participation.findVacancySubscribers(meetupId),
 					NotificationType.MEETUP_VACANCY_OPENED, null, meetupId);

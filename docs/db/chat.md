@@ -136,12 +136,12 @@ A가 B에게 요청을 보내고 B가 거절한다. A 화면에는 여전히 대
 | --- | --- | --- | --- | --- |
 | `id` | `BIGINT` | PK | NOT NULL, PK로 유일 | 자동 증가 메시지 ID. 방 안에서 조회 순서의 기준 |
 | `chat_room_id` | `BIGINT` | FK → `chat_room.id` | NOT NULL, 개별 UNIQUE 없음 | 메시지가 속한 방 |
-| `type` | `ENUM` | — | NOT NULL, 개별 UNIQUE 없음, `TEXT`, `ACCEPTED`, `JOINED`, `LEFT`, `WITHDRAWN` | 사용자 메시지 또는 수락·참여·퇴장·탈퇴 안내 |
+| `type` | `ENUM` | — | NOT NULL, 개별 UNIQUE 없음, `TEXT`, `ACCEPTED`, `JOINED`, `LEFT`, `WITHDRAWN`, `MEETUP_UPDATED` | 사용자 메시지 또는 수락·참여·퇴장·탈퇴·모임 일정 변경 안내 |
 | `sender_id` | `BIGINT` | FK → `user.id` | NOT NULL, 개별 UNIQUE 없음 | 작성자 또는 안내를 일으킨 사용자 |
-| `content` | `TEXT` | — | NULL 허용, 개별 UNIQUE 없음, `TEXT`이고 사진이 없으면 빈 값 불가, 최대 1,000자 | 일반 메시지 본문. 안내 사건과 사진만 보낸 메시지에서는 비움 |
+| `content` | `TEXT` | — | NULL 허용, 개별 UNIQUE 없음, `TEXT`이고 사진이 없으면 빈 값 불가, 최대 1,000자 | 일반 메시지 본문. `MEETUP_UPDATED`는 바뀐 내용. 그 밖의 안내 사건과 사진만 보낸 메시지에서는 비움 |
 | `created_at` | `DATETIME` | — | NOT NULL, 개별 UNIQUE 없음 | 발송 또는 안내 사건이 발생한 시각 |
 
-메시지는 수정·삭제 없이 남기고 발신자가 탈퇴해도 기존 계정 ID를 참조한다. 안내 문구는 종류와 사용자 표시를 바탕으로 화면에서 만든다. 색인 `(chat_room_id, id)`가 방의 메시지를 순서대로 읽는다.
+메시지는 수정·삭제 없이 남기고 발신자가 탈퇴해도 기존 계정 ID를 참조한다. 안내 문구는 종류와 사용자 표시를 바탕으로 화면에서 만든다. `MEETUP_UPDATED`만 바뀐 내용을 `content`에 함께 남긴다. 색인 `(chat_room_id, id)`가 방의 메시지를 순서대로 읽는다.
 
 - 읽은 사람 목록은 저장하지 않는다(읽음 표시 없음).
 - 1:1 방을 열 때 요청에 인사가 있으면(공백뿐이 아니면) 요청한 사람이 보낸 `TEXT` 행으로 복사해 수락 안내(`ACCEPTED`)보다 먼저 넣는다. `created_at`은 수락한 시각이다. 이 규칙(KAN-139) 전에 열린 방에는 넣지 않았고, 지난 방을 채우지 않는다.

@@ -53,7 +53,7 @@ function meetupCardOf(text: string): ChatMeetupCardDto | null {
 export function messageDto(m: ChatMsg): ChatMessageDto {
   return {
     id: toDtoId(m.id), type: m.type, sender: userDisplay(m.authorId === GONE_ID ? '' : m.authorId),
-    content: m.type === 'TEXT' && m.text ? m.text : null,
+    content: (m.type === 'TEXT' || m.type === 'MEETUP_UPDATED') && m.text ? m.text : null,
     meetupCard: m.type === 'TEXT' && m.text ? meetupCardOf(m.text) : null,
     images: m.images.map((i) => ({ id: toDtoId(i.id), url: i.url })),
     createdAt: toIso(m.at),

@@ -47,7 +47,13 @@ export interface AdminReportTargetDetailDto {
   target: AdminReportTargetDto
   versions: { version: number; title: string | null; content: string; createdAt: UtcInstant }[]
   reports: {
-    id: Id; reason: ReportReason; detail: string | null; targetVersion: number | null; createdAt: UtcInstant
+    id: Id
+    /**
+     * 신고한 사람 (KAN-160). 탈퇴했으면 id 와 isWithdrawn 만.
+     * 내가 신고당한 대상이거나 신고당한 사람을 알 수 없는 대상(target.owner 가 null: 지워진 방명록 글)이면 null (신고당한 사람에게는 알리지 않는다)
+     */
+    reporter: UserDisplayDto | null
+    reason: ReportReason; detail: string | null; targetVersion: number | null; createdAt: UtcInstant
     closing: { result: 'ACTIONED' | 'DISMISSED'; reason: string; admin: ReportAdminDto; createdAt: UtcInstant } | null
   }[]
   restores: { reason: string; admin: ReportAdminDto; createdAt: UtcInstant }[]

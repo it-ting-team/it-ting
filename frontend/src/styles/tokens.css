@@ -1,6 +1,25 @@
 /* 디굴디굴 디자인 토큰
    값은 design/figma/burrow-my-room.png 에서 픽셀로 뽑았다. (docs/frontend-plan.md 참고) */
 :root {
+  /* 마을지도 자연 장식 (KAN-150) */
+  --map-grass: #8cc56a;
+  --map-grass-lit: #93c971;
+  --map-tree: #659744;
+  --map-tree-light: #bbd775;
+  --map-leaf: #70a34b;
+  --map-trunk: #92704c;
+  --map-shadow: rgba(64, 91, 41, .15);
+  --map-fence-edge: #cfa16b;
+  --map-petal: #f4df8c;
+  --map-pollen: #e6b45d;
+  --map-crop-purple: #a27bb1;
+  --map-crop-purple-light: #b690bd;
+  --map-crop-orange: #dda05b;
+  --map-crop-orange-line: #bb7c43;
+  --map-crop-red: #c97564;
+  --map-crop-blush: #e7a18a;
+  --map-crop-bread: #be9462;
+
   /* 바탕 */
   --bg-cream: #fbf4ec;      /* 헤더, 페이지 바탕 */
   --bg-scene: #d3b690;      /* 3D 방 뒤 땅 */

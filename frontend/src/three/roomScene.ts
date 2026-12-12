@@ -854,7 +854,8 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     // 기본 자리 (3D 핸드오프 v3.8, 3단계): 내 땅굴은 노랑 방석, 방문자 뷰는 집주인 노랑 · 손님 하늘색. 둘 다 카메라 쪽을 보고 앉음.
     // 낙하 연출이 있으면 떨어져 한 번 두리번한 뒤 걸어가 앉고, 연출이 없으면(정지 그림 · 동작 줄이기) 처음부터 앉은 채
     const cushion = (id: string) => baseNodes.find((b) => b.c.id === id)?.node ?? null
-    mole.setHome(cushion(host ? 'cushion_sky' : 'cushion_yellow'))
+    // 내 두더지는 처음 들어올 때만 방석으로 감. 사용자가 옮긴 뒤에는 멈춘 자리에 있음 (KAN-155)
+    mole.setHome(cushion(host ? 'cushion_sky' : 'cushion_yellow'), { stay: true })
     if (host) { host.setHome(cushion('cushion_yellow')); host.sitHomeNow() }
     if (!drop) mole.sitHomeNow()
     for (const a of [host, mole]) if (a) { const sh = blobShadow(.9); scene.add(sh); shadows.set(a, sh); toDynamicLayer(a.object); toDynamicLayer(sh) }

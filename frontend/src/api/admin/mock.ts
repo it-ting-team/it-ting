@@ -60,8 +60,9 @@ function reportTargetDto(t: MockReportTarget): AdminReportTargetDto {
     title: now?.title ?? null,
     // 지운 방명록 글은 서버에 줄이 없어 본문을 주지 않는다
     content: t.targetType === 'GUESTBOOK' && t.state === 'DELETED' ? null : now?.content ?? null,
-    owner: userDisplay(t.ownerId),
-    ownerHistory: {
+    // 신고당한 사람을 알 수 없으면(쓴 사람이나 땅굴 주인이 지운 방명록 글) 둘 다 null
+    owner: t.ownerId === null ? null : userDisplay(t.ownerId),
+    ownerHistory: t.ownerId === null ? null : {
       actionedCount: all.filter((x) => x.ownerId === t.ownerId && x.reports.some((r) => r.closing?.result === 'ACTIONED')).length,
       suspensionCount: suspensionStore.get().list.filter((x) => x.userId === t.ownerId).length,
     },
@@ -263,7 +264,7 @@ export const mock: AdminApi = {
   }),
 
   reportTargets: (q, signal) => mockRead(() => {
-    const list = reportTargetStore.get().list.filter((t) => q.ownerId == null || toDtoId(t.ownerId) === q.ownerId)
+    const list = reportTargetStore.get().list.filter((t) => q.ownerId == null || (t.ownerId !== null && toDtoId(t.ownerId) === q.ownerId))
       .map(reportTargetDto).filter((t) => t.status === q.status)
     const at = (t: AdminReportTargetDto) => (q.status === 'OPEN' ? t.lastReportedAt : t.lastAction?.createdAt ?? '')
     return paginate(list.sort((a, b) => at(b).localeCompare(at(a))), q.page, q.size ?? 20)
@@ -273,7 +274,10 @@ export const mock: AdminApi = {
     return {
       target: reportTargetDto(t),
       versions: t.targetType === 'POST' || t.targetType === 'COMMENT' ? t.versions : [],
-      reports: t.reports.map((r) => ({ ...r, closing: r.closing && { ...r.closing, admin: MOCK_ADMIN } })),
+      // 신고한 사람은 사용자 표시로. 내가 신고당한 대상이거나 신고당한 사람을 알 수 없는 대상이면 주지 않는다 (서버의 ReportAdminService.getTarget 과 같다)
+      reports: t.reports.map(({ reporterId, ...r }) => ({
+        ...r, reporter: t.ownerId === null || t.ownerId === ME_ID ? null : userDisplay(reporterId), closing: r.closing && { ...r.closing, admin: MOCK_ADMIN },
+      })),
       restores: t.restores.map((x) => ({ reason: x.reason, admin: MOCK_ADMIN, createdAt: x.createdAt })),
     }
   }, { signal }),
