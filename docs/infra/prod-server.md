@@ -1,6 +1,6 @@
 # 운영 서버
 
-서비스를 실제로 여는 서버다. 테스트 서버([테스트 서버와 목 사이트](test-server.md))와 같은 방식으로 만들고, 운영에만 필요한 것(DB 백업, 로그 크기 제한, 실제 메일)을 더했다.
+서비스를 실제로 여는 서버다. [테스트 서버](test-server.md)와 같은 방식으로 만들고, 운영에만 필요한 것(DB 백업, 로그 크기 제한, 실제 메일)을 더했다.
 
 | | 운영 서버 | 테스트 서버 |
 |---|---|---|
@@ -50,7 +50,7 @@ VM 한 대(GCP Compute Engine `e2-medium`, 서울, 프로젝트 `it-ting-server`
 | `deploy/edge/compose.yaml`, `deploy/edge/caddy/Caddyfile.prod` | 프록시 |
 | `deploy/deploy.sh`, `setup-server.sh`, `set-env.sh`, `server-env.sh` | 테스트 서버와 함께 쓰는 스크립트. 어느 서버인지는 `.env`가 있는 폴더(`test/` 또는 `prod/`)로 안다 |
 
-서버에는 `deploy/` 폴더가 `/opt/it-ting/`으로 복사된다(`mock/`, `test/`는 빼고). 서버에만 있는 파일은 `/opt/it-ting/prod/.env` 하나다.
+서버에는 `deploy/` 폴더가 `/opt/it-ting/`으로 복사된다(`test/`는 빼고). 서버에만 있는 파일은 `/opt/it-ting/prod/.env` 하나다.
 
 ### 지킬 것
 
