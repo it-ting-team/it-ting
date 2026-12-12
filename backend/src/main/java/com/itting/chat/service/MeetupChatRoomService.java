@@ -68,6 +68,14 @@ public class MeetupChatRoomService implements MeetupChatRooms {
 		events.messageCreated(roomId, message.getId());
 	}
 
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void announceUpdate(Long meetupId, Long hostId, String content) {
+		Long roomId = roomId(meetupId);
+		ChatMessage message = messages.save(ChatMessage.meetupUpdated(roomId, hostId, content));
+		events.messageCreated(roomId, message.getId());
+	}
+
 	private Long roomId(Long meetupId) {
 		return rooms.findByMeetupId(meetupId).map(ChatRoom::getId)
 				.orElseThrow(() -> new IllegalStateException("모임 대화방이 없습니다."));

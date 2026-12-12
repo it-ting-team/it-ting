@@ -83,6 +83,8 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
   const endTour = () => {
     markTourSeen(tourUser)
     setTourWanted(false)
+    // 다시보기(?tour=1)로 왔으면 주소에서 지움: 새로 고쳐도 또 뜨지 않게 (KAN-158)
+    if (params.has('tour')) setParams((p) => { p.delete('tour'); return p }, { replace: true })
     setHintOn(true); setHintAuto(true)
   }
   // 자동으로 띄운 말풍선: 4초가 지나거나 아무 데나 누르면 닫힘 (그 뒤로는 마우스를 올렸을 때만)

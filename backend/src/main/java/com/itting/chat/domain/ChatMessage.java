@@ -32,7 +32,7 @@ public class ChatMessage extends BaseCreatedTimeEntity {
 	@Column(name = "sender_id", nullable = false, updatable = false)
 	private Long senderId;
 
-	/** 본문. 안내 메시지는 비어 있다. */
+	/** 본문. 안내 메시지는 비어 있다. {@link ChatMessageType#MEETUP_UPDATED}만 바뀐 내용을 담는다. */
 	@Column(columnDefinition = "TEXT", updatable = false)
 	private String content;
 
@@ -60,6 +60,11 @@ public class ChatMessage extends BaseCreatedTimeEntity {
 	/** 회원 탈퇴로 대화방에서 나갔다는 안내. {@code userId}는 탈퇴한 사람이다. */
 	public static ChatMessage withdrawn(Long chatRoomId, Long userId) {
 		return create(chatRoomId, ChatMessageType.WITHDRAWN, userId, null);
+	}
+
+	/** 모임의 시간 · 장소가 바뀌었다는 안내. {@code content}는 바뀐 내용이다. */
+	public static ChatMessage meetupUpdated(Long chatRoomId, Long hostId, String content) {
+		return create(chatRoomId, ChatMessageType.MEETUP_UPDATED, hostId, content);
 	}
 
 	private static ChatMessage create(Long chatRoomId, ChatMessageType type, Long senderId, String content) {

@@ -260,7 +260,7 @@ export function privacyDoc(contactEmail: string): LegalDoc {
             ['Google Cloud (Google)', '서버, 데이터베이스, 사진과 백업 저장. 서울 리전을 씁니다', '서비스에 저장하는 모든 정보'],
             ['Gmail (Google)', '인증 코드 메일, 비밀번호 재설정 메일 발송', '받는 이메일 주소, 인증 코드나 재설정 링크'],
             ['Google 로그인 (Google)', 'Google 계정으로 가입 · 로그인 · 연동', 'Google이 운영팀에 계정 식별값과 이메일 주소를 알려 줍니다'],
-            ['SSAFY Mattermost', 'SSAFY 인증 코드를 개인 메시지로 보냄', 'Mattermost ID, 인증 코드'],
+            ['SSAFY Mattermost', 'SSAFY 인증 코드와 신청 · 참여한 모임의 일정 변경을 개인 메시지로 보냄', 'Mattermost ID, 인증 코드, 모임 이름과 바뀐 시간 · 장소'],
             ['브라우저 알림 서비스 (브라우저를 만든 회사)', '브라우저 알림을 켠 회원에게 알림을 전달', '암호화한 알림 내용(알림 종류, 보낸 사람의 닉네임, 제목). 채팅 메시지의 본문은 넣지 않습니다'],
             ['Google Fonts (Google)', '화면의 글꼴을 내려 줌', '화면을 열 때 브라우저가 Google에 접속하므로 IP 주소와 브라우저 정보가 전달됩니다'],
           ),

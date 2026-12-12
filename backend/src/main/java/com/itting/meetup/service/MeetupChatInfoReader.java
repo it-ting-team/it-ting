@@ -79,7 +79,7 @@ public class MeetupChatInfoReader {
 	 * @param confirmedCount 확정 인원. 주최자 1명에 {@code CONFIRMED} 신청 수를 더한 값
 	 * @param isCanceled 취소된 모임인지
 	 * @param isEnded 끝난 모임인지. 끝나는 시각이 없으면 시작 시각으로 본다
-	 * @param canCancelParticipation 참여자가 지금 참여를 취소할 수 있는지(취소되지 않았고 시작 24시간 전이 지나지 않음)
+	 * @param canCancelParticipation 참여자가 지금 참여를 취소할 수 있는지({@link Meetup#canCancelParticipation})
 	 */
 	public record MeetupChatInfo(Long id, Long hostId, String title, MeetupCategory category, Instant startsAt,
 			Instant endsAt, MeetupMode mode, String place, String placeDetail, String joinUrl, int capacity,

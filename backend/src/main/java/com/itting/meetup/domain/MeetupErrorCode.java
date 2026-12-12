@@ -5,7 +5,7 @@ import org.springframework.http.HttpStatus;
 
 public enum MeetupErrorCode implements ErrorCode {
 	MEETUP_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 모임입니다."),
-	MEETUP_EDIT_NOT_ALLOWED(HttpStatus.CONFLICT, "지금은 모임을 수정할 수 없습니다."),
+	MEETUP_EDIT_NOT_ALLOWED(HttpStatus.CONFLICT, "이미 시작했거나 취소된 모임은 수정할 수 없습니다."),
 	MEETUP_CANCEL_NOT_ALLOWED(HttpStatus.CONFLICT, "지금은 모임을 취소할 수 없습니다."),
 	MEETUP_DELETE_NOT_ALLOWED(HttpStatus.CONFLICT, "지금은 모임을 삭제할 수 없습니다."),
 	OWN_MEETUP_NOT_ALLOWED(HttpStatus.FORBIDDEN, "내가 주최한 모임에는 신청할 수 없습니다."),

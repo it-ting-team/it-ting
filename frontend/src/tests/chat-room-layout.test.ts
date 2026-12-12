@@ -1,7 +1,7 @@
 /** 채팅방 3D (design/digul_3d_handoff_chat_v1 THREEJS_chat_room_v3.md): 자리표 · 카메라 프리셋 · 6명 초과 규칙 · 모션 스케줄 */
 import { describe, expect, it } from 'vitest'
 import {
-  CAM_PRESETS, EMPTY_MARK, LAYOUTS, MAX_SEATED, REF_ASPECT, SEAT_MIN_MS, ease, firstDrinkAt, fovFor, initialSeated, presetFor, seatOrder, seatToVacate, seatsFor, tagPoint, talkDelayAfterDrink,
+  CAM_PRESETS, EMPTY_MARK, LAYOUTS, MAX_SEATED, REF_ASPECT, SEAT_MIN_MS, ease, firstDrinkAt, fovFor, initialSeated, presetFor, seatOrder, seatToVacate, seatsFor, placeTagBoxes, talkDelayAfterDrink,
 } from '../three/chatRoomLayout'
 
 describe('자리 (3번)', () => {
@@ -41,9 +41,24 @@ describe('자리 (3번)', () => {
       for (const s of L) expect(Math.cos(s.yaw) + 0).toBeGreaterThan(0.05)
     }
   })
-  it('이름표 기준점: 왼쪽 자리 → (-0.869, -0.136) (문서 7번)', () => {
-    const p = tagPoint(LAYOUTS[2][0]) // 왼쪽 자리 (문서의 1번 자리 값)
-    expect(p.x).toBeCloseTo(-0.869, 2); expect(p.z).toBeCloseTo(-0.136, 2)
+})
+
+describe('머리 위 이름표 (KAN-156)', () => {
+  const box = (x: number, y: number, w = 60, h = 24) => ({ x, y, w, h })
+  const overlap = (a: ReturnType<typeof box>, b: ReturnType<typeof box>) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 && a.y - a.h < b.y && b.y - b.h < a.y
+  it('안 겹치면 머리 위 그대로', () => {
+    const t = [box(100, 200), box(250, 180)]
+    expect(placeTagBoxes(t, 400)).toEqual(t)
+  })
+  it('겹치면 뒤(위쪽) 이름표만 위로 올라가고, 셋이 몰려도 모두 떨어짐', () => {
+    const [a, b, c] = placeTagBoxes([box(100, 190), box(110, 200), box(130, 185, 140)], 400)
+    expect(b).toEqual(box(110, 200))
+    for (const [p, q] of [[a, b], [b, c], [a, c]]) expect(overlap(p, q)).toBe(false)
+  })
+  it('화면 왼쪽 · 오른쪽 · 위로 잘리지 않음', () => {
+    for (const b of placeTagBoxes([box(5, 100), box(398, 60, 140), box(200, 10)], 400)) {
+      expect(b.x - b.w / 2).toBeGreaterThanOrEqual(0); expect(b.x + b.w / 2).toBeLessThanOrEqual(400); expect(b.y - b.h).toBeGreaterThanOrEqual(0)
+    }
   })
 })
 
