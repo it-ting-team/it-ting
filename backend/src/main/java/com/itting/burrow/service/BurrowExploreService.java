@@ -130,7 +130,8 @@ public class BurrowExploreService {
 		boolean isRegular = !isMine && regularBurrowRepository.existsByUserIdAndBurrowId(viewerId, burrow.getId());
 		ChatResponse chat = isMine ? new ChatResponse(ChatStatus.NONE, null) : chatRelationReader.read(viewerId, ownerId);
 		return new BurrowVisitResponse(burrow.getId(), isMine, userDisplayService.get(ownerId),
-				profile.getIntro(), interestTagService.getTags(ownerId, viewerId), answers, guestbookCount,
+				profile.getIntro(), burrow.getWallpaper(), interestTagService.getTags(ownerId, viewerId), answers,
+				guestbookCount,
 				isRegular, chat,
 				new EntranceResponse(entrance.getTermId(), entrance.getCampusFloorId(), entrance.getSlot()));
 	}

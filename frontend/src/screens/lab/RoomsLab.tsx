@@ -8,7 +8,7 @@ import { getMyInterests, interestCatOf, subOf, toSubIds } from '../../data/inter
 import { planRoom } from '../../data/roomPlan'
 import { wallpaperOf } from '../../data/wallpapers'
 import { MOOD_NAMES } from '../../data/myBurrow'
-import { roomLookOf, type SavedRoom } from '../../data/roomLook'
+import { pickedRoom, roomLookOf, type SavedRoom } from '../../data/roomLook'
 import { themeOf } from '../../data/roomStyle'
 import { lookDiverse } from '../../lib/roomLookLab'
 import { useVisitBurrow } from '../../api/explore'
@@ -78,9 +78,11 @@ export default function RoomsLab() {
   const [params] = useSearchParams()
   const adhoc = useMemo(() => adhocOwner(params), [params])
   const uid = adhoc ? null : userIdOf(params)
-  // 방문자 뷰와 같은 길: 땅굴 API(GET /users/{userId}/burrow) → toBurrow. 명세상 서버는 방 꾸미기 값을 주지 않아 room 은 늘 null (관심사로 계산)
+  // 방문자 뷰와 같은 길: 땅굴 API(GET /users/{userId}/burrow) → toBurrow. 서버가 주는 방 꾸미기 값은 주인이 직접 고른 벽지뿐 (KAN-161), 나머지는 관심사로 계산
   const q = useVisitBurrow(uid ?? '', !!uid)
-  const owner: Owner | null = adhoc ?? (q.data ? { id: q.data.owner.id, nickname: q.data.owner.nickname, interests: q.data.owner.interests, worn: q.data.owner.worn ?? [], room: null } : null)
+  const pickedWall = q.data?.wallpaperId ?? null
+  const room = useMemo(() => pickedRoom(pickedWall), [pickedWall])
+  const owner: Owner | null = adhoc ?? (q.data ? { id: q.data.owner.id, nickname: q.data.owner.nickname, interests: q.data.owner.interests, worn: q.data.owner.worn ?? [], room } : null)
   const forced = params.get('wallpaper') ?? undefined
   const look = useMemo(() => (owner ? roomLookOf(owner.id, owner.interests, owner.room) : null), [owner?.id, owner?.interests, owner?.room]) // eslint-disable-line react-hooks/exhaustive-deps
   const summary = useMemo(() => (owner && look ? roomSummary(owner, forced ?? look.wallpaper) : null), [owner?.id, look, forced]) // eslint-disable-line react-hooks/exhaustive-deps

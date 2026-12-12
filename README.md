@@ -184,9 +184,8 @@ Google 로그인과 설정의 Google 연동을 실제로 써 보려면 Google Cl
 |---|---|---|---|
 | 운영 서버 (GCP) | 프론트엔드 + 백엔드, 실제 데이터 | `test` → `main` PR을 병합할 때 | https://diguldigul.site (아직 열지 않았다) |
 | 테스트 서버 (GCP) | 프론트엔드 + 백엔드, 실제 데이터 | `dev` → `test` PR을 병합할 때 | https://test.diguldigul.site |
-| 목 사이트 (Vercel) | 프론트엔드만, 목 데이터 | `dev`에 `frontend/` 변경이 병합될 때 | https://diguldigul-mock.vercel.app |
 
-배포 결과는 Discord의 배포 채널로 온다. 구성, 처음 만드는 법, 로그 보기, 되돌리기는 [테스트 서버와 목 사이트](docs/infra/test-server.md)와 [운영 서버](docs/infra/prod-server.md)에 있다.
+배포 결과는 Discord의 배포 채널로 온다. 구성, 처음 만드는 법, 로그 보기, 되돌리기는 [테스트 서버](docs/infra/test-server.md)와 [운영 서버](docs/infra/prod-server.md)에 있다.
 
 ## AI 에이전트
 
@@ -239,7 +238,7 @@ bash scripts/sync-agent-skills.sh
 - [브랜치 전략](docs/branch-strategy.md)
 - [커밋 메시지 규칙](docs/commit-convention.md)
 - [CI](docs/ci.md)
-- [테스트 서버와 목 사이트](docs/infra/test-server.md)
+- [테스트 서버](docs/infra/test-server.md)
 - [운영 서버](docs/infra/prod-server.md)
 - [모니터링 지표](docs/infra/monitoring-metrics.md)
 - [서비스 명세](docs/spec/)

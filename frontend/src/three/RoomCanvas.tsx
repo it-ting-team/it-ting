@@ -45,15 +45,18 @@ export default function RoomCanvas({ ownerId, interests, wallpaper, still, hostN
   fx?: { viewer?: string[] }
 }) {
   // 관심사가 바뀌어도 장면을 다시 만들지 않고 방 배치만 다시 계산 (새 관심사의 소품만 떨어짐). Worker 시험판은 손잡이가 없어 예전처럼 다시 만듦.
-  // 벽지가 바뀌면(대표 관심사 대분류가 달라짐) 방 전체 모습이 바뀌므로 deps 의 wallpaper 로 다시 만듦
+  // 벽지가 바뀌어도(꾸미기 모드에서 고름 · 대표 관심사 대분류가 달라짐) 장면을 그대로 두고 벽지 타일만 갈아 끼움 (handle.setWallpaper, KAN-161).
+  // 예전에는 deps 의 wallpaper 로 장면을 다시 만들어서, 꾸미기에서 벽지를 고를 때마다 방이 처음부터 다시 차려졌음. Worker 시험판은 지금도 deps 로 다시 만듦
   const live = !wantWorker()
   // 계절 장식(12월 트리, KAN-149): 장면을 만들 때 한 번 정함. Worker 는 주소를 못 읽어서 여기서 정해 넘김
   const season = currentSeason()
   const handleRef = useRef<RoomSceneHandle | null>(null)
   useEffect(() => { handleRef.current?.setInterests?.(interests ?? []) }, [interests?.join(',')]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 장면을 만들 때는 그때의 wallpaper 를 쓰므로(mount), 여기서는 그 뒤에 바뀐 것만 넘김 (같은 값이면 장면이 무시)
+  useEffect(() => { if (live && wallpaper) handleRef.current?.setWallpaper?.(wallpaper) }, [live, wallpaper])
   return (
     <SceneCanvas
-      deps={`${ownerId}|${hostName ?? ''}|${noVisitor ? 1 : 0}|${live ? '' : (interests ?? []).join(',')}|${wallpaper ?? ''}|${still ? 1 : 0}|${season ?? ''}`}
+      deps={`${ownerId}|${hostName ?? ''}|${noVisitor ? 1 : 0}|${live ? '' : (interests ?? []).join(',')}|${live ? '' : wallpaper ?? ''}|${still ? 1 : 0}|${season ?? ''}`}
       mount={(el, fx0) => {
         const o = { ownerId, interests, wallpaper, hostName, hostWorn, noVisitor, worn, still, mailbox, onMailbox, focusX: fx0, furniture, fx, style: getStyle?.() ?? undefined, season }
         return wantWorker() ? mountRoomWorker(el, o, () => mountRoomScene(el, o)) : mountRoomScene(el, o)

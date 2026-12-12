@@ -237,11 +237,28 @@
   background: var(--surface-item); font-size: 13px; color: var(--ink-700);
 }
 
-/* 꾸미기: 가구 / 두더지 탭 (segmented 296×42) */
+/* 꾸미기: 두더지 / 벽지 탭 (segmented 296×42. 예전 가구 / 두더지 탭의 모양을 다시 씀, KAN-161) */
 .segment { margin-top: 18px; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 22px; background: #f1e2d3; }
 .seg, .segOn { height: 34px; border-radius: 18px; font-family: var(--font-display); font-size: 14px; color: var(--ink-500); }
 .segOn { background: #fffaf5; color: var(--ink-900); box-shadow: 0 1px 3px rgba(90, 60, 40, .12); }
 .decorBody { margin-top: 18px; }
+.decorBody[hidden] { display: none; }
+/* 꾸미기: 벽지 탭 (KAN-161). "자동" + 벽지 8종 견본을 3칸 격자로 */
+.wallNote { font-size: 12px; color: var(--ink-500); line-height: 1.6; }
+.wallGrid { margin-top: 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 8px; }
+.wallItem, .wallItemOn {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 6px 8px;
+  border-radius: 8px; background: #f4e6d8; border: 1.5px solid transparent;
+  font-size: 12px; color: var(--ink-700); white-space: nowrap;
+}
+.wallItem:hover { background: #efdcc9; }
+.wallItemOn { background: #fffaf5; border-color: var(--brown-700); }
+.wallItem small, .wallItemOn small { font-size: 10px; color: var(--ink-500); }
+.wallSwatch { display: block; width: 100%; aspect-ratio: 1; margin-bottom: 4px; border-radius: 6px; background-position: center; box-shadow: inset 0 0 0 1px rgba(90, 60, 40, .14); }
+.wallCheck {
+  position: absolute; top: -7px; right: -7px; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--brown-700); color: #fff; font-size: 10px; display: grid; place-items: center; border: 2px solid #fffaf5;
+}
 .decorPill {
   position: absolute; top: 48px; left: 48px; z-index: 5;
   display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 16px;
