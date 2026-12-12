@@ -18,9 +18,12 @@ import { ME_ID } from '../../data/mock'
 import { GENERATIONS } from '../../data/auth'
 import { campusesInOrder } from '../../data/campusFloors'
 import {
-  CAMPUS_FLOORS, CURRENT_TERM, TERMS, drawRecommendations, fieldOf, floorId, getRegulars, isNewTermPending, isRegular, locateUser,
-  moveMyBurrow, myEntrance, regularSince, resetToday, setRegular, startNewTermDemo, todaysPicks, type Floor,
+  CAMPUS_FLOORS, CURRENT_TERM, TERMS, addMockNeighbor, drawRecommendations, fieldOf, floorId, getRegulars, isNewTermPending, isRegular, locateUser,
+  moveMyBurrow, myEntrance, regularSince, removeMockBurrow, resetToday, setRegular, startNewTermDemo, todaysPicks, type Floor,
 } from '../../data/field'
+import { mockEvents } from '../../realtime/events'
+import { areaMode } from '../config'
+import { ENV } from '../../lib/env'
 import { dmRoomWith, receivedFrom, roomOf, sendRequest, sentRequestTo, REQUEST_TTL_DAYS } from '../../data/chat'
 import { emitMessage } from '../chat/mock'
 import { notifyMockUser } from '../notifications/mock'
@@ -29,8 +32,10 @@ import type { GuestbookEntry } from '../../data/types'
 import { seoulYmd, toIso } from '../../lib/time'
 import { CHAT_REQUEST_MAX } from '../../lib/validation'
 import { GUESTBOOK_MAX, type ExploreApi } from './real'
-import type {
-  AnswerDto, ChatStatus, DailyRecommendationDto, EntranceDto, FieldEntranceDto, GuestbookEntryDto, RecommendedFriendDto, TermDto, UserBurrowDto,
+import {
+  FIELD_ENTRANCES_CHANGED,
+  type AnswerDto, type ChatStatus, type DailyRecommendationDto, type EntranceDto, type FieldEntranceDto, type FieldEntrancesChangedEvent,
+  type GuestbookEntryDto, type RecommendedFriendDto, type TermDto, type UserBurrowDto,
 } from './types'
 
 /* ===== 실패 ===== */
@@ -140,6 +145,47 @@ const GEN_NUMS = GENERATIONS.map((g) => parseInt(g, 10))
 export const startMockNewTerm = () => startNewTermDemo()
 /** 오늘 받은 추천 지우기 (index.ts 의 resetDailyRecommendationDemo) */
 export const resetMockDaily = () => resetToday()
+
+/* ===== 보는 동안 바뀌는 들판 (KAN-159) ===== */
+/** 서버처럼 "그 들판의 입구가 바뀌었다"는 소식을 붙어 있는 모든 연결에 보냄 (FIELD_ENTRANCES_CHANGED) */
+function emitFieldChanged(f: Floor) {
+  const ev: FieldEntrancesChangedEvent = { termId: toDtoId(f.term), campusFloorId: toDtoId(cfKey(f.campus, f.floor)) }
+  mockEvents.emit(FIELD_ENTRANCES_CHANGED, ev)
+}
+/** 그 들판에 새 이웃 한 명이 옴 (온보딩 확정 · 이사 흉내). 시연 ?newcomer=demo · 시험 */
+export function addMockNewcomer(termId: Id, campusFloorId: Id): { seat: number; nickname: string } {
+  const { campus, floor } = campusFloorOf(campusFloorId)
+  const f = floorObj(termOf(termId), campus, floor)
+  const r = addMockNeighbor(f)
+  emitFieldChanged(f)
+  return { seat: r.seat, nickname: r.user.nickname }
+}
+/** 그 자리의 땅굴이 사라짐 (이사 · 탈퇴 흉내). 내 땅굴이거나 없는 자리면 false */
+export function removeMockEntrance(termId: Id, campusFloorId: Id, seat: number): boolean {
+  const { campus, floor } = campusFloorOf(campusFloorId)
+  const f = floorObj(termOf(termId), campus, floor)
+  if (!removeMockBurrow(f, seat)) return false
+  emitFieldChanged(f)
+  return true
+}
+/**
+ * 다른 사람이 하는 일 흉내 (개발 서버 콘솔, 목 서버만): 보고 있는 화면이 새로고침 없이 바뀌는지 확인
+ *   __digulExplore.newcomer()            내 땅굴의 들판에 새 이웃 한 명 (다른 들판은 주소의 ?floor= 값을 넣음: newcomer('2026 하반기|서울|3'))
+ *   __digulExplore.leave(7)              그 자리의 땅굴이 사라짐 (이사 · 탈퇴). 서 있는 자리면 방노트에 "이 땅굴은 이사 갔어요"
+ */
+export const mockFieldActors = {
+  newcomer(floor?: string) { const p = placeOf(floor); return addMockNewcomer(p.termId, p.campusFloorId) },
+  leave(seat: number, floor?: string) { const p = placeOf(floor); return removeMockEntrance(p.termId, p.campusFloorId, seat) },
+}
+/** 주소의 ?floor= 값('학기|캠퍼스|층') → 명세의 id. 없으면 내 땅굴의 들판 */
+function placeOf(floor?: string): { termId: Id; campusFloorId: Id } {
+  if (!floor) return entranceDto(myEntrance())
+  const i = floor.indexOf('|')
+  return { termId: toDtoId(floor.slice(0, i)), campusFloorId: toDtoId(floor.slice(i + 1)) }
+}
+if (typeof window !== 'undefined' && ENV.dev && areaMode('explore') === 'mock') {
+  (window as unknown as { __digulExplore?: unknown }).__digulExplore = mockFieldActors
+}
 
 /* ===== 목 서버 ===== */
 /** GET /terms/{termId}/fields 항목의 isEmpty · burrowCount (KAN-133). 빈 층은 목록에 없어서 isEmpty 는 늘 false */

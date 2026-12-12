@@ -10,7 +10,7 @@ import { useMyWorn } from '../../data/moleItems'
 import { cropOf, floorLabel } from '../../data/field'
 import { useMyInterests } from '../../api/burrow'
 import {
-  exploreKeys, parsePlace, placeId, resetDailyRecommendationDemo, samePlace, useDailyRecommendation, useField, useHomePlace,
+  addNewcomerDemo, exploreKeys, parsePlace, placeId, resetDailyRecommendationDemo, samePlace, useDailyRecommendation, useFieldChanges, useHomePlace, useLiveField,
   type FieldPlace, type FieldVM,
 } from '../../api/explore'
 import type { HoleFieldHandle } from '../../three/holeField'
@@ -61,8 +61,8 @@ export default function ExploreBurrow({ hint }: { hint: ExploreHint }) {
   const home = useHomePlace()
   const asked = parsePlace(params.get('floor'))
   const place = asked ?? home.place
-  const q = useField(place)
-  const field = q.data
+  // 보는 동안 이 들판에 땅굴이 생기거나 사라지면 다시 받음 (SSE FIELD_ENTRANCES_CHANGED, KAN-159)
+  const { q, field } = useLiveField(place)
   if (!field) {
     const err = q.error ?? (!place ? home.error : null)
     return (
@@ -130,9 +130,25 @@ function ExploreField({ field, home, hint }: { field: FieldVM; home: FieldPlace 
   const here = bySeat.get(seat)
   const focusX = panelOpen ? 0.403 : 0.5
   const fieldStill = stillFor('field')
+  /*
+   * 3D 장면을 새로 만드는 기준 (KAN-159). 보는 동안 땅굴이 생기거나 사라지는 것은 장면을 그대로 두고 구멍만 다시 놓지만(HoleFieldCanvas → setOccupied),
+   * 구역이 새로 켜지거나(26 · 51 · … 번째 자리가 처음 생김: 흙 · 길 · 울타리 · 카메라 한계가 달라짐) 내 자리가 바뀌면 새로 만듦.
+   * 그때도 서 있던 자리는 그대로 (startSeat 는 주소의 seat = 서 있는 자리). 구역 수는 보는 동안 줄지 않음 (useLiveField)
+   */
+  const fieldKey = `${floor.id}#${field.zones}#${field.mySeat ?? 0}`
+  // 보는 동안 새 이웃이 오면 토스트, 서 있던 땅굴이 사라졌으면 방노트에 알리고 들어가기를 막음 (here 가 없어 enter 가 안 됨)
+  const { gone } = useFieldChanges(field, seat, setToast)
 
   // 들판이 바뀌면 처음 자리로
-  useEffect(() => { setSeat(startSeat); setReady(false); setHover(null) }, [floor.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setSeat(startSeat) }, [floor.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 장면을 새로 만들면 다 불러올 때까지 어둡게 가림
+  useEffect(() => { setReady(false); setHover(null) }, [fieldKey])
+  // 시연 ?newcomer=demo (목 서버만): 들어온 지 5초 뒤 이 들판에 새 이웃 한 명
+  useEffect(() => {
+    if (params.get('newcomer') !== 'demo') return
+    const t = window.setTimeout(() => { addNewcomerDemo(field.place) }, 5000)
+    return () => window.clearTimeout(t)
+  }, [floor.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const enter = useCallback(() => {
     if (!here || moving || leaving) return
@@ -221,7 +237,7 @@ function ExploreField({ field, home, hint }: { field: FieldVM; home: FieldPlace 
         <SceneBoundary onError={() => setFailed3d(true)} fallback={<img src={fieldStill.src} alt="" aria-hidden draggable={false} style={stillStyle(fieldStill, focusX)} />}>
         <Suspense fallback={null}>
           <HoleFieldCanvas
-            fieldKey={floor.id}
+            fieldKey={fieldKey}
             occupied={occupied}
             zones={field.zones}
             mySeat={field.mySeat}
@@ -294,7 +310,7 @@ function ExploreField({ field, home, hint }: { field: FieldVM; home: FieldPlace 
       <ExploreViewToggle left={focusX} />
 
       {/* 방노트 · 이웃 목록 탭: 가장 가까운(서 있는) 땅굴 주인 정보 + 땅굴 놀러가기 / 이 들판의 이웃. 접힌 동안은 오른쪽 위 "방노트 | 이웃 목록" 버튼만. 마을지도와 같은 컴포넌트 (ExploreNote, KAN-125 · KAN-147) */}
-      <ExploreNote panel={note} here={here} onEnter={enter} disabled={moving || leaving} onToast={setToast}
+      <ExploreNote panel={note} here={here} gone={gone} onEnter={enter} disabled={moving || leaving} onToast={setToast}
         neighbors={{ residents: field.residents, label: floorLabel(floor), seat, onGo: (n) => handle.current?.goSeat(n) }} />
 
       <RegularsModal open={modal === 'regulars'} onClose={() => setModal(null)} onRemoved={(n) => setToast(`${n}님을 단골에서 뺐어요`)} />

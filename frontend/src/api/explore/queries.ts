@@ -1,22 +1,26 @@
 /**
  * 05 탐색 · 방문 (+ 00 학기) — TanStack Query 훅과 캐시 키. 화면은 이 훅과 exploreApi 만 쓴다
  */
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSessionMutation } from '../sessionMutation'
 import { isApiError } from '../client'
 import { patch, useOptimistic } from '../optimistic'
 import { useMockStoreSync } from '../storeSync'
-import { toDtoId } from '../common'
+import { toAppId, toDtoId } from '../common'
 import { useMe } from '../auth'
 import { getRegulars, subscribeRegulars } from '../../data/field'
 import { chatKeys } from '../chat'
+import { eventStream } from '../../realtime/events'
+import { useEventStream } from '../../realtime/useEventStream'
 import { exploreApi } from './api'
 import { EXPLORE_ERRORS } from './errors'
+import { createBatcher, fieldDiff, newcomerToast, steadyZones } from './fieldDiff'
 import {
   toBurrow, toChatRequestResult, toDailyRecommendation, toField, toFieldStatuses, toMoved, toRegulars, toTerms,
-  placeId, type BurrowVM, type FieldPlace, type RegularVM,
+  placeId, samePlace, type BurrowVM, type FieldPlace, type FieldVM, type RegularVM,
 } from './mappers'
+import { FIELD_ENTRANCES_CHANGED, type FieldEntrancesChangedEvent } from './types'
 // 방명록 목록 캐시는 04 내 땅굴 영역 것 (모듈을 바로 가져옴: 영역 입구끼리 서로 부르는 순환을 피함, 키는 함수 안에서만 씀)
 import { burrowKeys } from '../burrow/queries'
 
@@ -55,6 +59,102 @@ export function useField(place: FieldPlace | null) {
     queryFn: async ({ signal }) => toField(await exploreApi.field(toDtoId(place!.termId), toDtoId(place!.campusFloorId), signal)),
   })
 }
+
+/* ===== 보는 동안 바뀌는 들판 (SSE FIELD_ENTRANCES_CHANGED, KAN-159) ===== */
+/** 소식을 모으는 시간 (ms): 여러 명이 잇달아 와도 들판을 한 번만 다시 받음 */
+export const FIELD_LIVE_WAIT = 2000
+/**
+ * 들판마다, 실시간 소식(또는 다시 붙음)으로 마지막에 다시 받기 시작한 시각 (ms). useFieldChanges 가 새 이웃 토스트를 띄울지 가리는 데 씀:
+ * 보고 있던 값보다 뒤에 온 소식으로 다시 받은 것만 "보는 동안 바뀐 것". 탐색에 다시 들어와 옛 값 뒤에 새 값이 오는 것은 아님
+ */
+const liveAt = new Map<string, number>()
+
+/**
+ * 보고 있는 들판에 땅굴이 생기거나 사라지면 다시 받기. 탐색 화면(마을 탐험 · 마을지도)이 useLiveField 로 부른다
+ * - 소식은 모든 들판 것이 오므로(받는 사람을 고르지 않음) 보고 있는 들판만 골라 FIELD_LIVE_WAIT 동안 모아 한 번만 다시 받음
+ * - 탭이 가려져 있으면 표시만 해 두고 다시 보일 때 한 번 받음. 주기적으로 묻지 않음
+ * - 끊겼다 다시 붙으면 그동안의 소식은 다시 오지 않으므로 한 번 받음
+ * - 캠퍼스-층 고르기의 층마다 땅굴 수(fieldStatuses)도 같이 새로 받음. 보고 있지 않은 들판 · 층 수 캐시는 "오래됨" 표시만 (요청 없음, 다음에 열 때 받음)
+ * wait 는 시험에서만 짧게 넣음
+ */
+export function useFieldLive(place: FieldPlace | null, wait = FIELD_LIVE_WAIT) {
+  const qc = useQueryClient()
+  const cur = useRef(place)
+  useEffect(() => { cur.current = place })
+  const batch = useRef<ReturnType<typeof createBatcher> | null>(null)
+  /** 보고 있는 들판과 그 학기의 층마다 땅굴 수를 다시 받음 */
+  const refresh = useCallback(() => {
+    const p = cur.current
+    if (!p) return
+    liveAt.set(placeId(p), Date.now())
+    void qc.invalidateQueries({ queryKey: exploreKeys.field(p) })
+    void qc.invalidateQueries({ queryKey: exploreKeys.fieldStatuses(p.termId) })
+  }, [qc])
+  useEffect(() => {
+    const b = createBatcher({ wait, hidden: () => document.hidden, flush: refresh })
+    batch.current = b
+    const onVisible = () => { if (!document.hidden) b.visible() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { document.removeEventListener('visibilitychange', onVisible); b.stop(); batch.current = null }
+  }, [refresh, wait])
+  // 다른 들판으로 옮기면 모아 둔 것은 버림 (새 들판은 방금 받은 값)
+  const key = place ? placeId(place) : ''
+  useEffect(() => () => { batch.current?.stop() }, [key])
+  useEventStream<FieldEntrancesChangedEvent>(FIELD_ENTRANCES_CHANGED, (d) => {
+    const changed = { termId: toAppId(d.termId), campusFloorId: toAppId(d.campusFloorId) }
+    void qc.invalidateQueries({ queryKey: exploreKeys.field(changed), refetchType: 'none' })
+    void qc.invalidateQueries({ queryKey: exploreKeys.fieldStatuses(changed.termId), refetchType: 'none' })
+    if (samePlace(changed, cur.current)) batch.current?.hit()
+  })
+  // 끊긴 동안의 소식은 다시 오지 않음 → 다시 붙으면 한 번 받음 (그동안 온 이웃도 "보는 동안 온 것"이라 토스트)
+  useEffect(() => eventStream().onReconnect(refresh), [refresh])
+}
+
+/**
+ * 탐색 화면의 들판: useField + 보는 동안 다시 받기(useFieldLive) + 보는 동안 구역 수가 줄지 않게 (fieldDiff steadyZones).
+ * field 는 화면(3D · 미니맵 · 마을지도)이 그릴 값, q 는 받는 중 · 실패 · 다시 시도
+ */
+export function useLiveField(place: FieldPlace | null, wait = FIELD_LIVE_WAIT) {
+  const q = useField(place)
+  useFieldLive(place, wait)
+  const data = q.data
+  const [seen, setSeen] = useState<{ id: string; zones: number } | null>(null)
+  const zones = data ? steadyZones(seen, data) : 0
+  // 그리는 중에 값 맞추기 (React: 이전 값에서 계산하는 상태). 같은 들판에서 가장 컸던 구역 수를 기억
+  if (data && (seen?.id !== data.floor.id || seen.zones !== zones)) setSeen({ id: data.floor.id, zones })
+  const field = useMemo(() => (data && zones !== data.zones ? { ...data, zones } : data), [data, zones])
+  return { q, field }
+}
+
+/**
+ * 보는 동안 들판이 바뀐 것을 화면에 알림: 남의 땅굴이 새로 생기면 onNewcomer(토스트 문구), 서 있던 땅굴이 사라졌으면 gone.
+ * 처음 받은 값 · 다른 들판으로 옮긴 것 · 내 땅굴 · 사라진 땅굴에는 문구가 없다.
+ * 탐색에 다시 들어와 받아 둔 옛 값이 먼저 보이고 새 값이 뒤따라 오는 것도 "들어올 때"라 문구가 없다:
+ * 문구는 보고 있던 값을 받은 뒤에 온 실시간 소식(또는 다시 붙음)으로 다시 받았을 때만 (liveAt)
+ */
+export function useFieldChanges(field: FieldVM, seat: number, onNewcomer: (message: string) => void): { gone: boolean } {
+  const qc = useQueryClient()
+  /** 견줄 앞 값과 그 값을 서버에서 받은 시각 */
+  const prev = useRef<{ field: FieldVM; at: number } | null>(null)
+  const seatNow = useRef(seat)
+  const notify = useRef(onNewcomer)
+  useEffect(() => { seatNow.current = seat; notify.current = onNewcomer })
+  const [goneAt, setGoneAt] = useState<{ id: string; seat: number } | null>(null)
+  useEffect(() => {
+    const before = prev.current
+    prev.current = { field, at: qc.getQueryState(exploreKeys.field(field.place))?.dataUpdatedAt ?? 0 }
+    if (!before || before.field === field) return
+    const d = fieldDiff(before.field, field)
+    if (!d) return
+    const watched = (liveAt.get(placeId(field.place)) ?? 0) > before.at
+    const message = watched ? newcomerToast(d.added) : null
+    if (message) notify.current(message)
+    if (d.removed.includes(seatNow.current)) setGoneAt({ id: field.floor.id, seat: seatNow.current })
+  }, [field, qc])
+  const gone = !!goneAt && goneAt.id === field.floor.id && goneAt.seat === seat && !field.residents.some((r) => r.seat === seat)
+  return { gone }
+}
+
 /**
  * 내 땅굴의 들판 (탐색에 주소 없이 들어올 때). 명세는 GET /me/burrow 의 entrance 를 쓰라고 하지만 (04 영역),
  * 새 학기를 고른 계정의 입구는 늘 "이번 학기 + 프로필의 캠퍼스-층"이라 GET /terms 의 이번 학기 + GET /me 의 campusFloorId 로 정한다
