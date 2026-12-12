@@ -17,6 +17,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
+import com.itting.burrow.dto.BurrowUpdateRequest;
+import com.itting.burrow.service.BurrowService;
 import com.itting.community.service.CommentService;
 import com.itting.community.service.PostReactionService;
 import com.itting.global.error.BusinessException;
@@ -84,6 +86,9 @@ class WithdrawalWriteRaceTests {
 
 	@Autowired
 	MyProfileService myProfileService;
+
+	@Autowired
+	BurrowService burrowService;
 
 	@Autowired
 	OnboardingService onboardingService;
@@ -295,7 +300,8 @@ class WithdrawalWriteRaceTests {
 				() -> postReactionService.bookmark(leaver, postId),
 				() -> commentService.like(leaver, commentId),
 				() -> myProfileService.changeProfile(leaver, profile),
-				() -> myProfileService.changeMole(leaver, mole));
+				() -> myProfileService.changeMole(leaver, mole),
+				() -> burrowService.changeWallpaper(leaver, new BurrowUpdateRequest(Optional.of("WALLPAPER_02_STARS"))));
 		for (Callable<?> call : calls) {
 			assertThatThrownBy(call::call).isInstanceOfSatisfying(BusinessException.class,
 					error -> assertThat(error.getErrorCode()).isEqualTo(CommonErrorCode.UNAUTHENTICATED));

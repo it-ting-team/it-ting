@@ -1,6 +1,6 @@
 # 내 땅굴 API
 
-내 땅굴과 내 정보를 보고, 두더지와 내 정보를 바꾸고, 방명록을 읽고 지우는 일을 다룬다. 규칙은 [API 공통 규칙](../api-convention.md)을 따른다.
+내 땅굴과 내 정보를 보고, 두더지 · 땅굴 벽지 · 내 정보를 바꾸고, 방명록을 읽고 지우는 일을 다룬다. 규칙은 [API 공통 규칙](../api-convention.md)을 따른다.
 
 - 명세: [04 내 땅굴](../spec/04-my-burrow.md)
 - DB 설계: [계정 · 프로필 · 관심사 · 질문](../db/account.md), [들판 · 땅굴](../db/burrow.md)
@@ -14,6 +14,7 @@
 | `GET` | `/api/v1/me/burrow` | 내 땅굴과 내 정보를 준다 | 필요 | 내 땅굴 2 ~ 4, 6 ~ 8 |
 | `GET` | `/api/v1/me/burrow/today-visitors` | 오늘 내 땅굴에 다녀간 사람 수를 준다. 내 땅굴의 "방문자수" 배지 | 필요 | [오늘 방문자 수](../spec/04-my-burrow.md#오늘-방문자-수) |
 | `PATCH` | `/api/v1/me/mole` | 두더지 아이템을 바꾼다 | 필요 | 꾸미기 모드 · 두더지 탭 4 |
+| `PATCH` | `/api/v1/me/burrow` | 땅굴 벽지를 바꾼다 | 필요 | 꾸미기 모드 · 벽지 탭 4 |
 | `PATCH` | `/api/v1/me/profile` | 내 정보를 바꾼다 | 필요 | 내 정보 수정 1 ~ 6 |
 | `GET` | `/api/v1/burrows/{burrowId}/guestbook-entries` | 땅굴의 방명록 글 목록을 준다 | 필요 | 방명록 전체 보기 1, 2, 4, 05 방문자 뷰 · 방명록 2 |
 | `DELETE` | `/api/v1/guestbook-entries/{guestbookEntryId}` | 방명록 글을 지운다 | 필요 | 방명록 삭제 확인 2, 05 방문자 뷰 · 방명록 3 |
@@ -28,7 +29,8 @@
 | 방명록 전체 보기 | 열 때, 페이지 번호를 누를 때 | `GET /api/v1/burrows/{burrowId}/guestbook-entries` | 시간 표기, 글이 없을 때의 문구 |
 | 방명록 전체 보기 | 열 때, 열려 있는 동안 새 방명록 알림이 올 때 | 안 읽은 `GUESTBOOK_ENTRY_CREATED`마다 `POST /api/v1/notifications/{notificationId}/read` | 닫으면 우체통 끄기 |
 | 방명록 삭제 확인 | "삭제" | `DELETE /api/v1/guestbook-entries/{guestbookEntryId}` | 확인 문구, 완료 토스트 |
-| 꾸미기 모드 · 두더지 탭 | "저장하기" | `PATCH /api/v1/me/mole` | 아이템 목록과 그림, 저장하기 전에 땅굴 안 두더지에 바로 보여 주기, 저장 전 취소 확인 |
+| 꾸미기 모드 · 두더지 탭 | "저장하기"(두더지를 바꿨을 때) | `PATCH /api/v1/me/mole` | 아이템 목록과 그림, 저장하기 전에 땅굴 안 두더지에 바로 보여 주기, 저장 전 취소 확인 |
+| 꾸미기 모드 · 벽지 탭 | "저장하기"(벽지를 바꿨을 때) | `PATCH /api/v1/me/burrow` | 벽지 목록과 견본 그림, "자동"일 때의 벽지, 저장하기 전에 땅굴 벽에 바로 보여 주기, 저장 전 취소 확인 |
 | 내 정보 수정 | 열 때 | [`GET /api/v1/campuses`](00-common.md#get-apiv1campuses) | 지금 값은 내 땅굴을 열 때 받은 것을 쓴다 |
 | 내 정보 수정 | 닉네임을 바꿨을 때 | [`POST /api/v1/nicknames/check`](03-onboarding.md#post-apiv1nicknamescheck) | 글자 수 표시 |
 | 내 정보 수정 · 질문 다시 고르기 | 질문 목록을 열 때 | [`GET /api/v1/intro-questions`](00-common.md#get-apiv1intro-questions) | 추천 · 관심사 · TMI 필터, 고른 자리의 질문을 바꾸고 답변 칸 비우기 |
@@ -44,6 +46,7 @@
 ### 내 땅굴을 그리는 값
 
 - 가구와 땅굴 무드는 저장하지도 주지도 않는다. 프론트엔드가 `interests`로 그린다. 가구는 관심사마다 하나이고, 무드는 첫 번째 관심사(대표 관심사)의 `interestCategoryId`로 정한다([온보딩 API](03-onboarding.md#가구와-땅굴-무드)).
+- 벽지만 다르다. 주인이 꾸미기 모드에서 직접 고른 벽지는 `burrow.wallpaper`에 코드로 저장하고 `wallpaper`로 준다(KAN-161). 고르지 않았으면 `null`이고, 프론트엔드가 지금처럼 대표 관심사로 그린다. 고른 뒤에는 대표 관심사를 바꿔도 그 값 그대로다. 코드와 검사는 [벽지 코드](#벽지-코드)를 따른다.
 - 우체통의 깃발은 `guestbookCount`가 아니라 안 읽은 새 방명록 알림으로 올린다. 프론트엔드가 [알림 목록](09-notification.md#get-apiv1menotifications)을 `category=BURROW`로 받아 안 읽은 `GUESTBOOK_ENTRY_CREATED`가 있으면 올리고, 방명록 전체 보기를 열면 그 알림들을 [읽음](09-notification.md#post-apiv1notificationsnotificationidread)으로 바꾼다. 새 글은 실시간 소식 `NOTIFICATION_UNREAD_CHANGED`로 바로 반영한다(명세 04 내 땅굴 8).
 - 단골은 숫자(`regularCount`)만 준다. 누가 단골로 담았는지는 주지 않는다.
 
@@ -54,14 +57,36 @@
 | 화면 | API | 받는 값 |
 |---|---|---|
 | 꾸미기 모드 · 두더지 탭의 "저장하기" | `PATCH /api/v1/me/mole` | 두더지 아이템 네 부위 |
+| 꾸미기 모드 · 벽지 탭의 "저장하기" | `PATCH /api/v1/me/burrow` | `wallpaper` |
 | 내 정보 수정의 "저장하기" | `PATCH /api/v1/me/profile` | `nickname`, `campusFloorId`, `interestIds`, `answers`, `intro`, `profileImageId`(선택) |
 
-- 방을 꾸미는 값을 저장하는 API는 없다. 가구와 무드는 관심사로 정해져 있어 사용자가 고르지 않는다([내 땅굴을 그리는 값](#내-땅굴을-그리는-값)).
-- 두 API 모두 받는 값을 전부 필수로 받는다. 바꾸지 않은 값도 지금 값을 담아 보내고, 하나라도 빠지면 `400`과 `INVALID_INPUT`이다. 보낸 것만 바꾸는 방식은 쓰지 않는다.
+- 방을 꾸미는 값 가운데 저장하는 것은 벽지뿐이다. 가구와 색은 관심사로 정해져 있어 사용자가 고르지 않는다([내 땅굴을 그리는 값](#내-땅굴을-그리는-값)).
+- 꾸미기 모드의 "저장하기"는 하나지만 API는 둘이다. 두더지는 프로필(`user_profile`)의 값이고 벽지는 땅굴(`burrow`)의 값이기 때문이다. 프론트엔드는 바뀐 값의 API만 부르고, 둘 다 바뀌었으면 두더지, 벽지 순서로 부른다. 하나가 실패하면 꾸미기 모드에 남고, 먼저 성공한 쪽은 저장된 채로 둔다.
+- 세 API 모두 받는 값을 전부 필수로 받는다. 바꾸지 않은 값도 지금 값을 담아 보내고, 하나라도 빠지면 `400`과 `INVALID_INPUT`이다. 보낸 것만 바꾸는 방식은 쓰지 않는다.
 - 프로필 사진(`profileImageId`)만 다르다. 키를 보내지 않으면 사진을 그대로 두고, `null`을 보내면 사진을 없앤다. 사진 파일은 [`POST /api/v1/images`](08-community.md#post-apiv1images)로 먼저 올린다(KAN-113).
 - 화면이 값을 모두 갖고 있으므로 다 받는다. 빠뜨린 값이 조용히 지나가지 않고 바로 드러난다.
 - 관심사 고르기의 "고르기 완료"와 질문 다시 고르기는 저장이 아니다. 프론트엔드의 화면 상태만 바뀌고, 내 정보 수정의 "저장하기"에서 한 번에 저장한다.
-- 내 정보를 저장하면 응답으로 바뀐 내 땅굴 전체를, 두더지를 저장하면 저장한 두더지 아이템을 준다. 프론트엔드는 다시 조회하지 않고 이 값으로 화면을 바꾼다.
+- 내 정보를 저장하면 응답으로 바뀐 내 땅굴 전체를, 두더지를 저장하면 저장한 두더지 아이템을, 벽지를 저장하면 저장한 벽지 코드를 준다. 프론트엔드는 다시 조회하지 않고 이 값으로 화면을 바꾼다.
+
+### 벽지 코드
+
+- 벽지의 목록과 그림은 프론트엔드에 있다. 서버는 고른 벽지의 코드만 저장한다. 벽지 테이블은 없다.
+- 코드는 영어 대문자, 숫자, 밑줄로 30자 이하다(예: `WALLPAPER_02_STARS`). 두더지 아이템 코드와 모양이 같다([온보딩 API](03-onboarding.md#두더지-아이템)).
+- 서버는 코드의 모양만 검사한다. 어떤 벽지가 있는지는 보지 않는다. 벽지를 더하거나 뺄 때 프론트엔드만 바꾸면 된다.
+- 프론트엔드는 모르는 코드를 `null`처럼 다룬다. 고르지 않은 것으로 보고 대표 관심사로 그린다.
+- `null`은 "자동"이다. 고른 벽지가 없어 대표 관심사를 따른다. 벽지를 한 번도 고르지 않은 계정과 같다.
+- 지금 프론트엔드가 가진 벽지는 8종이다.
+
+| 코드 | 이름 |
+|---|---|
+| `WALLPAPER_01_DEFAULT` | 기본 |
+| `WALLPAPER_02_STARS` | 별자리 |
+| `WALLPAPER_03_FLOWER` | 꽃무늬 |
+| `WALLPAPER_04_MODERN` | 모던 |
+| `WALLPAPER_05_CHECK` | 체크 |
+| `WALLPAPER_06_DOT` | 도트 |
+| `WALLPAPER_07_FOREST` | 숲 |
+| `WALLPAPER_08_STRIPE` | 줄무늬 |
 
 ### 캠퍼스-층을 저장할 때
 
@@ -107,6 +132,7 @@ GET /api/v1/me/burrow
 | `campusFloorId` | 숫자 | 프로필의 캠퍼스-층 id. 내 정보 수정에서 지금 값을 고른 채로 열 때 쓴다 | `user_profile.campus_floor_id` |
 | `intro` | 문자열 | 자기소개. 쓰지 않았으면 `null` | `user_profile.intro` |
 | `profileImageId` | 숫자 | 프로필 사진으로 쓰는 사진의 id. 사진이 없으면 `null`. 사진의 주소는 `owner.profileImageUrl`이다 | `user_profile.profile_image_id` |
+| `wallpaper` | 문자열 | 내가 고른 [벽지 코드](#벽지-코드). 고르지 않았으면 `null`이고 대표 관심사로 그린다 | `burrow.wallpaper` |
 | `interests` | 목록 | 내 [관심사 태그](00-common.md#관심사-태그). 고른 순서이고 첫 번째가 대표 관심사다. 내 관심사라 `isShared`는 모두 `false`다 | |
 | `answers` | 목록 | 자기소개 질문과 답변 3개. 자리 순서다 | |
 | `answers[].slot` | 숫자 | 보이는 자리. 1 ~ 3 | `user_answer.slot` |
@@ -125,7 +151,7 @@ GET /api/v1/me/burrow
 - 세션의 계정으로 `burrow`를 찾아 그 땅굴 하나의 값만 준다. 주소에 id를 받지 않는다.
 - `interests`는 `user_interest.sort_order`가 작은 것부터, `answers`는 `user_answer.slot`이 작은 것부터 준다.
 - `entrance`는 내 땅굴의 입구다. 땅굴 하나에 하나이고, 이 API를 부르는 계정의 입구는 늘 이번 학기 들판에 있다. `null`이 오지 않는다([캠퍼스-층을 저장할 때](#캠퍼스-층을-저장할-때)).
-- 가구, 무드, 우체통의 모습은 담지 않는다. 방명록 글의 내용도 담지 않고 글 수만 준다.
+- 가구, 색, 우체통의 모습은 담지 않는다. 벽지는 주인이 직접 고른 코드만 `wallpaper`로 준다. 방명록 글의 내용도 담지 않고 글 수만 준다.
 
 ### 응답 예시
 
@@ -147,6 +173,7 @@ GET /api/v1/me/burrow
     "campusFloorId": 12,
     "intro": null,
     "profileImageId": null,
+    "wallpaper": null,
     "interests": [
       { "id": 12, "code": "running", "name": "러닝", "interestCategoryId": 3, "isShared": false },
       { "id": 47, "code": "indie_music", "name": "인디 음악", "interestCategoryId": 1, "isShared": false },
@@ -274,6 +301,84 @@ PATCH /api/v1/me/mole
 |---|---|---|
 | `401` | `UNAUTHENTICATED` | 탈퇴하는 중에 같은 계정이 부름. 탈퇴가 끝난 뒤 답한다 |
 
+## PATCH /api/v1/me/burrow
+
+내 땅굴의 벽지를 바꾼다. 꾸미기 모드 · 벽지 탭에서 벽지를 바꾸고 "저장하기"를 누르면 부른다(KAN-161).
+
+- 로그인: 필요
+- 명세: 꾸미기 모드 · 벽지 탭 4
+
+### 요청
+
+`wallpaper` 키를 꼭 보낸다. 키가 빠지면 `400`과 `INVALID_INPUT`이고, `"wallpaper": null`은 "자동"이다(고른 벽지를 비워 대표 관심사를 따르게 한다).
+
+| 위치 | 이름 | 타입 | 필수 | 설명 |
+|---|---|---|---|---|
+| 본문 | `wallpaper` | 문자열 | ✓ | [벽지 코드](#벽지-코드). 영어 대문자 · 숫자 · 밑줄로 30자 이하. "자동"이면 `null` |
+
+```text
+PATCH /api/v1/me/burrow
+```
+
+```json
+{ "wallpaper": "WALLPAPER_02_STARS" }
+```
+
+"자동"으로 되돌릴 때:
+
+```json
+{ "wallpaper": null }
+```
+
+### 서버가 하는 일
+
+1. 입력값의 모양을 본다. `wallpaper` 키가 있는지와 코드의 모양이다. 어긋나면 `400`과 `INVALID_INPUT`이고 `fields`에 `wallpaper`를 담는다. 목록에 있는 벽지인지는 보지 않는다.
+2. 세션의 계정으로 내 땅굴을 찾아 `burrow.wallpaper`를 보낸 값으로 바꾼다. `null`을 보내면 비운다. 주소에 id를 받지 않으므로 남의 땅굴은 바꿀 수 없다.
+3. 같은 값을 다시 보내도 `200`이다.
+
+대표 관심사를 바꾸는 [내 정보 저장](#patch-apiv1meprofile)은 `burrow.wallpaper`를 건드리지 않는다. 고른 벽지는 "자동"으로 되돌릴 때까지 그대로다.
+
+### 응답 `data`
+
+저장한 뒤의 벽지다. 프론트엔드는 내 땅굴을 열 때 받은 `wallpaper`를 이 값으로 바꾼다.
+
+| 이름 | 타입 | 설명 | 값이 오는 곳 |
+|---|---|---|---|
+| `wallpaper` | 문자열 | 저장한 [벽지 코드](#벽지-코드). 비웠으면 `null` | `burrow.wallpaper` |
+
+### 응답 예시
+
+```json
+{
+  "success": true,
+  "data": { "wallpaper": "WALLPAPER_02_STARS" },
+  "error": null
+}
+```
+
+코드의 모양이 틀렸을 때:
+
+```json
+{
+  "success": false,
+  "data": null,
+  "error": {
+    "code": "INVALID_INPUT",
+    "message": "입력값이 올바르지 않습니다.",
+    "fields": [{ "field": "wallpaper", "message": "영어 대문자, 숫자, 밑줄로 30자 이하여야 합니다." }],
+    "detail": null
+  }
+}
+```
+
+### 에러
+
+공통 에러 코드에 더해 아래를 쓴다.
+
+| 상태 | `code` | 때 |
+|---|---|---|
+| `401` | `UNAUTHENTICATED` | 탈퇴하는 중에 같은 계정이 부름. 탈퇴가 끝난 뒤 답한다 |
+
 ## PATCH /api/v1/me/profile
 
 내 정보를 바꾼다. 내 정보 수정의 "저장하기"가 부른다. 두더지 아이템은 받지 않는다([저장하는 단위](#저장하는-단위)).
@@ -349,6 +454,7 @@ PATCH /api/v1/me/profile
 | `campusFloorId` | 숫자 | 저장한 뒤의 캠퍼스-층 id | `user_profile.campus_floor_id` |
 | `intro` | 문자열 | 저장한 뒤의 자기소개. 없으면 `null` | `user_profile.intro` |
 | `profileImageId` | 숫자 | 저장한 뒤의 프로필 사진 id. 없으면 `null` | `user_profile.profile_image_id` |
+| `wallpaper` | 문자열 | 내가 고른 [벽지 코드](#벽지-코드). 내 정보 저장으로는 바뀌지 않는다. 고르지 않았으면 `null` | `burrow.wallpaper` |
 | `interests` | 목록 | 저장한 뒤의 내 [관심사 태그](00-common.md#관심사-태그) | |
 | `answers` | 목록 | 저장한 뒤의 질문과 답변 3개. 안의 값은 내 땅굴 조회와 같다 | |
 | `regularCount` | 숫자 | 단골 수 | 계산: 내 땅굴 조회와 같다 |
@@ -377,6 +483,7 @@ PATCH /api/v1/me/profile
     "campusFloorId": 15,
     "intro": "달리기와 음악을 좋아하는 14기입니다.",
     "profileImageId": 12,
+    "wallpaper": null,
     "interests": [
       { "id": 47, "code": "indie_music", "name": "인디 음악", "interestCategoryId": 1, "isShared": false },
       { "id": 12, "code": "running", "name": "러닝", "interestCategoryId": 3, "isShared": false },
@@ -396,7 +503,7 @@ PATCH /api/v1/me/profile
 }
 ```
 
-대표 관심사가 "러닝"에서 "인디 음악"으로 바뀌었으므로 프론트엔드는 땅굴 무드를 음악 분야의 것으로 바꾸고, "등산"의 가구를 새로 놓는다. 캠퍼스-층을 2층에서 5층으로 옮겨서 입구의 들판과 자리 번호도 바뀌었다.
+대표 관심사가 "러닝"에서 "인디 음악"으로 바뀌었으므로 프론트엔드는 땅굴 무드를 음악 분야의 것으로 바꾸고, "등산"의 가구를 새로 놓는다. `wallpaper`가 `null`이라 벽지도 음악 분야의 것으로 바뀐다. 벽지를 직접 골라 둔 계정이면 `wallpaper`가 그대로 오고 벽지는 바뀌지 않는다. 캠퍼스-층을 2층에서 5층으로 옮겨서 입구의 들판과 자리 번호도 바뀌었다.
 
 닉네임이 겹칠 때:
 
@@ -582,6 +689,10 @@ DELETE /api/v1/guestbook-entries/204
 - **관심사를 뺐을 때의 질문**: 뺀 관심사의 분야에 딸린 질문과 답변은 그대로 둔다. 온보딩에서 질문을 내 관심사의 분야로 제한하지 않기로 한 것과 같다.
 - **방명록 API를 주인과 방문자가 함께 쓰기**: 목록과 삭제를 한 API로 두고, 글마다 `canDelete`와 `canReport`로 지금 보는 사람이 할 수 있는 일을 알린다.
 - **이번 학기의 입구**: 내 땅굴 조회가 `entrance`로 준다. "탐색"을 누르면 갈 들판을 프론트엔드가 이 값으로 안다.
+- **벽지를 직접 고르기**(사용자 결정 2026-12-12, KAN-161): 벽지 8종을 누구나 고를 수 있다. 고르지 않은 계정은 지금처럼 대표 관심사를 따르고(`null`), 고른 뒤에는 대표 관심사를 바꿔도 그대로다. "자동"으로 되돌리면 `null`로 비운다. 고른 벽지는 견본 색 그대로 보이는데, 이 색은 프론트엔드가 정하고 서버는 벽지 코드만 준다.
+- **벽지의 저장 위치와 주소**(KAN-161): 벽지는 방의 값이고 방은 땅굴에 딸려 있어 `burrow.wallpaper`에 둔다. 주소는 내 땅굴 조회와 같은 자원인 `PATCH /api/v1/me/burrow`다. `PATCH /api/v1/me/mole`에 더하지 않은 것은 두더지 저장의 요청 · 응답을 바꾸지 않기 위해서다. 그 대신 꾸미기 모드의 "저장하기"는 API를 둘까지 부른다([저장하는 단위](#저장하는-단위)).
+- **벽지 코드의 검사**(KAN-161): 두더지 아이템처럼 모양만 본다. 서버에 벽지의 enum이나 테이블을 두지 않는다([벽지 코드](#벽지-코드)).
+- **조회 응답의 벽지**(KAN-161): `wallpaper` 한 칸을 응답 맨 위 층에 둔다. 숫자 id가 아니라 코드라서 `wallpaperId`가 아니라 `wallpaper`다(`mole.head`와 같다). 내 땅굴 조회, 내 정보 저장의 응답, [남의 땅굴 조회](05-explore-visit.md#get-apiv1usersuseridburrow)에 같은 이름으로 넣는다.
 - **오늘 방문자 수를 따로 주기**(사용자 결정 2026-12-11, KAN-141): 프론트엔드가 쓰는 `GET /api/v1/me/burrow` 응답을 바꾸지 않고 `GET /api/v1/me/burrow/today-visitors`로 따로 준다. 화면에 붙일지 정해지지 않았고, 내 땅굴을 열 때마다 세는 쿼리가 늘지 않는다.
 
 ## 구현 단계로 넘기는 것
@@ -592,7 +703,8 @@ DELETE /api/v1/guestbook-entries/204
 
 - **방명록 목록의 `page` · `size`**(KAN-45): `page`는 1 이상, `size`는 1 ~ 20. 벗어나면 `400`. 글이 있는 페이지를 넘으면 빈 목록으로 `200`이다. 화면은 5개씩만 쓰고, 너무 큰 `size`로 한 번에 다 읽지 못하게 한다.
 - **자기소개의 공백**(KAN-45): 앞뒤 공백을 지우고, 지운 뒤 비었으면 비운다. 공백뿐인 자기소개가 "아직 작성한 자기소개가 없어요" 대신 빈 칸으로 보이지 않게 한다. 150자는 답변처럼 문자 단위로 센다.
-- **빠진 키와 `null`**(KAN-45): 두더지의 네 부위와 `intro`는 키가 빠지면 `400`, `null`이면 "없음" · "비움"이다. 서버는 둘을 구분해 읽는다.
+- **빠진 키와 `null`**(KAN-45): 두더지의 네 부위와 `intro`는 키가 빠지면 `400`, `null`이면 "없음" · "비움"이다. 서버는 둘을 구분해 읽는다. 벽지의 `wallpaper`도 같다(KAN-161).
+- **벽지를 바꾼 시각**(KAN-161): `burrow`에 `updated_at`을 더했다. 벽지를 저장하면 바뀐다. 응답으로는 주지 않는다([DB 설계](../db/burrow.md#burrow)).
 - **프로필 사진**(KAN-113): 사진 파일은 `POST /api/v1/images`로 올리고 내 정보 저장에 `profileImageId`로 붙인다. 따로 올리는 API를 두지 않았다. `profileImageId`만 키가 빠져도 `400`이 아니다(그대로 둠). 먼저 만든 화면이 사진을 지우지 않게 하려는 것이다. 쓸 수 없는 사진이면 `400 INVALID_INPUT`이고 `fields`에 `profileImageId`가 온다. 옛 사진은 24시간 정리를 기다리지 않고 바로 지운다. 고르기만 하고 저장하지 않은 사진은 24시간 정리가 지운다.
 - **비게 된 입구 자리 번호**(KAN-44, KAN-45): 다음 번호는 그 들판의 가장 큰 번호 + 1이다. 가운데 빈 번호는 다시 쓰지 않는다([DB 설계](../db/burrow.md#burrow_entrance)).
 - **답변을 저장하는 방법**(KAN-45): 지금 답변 3줄을 지우고 보낸 순서대로 다시 넣는다. 두 자리의 질문을 서로 바꿔도 `UNIQUE(user_id, intro_question_id)`에 걸리지 않는다.

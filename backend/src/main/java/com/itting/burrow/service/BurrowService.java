@@ -3,6 +3,8 @@ package com.itting.burrow.service;
 import com.itting.burrow.domain.Burrow;
 import com.itting.burrow.domain.BurrowEntrance;
 import com.itting.burrow.domain.BurrowErrorCode;
+import com.itting.burrow.dto.BurrowUpdateRequest;
+import com.itting.burrow.dto.BurrowWallpaperResponse;
 import com.itting.burrow.repository.BurrowEntranceRepository;
 import com.itting.burrow.repository.BurrowRepository;
 import com.itting.global.error.BusinessException;
@@ -14,7 +16,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 땅굴과 입구를 만들고 옮긴다. 온보딩 확정과 내 정보 수정이 부른다.
+ * 땅굴과 입구를 만들고 옮긴다. 온보딩 확정과 내 정보 수정이 부른다. 땅굴의 벽지도 여기서 바꾼다.
  */
 @Service
 public class BurrowService {
@@ -50,6 +52,23 @@ public class BurrowService {
 		userRepository.findByIdForShare(userId).filter(User::isActive)
 				.orElseThrow(() -> new BusinessException(actorId.equals(userId)
 						? CommonErrorCode.UNAUTHENTICATED : BurrowErrorCode.BURROW_NOT_FOUND));
+	}
+
+	/**
+	 * 내 땅굴의 벽지를 보낸 값으로 바꾼다({@code PATCH /api/v1/me/burrow}). 빈 값이면 고른 벽지를 비워 대표 관심사를 따르게 한다.
+	 * 입력 검사는 컨트롤러가 한다. 벽지 코드는 모양만 보고, 어떤 벽지가 있는지는 프론트엔드가 안다.
+	 *
+	 * <p>계정 줄을 먼저 잠근다. 탈퇴가 먼저 땅굴을 지웠으면 땅굴이 없는 오류({@code 500}) 대신 {@code 401}로 답한다.
+	 * 세션의 계정으로 땅굴을 찾으므로 남의 땅굴은 바꿀 수 없다.
+	 */
+	@Transactional
+	public BurrowWallpaperResponse changeWallpaper(Long userId, BurrowUpdateRequest request) {
+		userRepository.findByIdForShare(userId).filter(User::isActive)
+				.orElseThrow(() -> new BusinessException(CommonErrorCode.UNAUTHENTICATED));
+		Burrow burrow = burrowRepository.findByUserId(userId)
+				.orElseThrow(() -> new IllegalStateException("온보딩을 마쳤는데 땅굴이 없는 계정: " + userId));
+		burrow.changeWallpaper(request.wallpaper().orElse(null));
+		return new BurrowWallpaperResponse(burrow.getWallpaper());
 	}
 
 	/**
