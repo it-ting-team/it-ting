@@ -116,6 +116,16 @@ export const BLOCKED_PAIRS: [string, string][] = [
 export const blockedBy = (id: string, worn: string[]) =>
   BLOCKED_PAIRS.map(([a, b]) => (a === id ? b : b === id ? a : null)).find((x) => x && worn.includes(x)) ?? null
 
+/** 랜덤으로 꾸미기: 부위마다 하나씩, 같이 못 끼는 조합은 뺌 (온보딩 1 · 꾸미기 모드 공용, KAN-153) */
+export function randomWorn(rand: () => number = Math.random): string[] {
+  const out: string[] = []
+  for (const { part } of MOLE_PARTS) {
+    const l = MOLE_ITEMS.filter((i) => i.part === part && !blockedBy(i.id, out))
+    if (l.length) out.push(l[Math.floor(rand() * l.length)].id)
+  }
+  return out.slice(0, MAX_WORN)
+}
+
 /** 부위별 착용 (없으면 null) */
 export function wornByPart(worn: string[]) {
   const by: Record<MolePart, string | null> = { 머리: null, 얼굴: null, 목: null, 손: null }

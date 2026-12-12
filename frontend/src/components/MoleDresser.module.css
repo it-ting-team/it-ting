@@ -30,6 +30,12 @@
 .notice { padding: 10px 14px; border-radius: 8px; background: #fdf3d8; font-size: 12px; color: #6b5410; }
 .unknown { font-size: 12px; color: var(--ink-400); }
 
+.wornRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.randomBtn {
+  height: 31px; padding: 0 12px; border-radius: 16px; border: 1px solid var(--line-strong); background: #fffaf5;
+  display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-display); font-size: 13px; color: var(--ink-800);
+}
+.randomBtn:hover { background: var(--surface-item); }
 .wornHead { font-family: var(--font-display); font-size: 13px; color: var(--ink-800); display: flex; align-items: center; gap: 8px; }
 .wornHead span { padding: 1px 8px; border-radius: 9px; background: var(--brown-700); color: #fff; font-size: 11px; }
 .worn { display: flex; flex-wrap: wrap; gap: 8px; }
