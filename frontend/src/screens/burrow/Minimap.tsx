@@ -268,7 +268,7 @@ export default function Minimap({
       <div className={m.mapWrap}>
         <svg ref={svg} className={m.map} viewBox={fr.vb} width={fr.pw} height={fr.ph} onPointerMove={onMove} onPointerLeave={() => setHover(null)} onClick={onClick} aria-hidden>
           <rect x={fr.x} y={fr.y} width={fr.w} height={fr.h} fill={MAP_COLORS.grass} />
-          {v && <FieldArt v={v} detail="mini" />}
+          {v && <FieldArt v={v} detail="mini" floorId={floor.id} />}
           {v && <Holes v={v} bySeat={bySeat} regulars={regulars} scale={holeScale} selected={selected} hoverSeat={hover?.seat ?? null} />}
           <polygon ref={viewP} className={m.view} points="" style={{ display: 'none' }} />
           <g ref={moleG} className={m.mole}><MoleMark pulseKey={seat} /></g>

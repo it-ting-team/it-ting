@@ -1,5 +1,5 @@
 /* 디자인 B 마을 지도 (ExploreMap.tsx). 좌표: --k = px/m, --px·--py = 들판 원점의 화면 위치, 각 표시는 --x·--z (m) */
-.scene { background: #8cc56a; cursor: grab; touch-action: none; user-select: none; }
+.scene { background: var(--map-grass); cursor: grab; touch-action: none; user-select: none; }
 .scene:active { cursor: grabbing; }
 .ground { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
 .layer { position: absolute; inset: 0; z-index: 1; pointer-events: none; --k: 10; --px: 0; --py: 0; }
