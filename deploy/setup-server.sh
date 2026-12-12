@@ -87,8 +87,8 @@ install -m 600 -o deploy -g deploy "$key_file" /home/deploy/.ssh/authorized_keys
 
 echo "== 3. 배포 폴더 /opt/it-ting"
 install -d -o deploy -g deploy /opt/it-ting
-# 서버의 .env는 건드리지 않는다. 목 사이트용 폴더와 다른 서버의 폴더는 이 서버에 필요 없다.
-tar -C "$src_dir" --exclude=./mock --exclude="./$other_env" --exclude='.env' -cf - . | tar -C /opt/it-ting -xf -
+# 서버의 .env는 건드리지 않는다. 다른 서버의 폴더는 이 서버에 필요 없다.
+tar -C "$src_dir" --exclude="./$other_env" --exclude='.env' -cf - . | tar -C /opt/it-ting -xf -
 chown -R deploy:deploy /opt/it-ting
 
 echo "== 4. /opt/it-ting/$server_env/.env"
