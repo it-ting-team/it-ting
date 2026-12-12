@@ -76,7 +76,7 @@ export const real = {
   /** GET /admin/report-targets — 신고를 대상별로. OPEN 은 최근 신고순, CLOSED 는 최근 처리순. ownerId 를 주면 그 사람이 쓴 대상과 그 사람을 신고한 것만 */
   reportTargets: (q: { status: ReportTargetStatus; ownerId?: number; page?: number; size?: number }, signal?: AbortSignal) =>
     http.get<PageDto<AdminReportTargetDto>>('/admin/report-targets', { ...q }, signal),
-  /** GET /admin/report-targets/{targetType}/{targetId} — 고치기 전 버전, 신고 하나하나, 복구 기록. 404 REPORT_TARGET_NOT_FOUND */
+  /** GET /admin/report-targets/{targetType}/{targetId} — 고치기 전 버전, 신고 하나하나와 신고한 사람, 복구 기록. 404 REPORT_TARGET_NOT_FOUND */
   reportTarget: (targetType: ReportTargetType, targetId: number, signal?: AbortSignal) =>
     http.get<AdminReportTargetDetailDto>(`/admin/report-targets/${seg(targetType)}/${seg(targetId)}`, undefined, signal),
   /** POST …/actions — 복구 · 삭제 · 문제없음. 409 REPORT_ALREADY_HANDLED · REPORT_ACTION_NOT_ALLOWED */

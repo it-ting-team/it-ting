@@ -2,6 +2,8 @@ package com.itting.community;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -84,6 +86,12 @@ class ReportAdminApiTests {
 		mockMvc.perform(get(TARGETS).cookie(user))
 				.andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+		mockMvc.perform(get(TARGETS + "/POST/1").cookie(user))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+		mockMvc.perform(get(TARGETS + "/POST/1"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
 		mockMvc.perform(post(TARGETS + "/POST/1/actions").cookie(user).contentType(MediaType.APPLICATION_JSON)
 						.content(body("DISMISS", "사유")))
 				.andExpect(status().isForbidden());
@@ -168,7 +176,7 @@ class ReportAdminApiTests {
 				.andExpect(jsonPath("$.data.reports[0].reason").value("SPAM"))
 				.andExpect(jsonPath("$.data.reports[0].targetVersion").value(1))
 				.andExpect(jsonPath("$.data.reports[0].closing").doesNotExist())
-				.andExpect(jsonPath("$.data.reports[0].reporter").doesNotExist())
+				.andExpect(jsonPath("$.data.reports[0].reporter.id").value(first))
 				.andExpect(jsonPath("$.data.restores.length()").value(0));
 		mockMvc.perform(get(TARGETS + "/POST/" + clean).cookie(admin))
 				.andExpect(status().isNotFound())
@@ -176,6 +184,135 @@ class ReportAdminApiTests {
 		mockMvc.perform(get(TARGETS + "/NOTE/" + postId).cookie(admin))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+	}
+
+	@Test
+	void 상세는_신고마다_신고한_사람을_닉네임과_소속으로_주고_계정_정보는_담지_않는다() throws Exception {
+		long postId = steps.insertPost(author, "FREE", "HIDDEN", "가려진 글", "본문", Instant.now());
+		steps.insertReport(first, "POST", postId);
+		steps.insertReport(second, "POST", postId);
+		steps.insertReport(third, "POST", postId);
+		testUsers.withdraw(third);
+
+		mockMvc.perform(get(TARGETS + "/POST/" + postId).cookie(admin))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.reports.length()").value(3))
+				.andExpect(jsonPath("$.data.reports[0].reporter.id").value(first))
+				.andExpect(jsonPath("$.data.reports[0].reporter.nickname").value("새벽산책"))
+				.andExpect(jsonPath("$.data.reports[0].reporter.campusName").value("서울"))
+				.andExpect(jsonPath("$.data.reports[0].reporter.generation").value(15))
+				.andExpect(jsonPath("$.data.reports[0].reporter.floor").value(2))
+				.andExpect(jsonPath("$.data.reports[0].reporter.isWithdrawn").value(false))
+				.andExpect(jsonPath("$.data.reports[0].reporter.email").doesNotExist())
+				.andExpect(jsonPath("$.data.reports[0].reporter.googleEmail").doesNotExist())
+				.andExpect(jsonPath("$.data.reports[0].reporter.mattermostId").doesNotExist())
+				.andExpect(jsonPath("$.data.reports[1].reporter.id").value(second))
+				.andExpect(jsonPath("$.data.reports[1].reporter.nickname").value("점심러버"))
+				// 탈퇴한 신고자: 계정 번호와 탈퇴 표시만 남는다
+				.andExpect(jsonPath("$.data.reports[2].reporter.id").value(third))
+				.andExpect(jsonPath("$.data.reports[2].reporter.isWithdrawn").value(true))
+				.andExpect(jsonPath("$.data.reports[2].reporter.nickname").doesNotExist())
+				.andExpect(jsonPath("$.data.reports[2].reporter.campusName").doesNotExist());
+
+		// 목록의 한 줄에는 신고한 사람을 담지 않는다(대상 목록, 사용자 조치의 받은 신고)
+		mockMvc.perform(get(TARGETS).cookie(admin))
+				.andExpect(jsonPath("$.data.items.length()").value(1))
+				.andExpect(jsonPath("$.data.items[0].reporter").doesNotExist())
+				.andExpect(jsonPath("$.data.items[0].reporters").doesNotExist());
+		mockMvc.perform(get(TARGETS).cookie(admin).param("ownerId", String.valueOf(author)))
+				.andExpect(jsonPath("$.data.items.length()").value(1))
+				.andExpect(jsonPath("$.data.items[0].reporter").doesNotExist())
+				.andExpect(jsonPath("$.data.items[0].reporters").doesNotExist());
+
+		// 닫은 신고에도 신고한 사람이 남는다
+		handle("POST", postId, "RESTORE", "문제없는 글").andExpect(status().isOk());
+		steps.flush();
+		mockMvc.perform(get(TARGETS + "/POST/" + postId).cookie(admin))
+				.andExpect(jsonPath("$.data.reports[0].closing.result").value("DISMISSED"))
+				.andExpect(jsonPath("$.data.reports[0].reporter.nickname").value("새벽산책"))
+				.andExpect(jsonPath("$.data.reports[2].reporter.isWithdrawn").value(true));
+	}
+
+	@Test
+	void 사용자_신고와_방명록_글_신고에도_신고한_사람을_준다() throws Exception {
+		steps.insertReport(first, "MEMBER", author);
+		long burrowId = steps.insertBurrow(second);
+		long entryId = steps.insertGuestbook(burrowId, author, "PUBLIC");
+		steps.insertReport(third, "GUESTBOOK", entryId);
+
+		mockMvc.perform(get(TARGETS + "/MEMBER/" + author).cookie(admin))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.target.owner.id").value(author))
+				.andExpect(jsonPath("$.data.reports[0].reporter.id").value(first))
+				.andExpect(jsonPath("$.data.reports[0].reporter.nickname").value("새벽산책"));
+		mockMvc.perform(get(TARGETS + "/GUESTBOOK/" + entryId).cookie(admin))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.reports[0].reporter.id").value(third))
+				.andExpect(jsonPath("$.data.reports[0].reporter.nickname").value("저녁노을"));
+	}
+
+	@Test
+	void 신고당한_사람이_부른_관리자_자신이면_신고한_사람을_주지_않고_다른_관리자에게는_준다() throws Exception {
+		long myPost = steps.insertPost(adminId, "FREE", "관리자의 글", "본문", Instant.now());
+		steps.insertReport(first, "POST", myPost);
+		steps.insertReport(second, "MEMBER", adminId);
+		long otherAdminId = steps.createMember("other-admin@example.com", "다른운영자");
+		testUsers.makeAdmin(otherAdminId);
+		Cookie otherAdmin = steps.login(mockMvc, "other-admin@example.com");
+
+		// 필드를 빼지 않고 null로 준다. 신고의 나머지 내용은 그대로 보인다
+		mockMvc.perform(get(TARGETS + "/POST/" + myPost).cookie(admin))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.target.owner.id").value(adminId))
+				.andExpect(jsonPath("$.data.reports.length()").value(1))
+				.andExpect(jsonPath("$.data.reports[0].reason").value("SPAM"))
+				.andExpect(jsonPath("$.data.reports[0].reporter").value(nullValue()));
+		mockMvc.perform(get(TARGETS + "/MEMBER/" + adminId).cookie(admin))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.reports[0].reporter").value(nullValue()));
+
+		mockMvc.perform(get(TARGETS + "/POST/" + myPost).cookie(otherAdmin))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.reports[0].reporter.id").value(first))
+				.andExpect(jsonPath("$.data.reports[0].reporter.nickname").value("새벽산책"));
+		mockMvc.perform(get(TARGETS + "/MEMBER/" + adminId).cookie(otherAdmin))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.reports[0].reporter.nickname").value("점심러버"));
+	}
+
+	@Test
+	void 쓴_사람이_지운_방명록_글은_신고당한_사람을_알_수_없어_어느_관리자에게도_신고한_사람을_주지_않는다() throws Exception {
+		long burrowId = steps.insertBurrow(second);
+		long entryId = steps.insertGuestbook(burrowId, adminId, "PUBLIC");
+		steps.insertReport(first, "GUESTBOOK", entryId);
+		long otherAdminId = steps.createMember("other-admin@example.com", "다른운영자");
+		testUsers.makeAdmin(otherAdminId);
+		Cookie otherAdmin = steps.login(mockMvc, "other-admin@example.com");
+
+		// 지우기 전: 글을 쓴 관리자에게는 가리고 다른 관리자에게는 준다
+		mockMvc.perform(get(TARGETS + "/GUESTBOOK/" + entryId).cookie(admin))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.target.owner.id").value(adminId))
+				.andExpect(jsonPath("$.data.reports[0].reporter").value(nullValue()));
+		mockMvc.perform(get(TARGETS + "/GUESTBOOK/" + entryId).cookie(otherAdmin))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.reports[0].reporter.id").value(first));
+
+		// 쓴 사람이 글을 지우면 줄이 없어져 누가 쓴 글인지 알 수 없다
+		mockMvc.perform(delete("/api/v1/guestbook-entries/{id}", entryId).cookie(admin))
+				.andExpect(status().isOk());
+		steps.flush();
+		assertThat(count("SELECT COUNT(*) FROM guestbook_entry WHERE id = ?", entryId)).isZero();
+
+		// (가) 글을 쓴 관리자에게도 (나) 다른 관리자에게도 신고한 사람을 주지 않는다. 신고의 나머지 내용은 그대로 보인다
+		for (Cookie caller : new Cookie[] { admin, otherAdmin }) {
+			mockMvc.perform(get(TARGETS + "/GUESTBOOK/" + entryId).cookie(caller))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$.data.target.owner").value(nullValue()))
+					.andExpect(jsonPath("$.data.reports.length()").value(1))
+					.andExpect(jsonPath("$.data.reports[0].reason").value("SPAM"))
+					.andExpect(jsonPath("$.data.reports[0].reporter").value(nullValue()));
+		}
 	}
 
 	@Test
