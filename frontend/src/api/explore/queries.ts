@@ -29,7 +29,11 @@ export const exploreKeys = {
   all: ['explore'] as const,
   terms: ['explore', 'terms'] as const,
   fieldStatuses: (termId: string) => ['explore', 'field-statuses', termId] as const,
+  /** 받아 둔 층마다 땅굴 수 전부 (학기마다 하나씩) */
+  fieldStatusesAll: ['explore', 'field-statuses'] as const,
   field: (place: FieldPlace) => ['explore', 'field', placeId(place)] as const,
+  /** 받아 둔 들판 전부 */
+  fieldsAll: ['explore', 'field'] as const,
   regulars: ['explore', 'regulars'] as const,
   daily: ['explore', 'daily-recommendation'] as const,
   burrow: (userId: string) => ['explore', 'burrow', userId] as const,
@@ -70,11 +74,33 @@ export const FIELD_LIVE_WAIT = 2000
 const liveAt = new Map<string, number>()
 
 /**
+ * 들판의 입구가 바뀌었다는 소식 받기 (로그인 영역에 한 번: components/AppShell.tsx AppLayout. 채팅의 useChatEvents 와 같은 자리).
+ * 탐색 화면 밖에서도 받아야 한다: 탐색 화면만 받으면, 다른 화면에 다녀오는 사이에 온 소식을 놓쳐 받아 둔 들판(받은 지 30초 안이면 다시 받지 않음)이 옛 값으로 남는다.
+ * - 소식이 가리키는 들판과 그 학기의 층마다 땅굴 수 캐시에 "오래됨" 표시만 한다 (요청 없음). 그 화면을 다음에 열 때 다시 받는다
+ * - 끊겼다 다시 붙으면 그동안의 소식은 오지 않으므로 받아 둔 들판 · 층마다 땅굴 수 전부에 같은 표시를 한다
+ * 여기서는 요청을 보내지 않는다. 보고 있는 들판을 다시 받는 것은 탐색 화면의 useFieldLive 가 모아서 한 번 한다 (둘이 함께 떠 있어도 두 번 받지 않음)
+ */
+export function useFieldEvents() {
+  const qc = useQueryClient()
+  useEventStream<FieldEntrancesChangedEvent>(FIELD_ENTRANCES_CHANGED, (d) => {
+    if (!d || d.termId == null || d.campusFloorId == null) return
+    const changed = { termId: toAppId(d.termId), campusFloorId: toAppId(d.campusFloorId) }
+    void qc.invalidateQueries({ queryKey: exploreKeys.field(changed), refetchType: 'none' })
+    void qc.invalidateQueries({ queryKey: exploreKeys.fieldStatuses(changed.termId), refetchType: 'none' })
+  })
+  useEffect(() => eventStream().onReconnect(() => {
+    void qc.invalidateQueries({ queryKey: exploreKeys.fieldsAll, refetchType: 'none' })
+    void qc.invalidateQueries({ queryKey: exploreKeys.fieldStatusesAll, refetchType: 'none' })
+  }), [qc])
+}
+
+/**
  * 보고 있는 들판에 땅굴이 생기거나 사라지면 다시 받기. 탐색 화면(마을 탐험 · 마을지도)이 useLiveField 로 부른다
  * - 소식은 모든 들판 것이 오므로(받는 사람을 고르지 않음) 보고 있는 들판만 골라 FIELD_LIVE_WAIT 동안 모아 한 번만 다시 받음
  * - 탭이 가려져 있으면 표시만 해 두고 다시 보일 때 한 번 받음. 주기적으로 묻지 않음
  * - 끊겼다 다시 붙으면 그동안의 소식은 다시 오지 않으므로 한 번 받음
- * - 캠퍼스-층 고르기의 층마다 땅굴 수(fieldStatuses)도 같이 새로 받음. 보고 있지 않은 들판 · 층 수 캐시는 "오래됨" 표시만 (요청 없음, 다음에 열 때 받음)
+ * - 캠퍼스-층 고르기의 층마다 땅굴 수(fieldStatuses)도 같이 새로 받음
+ * 보고 있지 않은 들판 · 층 수 캐시의 "오래됨" 표시는 로그인 영역의 useFieldEvents 가 한다 (탐색 화면 밖에서도 받아야 해서)
  * wait 는 시험에서만 짧게 넣음
  */
 export function useFieldLive(place: FieldPlace | null, wait = FIELD_LIVE_WAIT) {
@@ -101,10 +127,8 @@ export function useFieldLive(place: FieldPlace | null, wait = FIELD_LIVE_WAIT) {
   const key = place ? placeId(place) : ''
   useEffect(() => () => { batch.current?.stop() }, [key])
   useEventStream<FieldEntrancesChangedEvent>(FIELD_ENTRANCES_CHANGED, (d) => {
-    const changed = { termId: toAppId(d.termId), campusFloorId: toAppId(d.campusFloorId) }
-    void qc.invalidateQueries({ queryKey: exploreKeys.field(changed), refetchType: 'none' })
-    void qc.invalidateQueries({ queryKey: exploreKeys.fieldStatuses(changed.termId), refetchType: 'none' })
-    if (samePlace(changed, cur.current)) batch.current?.hit()
+    if (!d || d.termId == null || d.campusFloorId == null) return
+    if (samePlace({ termId: toAppId(d.termId), campusFloorId: toAppId(d.campusFloorId) }, cur.current)) batch.current?.hit()
   })
   // 끊긴 동안의 소식은 다시 오지 않음 → 다시 붙으면 한 번 받음 (그동안 온 이웃도 "보는 동안 온 것"이라 토스트)
   useEffect(() => eventStream().onReconnect(refresh), [refresh])

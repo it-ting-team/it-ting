@@ -12,7 +12,7 @@ import type { FieldVM } from '../api/explore/mappers'
 
 // 목 서버를 지연 없이 (api/config.ts 가 주소의 ?api= 를 읽음). 모듈을 불러오기 전에 둠
 window.history.replaceState(null, '', '/?api=fast&rt=quiet')
-const { exploreApi, exploreKeys, toField, useFieldChanges, useLiveField } = await import('../api/explore')
+const { exploreApi, exploreKeys, toField, useFieldChanges, useFieldEvents, useLiveField } = await import('../api/explore')
 const { addMockNewcomer, removeMockEntrance } = await import('../api/explore/mock')
 const { toDtoId } = await import('../api/common/ids')
 const { mockEvents, startEventStream, stopEventStream } = await import('../realtime/events')
@@ -26,10 +26,28 @@ const WAIT = 40
 const dto = (p: { termId: string; campusFloorId: string }) => [toDtoId(p.termId), toDtoId(p.campusFloorId)] as const
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
+/** 전역 설정과 같은 30초 (api/queryClient.ts): 받은 지 30초 안에는 화면을 다시 열어도 다시 받지 않음 */
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } })
+/** 탐색 화면처럼: 들판을 받은 뒤(FieldGate)에 useFieldChanges 를 붙임. 화면 값은 <output> 의 data-* 로 읽음 */
+const Inner = ({ field, seat, toast }: { field: FieldVM; seat?: number; toast: (m: string) => void }) => {
+  const { gone } = useFieldChanges(field, seat ?? field.mySeat ?? 0, toast)
+  return createElement('output', { 'data-gone': String(gone), 'data-count': field.residents.length, 'data-floor': field.floor.floor })
+}
+const Gate = ({ p, seat, toast }: { p: typeof MINE; seat?: number; toast: (m: string) => void }) => {
+  const { field } = useLiveField(p, WAIT)
+  return field ? createElement(Inner, { field, seat, toast }) : null
+}
+/** 로그인 영역처럼 (AppShell): 소식은 늘 받고(useFieldEvents), 탐색 화면은 show 일 때만 떠 있음 */
+const Shell = ({ show, toast }: { show: boolean; toast: (m: string) => void }) => {
+  useFieldEvents()
+  return show ? createElement(Gate, { p: MINE, toast }) : null
+}
+
 function setup(place = MINE) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } })
+  const qc = newClient()
   const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: qc }, children)
-  const h = renderHook(({ p }: { p: typeof MINE }) => useLiveField(p, WAIT), { wrapper, initialProps: { p: place } })
+  // 앱에서는 로그인 영역의 useFieldEvents 와 탐색 화면의 useLiveField 가 함께 떠 있음
+  const h = renderHook(({ p }: { p: typeof MINE }) => { useFieldEvents(); return useLiveField(p, WAIT) }, { wrapper, initialProps: { p: place } })
   const field = () => h.result.current.field!
   const loaded = () => waitFor(() => expect(h.result.current.field).toBeTruthy())
   return { qc, h, field, loaded }
@@ -139,19 +157,76 @@ describe('useLiveField: 보는 동안 들판을 다시 받음', () => {
   })
 })
 
+describe('useFieldEvents: 탐색 화면 밖에서도 소식을 받아 받아 둔 들판을 오래됨으로 (PR #180 리뷰)', () => {
+  const mount = () => {
+    const qc = newClient()
+    const toast = vi.fn()
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: qc }, children)
+    const el = (show: boolean) => createElement(Shell, { show, toast })
+    const view = render(el(true), { wrapper })
+    const count = () => Number(screen.getByRole('status').dataset.count)
+    const loaded = () => waitFor(() => expect(screen.queryByRole('status')).toBeTruthy())
+    return { qc, toast, view, el, count, loaded }
+  }
+
+  it('탐색을 나간 동안 새 이웃이 오면, 받은 지 30초 안에 돌아와도 다시 받아 보임. 나가 있는 동안은 요청하지 않음', async () => {
+    startEventStream()
+    const { qc, toast, view, el, count, loaded } = mount()
+    await loaded()
+    const before = count()
+    await sleep(10) // 목 연결이 열림
+
+    view.rerender(el(false)) // 다른 화면으로 (로그인 영역은 그대로)
+    const calls = vi.spyOn(exploreApi, 'field')
+    addMockNewcomer(...dto(MINE))
+    await sleep(WAIT * 3)
+    expect(calls).not.toHaveBeenCalled()
+    expect(qc.getQueryState(exploreKeys.field(MINE))?.isInvalidated).toBe(true)
+
+    view.rerender(el(true)) // 탐색으로 돌아옴
+    await waitFor(() => expect(count()).toBe(before + 1))
+    expect(calls).toHaveBeenCalledTimes(1)
+    expect(toast).not.toHaveBeenCalled() // 보는 동안 온 것이 아니라 토스트는 없음
+  })
+
+  it('보고 있는 동안에는 로그인 영역과 탐색 화면이 함께 받아도 들판을 한 번만 다시 받음', async () => {
+    startEventStream()
+    const { toast, count, loaded } = mount()
+    await loaded()
+    const before = count()
+    await sleep(10)
+    const calls = vi.spyOn(exploreApi, 'field')
+
+    addMockNewcomer(...dto(MINE)); addMockNewcomer(...dto(MINE)); addMockNewcomer(...dto(MINE))
+    await waitFor(() => expect(count()).toBe(before + 3))
+    await sleep(WAIT * 3)
+    expect(calls).toHaveBeenCalledTimes(1)
+    expect(toast).toHaveBeenCalledTimes(1)
+    expect(toast).toHaveBeenLastCalledWith('새 이웃 3명이 왔어요')
+  })
+
+  it('탐색 밖에서 끊겼다 다시 붙으면 받아 둔 들판 · 층마다 땅굴 수 전부가 오래됨 (요청 없음)', async () => {
+    startEventStream()
+    const { qc, view, el, loaded } = mount()
+    await loaded()
+    await qc.fetchQuery({ queryKey: exploreKeys.field(OTHER), queryFn: () => exploreApi.field(...dto(OTHER)) })
+    await qc.fetchQuery({ queryKey: exploreKeys.fieldStatuses(CUR), queryFn: () => exploreApi.fieldStatuses(toDtoId(CUR)) })
+    await sleep(10)
+
+    view.rerender(el(false))
+    const calls = vi.spyOn(exploreApi, 'field')
+    mockEvents.drop(30)
+    addMockNewcomer(...dto(OTHER)) // 끊긴 동안: 소식은 사라짐
+    await waitFor(() => expect(qc.getQueryState(exploreKeys.field(OTHER))?.isInvalidated).toBe(true), { timeout: 4000 })
+    expect(qc.getQueryState(exploreKeys.field(MINE))?.isInvalidated).toBe(true)
+    expect(qc.getQueryState(exploreKeys.fieldStatuses(CUR))?.isInvalidated).toBe(true)
+    expect(calls).not.toHaveBeenCalled()
+  })
+})
+
 describe('useFieldChanges: 새 이웃 토스트 · 서 있던 땅굴이 사라짐', () => {
   /** 지금 목 서버의 들판 값 (화면이 받는 모양) */
   const get = async (p = MINE) => toField(await exploreApi.field(...dto(p)))
-  /** 탐색 화면처럼: 들판을 받은 뒤(FieldGate)에 useFieldChanges 를 붙임. 화면 값은 <output> 의 data-* 로 읽음 */
-  const Inner = ({ field, seat, toast }: { field: FieldVM; seat?: number; toast: (m: string) => void }) => {
-    const { gone } = useFieldChanges(field, seat ?? field.mySeat ?? 0, toast)
-    return createElement('output', { 'data-gone': String(gone), 'data-count': field.residents.length, 'data-floor': field.floor.floor })
-  }
-  const Gate = ({ p, seat, toast }: { p: typeof MINE; seat?: number; toast: (m: string) => void }) => {
-    const { field } = useLiveField(p, WAIT)
-    return field ? createElement(Inner, { field, seat, toast }) : null
-  }
-  const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } })
   const watch = (qc = newClient(), props: { p?: typeof MINE; seat?: number } = {}) => {
     const toast = vi.fn()
     const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: qc }, children)
