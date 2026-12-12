@@ -100,6 +100,7 @@ erDiagram
 | `place` | `VARCHAR(100)` | — | NULL 허용, 개별 UNIQUE 없음, `OFFLINE`일 때 필수, 최대 100자 | 오프라인 장소 |
 | `place_detail` | `VARCHAR(100)` | — | NULL 허용, 개별 UNIQUE 없음, 최대 100자 | 오프라인 상세 주소 |
 | `join_url` | `VARCHAR(500)` | — | NULL 허용, 개별 UNIQUE 없음, 최대 500자 | 온라인 접속 링크. 접근 권한이 있는 사용자에게 제공 |
+| `schedule_changed_at` | `DATETIME(6)` | — | NULL 허용, 개별 UNIQUE 없음 | 만든 뒤 시간이나 장소가 마지막으로 바뀐 시각. 값이 있으면 시작 24시간 안에도 참여를 취소할 수 있다 |
 | `canceled_at` | `DATETIME(6)` | — | NULL 허용, 개별 UNIQUE 없음 | 주최자가 모임을 취소한 시각 |
 | `deleted_at` | `DATETIME(6)` | — | NULL 허용, 개별 UNIQUE 없음 | 주최자가 모임을 삭제한 시각 |
 | `created_at` | `DATETIME(6)` | — | NOT NULL, 개별 UNIQUE 없음 | 모임 등록 시각. 최신등록순 정렬 기준 |

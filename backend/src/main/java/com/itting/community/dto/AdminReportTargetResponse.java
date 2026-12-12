@@ -13,7 +13,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * 관리자에게 보여 주는 신고 대상 하나. 신고 한 건이 아니라 대상(글 · 댓글 · 방명록 글 · 사용자)마다 한 줄이다.
- * 신고한 사람과 계정 정보(이메일, Mattermost ID)는 담지 않는다.
+ * 계정 정보(이메일, Mattermost ID)는 담지 않는다. 신고한 사람은 여기에 담지 않고 상세의 신고마다 준다
+ * ({@link AdminReportTargetDetailResponse.ReportItem}).
  */
 public record AdminReportTargetResponse(
 		@Schema(description = "POST(글), COMMENT(댓글이나 답글), MEMBER(사용자), GUESTBOOK(방명록 글)",

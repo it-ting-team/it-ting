@@ -53,12 +53,13 @@ describe('양식 화면 (MeetupNew)', async () => {
   })
 })
 
-describe('12시간 잠금 안내 (hotfix-v1 23)', async () => {
+describe('수정 잠금 안내 (KAN-157)', async () => {
   const FS = 'node:fs'
   const fs = (await import(/* @vite-ignore */ FS)) as { readFileSync(p: string, e: string): string }
   const src = fs.readFileSync('src/screens/meetups/MeetupNew.tsx', 'utf8')
-  it('삭제할 수 있는 모임이면 "모임 삭제만", 아니면 "모임 취소만" — 아래 버튼과 같은 말', () => {
-    expect(src).toMatch(/\{editing\?\.can\.delete \? '모임 삭제만' : '모임 취소만'\} 할 수 있어요/)
-    expect(src).not.toMatch(/수정할 수 없어요\. 모임 취소만 할 수 있어요/)
+  it('잠긴 까닭을 취소된 모임 · 이미 시작한 모임으로 나눠 말하고, 12시간 제한은 없음', () => {
+    expect(src).toContain('취소된 모임은 수정할 수 없어요.')
+    expect(src).toContain('이미 시작한 모임은 수정할 수 없어요.')
+    expect(src).not.toContain('12시간')
   })
 })

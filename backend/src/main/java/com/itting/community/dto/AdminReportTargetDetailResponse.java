@@ -5,11 +5,12 @@ import java.util.List;
 
 import com.itting.community.domain.ReportReason;
 import com.itting.community.dto.AdminReportTargetResponse.Admin;
+import com.itting.user.dto.UserDisplayResponse;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
- * {@code GET /api/v1/admin/report-targets/{targetType}/{targetId}}의 {@code data}. 목록의 한 줄에 고치기 전 버전, 신고 하나하나,
- * 복구 기록을 더한다.
+ * {@code GET /api/v1/admin/report-targets/{targetType}/{targetId}}의 {@code data}. 목록의 한 줄에 고치기 전 버전, 신고 하나하나와
+ * 신고한 사람, 복구 기록을 더한다.
  */
 public record AdminReportTargetDetailResponse(
 		@Schema(description = "목록의 한 줄과 같은 모양") AdminReportTargetResponse target,
@@ -28,10 +29,13 @@ public record AdminReportTargetDetailResponse(
 	}
 
 	/**
-	 * 신고 한 건. 신고한 사람은 담지 않는다.
+	 * 신고 한 건. 신고한 사람은 사용자 표시로 주고 이메일 같은 계정 정보는 담지 않는다.
 	 */
 	public record ReportItem(
 			@Schema(description = "신고의 id", example = "17") Long id,
+			@Schema(description = "신고한 사람의 사용자 표시. 탈퇴했으면 id와 isWithdrawn만 값이 있다. "
+					+ "부른 관리자가 이 대상의 신고당한 사람이거나, 신고당한 사람을 알 수 없는 대상(지워진 방명록 글)이면 null")
+			UserDisplayResponse reporter,
 			@Schema(description = "SPAM, ABUSE, OBSCENE, ETC", example = "ETC") ReportReason reason,
 			@Schema(description = "기타 사유. reason이 ETC일 때만 있다") String detail,
 			@Schema(description = "신고 당시 보이던 버전의 번호. 글 · 댓글에만 있다", example = "1") Integer targetVersion,

@@ -49,7 +49,7 @@ const toIso = (ymd: string, t: string) => { const h = parseHour(t); return `${ym
  *  5 미리보기 카드  6 그만두기 = 입력한 내용이 있으면 00 공통 18 "아직 저장되지 않았습니다"(내용은 저장하지 않음 — 임시 저장은 이번 범위 아님)
  *    모임 만들기 = 필수값을 채워야 켜짐 → 모임 생성 완료 팝업(공유하기 / 모임 보러 가기)
  * 수정
- *  기존 정보를 채워 엶. canEdit 이 false 면(시작 12시간 전이 지남) 입력 칸이 잠기고 취소 · 삭제만. 모집 마감 일시는 바꿀 수 없음
+ *  기존 정보를 채워 엶. canEdit 이 false 면(이미 시작했거나 취소됨) 입력 칸이 잠기고 까닭을 보여 줌 (KAN-157). 모집 마감 일시는 바꿀 수 없음
  *  정원은 확정 인원(주최자 포함)보다 줄일 수 없음(빨간 안내). canDelete 면 "모임 삭제하기", 아니면 "모임 취소하기"(canCancel 일 때 켜짐)
  *  입력하던 내용이 있는데 나가면 "아직 저장되지 않았습니다"(00 공통 18)
  * 글자 수는 명세 07 (api/meetups MEETUP_LIMITS)
@@ -158,18 +158,17 @@ function MeetupForm({ editing }: { editing?: MeetupDetailVM }) {
   const quit = () => { if ((window.history.state?.idx ?? 0) > 0) nav(-1); else nav('/meetups') }
 
   return (
-    <div className={s.detailWrap}>
+    <div className={`${s.detailWrap} ${s.newPage}`}>
       <nav className={s.crumb}><Link to="/meetups">모임</Link> / <span>{editing ? '모임 수정' : '모임 만들기'}</span></nav>
       <header className={s.newHead}>
         {/* 제목 옆 그림: 옛 2D 두더지(MoleAvatar) → 확정 두더지 MoundMole (KAN-124) */}
         <span className={s.newHeadArt} aria-hidden><MoundMole width={56} height={36} /></span>
         <div>
           <h1 className={`display ${s.newTitle}`}>{editing ? '모임 수정' : '모임 만들기'}</h1>
-          <p className={s.newLead}>{editing ? '바꾼 내용은 신청자와 참여자 모두에게 알림으로 가요.' : '열고 싶은 모임을 알려주세요. 만든 뒤에도 고칠 수 있어요.'}</p>
+          <p className={s.newLead}>{editing ? '바꾼 내용은 신청자와 참여자 모두에게 알림으로 가요. 시간이나 장소가 바뀌면 모임 대화방과 Mattermost로도 알려요.' : '열고 싶은 모임을 알려주세요. 만든 뒤에도 고칠 수 있어요.'}</p>
         </div>
       </header>
-      {/* 잠금 안내는 아래 버튼과 같은 말로: 참여 확정자가 없으면 삭제, 있으면 취소 (hotfix-v1 23) */}
-      {locked && <p className={s.lockBar}>모임 시작 12시간 전이 지나 수정할 수 없어요. {editing?.can.delete ? '모임 삭제만' : '모임 취소만'} 할 수 있어요.</p>}
+      {locked && <p className={s.lockBar}>{editing?.recruit === 'cancelled' ? '취소된 모임은 수정할 수 없어요.' : '이미 시작한 모임은 수정할 수 없어요.'}</p>}
 
       <div className={s.newCols}>
         <form className={s.newForm} onSubmit={(e) => { e.preventDefault(); submit() }}>

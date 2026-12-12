@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { clampText, lengthOf, nicknameCharsMessage } from '../../lib/validation'
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from '@/lib/nav'
+import { Navigate, useNavigate, useParams, useSearchParams } from '@/lib/nav'
 import logo from '../../assets/logo.svg'
 import MoleDresser, { MolePreview, WornChips } from '../../components/MoleDresser'
 import Avatar from '../../components/Avatar'
-import { DEFAULT_WORN, MAX_WORN, MOLE_ITEMS, MOLE_PARTS, blockedBy } from '../../data/moleItems'
+import { DiceIcon } from '../../components/Icons'
+import { DEFAULT_WORN, randomWorn } from '../../data/moleItems'
 import RoomView from '../../components/RoomView'
 import { ErrorState, SkeletonLines } from '../../components/AsyncState'
 import { ME_ID, toneOf } from '../../data/mock'
@@ -108,7 +109,7 @@ export default function Onboarding() {
   return (
     <div className={s.page}>
       <header className={s.header}>
-        <Link to="/" aria-label="디굴디굴 처음으로"><img src={logo} alt="디굴디굴" className={s.logo} /></Link>
+        <img src={logo} alt="디굴디굴" className={s.logo} />
       </header>
       <nav className={s.steps} aria-label="진행 단계">
         <ol>
@@ -173,15 +174,6 @@ function NameStep(p: { name: string; setName: (v: string) => void; worn: string[
       else toastApiError(e, '닉네임을 확인하지 못했어요', ONBOARDING_ERRORS)
     },
   })
-  // 랜덤: 부위마다 하나씩 (같이 못 끼는 조합은 빼고. 레벨 잠금 없음)
-  const randomize = () => {
-    const out: string[] = []
-    for (const { part } of MOLE_PARTS) {
-      const l = MOLE_ITEMS.filter((i) => i.part === part && !blockedBy(i.id, out))
-      if (l.length) out.push(l[Math.floor(Math.random() * l.length)].id)
-    }
-    p.setWorn(out.slice(0, MAX_WORN))
-  }
 
   return (
     <>
@@ -205,7 +197,7 @@ function NameStep(p: { name: string; setName: (v: string) => void; worn: string[
           <div className={s.field}>
             <div className={s.accHead}>
               <span className={s.label}><span>두더지 꾸미기</span><small>부위마다 하나씩 · 꾸민 두더지는 다른 땅굴에 놀러 갈 때 보이는 모습이에요</small></span>
-              <button className={s.randomBtn} onClick={randomize}><Dice /> 랜덤으로 꾸미기</button>
+              <button className={s.randomBtn} onClick={() => p.setWorn(randomWorn())}><DiceIcon size={16} /> 랜덤으로 꾸미기</button>
             </div>
             <MoleDresser worn={p.worn} onChange={p.setWorn} />
             <p className={s.partNote}>ⓘ 부위마다 하나씩 고를 수 있어요</p>
@@ -554,4 +546,3 @@ function PreviewStep({ name, worn, picks, qna, onRepick, onConfirm, busy }: { na
 const Arrow = () => <svg className={s.arrow} width="20" height="20" viewBox="0 0 20 20" aria-hidden><path d="M3.5 10h12M11 5.5l4.5 4.5-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
 const Cube = () => <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden><path d="M12 2.8 20 7.2v9.6L12 21.2 4 16.8V7.2Z M4 7.2l8 4.4 8-4.4 M12 11.6v9.6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /></svg>
 const Chevron = () => <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="M5 2.5 9.5 7 5 11.5" fill="none" stroke="#b49a86" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-const Dice = () => <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><rect x="2" y="2" width="12" height="12" rx="3" fill="none" stroke="currentColor" strokeWidth="1.4" /><circle cx="5.5" cy="5.5" r="1" fill="currentColor" /><circle cx="10.5" cy="10.5" r="1" fill="currentColor" /><circle cx="8" cy="8" r="1" fill="currentColor" /></svg>

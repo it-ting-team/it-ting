@@ -8,13 +8,14 @@ import { toAppId, toDtoId } from '../common/ids'
 import { interestTags, userDisplay } from '../common/mockPeople'
 import { ME_ID } from '../../data/mock'
 import { meetupCategoryOf } from '../../data/meetupCategory'
-import { getChatState, groupRoomId, leaveRoom, roomOf } from '../../data/chat'
+import { appendMessage, getChatState, groupRoomId, leaveRoom, roomOf } from '../../data/chat'
+import { emitMessage } from '../chat/mock'
 import {
-  nowMs, accept, apply, applicantsOf, cancelMeetup, confirmedOf, createMeetup, deadlinePassed, deleteMeetup, findMeetup, getMeetupState, isPast, isoMs, kick,
+  nowMs, accept, apply, applicantsOf, cancelMeetup, confirmedOf, createMeetup, deadlinePassed, deleteMeetup, findMeetup, getMeetupState, isPast, isoMs, kick, canEdit, canQuit, markScheduleChanged,
   hostDecidesMine, leftOf, membersOf, myOf, parseHour, quit, receiveApplication, recruitClosedByTime, recruitOf, reject, setAlert, setWish, startMs, updateMeetup, withdraw,
   type Draft, type MeetupState, type MeetupX,
 } from '../../data/meetupStore'
-import { msToWall, parseIso, seoulParts, seoulYmd, toIso } from '../../lib/time'
+import { WEEK_KO, msToWall, parseIso, seoulParts, seoulYmd, toIso } from '../../lib/time'
 import { notifyMockUser } from '../notifications/mock'
 import { MEETUP_LIMITS } from './errors'
 import { pushMockNotification } from '../notifications'
@@ -24,8 +25,7 @@ import type {
   MyMeetupItemDto, MyMeetupTab, RecruitStatus,
 } from './types'
 
-const HOUR = 3_600_000
-const DAY = 24 * HOUR
+const DAY = 24 * 3_600_000
 
 /**
  * 서버가 하는 일 (명세 09 MEETUP_VACANCY_OPENED): 정원이 차 있던 모임에 자리가 나면 그 모임에 빈자리 알림을 켠 사람에게 알림.
@@ -72,11 +72,10 @@ const pendingApps = (m: MeetupX, s: MeetupState) => (m.cancelled || recruitClose
 
 function flags(m: MeetupX, s: MeetupState, my: MeetupMyStatus) {
   const host = my === 'HOST'
-  const toStart = startMs(m) - nowMs()
   return {
     canApply: my === 'NONE' && recruitOf(m, s) === 'open',
-    canCancelParticipation: my === 'CONFIRMED' && !m.cancelled && toStart >= DAY,
-    canEdit: host && !m.cancelled && toStart >= 12 * HOUR,
+    canCancelParticipation: my === 'CONFIRMED' && canQuit(m),
+    canEdit: host && canEdit(m),
     canCancel: host && !m.cancelled && !started(m) && guestsOf(m, s) >= 1,
     canDelete: host && !started(m) && guestsOf(m, s) === 0,
   }
@@ -200,6 +199,29 @@ function draftOfRequest(r: Omit<MeetupCreateRequest, 'recruitDeadlineAt'> & { re
   }
 }
 
+/** 일정 안내 글의 시각: '11월 28일(토) 08:00 ~ 10:00'. 다른 날 끝나면 끝에도 날짜를 붙임 */
+function whenText(m: MeetupX): string {
+  const hm = (t: number) => { const { h, mi } = seoulParts(t); return `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}` }
+  const full = (t: number) => { const ymd = seoulYmd(t); return `${+ymd.slice(5, 7)}월 ${+ymd.slice(8, 10)}일(${WEEK_KO[new Date(`${ymd}T00:00:00Z`).getUTCDay()]}) ${hm(t)}` }
+  const start = startMs(m)
+  const end = endMs(m)
+  if (end == null) return full(start)
+  return `${full(start)} ~ ${seoulYmd(start) === seoulYmd(end) ? hm(end) : full(end)}`
+}
+const whereText = (m: MeetupX) => (m.mode === '온라인' ? '온라인' : [m.place, m.placeDetail].filter(Boolean).join(' '))
+/** 서버가 수정과 함께 하는 일: 시간 · 장소 · 접속 링크가 바뀌면 모임 대화방에 안내를 남김 (Mattermost 알림은 목에서 보내지 않음) */
+function announceChanges(before: MeetupX, after: MeetupX) {
+  const lines: string[] = []
+  if (whenText(before) !== whenText(after)) lines.push(`일시: ${whenText(before)} → ${whenText(after)}`)
+  if (whereText(before) !== whereText(after)) lines.push(`장소: ${whereText(before)} → ${whereText(after)}`)
+  if (lines.length) markScheduleChanged(after.id)
+  if (after.mode === '온라인' && (before.link ?? '') !== (after.link ?? '')) lines.push('접속 링크가 바뀌었어요. 모임 상세에서 확인해 주세요')
+  if (!lines.length) return
+  const room = groupRoomId(after.id)
+  const msg = appendMessage(room, { type: 'MEETUP_UPDATED', authorId: ME_ID, text: lines.join('\n') })
+  if (msg) emitMessage(room, msg)
+}
+
 /** 신청 id(앱 '모임id:사람id') → [모임 id, 사람 id] */
 function appParts(applicationId: number): [string, string] | null {
   const key = toAppId(applicationId)
@@ -264,11 +286,12 @@ export const mock: MeetupsApi = {
 
   update: (id, req) => mockWrite(() => {
     const m = hostMeetup(id)
-    if (m.cancelled || startMs(m) - nowMs() < 12 * HOUR) throw conflict('MEETUP_EDIT_NOT_ALLOWED', '시작 12시간 전부터는 모임을 수정할 수 없습니다.')
+    if (!canEdit(m)) throw conflict('MEETUP_EDIT_NOT_ALLOWED', '이미 시작했거나 취소된 모임은 수정할 수 없습니다.')
     const missing = PATCH_KEYS.filter((k) => !(k in (req as object)))
     if (missing.length) throw invalidInput(Object.fromEntries(missing.map((k) => [k, '값을 보내야 합니다.'])))
     checkWrite(req, { create: false, minCapacity: confirmedOf(m), deadlineMs: m.deadline ? isoMs(m.deadline) : null })
     openingSeat(m.id, () => updateMeetup(m.id, draftOfRequest(req)))
+    announceChanges(m, findMeetup(m.id)!)
     return null
   }),
 
@@ -335,7 +358,7 @@ export const mock: MeetupsApi = {
     const my = myStatusOf(m.id)
     if (my === 'CANCELED') return null
     if (my !== 'CONFIRMED') throw applicationNotFound()
-    if (m.cancelled || startMs(m) - nowMs() < DAY) throw conflict('MEETUP_PARTICIPATION_CANCEL_NOT_ALLOWED', '시작 24시간 전부터는 참여를 취소할 수 없습니다.')
+    if (!canQuit(m)) throw conflict('MEETUP_PARTICIPATION_CANCEL_NOT_ALLOWED', '시작 24시간 전부터는 참여를 취소할 수 없습니다.')
     openingSeat(m.id, () => quit(m.id))
     // 서버가 함께 하는 일: 모임 대화방에서 나를 뺌 (목: 채팅 저장소)
     leaveRoom(groupRoomId(m.id))

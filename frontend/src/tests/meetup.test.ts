@@ -1,7 +1,7 @@
 /**
  * 모임 규칙 (data/meetupStore.ts)
  * 근거: 02 F7 + docs/meetup-spec-review.md 결정 M1~M17, docs/spec-f7.md
- * - M2 정원에 주최자 포함 · M5 수정 12시간 / 참여 취소 24시간 / 취소는 시작 전까지
+ * - M2 정원에 주최자 포함 · M5 참여 취소 24시간(시간 · 장소가 바뀐 모임은 시작 전까지) / 수정 · 취소는 시작 전까지
  * - M7 처리 안 된 신청은 마감 시각에 자동 미승인 (마감이 없으면 시작될 때. 정원이 차도 기다리던 신청은 남음 — 백엔드 명세 07)
  * - M8 스스로 신청 취소한 경우만 다시 신청 · M14 시작 시각이 지나면 바로 지난 모임 · M15 태그 최대 3개
  * 시간 기준: 목 데이터의 오늘(TODAY = 2026-11-03) 정오 = NOW
@@ -129,9 +129,15 @@ describe('시간 제한 (M5)', () => {
   it('주최자는 참여 취소(모임 나가기)가 없음', () => {
     expect(S.canQuit(mk({ hostId: ME_ID, date: '2026-12-01' }))).toBe(false)
   })
-  it('수정은 시작 12시간 전까지', () => {
-    expect(S.canEdit(mk({ date: TODAY, start: '오후 11:59' }))).toBe(false)
-    expect(S.canEdit(mk({ date: '2026-11-04', start: '오전 12:00' }))).toBe(true)
+  it('시간 · 장소가 바뀐 모임은 시작 전까지 참여 취소 (KAN-157)', () => {
+    expect(S.canQuit(mk({ scheduleChanged: true, date: TODAY, start: '오후 12:01' }))).toBe(true)
+    expect(S.canQuit(mk({ scheduleChanged: true, date: TODAY, start: '오후 12:00' }))).toBe(false)
+    expect(S.canQuit(mk({ scheduleChanged: true, cancelled: true, date: '2026-12-01' }))).toBe(false)
+  })
+  it('수정은 시작 전까지, 취소된 모임은 안 됨 (KAN-157)', () => {
+    expect(S.canEdit(mk({ date: TODAY, start: '오후 12:01' }))).toBe(true)
+    expect(S.canEdit(mk({ date: TODAY, start: '오후 12:00' }))).toBe(false)
+    expect(S.canEdit(mk({ cancelled: true, date: '2026-12-01' }))).toBe(false)
   })
   it('취소는 시작 전까지 언제든, 이미 취소·지난 모임은 안 됨', () => {
     expect(S.canCancel(mk({ date: TODAY, start: '오후 12:30' }))).toBe(true)
