@@ -18,7 +18,7 @@
 | `POST` | `/api/v1/admin/generations/{generation}/webhooks/{webhookId}/test-messages` | 그 웹후크로 시험 메시지를 보낸다 | 관리자 | 관리자 – SSAFY 인증 5 |
 | `GET` | `/api/v1/admin/report-targets` | 신고를 대상별로 묶어 준다 | 관리자 | 관리자 – 신고 처리 1 · 2 · 3 |
 | `GET` | `/api/v1/admin/report-targets/{targetType}/{targetId}` | 신고 대상 하나를 자세히 준다 | 관리자 | 관리자 – 신고 처리 2 · 3 · 6 |
-| `POST` | `/api/v1/admin/report-targets/{targetType}/{targetId}/actions` | 대상을 복구 · 삭제하거나 문제없음으로 닫는다 | 관리자 | 관리자 – 신고 처리 4 · 5 · 6 |
+| `POST` | `/api/v1/admin/report-targets/{targetType}/{targetId}/actions` | 대상을 복구 · 삭제하거나 문제없음으로 닫는다 | 관리자 | 관리자 – 신고 처리 4 · 5 |
 | `GET` | `/api/v1/admin/users/{userId}` | 한 사용자의 지금 정지와 정지 이력을 준다 | 관리자 | 관리자 – 사용자 조치 1 |
 | `POST` | `/api/v1/admin/users/{userId}/suspensions` | 7일 동안 정지한다 | 관리자 | 관리자 – 사용자 조치 2 · 3 |
 | `PUT` | `/api/v1/admin/users/{userId}/suspensions/{suspensionId}/lift` | 끝나기 전의 정지를 해제한다 | 관리자 | 관리자 – 사용자 조치 4 |
@@ -79,10 +79,12 @@
 - 처리는 복구(`RESTORE`), 삭제(`DELETE`), 문제없음(`DISMISS`) 세 가지다. 대상의 상태에 따라 할 수 있는 것이 다르고, 서버가 `allowedActions`로 알려 준다([표](#처리할-수-있는-것)).
 - 누가 언제 무엇을 왜 했는지는 `report_action`에 남고 지우지 않는다.
 - 이 API는 커뮤니티의 글 · 댓글뿐 아니라 **방명록 글(들판 · 땅굴 영역)의 상태도 바꾼다.** 신고가 네 종류의 대상을 한 테이블로 받고 가리는 것도 신고 API가 하므로([신고](08-community.md#post-apiv1reports)), 되돌리거나 지우는 것도 한 곳에서 한다. 방명록 글은 그 영역의 코드(`GuestbookReportService`)를 거쳐서만 바꾼다.
+- **신고한 사람**은 [상세](#get-apiv1adminreport-targetstargettypetargetid)의 `reports[].reporter`로만 준다(명세 신고 처리 6, KAN-160). 목록에는 담지 않는다. [사용자 표시](00-common.md#사용자-표시) 모양이라 닉네임과 소속까지이고, 이메일, Mattermost ID 같은 계정 정보는 담지 않는다.
+- 신고당한 사람에게는 누가 신고했는지 알리지 않는다. 신고당한 사람이 관리자여도 같다. 부른 관리자가 그 대상의 신고당한 사람(`target.owner`)이면 `reports[].reporter`는 모두 `null`이다. 신고당한 사람을 알 수 없는 대상(`target.owner`가 `null`. 쓴 사람이나 땅굴 주인이 지운 방명록 글)은 부른 관리자가 그 글을 쓴 사람일 수 있으므로 어느 관리자에게나 `null`이다. 일반 사용자가 부르는 API, 알림, 실시간 소식에는 신고한 사람을 담지 않는다([신고](08-community.md#post-apiv1reports), [알림](09-notification.md)).
 
 ### 사용자 조치
 
-- 사용자를 이름으로 찾는 API는 없다. 신고 처리의 `owner.id`로만 연다(명세 사용자 조치 1).
+- 사용자를 이름으로 찾는 API는 없다. 신고 처리의 `owner.id`(신고당한 사람)나 상세의 `reports[].reporter.id`(신고한 사람)로만 연다(명세 사용자 조치 1).
 - 정지는 늘 **7일**이다. 사유는 목록에서 고르고 한 줄을 덧붙일 수 있다. 서버는 둘을 `고른 사유` 또는 `고른 사유: 덧붙인 글`로 합쳐 `user_suspension.reason`에 저장하고, 정지된 사람이 로그인할 때 그대로 보여 준다([로그인](02-auth.md)의 `ACCOUNT_SUSPENDED`).
 
   | `reason` | 저장하는 글 |
@@ -538,7 +540,8 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
 ### 주는 방식
 
 - `OPEN`은 최근에 신고받은 대상부터, `CLOSED`는 최근에 닫은 대상부터 준다.
-- 신고한 사람, 이메일, Mattermost ID는 담지 않는다. 채팅 대화도 볼 수 없다(명세 신고 처리 2).
+- 신고한 사람은 목록에 담지 않는다. [상세](#get-apiv1adminreport-targetstargettypetargetid)의 `reports[].reporter`로 준다(명세 신고 처리 6).
+- 이메일, Mattermost ID는 담지 않는다. 채팅 대화도 볼 수 없다(명세 신고 처리 2).
 - 지워진 글 · 댓글은 본문을 그대로 준다(줄이 남아 있다). 지운 방명록 글은 줄이 없어 본문이 null이다.
 
 ### 응답 예시
@@ -582,7 +585,7 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
 
 ## GET /api/v1/admin/report-targets/{targetType}/{targetId}
 
-신고 대상 하나를 자세히 준다. 고치기 전 버전, 받은 신고 하나하나, 처리 기록이 더해진다.
+신고 대상 하나를 자세히 준다. 고치기 전 버전, 받은 신고 하나하나와 신고한 사람, 처리 기록이 더해진다.
 
 - 로그인: 관리자
 - 명세: 관리자 – 신고 처리 2 · 3 · 6
@@ -606,6 +609,7 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
 | `versions[].createdAt` | 시각 | 그 버전을 쓴 시각 | 저장 |
 | `reports[]` | 배열 | 이 대상이 받은 신고. 접수한 순서 | 저장: `report` |
 | `reports[].id` | 정수 | 신고의 id | 저장 |
+| `reports[].reporter` | [사용자 표시](00-common.md#사용자-표시) 또는 null | 신고한 사람. 탈퇴했으면 `id`와 `isWithdrawn`만 값이 있다. 부른 관리자가 이 대상의 신고당한 사람이거나, 신고당한 사람을 알 수 없는 대상(`target.owner`가 null)이면 null | 저장: `report.reporter_id` |
 | `reports[].reason` | 문자열 | `SPAM`, `ABUSE`, `OBSCENE`, `ETC` | 저장 |
 | `reports[].detail` | 문자열 또는 null | 기타 사유. `ETC`일 때만 | 저장 |
 | `reports[].targetVersion` | 정수 또는 null | 신고 당시 보이던 버전의 번호. 글 · 댓글에만 | 저장 |
@@ -620,6 +624,13 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
 | `restores[].admin` | 객체 | 복구한 관리자의 `id`와 `nickname` | 저장 |
 | `restores[].createdAt` | 시각 | 복구한 시각 | 저장 |
 
+### 주는 방식
+
+- `reports[].reporter`는 닫은 신고에도 준다. 이메일, Mattermost ID는 담지 않는다.
+- 부른 관리자가 이 대상의 신고당한 사람(`target.owner`)이면 `reports[].reporter`는 모두 `null`이다. 신고당한 사람에게는 누가 신고했는지 알리지 않기 때문이다(명세 신고 처리 6). 다른 관리자에게는 준다.
+- 신고당한 사람을 알 수 없는 대상(`target.owner`가 `null`)은 `reports[].reporter`가 어느 관리자에게나 `null`이다. 쓴 사람이나 땅굴 주인이 지운 방명록 글이 그렇다. 줄이 없어 누가 쓴 글인지 알 수 없고, 부른 관리자가 그 글을 쓴 사람일 수 있기 때문이다. 관리자가 신고를 처리한 적이 있는 방명록 글은 지워져도 쓴 사람이 `report_action.target_owner_id`에 남아 있으므로 위 규칙대로 준다.
+- 신고한 사람이 탈퇴해도 신고는 남는다([탈퇴할 때 하는 일](10-settings.md#탈퇴할-때-하는-일)). 프로필을 지웠으므로 닉네임과 소속은 `null`이다.
+
 ### 응답 예시
 
 ```json
@@ -632,7 +643,12 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
       { "version": 2, "title": null, "content": "고친 댓글", "createdAt": "2026-12-07T11:05:00Z" }
     ],
     "reports": [
-      { "id": 17, "reason": "ABUSE", "detail": null, "targetVersion": 1, "createdAt": "2026-12-08T02:10:11Z", "closing": { "result": "DISMISSED", "reason": "문제없는 댓글", "admin": { "id": 1, "nickname": "운영두더지" }, "createdAt": "2026-12-08T03:00:00Z" } }
+      {
+        "id": 17,
+        "reporter": { "id": 44, "nickname": "새벽산책", "profileImageUrl": null, "mole": { "head": null, "face": null, "neck": null, "hand": null }, "campusName": "서울", "generation": 14, "floor": 3, "isWithdrawn": false },
+        "reason": "ABUSE", "detail": null, "targetVersion": 1, "createdAt": "2026-12-08T02:10:11Z",
+        "closing": { "result": "DISMISSED", "reason": "문제없는 댓글", "admin": { "id": 1, "nickname": "운영두더지" }, "createdAt": "2026-12-08T03:00:00Z" }
+      }
     ],
     "restores": []
   },
@@ -652,7 +668,7 @@ POST /api/v1/admin/generations/16/webhooks/3/test-messages
 신고된 대상을 처리하고, 그 대상의 닫지 않은 신고를 모두 닫는다.
 
 - 로그인: 관리자
-- 명세: 관리자 – 신고 처리 4 · 5 · 6
+- 명세: 관리자 – 신고 처리 4 · 5
 
 ### 요청
 
@@ -1553,6 +1569,7 @@ GET /api/v1/admin/weekly-metrics?weeks=8
 - **정지할 수 없는 사람**(KAN-97): 자기 자신, 다른 관리자, 탈퇴한 사람, 이미 정지 중인 사람.
 - **해제의 주소**(KAN-97): 해제는 사유를 받으므로 `DELETE`가 아니라 `PUT …/lift`와 본문으로 한다. 해제 사유는 필수이고 200자까지다.
 - **받은 신고**(KAN-97): 따로 API를 두지 않고 신고 대상 목록에 `ownerId`를 더했다.
+- **신고한 사람을 주는 자리**(KAN-160): 명세는 자세히 보기의 신고마다 보여 준다고 했다. 상세의 `reports[].reporter`에만 담고, 대상 목록과 사용자 조치의 "받은 신고"가 쓰는 목록 응답은 바꾸지 않았다. 신고당한 관리자 자신에게는 필드를 빼지 않고 `null`로 준다. 신고당한 사람을 알 수 없는 대상(쓴 사람이나 땅굴 주인이 지운 방명록 글)도 어느 관리자에게나 `null`로 준다. 신고를 받을 때 쓴 사람을 적어 두지 않아, 부른 관리자가 그 글을 쓴 사람인지 가릴 수 없기 때문이다.
 - **정지 알림**(KAN-97): 정지 · 해제를 그 사람에게 알리지 않는다. 로그인 팝업이 알린다.
 - **공지의 목록과 읽기**(KAN-98): 관리자용 API를 따로 두지 않고 사용자와 같은 `GET /api/v1/notices`를 쓴다.
 - **공지를 고쳤을 때**(KAN-98): 알림을 다시 보내지 않고 올린 시각도 바꾸지 않는다.

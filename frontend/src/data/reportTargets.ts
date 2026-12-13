@@ -7,6 +7,8 @@ import type { ReportReason, ReportTargetType } from '../api/community/types'
  */
 export interface MockReport {
   id: number
+  /** 신고한 사람 (data/mock.ts 의 사람 id). 'gone' 처럼 없는 id 는 탈퇴한 사용자 */
+  reporterId: string
   reason: ReportReason
   detail: string | null
   /** 신고 당시 보이던 버전. 글 · 댓글에만 */
@@ -20,8 +22,11 @@ export interface MockReportTarget {
   targetId: number
   state: 'PUBLIC' | 'HIDDEN' | 'DELETED'
   postId: number | null
-  /** 신고당한 사람: 대상을 쓴 사람 (data/mock.ts 의 사람 id). 사용자 신고면 그 사용자 */
-  ownerId: string
+  /**
+   * 신고당한 사람: 대상을 쓴 사람 (data/mock.ts 의 사람 id). 사용자 신고면 그 사용자.
+   * null 은 알 수 없는 것: 쓴 사람이나 땅굴 주인이 지운 방명록 글 (서버에 줄이 없어 누가 썼는지 모른다)
+   */
+  ownerId: string | null
   /** 글 · 댓글의 버전 (마지막이 지금 보이는 것). 방명록 글은 하나, 사용자는 없음 */
   versions: { version: number; title: string | null; content: string; createdAt: string }[]
   reports: MockReport[]
@@ -38,28 +43,29 @@ export const reportTargetStore = createStore<{ list: MockReportTarget[] }>({
         { version: 2, title: '중고 텐트 나눔해요', content: '텐트 팝니다. 아래 링크에서 사 주세요.', createdAt: '2026-11-13T05:00:00Z' },
       ],
       reports: [
-        { id: 1, reason: 'SPAM', detail: null, targetVersion: 2, createdAt: '2026-11-14T01:00:00Z', closing: null },
-        { id: 2, reason: 'SPAM', detail: null, targetVersion: 2, createdAt: '2026-11-14T03:10:00Z', closing: null },
-        { id: 3, reason: 'ETC', detail: '외부 판매 링크를 계속 올려요', targetVersion: 2, createdAt: '2026-11-14T04:20:00Z', closing: null },
+        { id: 1, reporterId: 'yerin', reason: 'SPAM', detail: null, targetVersion: 2, createdAt: '2026-11-14T01:00:00Z', closing: null },
+        { id: 2, reporterId: 'mingu', reason: 'SPAM', detail: null, targetVersion: 2, createdAt: '2026-11-14T03:10:00Z', closing: null },
+        // 신고한 뒤 탈퇴한 사람
+        { id: 3, reporterId: 'gone', reason: 'ETC', detail: '외부 판매 링크를 계속 올려요', targetVersion: 2, createdAt: '2026-11-14T04:20:00Z', closing: null },
       ],
       restores: [],
     },
     {
       targetType: 'COMMENT', targetId: 9002, state: 'PUBLIC', postId: 9001, ownerId: 'seobeok',
       versions: [{ version: 1, title: null, content: '그런 것도 몰라요?', createdAt: '2026-11-15T00:30:00Z' }],
-      reports: [{ id: 4, reason: 'ABUSE', detail: null, targetVersion: 1, createdAt: '2026-11-15T01:00:00Z', closing: null }],
+      reports: [{ id: 4, reporterId: 'seoyeon', reason: 'ABUSE', detail: null, targetVersion: 1, createdAt: '2026-11-15T01:00:00Z', closing: null }],
       restores: [],
     },
     {
       targetType: 'MEMBER', targetId: 9003, state: 'PUBLIC', postId: null, ownerId: 'seobeok',
       versions: [],
-      reports: [{ id: 5, reason: 'ETC', detail: '채팅에서 계속 말을 걸어요', targetVersion: null, createdAt: '2026-11-15T06:00:00Z', closing: null }],
+      reports: [{ id: 5, reporterId: 'yejin', reason: 'ETC', detail: '채팅에서 계속 말을 걸어요', targetVersion: null, createdAt: '2026-11-15T06:00:00Z', closing: null }],
       restores: [],
     },
     {
       targetType: 'GUESTBOOK', targetId: 9004, state: 'PUBLIC', postId: null, ownerId: 'ha',
       versions: [{ version: 1, title: null, content: '광고 보고 오세요 →', createdAt: '2026-11-16T00:00:00Z' }],
-      reports: [{ id: 6, reason: 'SPAM', detail: null, targetVersion: null, createdAt: '2026-11-16T02:00:00Z', closing: null }],
+      reports: [{ id: 6, reporterId: 'mingu', reason: 'SPAM', detail: null, targetVersion: null, createdAt: '2026-11-16T02:00:00Z', closing: null }],
       restores: [],
     },
   ],

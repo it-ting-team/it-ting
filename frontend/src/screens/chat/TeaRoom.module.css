@@ -27,7 +27,7 @@
 /* 2D 대체 그림의 이름표 자리 */
 .hit2d {
   position: absolute; transform: translate(-50%, -100%) translateY(5%);
-  display: flex; align-items: flex-end; justify-content: center;
+  display: flex; align-items: flex-start; justify-content: center;
   border-radius: 40% 40% 12px 12px; background: transparent;
 }
 .tag, .tagMe {

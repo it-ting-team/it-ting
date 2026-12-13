@@ -9,7 +9,7 @@
  * - 요청 상태: PENDING · REJECTED · ACCEPTED · CANCELED. 만료는 저장하지 않고 보낸 지 5일이 지났는지로 셈
  *   받은 쪽에는 PENDING 만, 보낸 쪽에는 PENDING · REJECTED 가 똑같이 "답변 기다리는 중"으로 보임 (거절을 드러내지 않음)
  * - 내가 거절한 요청이 살아 있는 사람에게 내가 요청하면: 새 요청 대신 그 요청을 수락한 것으로 처리 → 대화방
- * - 메시지 종류: TEXT · ACCEPTED(대화 시작) · JOINED(모임 참여) · LEFT(나감) · WITHDRAWN(탈퇴). TEXT 가 아닌 것은 안내 메시지
+ * - 메시지 종류: TEXT · ACCEPTED(대화 시작) · JOINED(모임 참여) · LEFT(나감) · WITHDRAWN(탈퇴) · MEETUP_UPDATED(모임 일정이 바뀜). TEXT 가 아닌 것은 안내 메시지
  * - 안 읽은 수 = 마지막으로 읽은 메시지(lastReadId) 뒤의, 남이 보낸 TEXT 수. 읽음은 읽음 API 로만 옮김
  * - 1:1 에서 상대가 나가거나 탈퇴하면 읽기 전용. 모임 대화방은 읽기 전용이 되지 않음
  * - 메시지 지우기 · 읽음 표시 · 입력 중 · 접속 중은 없음 (명세 README "이번 범위에 없는 것")
@@ -18,7 +18,7 @@ import { ME_ID, USERS } from './mock'
 import { canQuit, findMeetup, getMeetupState, isPast, membersOf as meetupMembers, myOf } from './meetupStore'
 import type { User } from './types'
 
-export type MsgType = 'TEXT' | 'ACCEPTED' | 'JOINED' | 'LEFT' | 'WITHDRAWN'
+export type MsgType = 'TEXT' | 'ACCEPTED' | 'JOINED' | 'LEFT' | 'WITHDRAWN' | 'MEETUP_UPDATED'
 export interface ChatImage { id: string; url: string }
 export interface ChatMsg {
   /** 메시지 id. 숫자 글자 ("1004"). 같은 방 안에서 클수록 나중 (명세) */
@@ -26,7 +26,7 @@ export interface ChatMsg {
   type: MsgType
   /** 보낸 사람, 또는 안내를 일으킨 사람 */
   authorId: string
-  /** 본문. 안내 메시지와 사진만 보낸 메시지는 '' */
+  /** 본문. 안내 메시지(MEETUP_UPDATED 는 바뀐 내용이 들어감)와 사진만 보낸 메시지는 '' */
   text: string
   images: ChatImage[]
   /** ms */
@@ -284,7 +284,7 @@ export function leaveRoom(id: string) {
   emit()
 }
 
-/** 모임 나가기(참여 취소) 가능 여부: 주최자 아님 · 끝나지 않음 · 시작 24시간 전 (모임 상세의 "참여 취소"와 같은 규칙) */
+/** 모임 나가기(참여 취소) 가능 여부: 주최자 아님 · 끝나지 않음 · 시작 24시간 전, 시간 · 장소가 바뀐 모임은 시작 전 (모임 상세의 "참여 취소"와 같은 규칙) */
 export function canQuitMeetup(room: Room): { ok: boolean; why?: string } {
   const m = room.meetupId ? meetupOf(room.meetupId) : undefined
   if (!m) return { ok: false }

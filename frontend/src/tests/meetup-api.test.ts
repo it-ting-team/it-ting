@@ -209,15 +209,28 @@ describe('만들기 · 수정 · 취소 · 삭제', () => {
     expect(e.code).toBe('INVALID_INPUT')
     expect(e.fields.map((f: { field: string }) => f.field).sort()).toEqual(['endsAt', 'place'])
   })
-  it('PATCH: 정원은 확정 인원보다 적을 수 없음(400), 시작 12시간 전이 지나면 409 MEETUP_EDIT_NOT_ALLOWED', async () => {
+  it('PATCH: 정원은 확정 인원보다 적을 수 없음(400), 이미 시작했으면 409 MEETUP_EDIT_NOT_ALLOWED', async () => {
     const body = map.toUpdateRequest(S.draftOf(S.findMeetup('m3')!))
     expect(await codeOf(api.update(n('m3'), { ...body, capacity: 2 }))).toBe('INVALID_INPUT')
     expect(await api.update(n('m3'), { ...body, title: '바뀐 이름' })).toBeNull()
     expect((await api.get(n('m3'))).title).toBe('바뀐 이름')
     S.getMeetupState().list.find((m) => m.id === 'm3')!.date = '2026-11-03'
-    S.getMeetupState().list.find((m) => m.id === 'm3')!.start = '오후 11:00'
+    S.getMeetupState().list.find((m) => m.id === 'm3')!.start = '오후 12:00'
     expect(await codeOf(api.update(n('m3'), body))).toBe('MEETUP_EDIT_NOT_ALLOWED')
     expect(await codeOf(api.update(n('m1'), body))).toBe('FORBIDDEN')
+  })
+  it('PATCH: 시간 · 장소가 바뀌면 모임 대화방에 안내, 이름만 바꾸면 안내 없음 (KAN-157)', async () => {
+    const chat = await import('../data/chat')
+    const notices = () => chat.roomOf(chat.groupRoomId('m3'))!.messages.filter((x) => x.type === 'MEETUP_UPDATED')
+    const draft = S.draftOf(S.findMeetup('m3')!)
+    await api.update(n('m3'), map.toUpdateRequest({ ...draft, title: '이름만' }))
+    expect(notices()).toHaveLength(0)
+    expect(S.findMeetup('m3')!.scheduleChanged).toBeFalsy()
+    await api.update(n('m3'), map.toUpdateRequest({ ...draft, ymd: '2026-11-28', start: '오전 8:00', end: '오전 10:00', deadline: '', mode: '오프라인', place: '역삼역', placeDetail: '3번 출구' }))
+    expect(notices()).toHaveLength(1)
+    expect(notices()[0].text).toContain('→ 11월 28일(토) 08:00 ~ 10:00')
+    expect(notices()[0].text).toContain('→ 역삼역 3번 출구')
+    expect(S.findMeetup('m3')!.scheduleChanged).toBe(true)
   })
   it('취소는 확정자가 있을 때만(없으면 409 MEETUP_CANCEL_NOT_ALLOWED), 삭제는 확정자가 없을 때만(있으면 409 MEETUP_DELETE_NOT_ALLOWED)', async () => {
     expect(await codeOf(api.cancel(n('x4')))).toBe('MEETUP_CANCEL_NOT_ALLOWED')

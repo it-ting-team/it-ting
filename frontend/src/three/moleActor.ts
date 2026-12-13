@@ -42,7 +42,7 @@ const SIT: Record<Seat['kind'], { sit: string; idle: string; up: string; upOff: 
   chair: { sit: 'mole_sit_chair', idle: 'mole_sit_idle_chair', up: 'mole_stand_up_chair', upOff: .7 },
 }
 /** 모자 소켓에서 머리 꼭대기(모자 윗면)까지 (m, 크기 1). 베레모를 쓴 채 잰 값 (2026-12-09, 서기 0.08 · 앉기 0.08) */
-const CROWN_ABOVE_SOCKET = .08
+export const CROWN_ABOVE_SOCKET = .08
 const UPPER = /^(upper_body|arm_L|arm_R|coffee_cup|mole_eye_L|mole_eye_R)\./
 const WALK_BASE = .32          // 재생 속도 1.0일 때 미끄러지지 않는 이동 속도 (m/s)
 const WALK_RATE = 1.25         // 걷기 동작 재생 속도 (자연스러운 범위 0.8~1.25배 중 가장 빠르게)
@@ -108,9 +108,10 @@ export interface MoleActor {
   hop(phase: 'down' | 'up'): number
   /**
    * 기본 자리 (v3.8, 3단계): 땅굴 방에서 앉아 있는 방석(sit_point 가 있는 가구 노드).
-   * 정하면 서 있는 채 가만히 있다가 잠시 뒤 스스로 돌아와 앉고, 동작 버튼(인사·두리번·헛발질)은 일어나 방석 앞에서 한 뒤 다시 앉음
+   * 정하면 서 있는 채 가만히 있다가 잠시 뒤 스스로 돌아와 앉고, 동작 버튼(인사·두리번·헛발질)은 일어나 방석 앞에서 한 뒤 다시 앉음.
+   * stay(내 두더지): 사용자가 걷게 하면 그 뒤로는 스스로 돌아오지 않고 멈춘 자리에 있음. 기본 자리를 다시 누르면 앉음 (KAN-155)
    */
-  setHome(g: THREE.Object3D | null): void
+  setHome(g: THREE.Object3D | null, o?: { stay?: boolean }): void
   /** 기본 자리로 걸어가 앉기 (이미 앉아 있으면 아무것도 안 함) */
   sitHome(): void
   /** 걷기·낙하 없이 바로 기본 자리에 앉은 자세로 (정지 그림 · 동작 줄이기) */
@@ -513,6 +514,9 @@ export function createMoleActor(gltf: GLTF, opts: {
 
   /* ---------- 기본 자리 (v3.8 3단계) ---------- */
   let home: THREE.Object3D | null = null
+  /** 내 두더지: 사용자가 옮기면(stay) 스스로 돌아오지 않음. moved = 옮긴 뒤 */
+  let stay = false, moved = false
+  const goesHome = () => !!home && !(stay && moved)
   /** 방석 같은 앉는 가구 → 엉덩이 자리 · 앉는 방향 · 도착점(앞 0.7m) */
   function seatPlace(g: THREE.Object3D) {
     const f = g.userData.furniture as FurnitureData | undefined
@@ -538,13 +542,14 @@ export function createMoleActor(gltf: GLTF, opts: {
 
   /* ---------- 밖에서 부르는 것 ---------- */
   function walkTo(p: THREE.Vector3, o: { scratch?: boolean } = {}) {
-    userAct()
+    userAct(); moved = true
     setPlan([...standUp(), walkStep(p), ...(o.scratch && !reduce ? [clipStep('mole_ground_scratch')] : [])])
   }
 
   function interact(g: THREE.Object3D): boolean {
     const f = g.userData.furniture as FurnitureData | undefined
     if (!f) return false
+    if (!f.noWalk || f.seat) moved = g !== home   // 방석을 다시 누르면 기본 자리로 돌아온 것
     const gp = (f.sitAt ?? g).getWorldPosition(new THREE.Vector3())
     if (f.seat) {
       if (pose === 'sit' && seatAt && seatAt.pos.distanceTo(new THREE.Vector3(gp.x, seatAt.pos.y, gp.z)) < .01) return true
@@ -706,7 +711,7 @@ export function createMoleActor(gltf: GLTF, opts: {
 
   function drive(x: number, z: number) {
     driveDir.set(x, z)
-    if (driveDir.lengthSq() > 0) { driveDir.normalize(); userAct() }
+    if (driveDir.lengthSq() > 0) { driveDir.normalize(); userAct(); moved = true }
   }
 
   /** 지상: 근처 아무 데나 (clamp 안쪽) */
@@ -741,7 +746,7 @@ export function createMoleActor(gltf: GLTF, opts: {
       if (!cur && !plan.length && pose === 'stand' && !hidden) {
         idleFor += dt
         userFor = Math.max(0, userFor - dt)
-        if (home && idleFor > homeAfter) { idleFor = 0; homeAfter = HOME_WAIT; plan = seatSteps(home) }
+        if (goesHome() && idleFor > homeAfter) { idleFor = 0; homeAfter = HOME_WAIT; plan = seatSteps(home!) }
         else if (W && userFor <= 0 && idleFor > wanderAfter) {
           idleFor = 0; wanderAfter = W.rest[0] + Math.random() * (W.rest[1] - W.rest[0])
           if (Math.random() < .3 && !reduce) { cur = clipStep('mole_look_around'); cur.begin() }
@@ -789,8 +794,8 @@ export function createMoleActor(gltf: GLTF, opts: {
       if (cur?.hold) { cur = null } // 앞 점프가 끝나기 전에 불려도 바로 바꿈
       return dur
     },
-    setHome(g) { home = g },
-    sitHome() { if (home && !atHome()) { userAct(); homeAfter = HOME_WAIT; setPlan([...standUp(), ...seatSteps(home)]) } },
+    setHome(g, o) { home = g; stay = !!o?.stay; moved = false },
+    sitHome() { if (home && !atHome()) { userAct(); moved = false; homeAfter = HOME_WAIT; setPlan([...standUp(), ...seatSteps(home)]) } },
     sitHomeNow() {
       if (!home) return
       const p = seatPlace(home)
@@ -803,7 +808,7 @@ export function createMoleActor(gltf: GLTF, opts: {
     isSeated: () => pose === 'sit',
     isIdle: () => !cur && !plan.length,
     // 서서 방석으로 돌아올 차례를 기다리는 중에는 쉬는 게 아님 (저사양에서 그리기를 멈추면 돌아오지 못함)
-    isResting: () => !cur && !plan.length && !driving && driveDir.lengthSq() === 0 && !(home && pose === 'stand'),
+    isResting: () => !cur && !plan.length && !driving && driveDir.lengthSq() === 0 && !(goesHome() && pose === 'stand'),
     isGreeting: () => current === act('mole_greet') && current.isRunning(),
     headTop(out) { return out.set(object.position.x, object.position.y + 1.2 * S, object.position.z) },
     crown(out) {

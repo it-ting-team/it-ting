@@ -173,7 +173,7 @@ export function applyChatMessageEvent(qc: QueryClient, ev: ChatMessageCreatedEve
   if (det) {
     if (iLeft) void qc.invalidateQueries({ queryKey: chatKeys.room(roomId) })
     else if (det.kind === 'dm' && closes) qc.setQueryData<ChatRoomVM>(chatKeys.room(roomId), { ...det, readOnly: true, readOnlyReason: m.type === 'WITHDRAWN' ? 'gone' : 'left', leaveType: 'LEAVE_ROOM' })
-    else if (det.kind === 'group' && (m.type === 'JOINED' || m.type === 'LEFT' || m.type === 'WITHDRAWN')) void qc.invalidateQueries({ queryKey: chatKeys.room(roomId) })
+    else if (det.kind === 'group' && (m.type === 'JOINED' || m.type === 'LEFT' || m.type === 'WITHDRAWN' || m.type === 'MEETUP_UPDATED')) void qc.invalidateQueries({ queryKey: chatKeys.room(roomId) })
   }
 }
 export function applyChatRequestCountEvent(qc: QueryClient, ev: ChatRequestCountChangedEvent) {

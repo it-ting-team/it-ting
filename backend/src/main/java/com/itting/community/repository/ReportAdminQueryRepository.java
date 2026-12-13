@@ -51,12 +51,13 @@ public class ReportAdminQueryRepository {
 	/**
 	 * 신고 한 건과 그 신고를 닫은 기록.
 	 *
+	 * @param reporterId 신고한 사람. 탈퇴해도 남는다
 	 * @param actionId 닫은 기록의 id. 아직 닫지 않았으면 null이고 뒤의 값도 모두 null이다
 	 * @param actionOwnerId 닫을 때 적어 둔, 대상을 쓴 사람
 	 */
-	public record ReportRow(long id, ReportReason reason, String detail, Integer targetVersion, ReportStatus status,
-			Instant createdAt, Long actionId, ReportActionType actionType, String actionReason, Long actionAdminId,
-			Instant actionAt, Long actionOwnerId) {
+	public record ReportRow(long id, long reporterId, ReportReason reason, String detail, Integer targetVersion,
+			ReportStatus status, Instant createdAt, Long actionId, ReportActionType actionType, String actionReason,
+			Long actionAdminId, Instant actionAt, Long actionOwnerId) {
 	}
 
 	/** 복구 기록. */
@@ -115,7 +116,7 @@ public class ReportAdminQueryRepository {
 	/** 대상이 받은 신고를 접수한 순서로. 닫은 신고에는 닫은 기록이 붙는다. */
 	public List<ReportRow> findReports(TargetKey key) {
 		return jdbc.query("""
-				SELECT r.id, r.reason, r.detail, r.target_version, r.status, r.created_at,
+				SELECT r.id, r.reporter_id, r.reason, r.detail, r.target_version, r.status, r.created_at,
 				       a.id AS action_id, a.action_type, a.reason AS action_reason, a.admin_id AS action_admin_id,
 				       a.created_at AS action_at, a.target_owner_id AS action_owner_id
 				FROM report r
@@ -124,8 +125,9 @@ public class ReportAdminQueryRepository {
 				ORDER BY r.id
 				""", params(key), (rs, rowNum) -> {
 			Long actionId = nullableLong(rs, "action_id");
-			return new ReportRow(rs.getLong("id"), ReportReason.valueOf(rs.getString("reason")),
-					rs.getString("detail"), (Integer) rs.getObject("target_version"),
+			return new ReportRow(rs.getLong("id"), rs.getLong("reporter_id"),
+					ReportReason.valueOf(rs.getString("reason")), rs.getString("detail"),
+					(Integer) rs.getObject("target_version"),
 					ReportStatus.valueOf(rs.getString("status")), instant(rs, "created_at"), actionId,
 					actionId == null ? null : ReportActionType.valueOf(rs.getString("action_type")),
 					rs.getString("action_reason"), nullableLong(rs, "action_admin_id"),

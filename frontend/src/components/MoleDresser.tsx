@@ -1,15 +1,15 @@
 import { lazy, Suspense, useState, type CSSProperties } from 'react'
 import SceneBoundary from './SceneBoundary'
 import MoleAvatar from './MoleAvatar'
-import { MAX_WORN, MOLE_ITEMS, MOLE_PARTS, NONE_ICON, blockedBy, itemOf, partTotal, type MolePart } from '../data/moleItems'
-import { CloseIcon } from './Icons'
+import { MAX_WORN, MOLE_ITEMS, MOLE_PARTS, NONE_ICON, blockedBy, itemOf, partTotal, randomWorn, type MolePart } from '../data/moleItems'
+import { CloseIcon, DiceIcon } from './Icons'
 import styles from './MoleDresser.module.css'
 
 /**
  * 두더지 꾸미기 — 부위 탭 + 아이템 격자 (온보딩 1 408:18310 · 꾸미기 모드 682:7764 공용)
  * 규칙 (3D 핸드오프 accessories v1.2): 부위마다 하나, 최대 4개.
  * 못 고르는 경우: 같이 못 끼는 조합(등 리본 + 캐리어)뿐. 관심사 연결 · 레벨 잠금은 없음
- * - compact: 꾸미기 사이드바용 (착용 칩을 위에)
+ * - compact: 꾸미기 사이드바용 (착용 칩과 "랜덤으로 꾸미기"를 위에. 온보딩은 화면 쪽에 같은 버튼이 있음)
  */
 export default function MoleDresser({ worn, onChange, compact }: {
   worn: string[]
@@ -36,7 +36,10 @@ export default function MoleDresser({ worn, onChange, compact }: {
     <div className={compact ? `${styles.wrap} ${styles.compact}` : styles.wrap}>
       {compact && (
         <>
-          <p className={styles.wornHead}>지금 착용 중 <span>{worn.length} / {MAX_WORN}</span></p>
+          <div className={styles.wornRow}>
+            <p className={styles.wornHead}>지금 착용 중 <span>{worn.length} / {MAX_WORN}</span></p>
+            <button type="button" className={styles.randomBtn} onClick={() => { setMsg(null); onChange(randomWorn()) }}><DiceIcon size={16} /> 랜덤으로 꾸미기</button>
+          </div>
           <WornChips worn={worn} onRemove={(id) => onChange(worn.filter((w) => w !== id))} />
         </>
       )}

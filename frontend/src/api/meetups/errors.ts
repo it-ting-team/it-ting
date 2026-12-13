@@ -19,7 +19,7 @@ export const MEETUP_ERRORS: ErrorTable = {
   MEETUP_APPLICATION_ALREADY_CONFIRMED: '주최자가 방금 수락해 참여가 확정됐어요. 빠지려면 참여 취소를 해 주세요.',
   MEETUP_PARTICIPATION_CANCEL_NOT_ALLOWED: '시작 24시간 전부터는 참여를 취소할 수 없어요. 주최자에게 모임 대화로 알려주세요.',
   // 409 주최자
-  MEETUP_EDIT_NOT_ALLOWED: '시작 12시간 전부터는 모임을 수정할 수 없어요.',
+  MEETUP_EDIT_NOT_ALLOWED: '이미 시작했거나 취소된 모임은 수정할 수 없어요.',
   MEETUP_CANCEL_NOT_ALLOWED: '이미 시작했거나 참여 확정자가 없는 모임은 취소할 수 없어요.',
   MEETUP_DELETE_NOT_ALLOWED: '참여가 확정된 사람이 있거나 이미 시작한 모임은 삭제할 수 없어요.',
   MEETUP_FULL: '정원이 다 차서 수락할 수 없어요. 자리가 나면 수락할 수 있어요.',

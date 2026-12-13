@@ -307,6 +307,7 @@ describe('매퍼 (안내 문구 · 미리보기 · 모임 카드)', () => {
     expect(Q.noticeText(mine, 'dm', ME_ID, '민구')).toBe('민구님의 대화 요청을 수락했어요')
     const gone = (await M.mock.messages(I.toDtoId('r-gone'))).items.map(Q.toChatMessage)[0]
     expect(Q.noticeText(gone, 'dm', ME_ID)).toBe('상대방이 탈퇴했습니다')
+    expect(Q.noticeText({ ...gone, type: 'MEETUP_UPDATED', text: '장소: A → B' }, 'group', ME_ID)).toBe('모임 일정이 바뀌었어요\n장소: A → B')
   })
   it('모임 카드가 붙으면 본문에서 링크를 뺌, 목록 미리보기는 모임이면 "닉네임: …", 사진만이면 "사진"', async () => {
     const card = (await M.mock.messages(I.toDtoId('r-yerin'))).items.map(Q.toChatMessage)[0]

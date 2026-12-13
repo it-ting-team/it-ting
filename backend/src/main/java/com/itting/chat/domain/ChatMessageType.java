@@ -14,6 +14,8 @@ public enum ChatMessageType {
 	/** 대화방에서 나갔다. */
 	LEFT,
 	/** 서비스에서 탈퇴했다. */
-	WITHDRAWN
+	WITHDRAWN,
+	/** 모임의 시간 · 장소가 바뀌었다. 보낸 사람은 주최자이고, 안내 메시지 가운데 이것만 본문(바뀐 내용)이 있다. */
+	MEETUP_UPDATED
 
 }

@@ -69,7 +69,7 @@ export const real = {
   applications: (id: Id, signal?: AbortSignal) => http.get<MeetupApplicationsDto>(`/meetups/${seg(id)}/applications`, undefined, signal),
   /** POST /meetups/{meetupId}/withdraw-application — 내 신청 취소 (확정 전) */
   withdrawApplication: (id: Id) => http.post<null>(`/meetups/${seg(id)}/withdraw-application`),
-  /** POST /meetups/{meetupId}/cancel-participation — 내 참여 취소 (확정 후, 시작 24시간 전까지). 채팅 "모임 나가기"도 이것 */
+  /** POST /meetups/{meetupId}/cancel-participation — 내 참여 취소 (확정 후, 시작 24시간 전까지. 시간 · 장소가 바뀐 모임은 시작 전까지). 채팅 "모임 나가기"도 이것 */
   cancelParticipation: (id: Id) => http.post<null>(`/meetups/${seg(id)}/cancel-participation`),
   /** POST /meetup-applications/{meetupApplicationId}/accept — 수락 (409 MEETUP_FULL) */
   accept: (applicationId: Id) => http.post<null>(`/meetup-applications/${seg(applicationId)}/accept`),

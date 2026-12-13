@@ -11,8 +11,8 @@
 .menuGroup + .menuGroup { margin-top: 12px; padding-top: 14px; border-top: 1px solid #ead8c6; }
 .menuGroup h2 { padding: 0 24px 10px; font-family: var(--font-body); font-weight: 400; font-size: 11px; color: var(--ink-400); }
 .menuItem, .menuItemOn, .menuStatic {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;
-  height: 34px; padding: 0 26px 0 36px; border-radius: 8px; margin-top: 4px;
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; white-space: nowrap;
+  height: 34px; padding: 0 14px 0 36px; border-radius: 8px; margin-top: 4px;
   font-family: var(--font-display); font-size: 13px; color: var(--ink-900); text-align: left;
 }
 .menuItem svg, .menuItemOn svg { color: var(--ink-500); flex: none; }
@@ -20,7 +20,7 @@
 .menuItemOn { background: #f8dcbb; }
 .menuStatic { cursor: default; }
 /* 문의하기 (00 공통 22): 주소가 길어 이름 아래 줄에 둔다 */
-.menuContact { height: auto; padding-top: 9px; padding-bottom: 9px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; cursor: pointer; }
+.menuContact { height: auto; white-space: normal; padding-top: 9px; padding-bottom: 9px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; cursor: pointer; }
 .menuContact span { word-break: break-all; }
 .menuContact:hover span { text-decoration: underline; }
 .menuStatic span { font-family: var(--font-body); font-size: 11px; color: var(--ink-500); }

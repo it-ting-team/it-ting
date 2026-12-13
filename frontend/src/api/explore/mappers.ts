@@ -9,6 +9,7 @@ import { tagName, toAppId, toAppIdOrNull, toPersonFromDisplay, type InterestTagD
 import type { FieldData, FieldUser, Floor, Resident } from '../../data/field'
 import type { QnA } from '../../data/types'
 import { parseIso } from '../../lib/time'
+import { wallpaperIdOfCode } from '../common/wallpaperCodes'
 import type {
   AnswerDto, ChatRequestCreatedDto, ChatStatus, DailyRecommendationDto, EntranceDto, FieldDto, FieldStatusesDto,
   MoveBurrowDto, RegularBurrowsDto, TermDto, TermsDto, UserBurrowDto,
@@ -109,6 +110,8 @@ export interface BurrowVM {
   isMine: boolean
   /** 주인 (자기소개 · 관심사 · Q&A 포함) */
   owner: Person
+  /** 주인이 직접 고른 벽지의 앱 id (data/wallpapers). 고르지 않았거나 모르는 코드면 null → 대표 관심사로 그림 (KAN-161) */
+  wallpaperId: string | null
   /** 나와 겹치는 관심사 이름 (isShared) */
   shared: string[]
   /** 방명록 글 수 */
@@ -121,6 +124,7 @@ export interface BurrowVM {
 export const toBurrow = (d: UserBurrowDto): BurrowVM => ({
   burrowId: toAppId(d.burrowId), isMine: d.isMine,
   owner: personOf(d.owner, d.interests, d.answers, d.intro),
+  wallpaperId: wallpaperIdOfCode(d.wallpaper),
   shared: d.isMine ? [] : sharedNames(d.interests),
   guestbookCount: d.guestbookCount, isRegular: d.isRegular,
   chat: { status: d.chat.status, chatRoomId: toAppIdOrNull(d.chat.chatRoomId) },

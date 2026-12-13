@@ -130,9 +130,9 @@ jobs:
             echo "  StrictHostKeyChecking yes"
           } > ~/.ssh/config
       - name: 배포 설정(deploy/)을 서버로 복사
-        # 서버의 .env는 저장소에 없으므로 덮어쓰지 않는다. 목 사이트와 테스트 서버의 폴더는 이 서버에 필요 없다.
+        # 서버의 .env는 저장소에 없으므로 덮어쓰지 않는다. 테스트 서버의 폴더는 이 서버에 필요 없다.
         run: |
-          tar -C deploy --exclude=./mock --exclude=./test -czf - . \
+          tar -C deploy --exclude=./test -czf - . \
             | ssh prod-server 'mkdir -p /opt/it-ting && tar -C /opt/it-ting -xzf -'
       - name: 서버가 이미지를 받아 다시 띄우기
         # IMAGE_TAG는 위에서 SHA 40자인지 확인한 값이다. 여기서 풀어 서버 명령에 넣는다.

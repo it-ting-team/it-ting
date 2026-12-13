@@ -8,8 +8,8 @@ import type { Id, InterestTagDto, UserDisplayDto, UtcInstant } from '../common/t
 /* ===== 값 ===== */
 /** chat_room.type */
 export type ChatRoomType = 'DIRECT' | 'MEETUP'
-/** chat_message.type. TEXT 가 아닌 것은 안내 메시지 (문구는 프론트가 type 과 sender 닉네임으로 만듦) */
-export type ChatMessageType = 'TEXT' | 'ACCEPTED' | 'JOINED' | 'LEFT' | 'WITHDRAWN'
+/** chat_message.type. TEXT 가 아닌 것은 안내 메시지 (문구는 프론트가 type 과 sender 닉네임으로 만듦. MEETUP_UPDATED 는 바뀐 내용이 content 에 옴) */
+export type ChatMessageType = 'TEXT' | 'ACCEPTED' | 'JOINED' | 'LEFT' | 'WITHDRAWN' | 'MEETUP_UPDATED'
 /** 나가기 버튼이 지금 하는 일 ("대화방에서 나가기" 표) */
 export type ChatLeaveType = 'LEAVE_ROOM' | 'CANCEL_PARTICIPATION' | 'NOT_ALLOWED'
 /** GET /me/chat-requests 의 direction */

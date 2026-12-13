@@ -38,9 +38,9 @@ export const layoutNow = () => layoutV
 
 /* ---------- 색 (3D 재질 색을 화면 톤으로) ---------- */
 export const MAP_COLORS = {
-  grass: '#8CC56A', // 잔디 (바닥 전체 · 안 켠 구역, 3D 테마 grass_color 와 같은 색)
+  grass: 'var(--map-grass)', // 잔디 (바닥 전체 · 안 켠 구역, 3D 테마 grass_color 와 같은 색)
   grassDim: '#97CB76',
-  grassLit: '#93C971', // 켜진 구역 바탕 (안 켠 구역과 살짝 구분)
+  grassLit: 'var(--map-grass-lit)', // 켜진 구역 바탕 (안 켠 구역과 살짝 구분)
   soil: '#EFB27A', // 흙 띠 (테마 soil_color #F0B47A 를 화면 톤으로)
   soilEdge: '#D9925A',
   patch: '#9FD077', // (v3.9 잔디 덩어리, 지금은 마을 지도 꾸밈에만)
@@ -87,6 +87,14 @@ export interface Village {
   adj: Map<string, string[]>
   holeCell: Map<number, string>
 }
+
+/**
+ * 남겨 둘 입구 (명세 05 탐색 1, KAN-159): 내 두더지가 서 있는 땅굴이 보는 동안 사라졌으면(서 있는 자리가 들판 값에 없음) 그 자리.
+ * 그 입구는 두더지가 다른 땅굴로 옮길 때까지 남는다 → 마을지도 · 미니맵이 이름 없는 구멍으로 그림 (3D 는 holeField 의 keptSeat).
+ * 자리가 없거나(0 = 빈 들판의 사다리 옆) 켜진 구역 밖이면 없음
+ */
+export const keptHole = (v: Village | null, seat: number, hasBurrow: (seat: number) => boolean): Hole | undefined =>
+  (v && seat > 0 && !hasBurrow(seat) ? v.seats.get(seat) : undefined)
 
 const ARMS: Record<string, [number, number][]> = {
   path_straight: [[0, -1], [0, 1]], path_corner: [[1, 0], [0, 1]], path_t: [[-1, 0], [1, 0], [0, 1]],

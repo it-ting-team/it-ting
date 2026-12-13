@@ -29,6 +29,10 @@ public class Meetup extends BaseTimeEntity {
 	@Column(name = "recruit_deadline_at", updatable = false)
 	private Instant recruitDeadlineAt;
 
+	/** 시작 · 끝 시각이나 장소를 마지막으로 바꾼 시각. 바꾼 적이 없으면 null이다. */
+	@Column(name = "schedule_changed_at")
+	private Instant scheduleChangedAt;
+
 	@Column(name = "canceled_at")
 	private Instant canceledAt;
 
@@ -81,11 +85,15 @@ public class Meetup extends BaseTimeEntity {
 	}
 
 	public boolean canEdit(Instant now) {
-		return !isCanceled() && now.isBefore(details.startsAt().minus(Duration.ofHours(12)));
+		return !isCanceled() && !isStarted(now);
 	}
 
+	/** 시작 24시간 전까지 참여를 취소할 수 있다. 시간이나 장소가 바뀐 모임은 시작 전까지다. */
 	public boolean canCancelParticipation(Instant now) {
-		return !isCanceled() && now.isBefore(details.startsAt().minus(Duration.ofHours(24)));
+		if (isCanceled() || isStarted(now)) {
+			return false;
+		}
+		return scheduleChangedAt != null || now.isBefore(details.startsAt().minus(Duration.ofHours(24)));
 	}
 
 	public RecruitStatus recruitStatus(Instant now, long confirmedCount) {
@@ -98,7 +106,10 @@ public class Meetup extends BaseTimeEntity {
 		return isRecruitmentEnded(now) || confirmedCount >= details.capacity() ? RecruitStatus.CLOSED : RecruitStatus.OPEN;
 	}
 
-	public void update(MeetupDetails newDetails) {
+	public void update(MeetupDetails newDetails, Instant now) {
+		if (details.isScheduleChanged(newDetails)) {
+			scheduleChangedAt = now;
+		}
 		details = newDetails;
 	}
 

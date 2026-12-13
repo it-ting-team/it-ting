@@ -8,7 +8,7 @@ import { ME_ID } from '../../data/mock'
 import { CAMPUS_FLOORS, ME_HOME, locateUser, moveMyBurrow } from '../../data/field'
 import { setMyInterests } from '../../data/interests'
 import { setMyWorn } from '../../data/moleItems'
-import { MY_REGULARS_COUNT, getMyPhoto, getMyProfile, nickTaken, qnaOf, setMyPhoto, setMyProfile } from '../../data/myBurrow'
+import { MY_REGULARS_COUNT, getMyPhoto, getMyProfile, getMyRoomPick, nickTaken, qnaOf, setMyPhoto, setMyProfile, setMyRoomPick } from '../../data/myBurrow'
 import { uploadedImage } from '../../data/boardStore'
 import { findGuestbookEntry, guestbookCountOf, ownerOfBurrow, removeGuestbookEntry, reportGuestbookEntry, visibleGuestbookOf } from '../../data/guestbookStore'
 import { isGuestbookHidden } from '../../lib/format'
@@ -18,6 +18,7 @@ import { RULES, lengthOf } from '../../lib/validation'
 import { forbidden, invalidInput, mockRead, mockWrite, notFound } from '../mock/server'
 import { toAppId, toDtoId } from '../common/ids'
 import { interestTags, rawPerson } from '../common/mockPeople'
+import { WALLPAPER_CODE } from '../common/wallpaperCodes'
 import type { FieldError, PageDto } from '../common/types'
 import { userDisplayDto } from '../onboarding/mock'
 import {
@@ -38,6 +39,7 @@ export function myBurrowDto(): MyBurrowDto {
     campusFloorId,
     intro: p.intro.trim() || null,
     profileImageId: getMyPhoto() ? toDtoId(getMyPhoto()!.id) : null,
+    wallpaper: getMyRoomPick().wallpaper,
     interests: interestTags(ME_ID, ME_ID),
     answers: qnaOf(p.qna).map((x, i) => ({ slot: i + 1, introQuestionId: toDtoId(x.q.id), question: x.q.text, answer: x.a })),
     regularCount: MY_REGULARS_COUNT,
@@ -73,6 +75,14 @@ export const mock: BurrowApi = {
   myBurrow: (signal) => mockRead(myBurrowDto, { signal }),
   // 목 서버의 오늘 방문자 수 (KAN-141). 고정 값
   todayVisitors: (signal) => mockRead(() => ({ count: 3 }), { signal }),
+
+  // 벽지 저장 (KAN-161): 키를 꼭 보냄(null = 자동), 코드는 모양만 봄. 목록에 없는 코드도 서버처럼 그대로 저장
+  updateBurrow: (body) => mockWrite(() => {
+    if (!body || body.wallpaper === undefined) throw invalidInput({ wallpaper: '필수 값입니다. 고르지 않았으면 null을 보내세요.' })
+    if (body.wallpaper !== null && (typeof body.wallpaper !== 'string' || !WALLPAPER_CODE.test(body.wallpaper))) throw invalidInput({ wallpaper: '영어 대문자, 숫자, 밑줄로 30자 이하여야 합니다.' })
+    setMyRoomPick({ wallpaper: body.wallpaper })
+    return { wallpaper: body.wallpaper }
+  }),
 
   updateMole: (body) => mockWrite(() => {
     throwIfInvalid(moleErrors(body, ''))

@@ -38,7 +38,7 @@ public class ReportAdminController {
 
 	@Operation(summary = "신고 대상 목록",
 			description = "신고를 대상(글 · 댓글 · 방명록 글 · 사용자)별로 묶어 준다. OPEN은 닫지 않은 신고가 있는 대상, "
-					+ "CLOSED는 신고를 모두 닫은 대상이다. 신고한 사람과 계정 정보는 담지 않는다.")
+					+ "CLOSED는 신고를 모두 닫은 대상이다. 계정 정보는 담지 않는다. 신고한 사람은 상세에서 준다.")
 	@GetMapping
 	public ApiResult<AdminReportTargetListResponse> getTargets(
 			@RequestParam(defaultValue = "OPEN") ReportTargetStatus status,
@@ -50,11 +50,16 @@ public class ReportAdminController {
 		return ApiResult.ok(reportAdminService.getTargets(status, ownerId, page, size));
 	}
 
-	@Operation(summary = "신고 대상 상세", description = "대상의 고치기 전 버전, 받은 신고 하나하나, 처리 기록을 준다.")
+	@Operation(summary = "신고 대상 상세",
+			description = "대상의 고치기 전 버전, 받은 신고 하나하나와 신고한 사람, 처리 기록을 준다. "
+					+ "신고한 사람은 닉네임과 소속까지이고 계정 정보는 담지 않는다. "
+					+ "부른 관리자가 그 대상의 신고당한 사람이거나, 신고당한 사람을 알 수 없는 대상(지워진 방명록 글)이면 "
+					+ "신고한 사람은 null이다.")
 	@GetMapping("/{targetType}/{targetId}")
-	public ApiResult<AdminReportTargetDetailResponse> getTarget(@PathVariable ReportTargetType targetType,
+	public ApiResult<AdminReportTargetDetailResponse> getTarget(
+			@Parameter(hidden = true) @AuthenticationPrincipal Long userId, @PathVariable ReportTargetType targetType,
 			@PathVariable Long targetId) {
-		return ApiResult.ok(reportAdminService.getTarget(targetType, targetId));
+		return ApiResult.ok(reportAdminService.getTarget(userId, targetType, targetId));
 	}
 
 	@Operation(summary = "신고 처리",

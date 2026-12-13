@@ -46,6 +46,7 @@ import com.itting.community.repository.ReportRepository;
 import com.itting.global.error.BusinessException;
 import com.itting.guestbook.service.GuestbookReportService;
 import com.itting.guestbook.service.GuestbookReportService.HandleableEntry;
+import com.itting.user.dto.UserDisplayResponse;
 import com.itting.user.service.UserDisplayService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -105,10 +106,15 @@ public class ReportAdminService {
 	}
 
 	/**
+	 * 신고마다 신고한 사람을 함께 준다({@code docs/spec/11-admin.md}의 신고 처리 6). 신고당한 사람에게는 누가 신고했는지
+	 * 알리지 않으므로, 부른 관리자가 그 대상의 신고당한 사람이면 신고한 사람을 모두 비운다. 신고당한 사람을 알 수 없는 대상
+	 * (쓴 사람이나 땅굴 주인이 지워 줄이 없는 방명록 글)은 부른 관리자가 그 글을 쓴 사람일 수 있으므로 누구에게나 비운다.
+	 *
+	 * @param adminId 부른 관리자
 	 * @throws BusinessException 신고받은 적이 없는 대상이면 {@code REPORT_TARGET_NOT_FOUND}
 	 */
 	@Transactional(readOnly = true)
-	public AdminReportTargetDetailResponse getTarget(ReportTargetType targetType, Long targetId) {
+	public AdminReportTargetDetailResponse getTarget(Long adminId, ReportTargetType targetType, Long targetId) {
 		TargetKey key = new TargetKey(targetType, targetId);
 		List<ReportRow> reports = queryRepository.findReports(key);
 		if (reports.isEmpty()) {
@@ -118,14 +124,18 @@ public class ReportAdminService {
 		List<Version> versions = queryRepository.findVersions(key).stream()
 				.map(row -> new Version(row.version(), row.title(), row.content(), row.createdAt()))
 				.toList();
+		AdminReportTargetResponse target = describe(key, reports, restores);
+		boolean hideReporters = target.owner() == null || target.owner().id().equals(adminId);
+		Map<Long, UserDisplayResponse> reporters = hideReporters ? Map.of()
+				: userDisplayService.getAll(reports.stream().map(ReportRow::reporterId).toList());
 		List<ReportItem> items = reports.stream()
-				.map(row -> new ReportItem(row.id(), row.reason(), row.detail(), row.targetVersion(),
-						row.createdAt(), closing(row)))
+				.map(row -> new ReportItem(row.id(), reporters.get(row.reporterId()), row.reason(), row.detail(),
+						row.targetVersion(), row.createdAt(), closing(row)))
 				.toList();
 		List<Restore> restored = restores.stream()
 				.map(row -> new Restore(row.reason(), admin(row.adminId()), row.createdAt()))
 				.toList();
-		return new AdminReportTargetDetailResponse(describe(key, reports, restores), versions, items, restored);
+		return new AdminReportTargetDetailResponse(target, versions, items, restored);
 	}
 
 	/**

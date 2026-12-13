@@ -2,6 +2,7 @@
  * 가구 단어 선택(placeWords 의 choice): 한 관심사의 가구를 바꿔도 다른 관심사의 단어 · 자리는 그대로 (사용자 제보 2026-11-22, KAN-40)
  * 꾸미기 가구 탭은 2026-11-23 다시 뺐다(명세 dev 9ea6698: 가구는 세부 관심사마다 하나, 고르지 않음). 앱 화면은 늘 맨 앞 단어이고,
  * 선택 인자는 실험실(/lab/rooms)이 쓰므로 배치 규칙 시험은 남긴다. 아래 "앱 화면" 시험은 가구 탭이 없고 고른 값이 방에 가지 않는지 본다
+ * (꾸미기 모드의 탭은 KAN-161 부터 "두더지 | 벽지" 둘이다. 벽지 고르기 시험은 wallpaper-pick.test.ts)
  * 제보 때 관심사 8개(v3.8 이름): 맛집탐방, 힙합/락, 웹툰/만화, 사주/타로, 애니메이션, 자전거/바이크/드라이브, 캠핑/글램핑, 자수/뜨개/패브릭.
  * v3.9(KAN-77)에서 힙합/락 · 자전거/바이크/드라이브가 한 단어 관심사로 나뉘어, 단어 크기가 다른 v3.9 관심사로 같은 상황을 만든다:
  * 힙합/락(작은 → 작은 미니 앰프) 자리에 팝송/해외음악(작은 라디오 → 큰 스피커), 자전거(벽 → 작은 헬멧) 자리에 출사/인화(작은 카메라 가방 → 벽 사진 게시판)
@@ -142,8 +143,8 @@ vi.mock('../components/RoomView', () => ({
 afterEach(cleanup)
 beforeEach(() => { shown.length = 0 })
 
-describe('꾸미기 화면: 탭 없이 두더지만 (가구 탭 2026-11-23, 두더지 탭 2026-12-09 지움)', () => {
-  it('꾸미기 모드에 "가구" · "두더지" 탭이 없고, 방에 넘어가는 가구 값은 늘 빈 값(= 맨 앞 단어)', async () => {
+describe('꾸미기 화면: 두더지 · 벽지 탭 (가구 탭은 2026-11-23 지움, 벽지 탭은 KAN-161 에서 더함)', () => {
+  it('꾸미기 모드에 "가구" 탭은 없고 "두더지" · "벽지" 탭이 있음. 방에 넘어가는 가구 값은 늘 빈 값(= 맨 앞 단어)', async () => {
     sessionStorage.clear(); localStorage.clear(); sessionStorage.setItem('digul.api.knobs', 'fast')
     vi.resetModules()
     const I = await import('../data/interests')
@@ -151,10 +152,11 @@ describe('꾸미기 화면: 탭 없이 두더지만 (가구 탭 2026-11-23, 두�
     const MyBurrow = (await import('../screens/burrow/MyBurrow')).default
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(h(QueryClientProvider, { client: qc }, h(MemoryRouter, { initialEntries: ['/burrow?mode=decor'] }, h(MyBurrow))))
-    // hotfix-v1 10: 탭이 하나뿐이라 "두더지" 탭 줄도 지움 → 꾸미기 패널만, 가구 · 두더지 탭 없음
-    await waitFor(() => expect(screen.getByRole('complementary', { name: '두더지 꾸미기' })).toBeTruthy(), { timeout: 4000 })
+    // hotfix-v1 10 에서 하나뿐이던 "두더지" 탭 줄을 지웠다가, KAN-161 에서 벽지 탭이 생겨 "두더지 | 벽지" 탭 줄을 다시 둠. 가구 탭은 없음
+    await waitFor(() => expect(screen.getByRole('complementary', { name: '땅굴 꾸미기' })).toBeTruthy(), { timeout: 4000 })
     expect(screen.queryByRole('tab', { name: '가구' })).toBeNull()
-    expect(screen.queryByRole('tab', { name: '두더지' })).toBeNull()
+    expect(screen.getByRole('tab', { name: '두더지' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('tab', { name: '벽지' }).getAttribute('aria-selected')).toBe('false')
     expect(shown.length).toBeGreaterThan(0)
     expect(shown.every((x) => Object.keys(x.furniture).length === 0)).toBe(true)
   })

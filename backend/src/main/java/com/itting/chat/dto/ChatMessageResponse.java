@@ -14,11 +14,11 @@ import io.swagger.v3.oas.annotations.media.Schema;
  */
 public record ChatMessageResponse(
 		@Schema(description = "메시지의 id. 같은 방 안에서 클수록 나중 메시지다", example = "4102") Long id,
-		@Schema(description = "TEXT(사람이 보낸 메시지), ACCEPTED, JOINED, LEFT, WITHDRAWN(안내 메시지) 가운데 하나",
+		@Schema(description = "TEXT(사람이 보낸 메시지), ACCEPTED, JOINED, LEFT, WITHDRAWN, MEETUP_UPDATED(안내 메시지) 가운데 하나",
 				example = "TEXT")
 		ChatMessageType type,
 		@Schema(description = "보낸 사람, 또는 안내를 일으킨 사람의 사용자 표시") UserDisplayResponse sender,
-		@Schema(description = "본문. 안내 메시지와 글 없이 사진만 보낸 메시지는 null",
+		@Schema(description = "본문. MEETUP_UPDATED는 바뀐 내용. 그 밖의 안내 메시지와 글 없이 사진만 보낸 메시지는 null",
 				example = "이번 주 토요일 아침에 한강 어때요?")
 		String content,
 		@Schema(description = "본문에 모임 링크가 있을 때의 모임 카드. 링크가 없거나 없는 모임 · 삭제된 모임이면 null")

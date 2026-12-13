@@ -7,6 +7,7 @@ import NoticeCards from './NoticeCards'
 import { MockServerSync } from '../api/mockSync'
 import { useChatEvents } from '../api/chat'
 import { MyWornSync } from '../api/burrow'
+import { useFieldEvents } from '../api/explore'
 import { startEventStream } from '../realtime/events'
 import NewTermGate from '../screens/burrow/NewTermGate'
 import { RequireLogin } from '../screens/start/Guards'
@@ -22,6 +23,8 @@ function AppLayout({ children }: { children: ReactNode }) {
   useEffect(() => { startEventStream() }, [])
   // 채팅 소식(새 메시지 · 요청 수)을 캐시에 반영 (api/chat/queries.ts)
   useChatEvents()
+  // 들판의 입구가 바뀌었다는 소식: 탐색 화면 밖에서도 받아 둔 들판을 "오래됨"으로 표시 (api/explore/queries.ts, KAN-159)
+  useFieldEvents()
   return (
     <>
       <AppHeader />

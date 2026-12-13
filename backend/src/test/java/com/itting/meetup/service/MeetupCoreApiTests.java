@@ -78,6 +78,9 @@ class MeetupCoreApiTests {
 	@Autowired
 	MeetupReminderJob reminders;
 
+	@Autowired
+	MeetupChatRooms chatRooms;
+
 	@MockitoSpyBean
 	ChatRoomMemberRepository roomMembers;
 
@@ -267,14 +270,17 @@ class MeetupCoreApiTests {
 	}
 
 	@Test
-	void 수정은_12시간_경계부터_막고_선택값의_키를_생략할_수_없다() throws Exception {
+	void 수정은_시작_전까지_되고_시작하면_막히며_선택값의_키를_생략할_수_없다() throws Exception {
 		Member host = onboard("수정경계");
-		Instant boundary = NOW.plus(Duration.ofHours(12));
-		Meetup tooLate = save(host, "수정 경계", boundary, 4);
+		Meetup started = save(host, "수정 경계", NOW, 4);
+		Instant soon = NOW.plusSeconds(1);
+		Meetup startingSoon = save(host, "곧 시작", soon, 4);
 		Meetup later = save(host, "수정 가능", SATURDAY_START, 4);
-		mvc.perform(patch(ITEM, tooLate.getId()).cookie(host.session()).contentType(MediaType.APPLICATION_JSON)
-						.content(body(boundary, "새 이름", 4))).andExpect(status().isConflict())
+		mvc.perform(patch(ITEM, started.getId()).cookie(host.session()).contentType(MediaType.APPLICATION_JSON)
+						.content(body(SATURDAY_START, "새 이름", 4))).andExpect(status().isConflict())
 				.andExpect(jsonPath("$.error.code").value("MEETUP_EDIT_NOT_ALLOWED"));
+		mvc.perform(patch(ITEM, startingSoon.getId()).cookie(host.session()).contentType(MediaType.APPLICATION_JSON)
+						.content(body(soon, "새 이름", 4))).andExpect(status().isOk());
 		mvc.perform(patch(ITEM, later.getId()).cookie(host.session()).contentType(MediaType.APPLICATION_JSON)
 						.content(body(SATURDAY_START, "새 이름", 4).replace("\"description\":null,", "")))
 				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
@@ -323,6 +329,7 @@ class MeetupCoreApiTests {
 		Member late = onboard("늦게확정");
 		Instant due = NOW.plus(Duration.ofMinutes(10));
 		Meetup meetup = save(host, "임박한 모임", due.plus(Duration.ofHours(24)), 4);
+		chatRooms.create(meetup.getId(), host.userId(), NOW);
 		Meetup missed = save(host, "늦게 확인한 모임", due.plus(Duration.ofHours(24)).minusSeconds(120), 4);
 		apply(meetup, confirmed, "CONFIRMED", due.minusSeconds(1));
 		apply(meetup, late, "CONFIRMED", due.plusSeconds(1));

@@ -222,6 +222,7 @@ export function Login() {
   return (
     <AuthFrame>
       <h1 className={s.panelTitle}>다시 오셨군요!</h1>
+      <GoogleContinue busy={busy === 'google'} disabled={!!busy} onClick={google} />
       <form className={s.form} noValidate onSubmit={submit}>
         <div className={s.fields}>
           <div className={s.field}>
@@ -243,7 +244,6 @@ export function Login() {
           {busy === 'pw' ? <><Spinner />로그인 중</> : '로그인'}
         </button>
       </form>
-      <GoogleContinue busy={busy === 'google'} disabled={!!busy} onClick={google} />
       <div className={s.links}>
         <Link to="/password-reset" state={{ email: email.value }}>비밀번호 찾기</Link>
         <span className={s.linkPair}>처음이에요 <Link to="/signup" state={{ email: email.value }} className={s.accentLink}>회원가입</Link></span>
@@ -321,16 +321,17 @@ export function MockGoogle() {
 /* ================================================================ */
 
 /**
- * "또는" + "Google로 계속하기" (로그인 5 · 회원가입 1). GET /oauth/google 로 이동하고, 이미 가입한 Google 계정이면 로그인,
+ * "Google로 계속하기" + "또는" (로그인 5 · 회원가입 1). 이메일 칸보다 먼저, 눈에 띄는 색으로 둔다 (KAN-152).
+ * GET /oauth/google 로 이동하고, 이미 가입한 Google 계정이면 로그인,
  * 처음 쓰는 계정이면 회원가입 3 으로 온다. 실패(취소 · 정지 등)는 로그인 화면(?error=)으로 돌아온다 (hotfix-v1 3: 회원가입 1 에도 둠)
  */
 function GoogleContinue({ busy, disabled, onClick }: { busy: boolean; disabled: boolean; onClick: () => void }) {
   return (
     <>
-      <p className={s.orText}>또는</p>
-      <button type="button" className={`${s.secondary} ${s.gBtn}`} onClick={onClick} disabled={disabled} aria-busy={busy}>
+      <button type="button" className={`${s.primary} ${s.googleBtn}`} onClick={onClick} disabled={disabled} aria-busy={busy}>
         {busy ? <><Spinner />Google로 이동 중</> : 'Google로 계속하기'}
       </button>
+      <p className={s.orText}>또는</p>
     </>
   )
 }
@@ -400,6 +401,8 @@ export function SignupEmail() {
         <h1 className={s.panelTitle}>땅굴 주소를 만들어요</h1>
         <p className={s.panelLead}>가입할 이메일을 인증해요.</p>
       </div>
+      <GoogleContinue busy={busy === 'google'} disabled={!!busy}
+        onClick={() => { if (busy) return; setFormErr(null); setBusy('google'); goGoogle(authApi.googleLoginUrl(), (to) => nav(to)) }} />
       <form className={s.form} noValidate onSubmit={next}>
         <div className={s.fields}>
           <div className={s.field}>
@@ -431,8 +434,6 @@ export function SignupEmail() {
           {busy === 'check' ? <><Spinner />확인 중</> : '다음'}
         </button>
       </form>
-      <GoogleContinue busy={busy === 'google'} disabled={!!busy}
-        onClick={() => { if (busy) return; setFormErr(null); setBusy('google'); goGoogle(authApi.googleLoginUrl(), (to) => nav(to)) }} />
     </AuthFrame>
   )
 }

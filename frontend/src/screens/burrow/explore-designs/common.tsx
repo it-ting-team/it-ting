@@ -15,7 +15,7 @@ import { ErrorState } from '../../../components/AsyncState'
 import { HomeIcon } from '../../../components/Icons'
 import { floorLabel, type Resident } from '../../../data/field'
 import {
-  exploreKeys, parsePlace, placeId, resetDailyRecommendationDemo, samePlace, useDailyRecommendation, useField, useHomePlace,
+  addNewcomerDemo, exploreKeys, parsePlace, placeId, resetDailyRecommendationDemo, samePlace, useDailyRecommendation, useHomePlace, useLiveField,
   type FieldPlace, type FieldVM,
 } from '../../../api/explore'
 import { useQueryClient } from '@tanstack/react-query'
@@ -43,8 +43,8 @@ export function FieldGate({ children }: { children: (field: FieldVM, home: Field
   const home = useHomePlace()
   const asked = parsePlace(params.get('floor'))
   const place = asked ?? home.place
-  const q = useField(place)
-  const field = q.data
+  // 보는 동안 이 들판에 땅굴이 생기거나 사라지면 다시 받음 (SSE FIELD_ENTRANCES_CHANGED, KAN-159)
+  const { q, field } = useLiveField(place)
   if (!field) {
     const err = q.error ?? (!place ? home.error : null)
     return (
@@ -87,6 +87,12 @@ export function useExploreBase(field: FieldVM, home: FieldPlace | null) {
   const qc = useQueryClient()
   const recDone = useDailyRecommendation().data?.hasReceived ?? true
   useEffect(() => { if (params.get('recommend') === 'reset' && resetDailyRecommendationDemo()) void qc.invalidateQueries({ queryKey: exploreKeys.daily }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // 시연 ?newcomer=demo (목 서버만): 들어온 지 5초 뒤 이 들판에 새 이웃 한 명 (마을 탐험과 같음, KAN-159)
+  useEffect(() => {
+    if (params.get('newcomer') !== 'demo') return
+    const t = window.setTimeout(() => { addNewcomerDemo(field.place) }, 5000)
+    return () => window.clearTimeout(t)
+  }, [floor.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** 지금 자리를 주소에 (땅굴에 들어갔다가 뒤로 오면 같은 자리) */
   const rememberSeat = useCallback((n: number) => {

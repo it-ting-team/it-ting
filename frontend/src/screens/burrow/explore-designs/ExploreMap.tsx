@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import RoomModeToggle from '../../../components/RoomModeToggle'
 import { floorLabel, type Resident } from '../../../data/field'
-import { useRegularOwnerIds, type FieldPlace, type FieldVM } from '../../../api/explore'
+import { useFieldChanges, useRegularOwnerIds, type FieldPlace, type FieldVM } from '../../../api/explore'
 import { useVillage } from '../Minimap'
 import { EmptyField, ExploreOverlays, ExploreTools, FieldGate, HomeButton, PANEL_COVER, capture, useExploreBase, useExploreKeys } from './common'
 import { ExploreNote, useExploreNotePanel } from '../ExploreNote'
 import { NEIGHBOR_FILTERS, neighborMatch, useNeighborFilter, type NeighborFilter } from '../neighborFilter'
 import { FieldArt } from './FieldArt'
+import { DECOR_BOUNDS } from './MapDecor'
 import { MyHoleMark } from '../myHole'
-import { FIELD_BOUNDS, LADDER, MAP_COLORS, cellKey, nearestInDir, route, type Dir } from './fieldGeo'
+import { LADDER, MAP_COLORS, cellKey, keptHole, nearestInDir, route, type Dir } from './fieldGeo'
 import { Mole2D } from './parts'
 import { useMyWorn } from '../../../data/moleItems'
 import { HomeIcon } from '../../../components/Icons'
@@ -35,8 +36,8 @@ import b from './map.module.css'
  */
 
 const BASE = 10 // 바탕 SVG 기본 배율 (px/m)
-const G = { x0: FIELD_BOUNDS.x0 - 6, z0: FIELD_BOUNDS.z0 - 6, w: FIELD_BOUNDS.x1 - FIELD_BOUNDS.x0 + 12, h: FIELD_BOUNDS.z1 - FIELD_BOUNDS.z0 + 12 }
-const K_MIN = 5, K_MAX = 30
+const G = { x0: DECOR_BOUNDS.x0, z0: DECOR_BOUNDS.z0, w: DECOR_BOUNDS.x1 - DECOR_BOUNDS.x0, h: DECOR_BOUNDS.z1 - DECOR_BOUNDS.z0 }
+const K_MIN = 2, K_MAX = 30
 // 화면에서 지도가 잘 보이는 곳: 위 보기 토글 · 필터 아래 ~ 모드 토글 위, 왼쪽 버튼 줄 오른쪽 (가운데 맞추기·따라가기 기준. KAN-147 에서 미니맵이 빠졌지만 여유는 그대로)
 const TOP_SAFE = 120, BOTTOM_SAFE = 140, LEFT_SAFE = 320
 const START_K = 12
@@ -86,7 +87,8 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
 
   const holePos = useCallback((n: number): [number, number] => {
     const h = v?.seats.get(n)
-    return h?.occupied ? [h.x, h.z] : [LADDER.x + 1.9, LADDER.z - 1.4]
+    // 자리가 없으면(빈 들판) 사다리 옆. 서 있던 땅굴이 보는 동안 사라졌으면 그 자리 그대로 (두더지가 사다리로 튀지 않게, KAN-159)
+    return h ? [h.x, h.z] : [LADDER.x + 1.9, LADDER.z - 1.4]
   }, [v])
 
   /* ---------- 카메라 (px/m 배율 k, 들판 원점의 화면 위치 px·py) ---------- */
@@ -97,7 +99,7 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
     c.k = Math.min(K_MAX, Math.max(K_MIN, c.k))
     if (!v) return
     // 화면(쓸 수 있는 곳) 가운데가 켜진 구역 둘레 안에 있게
-    const lb = v.litBox, m = 6
+    const lb = DECOR_BOUNDS, m = 6
     const cx = (u.x0 + u.x1) / 2, cy = (u.y0 + u.y1) / 2
     const wx = (cx - c.px) / c.k, wz = (cy - c.py) / c.k
     const nx = Math.min(lb.x1 + m, Math.max(lb.x0 - m, wx)), nz = Math.min(lb.z1 + m, Math.max(lb.z0 - m, wz))
@@ -141,10 +143,12 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
     }
     camAnim.current = requestAnimationFrame(step)
   }
-  /** 켜진 구역 전체가 들어오는 배율 (멀리 단계). 중간보다는 늘 멀게 */
+  // 전체 보기에서 가장자리 나무는 상단 필터 양옆까지 사용한다. 기본 시점의 여유는 유지.
+  const overview = () => { const { W, H } = size(); return { x0: 170, x1: W - cover - 45, y0: 30, y1: H - 75 } }
+  /** 울타리와 주변 장식이 들어오는 배율. 중간보다는 늘 멀게 */
   const fitK = () => {
     if (!v) return K_MIN
-    const u = usable(), lb = v.litBox, pad = 4
+    const u = overview(), lb = DECOR_BOUNDS, pad = 1
     const k = Math.min(14, Math.max(K_MIN, Math.min((u.x1 - u.x0 - 60) / (lb.x1 - lb.x0 + pad * 2), (u.y1 - u.y0) / (lb.z1 - lb.z0 + pad * 2))))
     return Math.min(k, START_K / 1.3)
   }
@@ -160,8 +164,9 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
   const goLevel = (lv: Level, ms = 450) => {
     if (lv === 'far') {
       if (!v) return
-      const lb = v.litBox
-      centerOn((lb.x0 + lb.x1) / 2, (lb.z0 + lb.z1) / 2, fitK(), ms)
+      const lb = DECOR_BOUNDS
+      const u = overview(), k = fitK()
+      animateCam({ k, px: (u.x0 + u.x1) / 2 - (lb.x0 + lb.x1) / 2 * k, py: (u.y0 + u.y1) / 2 - (lb.z0 + lb.z1) / 2 * k }, ms)
       return
     }
     animateCam(zoomBy(levelK(lv) / cam.current.k), ms)
@@ -245,9 +250,13 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
     walk.current = { raf: requestAnimationFrame(step), seat: target }
   }, [v, base, bySeat]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 처음: 서 있는 자리에 두더지, 켜진 구역 전체가 보이게 (자리가 화면 밖이면 그 자리 쪽으로)
+  // 처음: 서 있는 자리에 두더지, 켜진 구역 전체가 보이게 (자리가 화면 밖이면 그 자리 쪽으로).
+  // 보는 동안 들판 값이 바뀌어(새 땅굴 · 사라진 땅굴, KAN-159) 지도를 다시 계산해도 두더지와 카메라는 그대로 두고 한계만 다시 맞춤
+  const placed = useRef(false)
   useLayoutEffect(() => {
     if (!v) return
+    if (placed.current) { applyCam(); return }
+    placed.current = true
     const [x, z] = holePos(seat)
     Object.assign(mole.current, { x, z })
     // 내 두더지 둘레부터 (이름표가 보이는 배율, 중간 단계). 마을 전체는 알약의 멀리 단계 · 0 키
@@ -307,6 +316,9 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
 
   /* ---------- 키 ---------- */
   const here = bySeat.get(seat)
+  // 보는 동안 새 이웃이 오면 토스트, 서 있던 땅굴이 사라졌으면 방노트에 알림 (here 가 없어 들어가기는 안 됨)
+  const { gone } = useFieldChanges(field, seat, base.setToast)
+  const kept = keptHole(v, seat, (n) => bySeat.has(n))
   const enter = () => { if (!walking) base.enter(here) }
   useExploreKeys(!base.leaving, {
     dir: (dir: Dir) => {
@@ -341,7 +353,7 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
         {v && (
           <svg ref={ground} className={b.ground} viewBox={`${G.x0} ${G.z0} ${G.w} ${G.h}`} width={G.w * BASE} height={G.h * BASE} aria-hidden>
             <rect x={G.x0} y={G.z0} width={G.w} height={G.h} fill={MAP_COLORS.grass} />
-            <FieldArt v={v} detail="rich" />
+            <FieldArt v={v} detail="rich" floorId={floor.id} />
           </svg>
         )}
         <div ref={layer} className={b.layer} data-tier="mid" data-filter={filter}>
@@ -367,6 +379,12 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
               </button>
             )
           })}
+          {/* 서 있던 땅굴이 보는 동안 사라짐: 그 입구는 두더지가 다른 땅굴로 옮길 때까지 남김 (이름 없고 누를 수 없음. 명세 05 탐색 1, KAN-159) */}
+          {kept && (
+            <span className={b.hole} data-here="" data-kept="" aria-hidden style={{ '--x': kept.x, '--z': kept.z, '--ring': kept.ring, pointerEvents: 'none' } as CSSProperties}>
+              <span className={b.ring} aria-hidden />
+            </span>
+          )}
           {v && (
             <button className={b.ladder} style={ladderStyle} onClick={() => !suppressClick.current && base.setModal('floor')} aria-label="사다리: 다른 캠퍼스-층으로">
               <span className={b.ladderIcon} aria-hidden />
@@ -374,7 +392,7 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
             </button>
           )}
           <div ref={moleEl} className={b.mole} data-walking={walking ? '' : undefined} aria-hidden>
-            <Mole2D worn={worn} size={44} className={b.moleSvg} />
+            <Mole2D worn={worn} size={30} className={b.moleSvg} />
           </div>
         </div>
 
@@ -408,7 +426,7 @@ function MapView({ field: fieldIn, home, hint }: { field: FieldVM; home: FieldPl
       </div>
 
       <ExploreViewToggle left={focusX} />
-      <ExploreNote panel={note} here={here} onEnter={enter} disabled={walking || base.leaving} onToast={base.setToast}
+      <ExploreNote panel={note} here={here} gone={gone} onEnter={enter} disabled={walking || base.leaving} onToast={base.setToast}
         neighbors={{ residents: field.residents, label: floorLabel(floor), seat, onGo: walkTo }} />
       <ExploreOverlays base={base} hint={hint} />
     </main>

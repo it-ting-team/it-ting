@@ -279,7 +279,7 @@ function MyRow({ c, tab, busy, onUnlike, onAlert, onWithdraw, onManage, onOther 
           <>
             {c.canEdit
               ? <Link to={`/meetups/${m.id}/edit`} className="btn btn-line btn-sm">모임 수정</Link>
-              : <button type="button" className="btn btn-line btn-sm" disabled title="시작 12시간 전부터는 수정할 수 없어요">모임 수정</button>}
+              : <button type="button" className="btn btn-line btn-sm" disabled title="이미 시작한 모임은 수정할 수 없어요">모임 수정</button>}
             <button type="button" className="btn btn-primary btn-sm" onClick={onManage}>신청 관리{c.pendingCount > 0 && ` ${c.pendingCount}`}</button>
           </>
         ) : c.my === 'PENDING' ? (

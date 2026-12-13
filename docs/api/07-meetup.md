@@ -43,10 +43,10 @@
 | 모임 상세 | 하트 | `PUT /api/v1/meetups/{meetupId}/like`, `DELETE /api/v1/meetups/{meetupId}/like` | 하트 모양 바로 바꾸기 |
 | 모임 상세(미신청) | "참여 신청하기" | `POST /api/v1/meetups/{meetupId}/applications` | 완료 토스트, 신청 대기 카드로 바꾸기 |
 | 모임 상세(신청 대기), 내 모임 | "신청 취소" | `POST /api/v1/meetups/{meetupId}/withdraw-application` | 확인 |
-| 모임 상세(참여 확정), 채팅의 모임 정보 팝업 | "참여 취소", "모임 나가기" | `POST /api/v1/meetups/{meetupId}/cancel-participation` | 확인, 시작 24시간 전이 지나면 버튼을 끄고 안내하기 |
+| 모임 상세(참여 확정), 채팅의 모임 정보 팝업 | "참여 취소", "모임 나가기" | `POST /api/v1/meetups/{meetupId}/cancel-participation` | 확인, `canCancelParticipation`이 `false`면 버튼을 끄고 안내하기 |
 | 모임 만들기 | "모임 만들기" | `POST /api/v1/meetups` | 미리보기 카드, 필수값이 찰 때까지 버튼 끄기, 주소 찾기 |
 | 모임 생성 완료 팝업 | 열 때 | 없음. 만들 때 보낸 값과 받은 `meetupId`를 쓴다 | 표지판 그림, 공유 링크 복사 |
-| 모임 수정 · 취소 | 열 때 | `GET /api/v1/meetups/{meetupId}` | 지금 값으로 채우기, 시작 12시간 전이 지나면 입력 칸 잠그기 |
+| 모임 수정 · 취소 | 열 때 | `GET /api/v1/meetups/{meetupId}` | 지금 값으로 채우기, `canEdit`이 `false`면 입력 칸을 잠그고 까닭 안내하기 |
 | 모임 수정 · 취소 | "수정 완료" | `PATCH /api/v1/meetups/{meetupId}` | 완료 토스트 |
 | 모임 수정 · 취소 | "모임 취소하기"의 확인 | `POST /api/v1/meetups/{meetupId}/cancel` | 확인 팝업 |
 | 삭제 확인 팝업 | "삭제" | `DELETE /api/v1/meetups/{meetupId}` | 내 모임으로 가기 |
@@ -181,21 +181,21 @@
 | 하는 일 | 할 수 없게 되는 때 |
 |---|---|
 | 참여 신청 | 모집 마감 시각부터. 정원이 차 있는 동안에도 할 수 없다 |
-| 참여 취소 | 시작 24시간 전부터 |
-| 모임 수정 | 시작 12시간 전부터 |
-| 모임 취소, 모임 삭제, 내보내기 | 시작 시각부터 |
+| 참여 취소 | 시작 24시간 전부터. 만든 뒤 시간이나 장소가 바뀐 모임(`meetup.schedule_changed_at`이 있음)은 시작 시각부터 |
+| 모임 수정, 모임 취소, 모임 삭제, 내보내기 | 시작 시각부터 |
 
 서버는 요청을 받은 순간의 시각으로 다시 검사한다. 화면을 열어 둔 사이에 때가 지나면 `409`로 답한다.
 
 ### 모임 대화방
 
-모임 API가 채팅 쪽에 하는 일은 아래 세 가지다. 대화방과 메시지의 모양은 [채팅 API](06-chat.md)를 따른다.
+모임 API가 채팅 쪽에 하는 일은 아래 네 가지다. 대화방과 메시지의 모양은 [채팅 API](06-chat.md)를 따른다.
 
 | 때 | 하는 일 |
 |---|---|
 | 모임을 만든다 | `chat_room`에 `type`이 `MEETUP`인 줄을 만들고, `chat_room_member`에 주최자를 넣는다 |
 | 신청을 수락한다 | `chat_room_member`에 그 사람을 넣고, `chat_message`에 `type`이 `JOINED`인 안내 메시지를 넣는다 |
 | 참여를 취소하거나 내보낸다 | 그 사람의 `chat_room_member.left_at`을 채우고, `chat_message`에 `type`이 `LEFT`인 안내 메시지를 넣는다. 그 사람이 받은 이 대화방의 안 읽은 새 메시지 알림은 읽음으로 바꾼다 |
+| 시간 · 장소 · 접속 링크를 고친다 | `chat_message`에 `type`이 `MEETUP_UPDATED`이고 `sender_id`가 주최자인 안내 메시지를 넣는다. `content`에 바뀐 내용을 한 줄에 하나씩 적는다 |
 
 - 안내 메시지는 대화방에 있는 사람들에게 채팅의 [실시간 소식](06-chat.md#실시간-소식)으로 간다.
 - 모임을 취소하거나 모임이 끝나도 대화방은 그대로 둔다. 그 뒤에 대화방에서만 나가는 일은 채팅의 [나가기](06-chat.md#post-apiv1chat-roomschatroomidleave)가 한다.
@@ -224,6 +224,8 @@
 | 모임이 삭제됨 | 신청 대기자 |
 | 빈자리가 생김 | 그 모임에 빈자리 알림을 켠 사람 |
 | 모임 시작 24시간 전과 1시간 전 | 주최자와 참여 확정자. 서버의 예약 작업이 만든다([알림 API](09-notification.md#모임-일정-임박-알림)) |
+
+시간 · 장소 · 접속 링크가 바뀌면, 모임 수정 알림을 받은 사람에게 Mattermost 개인 메시지도 보낸다. 모임 알림을 끈 사람과 주최자에게는 보내지 않는다. 수정이 저장된 뒤 따로 보내므로, 보내지 못해도 수정은 그대로 성공한다.
 
 빈자리가 생겼다는 것은 정원이 차 있던 모임에서 모집 마감 전에 자리가 난 것이다. 참여 취소, 내보내기, 정원 늘리기로 생긴다.
 
@@ -481,8 +483,8 @@ GET /api/v1/meetups/19
 | `hasVacancyAlert` | 참/거짓 | 내가 빈자리 알림을 켰는지. 찜하지 않았으면 `false` | 계산: 내 `meetup_like.vacancy_alert`. 줄이 없으면 `false` |
 | `myStatus` | enum | `HOST`, `NONE`, `PENDING`, `REJECTED`, `CONFIRMED`, `CANCELED`, `KICKED`, `MEETUP_CANCELED` 가운데 하나 | 계산: [내 상태](#내-상태) |
 | `canApply` | 참/거짓 | 지금 참여를 신청할 수 있는지 | 계산: `myStatus`가 `NONE`이고 `recruitStatus`가 `OPEN`인지 |
-| `canCancelParticipation` | 참/거짓 | 지금 참여를 취소할 수 있는지 | 계산: `myStatus`가 `CONFIRMED`이고, 취소된 모임이 아니고, 시작 24시간 전이 지나지 않았는지 |
-| `canEdit` | 참/거짓 | 지금 모임 정보를 고칠 수 있는지 | 계산: `myStatus`가 `HOST`이고, 취소된 모임이 아니고, 시작 12시간 전이 지나지 않았는지 |
+| `canCancelParticipation` | 참/거짓 | 지금 참여를 취소할 수 있는지 | 계산: `myStatus`가 `CONFIRMED`이고, 취소된 모임이 아니고, 시작 24시간 전이 지나지 않았는지. 시간이나 장소가 바뀐 모임은 시작하지 않았는지 |
+| `canEdit` | 참/거짓 | 지금 모임 정보를 고칠 수 있는지 | 계산: `myStatus`가 `HOST`이고, 취소된 모임이 아니고, 시작하지 않았는지 |
 | `canCancel` | 참/거짓 | 지금 모임을 취소할 수 있는지 | 계산: `myStatus`가 `HOST`이고, 취소된 모임이 아니고, 시작 전이고, 주최자를 뺀 참여 확정자가 1명 이상인지 |
 | `canDelete` | 참/거짓 | 지금 모임을 삭제할 수 있는지 | 계산: `myStatus`가 `HOST`이고, 시작 전이고, 주최자를 뺀 참여 확정자가 없는지 |
 | `chatRoomId` | 숫자 | 모임 대화방의 id. 내가 그 대화방에 들어가 있을 때만 준다. 아니면 `null` | `chat_room.id`. 내 `chat_room_member.left_at`이 비어 있을 때 |
@@ -610,7 +612,7 @@ GET /api/v1/meetups/19
 
 ## PATCH /api/v1/meetups/{meetupId}
 
-모임 정보를 고친다. 모임 수정 · 취소의 "수정 완료"가 부른다. 주최자만 할 수 있고 시작 12시간 전까지다.
+모임 정보를 고친다. 모임 수정 · 취소의 "수정 완료"가 부른다. 주최자만 할 수 있고 시작 전까지다.
 
 - 로그인: 필요
 - 명세: 모임 수정 · 취소 1 ~ 3
@@ -660,13 +662,14 @@ PATCH /api/v1/meetups/19
 
 1. `meetup`에서 그 모임을 찾는다. 없거나 삭제됐으면 `404`와 `MEETUP_NOT_FOUND`.
 2. 내가 주최자가 아니면 `403`과 `FORBIDDEN`.
-3. 취소된 모임이거나 시작 12시간 전이 지났으면 `409`와 `MEETUP_EDIT_NOT_ALLOWED`.
+3. 취소된 모임이거나 이미 시작했으면 `409`와 `MEETUP_EDIT_NOT_ALLOWED`.
 4. 입력값의 모양과 범위를 본다. `capacity`가 지금의 확정 인원보다 적은 것도 여기서 본다. 어긋나면 `400`과 `INVALID_INPUT`.
-5. `meetup`의 그 줄을 보낸 값으로 바꾼다. `recruit_deadline_at`은 바꾸지 않는다.
+5. `meetup`의 그 줄을 보낸 값으로 바꾼다. `recruit_deadline_at`은 바꾸지 않는다. 시간(`startsAt`, `endsAt`)이나 장소(`mode`, `place`, `placeDetail`)가 바뀌었으면 `schedule_changed_at`을 지금 시각으로 채운다.
 6. 신청 대기자(`PENDING`)와 참여 확정자(`CONFIRMED`)에게 모임 수정 알림을 만든다.
-7. 정원이 차 있던 모임의 정원을 늘려 자리가 났으면, 빈자리 알림을 켠 사람에게 빈자리 알림을 만든다.
+7. 시간 · 장소 · 접속 링크가 바뀌었으면 모임 대화방에 `MEETUP_UPDATED` 안내 메시지를 넣고, 저장된 뒤 6의 알림을 받은 사람에게 Mattermost 개인 메시지를 보낸다([모임 대화방](#모임-대화방), [알림](#알림)). 접속 링크는 바뀌었다는 것만 알리고 주소는 적지 않는다.
+8. 정원이 차 있던 모임의 정원을 늘려 자리가 났으면, 빈자리 알림을 켠 사람에게 빈자리 알림을 만든다.
 
-바뀐 값이 하나도 없으면 5 ~ 7을 하지 않고 성공으로 답한다.
+바뀐 값이 하나도 없으면 5 ~ 8을 하지 않고 성공으로 답한다.
 
 ### 응답 `data`
 
@@ -682,7 +685,7 @@ PATCH /api/v1/meetups/19
 }
 ```
 
-시작까지 12시간이 남지 않았을 때:
+이미 시작한 모임일 때:
 
 ```json
 {
@@ -690,7 +693,7 @@ PATCH /api/v1/meetups/19
   "data": null,
   "error": {
     "code": "MEETUP_EDIT_NOT_ALLOWED",
-    "message": "시작 12시간 전부터는 모임을 수정할 수 없습니다.",
+    "message": "이미 시작했거나 취소된 모임은 수정할 수 없습니다.",
     "fields": null,
     "detail": null
   }
@@ -702,7 +705,7 @@ PATCH /api/v1/meetups/19
 | 상태 | `code` | 때 |
 |---|---|---|
 | `404` | `MEETUP_NOT_FOUND` | 없는 모임이거나 삭제된 모임 |
-| `409` | `MEETUP_EDIT_NOT_ALLOWED` | 취소된 모임이거나 시작 12시간 전이 지남 |
+| `409` | `MEETUP_EDIT_NOT_ALLOWED` | 취소된 모임이거나 이미 시작함 |
 
 주최자가 아니면 공통 에러 `403 FORBIDDEN`이다.
 
@@ -1253,7 +1256,7 @@ POST /api/v1/meetups/19/withdraw-application
 
 ## POST /api/v1/meetups/{meetupId}/cancel-participation
 
-확정된 내 참여를 취소한다. 모임 상세(참여 확정)의 "참여 취소"와 채팅 모임 정보 팝업의 "모임 나가기"가 확인을 거친 뒤 부른다. 시작 24시간 전까지만 할 수 있고, 취소하면 모임 대화방에서도 빠진다.
+확정된 내 참여를 취소한다. 모임 상세(참여 확정)의 "참여 취소"와 채팅 모임 정보 팝업의 "모임 나가기"가 확인을 거친 뒤 부른다. 시작 24시간 전까지만 할 수 있고(시간이나 장소가 바뀐 모임은 시작 전까지), 취소하면 모임 대화방에서도 빠진다.
 
 - 로그인: 필요
 - 명세: 상태: 참여 확정 3, [06 채팅](../spec/06-chat.md) 모임 정보 팝업 4 · 모임 나가기 확인 팝업 3
@@ -1272,7 +1275,7 @@ POST /api/v1/meetups/19/cancel-participation
 
 1. `meetup`에서 그 모임을 찾고 그 줄을 잠근다. 없거나 삭제됐으면 `404`와 `MEETUP_NOT_FOUND`.
 2. 내 신청 줄을 본다. `CANCELED`면 바꾸지 않고 성공으로 답한다. `CONFIRMED`가 아니면 `404`와 `MEETUP_APPLICATION_NOT_FOUND`. 주최자는 신청 줄이 없으므로 여기에 든다.
-3. 취소된 모임이거나 시작 24시간 전이 지났으면 `409`와 `MEETUP_PARTICIPATION_CANCEL_NOT_ALLOWED`.
+3. 취소된 모임이거나 시작 24시간 전이 지났으면(시간이나 장소가 바뀐 모임은 이미 시작했으면) `409`와 `MEETUP_PARTICIPATION_CANCEL_NOT_ALLOWED`.
 4. `status`를 `CANCELED`로 바꾸고 `status_changed_at`을 채운다.
 5. 모임 대화방에서 내 `chat_room_member.left_at`을 지금 시각으로 채운다.
 6. `chat_message`에 `type`이 `LEFT`이고 `sender_id`가 나인 안내 메시지를 넣는다. 대화방에 남은 사람들에게 채팅의 실시간 소식으로 간다.
@@ -1316,7 +1319,7 @@ POST /api/v1/meetups/19/cancel-participation
 |---|---|---|
 | `404` | `MEETUP_NOT_FOUND` | 없는 모임이거나 삭제된 모임 |
 | `404` | `MEETUP_APPLICATION_NOT_FOUND` | 참여가 확정된 신청이 없음. 주최자가 불러도 여기에 든다 |
-| `409` | `MEETUP_PARTICIPATION_CANCEL_NOT_ALLOWED` | 취소된 모임이거나 시작 24시간 전이 지남 |
+| `409` | `MEETUP_PARTICIPATION_CANCEL_NOT_ALLOWED` | 취소된 모임이거나 시작 24시간 전이 지남. 시간이나 장소가 바뀐 모임은 이미 시작함 |
 
 취소됐거나 끝난 모임의 대화방에서만 나가는 일은 채팅의 [나가기](06-chat.md#post-apiv1chat-roomschatroomidleave)가 한다. 채팅 화면은 대화방 조회의 `leaveType`으로 어느 쪽을 부를지 정한다. 화면을 열어 둔 사이에 모임이 취소돼 이 API가 `409`로 답하면, 대화방을 다시 조회해 버튼을 맞춘다.
 

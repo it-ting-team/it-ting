@@ -88,7 +88,7 @@ export function BoardList() {
           <header className={s.boardHead}>
             <div>
               <PageSign>게시판</PageSign>
-              <p>땅굴 밖에서 디굴디굴 나누는 이야기예요.</p>
+              <p>땅굴 밖에서 두런두런 나누는 이야기예요.</p>
             </div>
             <WriteButton />
           </header>

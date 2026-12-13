@@ -1,4 +1,4 @@
-import { markShadows } from './contactShadow'
+import { markShadows, placeShadow } from './contactShadow'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
@@ -30,6 +30,7 @@ import { createStyler, type Styler } from './roomStyle'
 import { STYLE_VERSION, type RoomStyle } from '../data/roomStyle'
 import { createRoomFx, type RoomFx } from './interestFx/roomFx'
 import { pushBack, wallFitOf } from './wallFit'
+import { currentSeason, type RoomSeason } from '../data/season'
 
 /*
  * 땅굴 방 장면 — 3D 핸드오프 v2 (design/digul_3d_handoff_v2, docs/room_spec.md) + v3 (design/digul_3d_handoff_v3)
@@ -71,6 +72,11 @@ export interface RoomSceneOptions {
   style?: RoomStyle
   /** 관심사 이펙트 (three/interestFx/roomFx.ts, docs/interest-effects.md). 있으면 켬. viewer = 남의 땅굴에서 내 관심사 */
   fx?: { viewer?: string[] }
+  /**
+   * 계절 장식 (KAN-149, data/season.ts): 'xmas' 면 큰 바닥 화분 자리에 크리스마스 트리, null 이면 원래 화분.
+   * 화면(RoomCanvas)이 정해 넘김(Worker 에서는 주소 ?season= 을 못 읽어서). 안 넘기면(실험실 등) 여기서 정함
+   */
+  season?: RoomSeason | null
 }
 
 /** 땅굴 장면 손잡이: 공통 + 우체통 상태 바꾸기 + 고른 가구 바꾸기 */
@@ -80,9 +86,14 @@ export interface RoomSceneHandle extends SceneHandle {
   setFurniture?(choice: FurnChoice): void
   /**
    * 관심사가 바뀜 (내 정보 수정 저장): 장면을 다시 만들지 않고 방 배치를 다시 계산해, 새로 들어온 관심사의 소품만 떨어뜨림
-   * (이미 있던 건 제자리, 빠진 관심사의 소품은 사라짐). 벽지가 바뀌면 장면을 새로 만들어야 해서 RoomCanvas 가 deps 로 처리
+   * (이미 있던 건 제자리, 빠진 관심사의 소품은 사라짐). 벽지가 함께 바뀌면 RoomCanvas 가 setWallpaper 를 부름
    */
   setInterests?(interests: string[]): void
+  /**
+   * 벽지가 바뀜 (꾸미기 모드에서 고름 · 대표 관심사의 대분류가 달라짐, KAN-161): 장면을 다시 만들지 않고 벽지 타일만 갈아 끼움.
+   * 타일 그림을 받는 동안은 지금 벽지가 그대로 보이고, 받으면 지금 꾸미기 값(벽 색)과 함께 입힘. 모르는 id 는 기본 벽지
+   */
+  setWallpaper?(id: string): void
 }
 
 /** S 선명한 방 그림 (같은 탭 안에서만, 최근 3개). 키 = 방 주인·관심사·벽지·크기·카메라 */
@@ -98,6 +109,16 @@ const MODEL_LAZY = import.meta.glob<string>('../assets/models/room/*.glb', { que
 const MODEL_KEYS = new Set(Object.keys(MODEL_LAZY))
 /** 모델 키(파일 경로) → glb */
 const loadModel = async (k: string) => loadGlb(await MODEL_LAZY[k]())
+/**
+ * 12월 한정 크리스마스 장식 (KAN-149, design-work/room_xmas v2). 카탈로그 행이 아니라 큰 바닥 화분(floor_plant_big) 자리에 끼움.
+ * - 트리(xmas_tree, 선물 상자 더미 포함): 화분 메시만 숨기고 화분 노드의 자식으로 넣어서 자리 · 회전 · 발자리 · 누르기는 화분 것을 그대로 씀.
+ *   화분 자리에서 앞으로 조금 옮겨 키웠으므로(glb 화분 로컬 좌표) 접지 그림자판은 트리 아래로 옮기고 키움(노드 extras shadow_center · shadow_d)
+ * - 눈사람(xmas_snowman): 화분 로컬 좌표에 있지만 화분 노드의 형제로 넣음(화분 발자리 상자가 눈사람까지 덮지 않게). 발자리는 따로 잼(seasonFeet).
+ *   누르면 바닥을 누른 것과 같음(가구 이름표 · 칠하기 없음)
+ * 재질은 M_xmas_* 라 꾸미기 칠하기(팔레트 재질 M_<자리>)를 받지 않음. 12월이 아니면 파일을 받지 않음
+ */
+const XMAS_TREE_KEY = '../assets/models/room/xmas_v2_draco_webp.glb'
+const XMAS_TREE_SLOT = 'floor_plant_big'
 /** sit_clip_set(v3.3) 또는 옛 seat_type → 앉는 동작 묶음. 모르는 값은 방석 */
 const seatKind = (v?: string): Seat['kind'] => (v === 'beanbag' || v === 'chair' ? v : 'cushion')
 /** 카탈로그 행 → 모델 키 (파일이 없으면 undefined) */
@@ -180,6 +201,7 @@ function makeBlock(row: FurnitureRow, size: { w: number; d: number; h: number },
 export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = {}): RoomSceneHandle {
   // 품질 (engine.ts): 저사양이면 해상도 0.55배·안티앨리어싱 끔·15fps·가만히 있으면 멈춤. 그림자·후처리는 원래 안 씀
   const q = quality()
+  const season = opts.season !== undefined ? opts.season : currentSeason()
   /*
    * 부분 그리기 (저사양으로 시작했을 때만, 2026-11-11 사용자 제안 "방은 한 번 그려 두고 캐릭터만 움직이게"):
    * 카메라·줌·패널 이동·크기 변경·천장 구멍·가구 낙하·먼지가 없을 때는 두더지(들)가 차지하는 화면 사각형만
@@ -233,12 +255,14 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
   /** 굽고 있는 그림의 캐시 키 */
   let bakeKey = ''
   const sharpOff = () => { settle = 0; baker?.cancel(); if (sharpOk) { sharpOk = false; if (sharpCv) sharpCv.style.visibility = 'hidden' } }
+  /** 선명한 방 그림 키에 넣는 벽지 값. 벽지를 갈아 끼우면(setWallpaper) 그 id 로 바뀜 */
+  let wallKey = opts.wallpaper ?? ''
   /** 방(layer 0)을 고해상도로 그려 2D 캔버스에 옮김. 끝나면 원래 해상도로 */
   const sharpKeyOf = (out: number) => {
     camera.updateMatrixWorld()
     const r = (a: ArrayLike<number>) => Array.from(a, (v) => v.toFixed(4)).join(',')
     // STYLE_VERSION: 테마 색처럼 코드에 있는 꾸미기 값이 바뀌면 키가 바뀜 → 예전에 구운 방 그림(IndexedDB)이 남지 않음
-    return [opts.ownerId, curInterests.join('+'), furnKey, opts.wallpaper ?? '', opts.still ? 1 : 0, `s${STYLE_VERSION}${stylePatterns ? 'p' : 'c'}`, JSON.stringify(style ?? ''), W, H, out, r(camera.matrixWorld.elements), r(camera.projectionMatrix.elements)].join('|')
+    return [opts.ownerId, curInterests.join('+'), furnKey, wallKey, opts.still ? 1 : 0, `s${STYLE_VERSION}${stylePatterns ? 'p' : 'c'}`, JSON.stringify(style ?? ''), season ?? '', W, H, out, r(camera.matrixWorld.elements), r(camera.projectionMatrix.elements)].join('|')
   }
   const ensureSharpCv = () => {
     if (!sharpCv) {
@@ -357,11 +381,12 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
   /** 기본 가구 발자리 (모양을 바꾸면 다시 잼) / 관심사 가구 발자리 */
   let baseFeet: Foot[] = []
   const itemFeet: Foot[] = []
-  /** 우체통 발자리 */
+  /** 우체통 발자리 / 12월 눈사람 발자리 */
   let mailboxFeet: Foot[] = []
+  let seasonFeet: Foot[] = []
   /** 발자리가 바뀔 때마다 +1 (걷는 중인 두더지가 길을 다시 정함, moleActor nav.version) */
   let feetVer = 0
-  const syncFeet = () => { feet.length = 0; feet.push(...baseFeet, ...itemFeet, ...mailboxFeet); feetVer++ }
+  const syncFeet = () => { feet.length = 0; feet.push(...baseFeet, ...itemFeet, ...mailboxFeet, ...seasonFeet); feetVer++ }
   /** 칠하기·모양 (three/roomStyle.ts) */
   let style = opts.style
   let styler: Styler | null = null
@@ -517,9 +542,41 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
   // 벽지: 화면이 정해 넘긴 값(data/roomLook.ts roomLookOf). 안 넘긴 화면(시작 화면 등)은 같은 규칙(대표 관심사의 대분류)으로
   const wall = wallpaperOf(opts.wallpaper ?? moodWallpaper(opts.interests ?? []))
   // 시험·비교 도구가 읽는 값 (tools/room-diversity: 내 땅굴과 방문자 뷰가 같은 방 모습인지). Worker(D)에는 window 가 없어서 globalThis
-  ;(globalThis as unknown as { __roomLook?: Record<string, unknown> }).__roomLook = { owner: opts.ownerId ?? null, wallpaper: wall.id, furniture: opts.furniture ?? {}, style: opts.style ?? null }
+  ;(globalThis as unknown as { __roomLook?: Record<string, unknown> }).__roomLook = { owner: opts.ownerId ?? null, wallpaper: wall.id, furniture: opts.furniture ?? {}, style: opts.style ?? null, season: season ?? null }
   const tileSrc = tileUrl(wall.id, q.level === 'low' ? 512 : 1024)
   let wallMat: THREE.MeshBasicMaterial | null = null
+  /** 지금 벽지 (handle.setWallpaper 로 바뀜). 껍데기를 받기 전에 바뀌면 다 차려진 뒤 갈아 끼움 (shellReady) */
+  let wallNow = wall
+  let wallSeq = 0
+  /** 새 벽지 타일을 받는 중: 이때 온 꾸미기 값(setStyle)은 타일이 온 뒤 함께 입힘 (옛 벽지에 새 벽 색이 잠깐 보이지 않게) */
+  let wallLoading = false
+  let shellReady = false
+  /** 지금 꾸미기 값(style)을 다시 입힘. 값이 없으면 디자이너 원래 모습. 방 그림이 바뀌므로 배경(A)·선명한 방(S)도 다시 */
+  const restyle = () => {
+    if (!styler) return
+    if (style) styler.apply(style); else styler.reset()
+    syncTableFood()
+    measureBase()
+    backdrop?.invalidate(); sharpOff(); fullNext = true
+    loop.wake()
+  }
+  /** 벽지 재질의 타일을 지금 벽지(wallNow)로 갈아 끼우고 꾸미기 값을 다시 입힘. 타일을 받는 사이 또 바뀌면 마지막 것만 */
+  const swapWall = () => {
+    const w = wallNow, seq = ++wallSeq
+    const put = (tile: THREE.Texture | null) => {
+      if (disposed || seq !== wallSeq) { tile?.dispose(); return }
+      wallLoading = false
+      if (wallMat) {
+        swapWallpaper(wallMat, tile, w.solid_color)
+        styler?.setWall(tile ? w.avg_color_srgb : w.solid_color ?? '#F0B47A', !tile)
+      } else tile?.dispose()
+      restyle()
+    }
+    const src = tileUrl(w.id, q.level === 'low' ? 512 : 1024)
+    if (!src) { put(null); return }
+    wallLoading = true
+    void loadTile(src).then(put)
+  }
   const fixedRows = FURNITURE_CATALOG.filter((r) => (r.type === 'base' || r.type === 'deco') && r.status !== 'unused' && urlOf(r))
   const fixedUrls = [...new Set(fixedRows.map((r) => urlOf(r)!))]
   /** 카탈로그에서 뺀(unused) 고정 장식: 같은 glb 에 노드가 남아 있어서 불러온 뒤 장면에서 지움 (KAN-75: 과녁처럼 보이던 작은 러그 2개) */
@@ -618,7 +675,8 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     loadGlb(dustUrl).catch(() => null),
     tileSrc ? loadTile(tileSrc) : Promise.resolve(null),
     mailboxUrl ? loadModel(mailboxUrl).catch((e) => { console.warn('[3D] 우체통 모델을 못 불러왔어요', e); return null }) : Promise.resolve(null),
-  ]).then(async ([shell, hole, moleG, acc, fixedG, planG, dust, tile, mailboxG]) => {
+    season === 'xmas' && MODEL_KEYS.has(XMAS_TREE_KEY) ? loadModel(XMAS_TREE_KEY).catch((e) => { console.warn('[3D] 트리 모델을 못 불러와서 화분을 그대로 둬요', e); return null }) : Promise.resolve(null),
+  ]).then(async ([shell, hole, moleG, acc, fixedG, planG, dust, tile, mailboxG, treeG]) => {
     if (disposed) { tile?.dispose(); return }
     dustG = dust
     // glb 는 캐시를 같이 씀 → 장면마다 복제 (재질·텍스처는 공유)
@@ -636,6 +694,36 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
       ;(isBase ? furniture : scene).add(root)
       markShadows(root)
     })
+    // 12월 트리: 꾸미기 등록(styler.register 가 보이기 상태를 저장) 전에 화분 메시를 숨기고 트리를 넣음
+    if (treeG) {
+      const pot = [...roots.values()].map((r) => r.getObjectByName(XMAS_TREE_SLOT)).find((o) => !!o)
+      const tree = treeG.scene.getObjectByName('xmas_tree')
+      // 화분 노드는 묶음(재질별 메시 5개 + 접지 그림자판). 노드 자체가 메시면(재질이 하나로 바뀐 glb) 숨기면 트리도 숨어서 화분을 그대로 둠
+      if (pot && tree && !(pot as THREE.Mesh).isMesh) {
+        // 숨긴 메시도 레이캐스터는 맞히므로(three 는 보이기를 보지 않음) 누르기에서도 뺌. 트리를 누르면 화분을 누른 것과 같음
+        for (const o of pot.children) if (!/^shadow_/.test(o.name)) { o.visible = false; o.traverse((m) => { m.raycast = () => {} }) }
+        const t = tree.clone(true); t.position.set(0, 0, 0); t.rotation.set(0, 0, 0); t.scale.set(1, 1, 1); t.name = 'xmas_tree'
+        markShadows(t)
+        pot.add(t)
+        const potShadow = pot.children.find((o) => /^shadow_/.test(o.name) && (o as THREE.Mesh).isMesh) as THREE.Mesh | undefined
+        if (potShadow) placeShadow(potShadow, tree.userData)
+        // 눈사람: 화분 로컬 자리 → 화분 부모 좌표 (화분 노드 행렬 × 눈사람 노드 행렬)
+        const snowSrc = treeG.scene.getObjectByName('xmas_snowman')
+        if (snowSrc && pot.parent) {
+          const s = snowSrc.clone(true); s.name = 'xmas_snowman'
+          pot.updateMatrix(); s.updateMatrix()
+          s.matrix.multiplyMatrices(pot.matrix, s.matrix); s.matrix.decompose(s.position, s.quaternion, s.scale)
+          pot.parent.add(s)
+          s.updateWorldMatrix(true, true)
+          const f = yawBox(s, new THREE.Box3().setFromObject(s))
+          seasonFeet = [boxPoly(f.cx, f.cz, f.hw, f.hd, f.ry, navPad)]
+          if (potShadow) {
+            const sh = potShadow.clone(); sh.name = 'shadow_xmas_snowman'; sh.position.set(0, potShadow.position.y, 0); sh.rotation.set(0, 0, 0)
+            s.add(sh); placeShadow(sh, s.userData)
+          }
+        }
+      }
+    }
     // 칠하기·모양: 기본 가구·전구 줄·러그를 등록하고 먼저 한 번 적용 (모양이 바뀐 상태로 발자리·앉는 높이를 잼)
     styler = createStyler(renderer, { patterns: stylePatterns })
     for (const c of fixedRows) {
@@ -737,6 +825,9 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     syncFeet()
     if (style) { styler.apply(style); measureBase() }
     syncTableFood()
+    // 껍데기를 받는 동안 벽지가 바뀌었으면 지금 값으로 갈아 끼움
+    shellReady = true
+    if (wallNow.id !== wall.id) swapWall()
 
     // 천장 구멍
     holeObj = holeS
@@ -763,7 +854,8 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     // 기본 자리 (3D 핸드오프 v3.8, 3단계): 내 땅굴은 노랑 방석, 방문자 뷰는 집주인 노랑 · 손님 하늘색. 둘 다 카메라 쪽을 보고 앉음.
     // 낙하 연출이 있으면 떨어져 한 번 두리번한 뒤 걸어가 앉고, 연출이 없으면(정지 그림 · 동작 줄이기) 처음부터 앉은 채
     const cushion = (id: string) => baseNodes.find((b) => b.c.id === id)?.node ?? null
-    mole.setHome(cushion(host ? 'cushion_sky' : 'cushion_yellow'))
+    // 내 두더지는 처음 들어올 때만 방석으로 감. 사용자가 옮긴 뒤에는 멈춘 자리에 있음 (KAN-155)
+    mole.setHome(cushion(host ? 'cushion_sky' : 'cushion_yellow'), { stay: true })
     if (host) { host.setHome(cushion('cushion_yellow')); host.sitHomeNow() }
     if (!drop) mole.sitHomeNow()
     for (const a of [host, mole]) if (a) { const sh = blobShadow(.9); scene.add(sh); shadows.set(a, sh); toDynamicLayer(a.object); toDynamicLayer(sh) }
@@ -1338,7 +1430,8 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
     const bd = backdrop!
     if (bd.isDirty()) { bd.capture(scene, camera); full = true }
     if (stepBake()) full = true
-    else if (sharp && !sharpOk && !baker?.busy() && !baker?.broken && mole && settle >= .35) { captureSharp(); full = true }
+    // 벽지 타일을 받는 중에는 굽지 않음: 캐시 키(wallKey)는 이미 새 벽지인데 장면은 아직 옛 벽지라, 옛 그림이 새 키로 남음 (KAN-161)
+    else if (sharp && !sharpOk && !wallLoading && !baker?.busy() && !baker?.broken && mole && settle >= .35) { captureSharp(); full = true }
     const cur: Rect = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }
     for (const a of [mole, host]) if (a && a.object.visible) actorRect(a, cur)
     if (mailboxDirty) mailboxRect(cur)
@@ -1496,13 +1589,19 @@ export function mountRoomScene(container: HTMLElement, opts: RoomSceneOptions = 
       style = next ?? undefined
       const g = globalThis as unknown as { __roomLook?: Record<string, unknown> }
       if (g.__roomLook) g.__roomLook = { ...g.__roomLook, style: next ?? null }
-      if (!styler) return
-      if (next) styler.apply(next); else styler.reset()
-      syncTableFood()
-      measureBase()
-      // 방 그림이 바뀜 → 배경(A)·선명한 방(S) 다시
-      backdrop?.invalidate(); sharpOff(); fullNext = true
-      loop.wake()
+      // 벽지 타일을 받는 중이면 타일이 온 뒤 swapWall 이 이 값으로 입힘
+      if (wallLoading) return
+      restyle()
+    },
+    setWallpaper(id) {
+      const next = wallpaperOf(id)
+      if (next.id === wallNow.id) return
+      wallNow = next
+      wallKey = next.id
+      const g = globalThis as unknown as { __roomLook?: Record<string, unknown> }
+      if (g.__roomLook) g.__roomLook = { ...g.__roomLook, wallpaper: next.id }
+      // 껍데기를 아직 받는 중이면 다 차려진 뒤 갈아 끼움 (위 shellReady)
+      if (shellReady) swapWall()
     },
     styleTargets: () => (styler && style ? styler.info(style) : styler?.info({ theme: 'base', parts: {}, shape: {} }) ?? []),
     setPickMode(cb) { pickCb = cb; hint.style.opacity = '0' },
@@ -1586,19 +1685,34 @@ export function applyWallpaper(root: THREE.Object3D, tile: THREE.Texture | null,
       const shade = src.emissiveMap
       if (shade) shade.channel = 0
       made = new THREE.MeshBasicMaterial({ name: 'wall_inner_wallpaper', side: src.side, lightMap: shade, lightMapIntensity: SHADE_INTENSITY })
-      if (tile) {
-        tile.colorSpace = THREE.SRGBColorSpace
-        tile.wrapS = tile.wrapT = THREE.RepeatWrapping
-        tile.channel = 1
-        tile.repeat.set(WALLPAPER_REPEAT, WALLPAPER_REPEAT)
-        tile.anisotropy = 4
-        made.map = tile
-      } else made.color.set(solid ?? '#F0B47A')
+      if (tile) made.map = prepTile(tile)
+      else made.color.set(solid ?? '#F0B47A')
     }
     m.material = made
   })
   if (!made) tile?.dispose()
   return made
+}
+
+/** 벽지 타일 그림을 벽 재질에 맞춤: 두 번째 UV(wall_uv), 둘레 N번 반복 */
+function prepTile(tile: THREE.Texture) {
+  tile.colorSpace = THREE.SRGBColorSpace
+  tile.wrapS = tile.wrapT = THREE.RepeatWrapping
+  tile.channel = 1
+  tile.repeat.set(WALLPAPER_REPEAT, WALLPAPER_REPEAT)
+  tile.anisotropy = 4
+  return tile
+}
+
+/**
+ * 이미 만든 벽지 재질(applyWallpaper)의 타일만 갈아 끼움 (handle.setWallpaper, KAN-161). 타일이 없으면(01 기본 · 그림을 못 받음) 단색.
+ * 재질 색은 꾸미기가 물들이기 전의 값(타일은 흰색, 단색은 그 색)으로 돌려놓으므로, 부른 쪽이 꾸미기를 다시 입힘
+ */
+export function swapWallpaper(mat: THREE.MeshBasicMaterial, tile: THREE.Texture | null, solid?: string) {
+  mat.map?.dispose()
+  if (tile) { mat.map = prepTile(tile); mat.color.set('#FFFFFF') }
+  else { mat.map = null; mat.color.set(solid ?? '#F0B47A') }
+  mat.needsUpdate = true
 }
 
 /** 벽지 타일 그림. 메인 스레드는 img, Worker(D 시험판)는 ImageBitmap. 둘 다 glTF UV 방향이라 flipY 끔 */

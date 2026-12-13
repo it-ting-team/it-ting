@@ -173,7 +173,7 @@ public class ChatRoomQueryService {
 
 	/**
 	 * 모임 대화방의 나가기 버튼이 지금 하는 일. 취소됐거나 끝난 모임은 대화방에서만 나간다. 아니면 주최자는 나갈 수 없고, 참여자는
-	 * 시작 24시간 전까지 모임의 참여 취소로 나간다.
+	 * 시작 24시간 전까지(시간 · 장소가 바뀐 모임은 시작 전까지) 모임의 참여 취소로 나간다.
 	 */
 	static ChatLeaveType leaveType(MeetupChatInfo meetup, boolean host) {
 		if (meetup.isOver()) {

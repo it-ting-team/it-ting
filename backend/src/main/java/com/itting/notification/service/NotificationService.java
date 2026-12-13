@@ -74,13 +74,17 @@ public class NotificationService {
 
 	/**
 	 * 여러 사람에게 같은 알림을 만든다(모임 수정 · 취소처럼). 같은 사람이 여러 번 있어도 한 번만 만든다.
+	 *
+	 * @return 알림을 만든 사람. 알림을 끈 사람 · 자기 자신 · 탈퇴한 사람은 없다
 	 */
-	public void notifyAll(Collection<Long> receiverIds, NotificationType type, Long actorId, Long targetId) {
-		for (Long receiverId : receivers(receiverIds, type, actorId)) {
+	public Set<Long> notifyAll(Collection<Long> receiverIds, NotificationType type, Long actorId, Long targetId) {
+		Set<Long> receivers = receivers(receiverIds, type, actorId);
+		for (Long receiverId : receivers) {
 			Notification notification = notificationRepository
 					.save(Notification.create(receiverId, type, actorId, targetId, null));
 			events.created(notification.getId(), receiverId);
 		}
+		return receivers;
 	}
 
 	/**
