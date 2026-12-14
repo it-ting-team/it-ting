@@ -57,7 +57,7 @@ export const real = {
   /* ----- 오늘의 추천 ----- */
   /** GET /me/daily-recommendation — 오늘 받았는지와 받은 결과 (탐색에 들어올 때, 빨간 점) */
   dailyRecommendation: (signal?: AbortSignal) => http.get<DailyRecommendationDto>('/me/daily-recommendation', undefined, signal),
-  /** POST /me/daily-recommendation — 추천 받기 (하루 한 번, 이미 받았으면 그 결과 200). 400 INVALID_INPUT · 404 CAMPUS_FLOOR_NOT_FOUND */
+  /** POST /me/daily-recommendation — 추천 받기 (하루 한 번, 이미 받았으면 그 결과 200). 400 INVALID_INPUT · 404 CAMPUS_NOT_FOUND · CAMPUS_FLOOR_NOT_FOUND */
   drawRecommendation: (req: DailyRecommendationRequest) => http.post<DailyRecommendationDto>('/me/daily-recommendation', req),
 
   /* ----- 남의 땅굴 ----- */

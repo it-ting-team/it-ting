@@ -1,5 +1,6 @@
 package com.itting.campus.service;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -54,6 +55,19 @@ public class CampusService {
 	public CampusFloorLocation getAvailableFloor(Long campusFloorId) {
 		return campusFloorRepository.findAvailableLocation(campusFloorId)
 				.orElseThrow(() -> new BusinessException(CampusErrorCode.CAMPUS_FLOOR_NOT_FOUND));
+	}
+
+	/** 캠퍼스 선택 목록에 나오는 층의 캠퍼스 id다. */
+	public Long getAvailableFloorCampusId(Long campusFloorId) {
+		return campusFloorRepository.findAvailableCampusId(campusFloorId)
+				.orElseThrow(() -> new BusinessException(CampusErrorCode.CAMPUS_FLOOR_NOT_FOUND));
+	}
+
+	/** 모두 캠퍼스 선택 목록에 나오는 캠퍼스인지 본다. 하나라도 아니면 {@code CAMPUS_NOT_FOUND}. */
+	public void checkAvailableCampuses(Collection<Long> campusIds) {
+		if (campusRepository.countByIdInAndDeletedAtIsNull(campusIds) != campusIds.size()) {
+			throw new BusinessException(CampusErrorCode.CAMPUS_NOT_FOUND);
+		}
 	}
 
 }

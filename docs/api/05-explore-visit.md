@@ -43,7 +43,7 @@
 | 캠퍼스-층 고르기 | 열 때, 학기를 바꿀 때 | `GET /api/v1/terms/{termId}/fields` | 땅굴이 있는 층만 "N명"과 함께 표시 |
 | 단골 땅굴 목록 | 열 때 | `GET /api/v1/me/regular-burrows` | 빈 상태 |
 | 단골 땅굴 목록 | "단골 해제" | `DELETE /api/v1/burrows/{burrowId}/regular` | 목록에서 빼기 |
-| 추천 받기 전 | 열 때 | [`GET /api/v1/campuses`](00-common.md#get-apiv1campuses), [`GET /api/v1/generations`](00-common.md#get-apiv1generations) | 안내 문구 |
+| 추천 받기 전 | 열 때 | [`GET /api/v1/campuses`](00-common.md#get-apiv1campuses), [`GET /api/v1/generations`](00-common.md#get-apiv1generations), [`GET /api/v1/terms/{termId}/fields`](#get-apiv1termstermidfields)(이번 학기) | 안내 문구, 땅굴이 있는 층만 층 버튼으로 보이기 |
 | 추천 받기 전 | "추천 받기" | `POST /api/v1/me/daily-recommendation` | 추천 결과로 바꾸기 |
 | 추천 결과 · 답변 보기 | 열 때 | 없음. 탐색에 들어올 때 받은 값이나 "추천 받기"의 응답을 쓴다 | 카드 뒤집기 |
 | 방문자 뷰 · 방노트 | 열 때 | `GET /api/v1/users/{userId}/burrow` | 가구와 땅굴 무드(벽지는 주인이 고른 `wallpaper`가 있으면 그 벽지), 겹치는 관심사 수, 가구의 체크 표시, 대화 버튼의 문구, 방노트 펼치기 |
@@ -660,7 +660,7 @@ GET /api/v1/me/daily-recommendation
 
 ## POST /api/v1/me/daily-recommendation
 
-고른 캠퍼스 · 층과 기수에 맞는 사람 가운데 최대 3명을 추천받는다. 나에게 덜 추천된 사람이 먼저 뽑힌다. 추천 받기 전 화면의 "추천 받기"가 부른다. 하루에 한 번만 새로 뽑는다.
+고른 지역(캠퍼스) · 층과 기수에 맞는 사람 가운데 최대 3명을 추천받는다. 지역은 여러 개나 전체를, 층은 하나나 전체를 고른다(KAN-165). 나에게 덜 추천된 사람이 먼저 뽑힌다. 추천 받기 전 화면의 "추천 받기"가 부른다. 하루에 한 번만 새로 뽑는다.
 
 - 로그인: 필요
 - 명세: 추천 받기 전 2 · 4
@@ -669,33 +669,49 @@ GET /api/v1/me/daily-recommendation
 
 | 위치 | 이름 | 타입 | 필수 | 설명 |
 |---|---|---|---|---|
-| 본문 | `campusFloorId` | 숫자 | ✓ | 고른 캠퍼스-층의 id. [`GET /api/v1/campuses`](00-common.md#get-apiv1campuses)의 `floors[].id` |
+| 본문 | `campusIds` | 숫자 목록 | | 고른 캠퍼스의 id. [`GET /api/v1/campuses`](00-common.md#get-apiv1campuses)의 `items[].id`. 없거나 빈 목록이면 전체 캠퍼스. 같은 id는 한 번으로 친다. 많아야 50개 |
+| 본문 | `campusFloorId` | 숫자 | | 고른 캠퍼스-층의 id. [`GET /api/v1/campuses`](00-common.md#get-apiv1campuses)의 `floors[].id`. 없거나 `null`이면 전체 층. 줄 때는 `campusIds`가 비었거나 그 층의 캠퍼스 하나만 담아야 한다 |
 | 본문 | `generation` | 숫자 | ✓ | 고른 기수. [`GET /api/v1/generations`](00-common.md#get-apiv1generations)의 `items[].generation` |
 
 ```text
 POST /api/v1/me/daily-recommendation
 ```
 
+서울 캠퍼스의 2층:
+
 ```json
-{ "campusFloorId": 12, "generation": 14 }
+{ "campusIds": [1], "campusFloorId": 12, "generation": 14 }
+```
+
+서울과 대전 캠퍼스의 모든 층:
+
+```json
+{ "campusIds": [1, 2], "generation": 14 }
+```
+
+모든 캠퍼스:
+
+```json
+{ "generation": 14 }
 ```
 
 ### 서버가 하는 일
 
 1. 오늘 이미 받았으면 새로 뽑지 않고, 요청 본문도 보지 않고, 저장된 결과로 `200`으로 답한다. 조건을 바꿔 다시 보내도 처음 결과가 그대로 온다.
-2. 입력값의 모양을 본다. `generation`이 기수 목록에 없으면 `400`과 `INVALID_INPUT`. SSAFY 인증이 꺼진 기수(`canVerify`가 거짓)도 고를 수 있다.
-3. `campusFloorId`가 지우지 않은 캠퍼스-층인지 본다. 아니면 `404`와 `CAMPUS_FLOOR_NOT_FOUND`.
-4. 후보를 고른다. 고른 캠퍼스-층의 이번 학기 들판에 땅굴 입구가 있고, `user.status`가 `ACTIVE`이고, 온보딩을 마쳤고, 프로필의 기수가 고른 기수와 같은 사람이다. 요청한 사람과, 요청한 사람이 단골로 담은 땅굴의 주인은 뺀다.
-5. 후보마다 요청한 사람에게 추천된 횟수를 센다. `daily_recommendation`에서 `user_id`가 요청한 사람인 줄에 딸린 `daily_recommendation_member` 가운데 `target_user_id`가 그 후보인 줄 수다.
-6. 횟수가 가장 적은 후보부터 최대 3명을 뽑는다. 횟수가 같은 후보끼리는 무작위다. 아래 표대로 한 트랜잭션으로 저장한다. 후보가 3명보다 적으면 있는 만큼, 한 명도 없으면 0명을 저장한다.
-7. 같은 순간에 두 번 부르면 한 번만 저장된다. 늦은 쪽은 저장된 결과를 읽어 `200`으로 답한다.
+2. 입력값의 모양을 본다. `generation`이 없거나 기수 목록에 없으면, `campusIds`가 정수 목록이 아니면 `400`과 `INVALID_INPUT`. SSAFY 인증이 꺼진 기수(`canVerify`가 거짓)도 고를 수 있다.
+3. `campusIds`가 모두 지우지 않은 캠퍼스인지 본다. 아니면 `404`와 `CAMPUS_NOT_FOUND`.
+4. `campusFloorId`를 줬으면 지우지 않은 캠퍼스-층인지 본다. 아니면 `404`와 `CAMPUS_FLOOR_NOT_FOUND`. `campusIds`가 비어 있지 않은데 그 층의 캠퍼스 하나가 아니면 `400`과 `INVALID_INPUT`(`fields`에 `campusFloorId`).
+5. 후보를 고른다. 고른 범위(`campusFloorId`를 줬으면 그 층, 아니면 `campusIds`의 캠퍼스, 그것도 비었으면 모든 캠퍼스)에서 지우지 않은 캠퍼스 · 층의 이번 학기 들판에 땅굴 입구가 있고, `user.status`가 `ACTIVE`이고, 온보딩을 마쳤고, 프로필의 기수가 고른 기수와 같은 사람이다. 요청한 사람과, 요청한 사람이 단골로 담은 땅굴의 주인은 뺀다.
+6. 후보마다 요청한 사람에게 추천된 횟수를 센다. `daily_recommendation`에서 `user_id`가 요청한 사람인 줄에 딸린 `daily_recommendation_member` 가운데 `target_user_id`가 그 후보인 줄 수다.
+7. 횟수가 가장 적은 후보부터 최대 3명을 뽑는다. 횟수가 같은 후보끼리는 무작위다. 아래 표대로 한 트랜잭션으로 저장한다. 후보가 3명보다 적으면 있는 만큼, 한 명도 없으면 0명을 저장한다.
+8. 같은 순간에 두 번 부르면 한 번만 저장된다. 늦은 쪽은 저장된 결과를 읽어 `200`으로 답한다.
 
 | 저장하는 곳 | 값 |
 |---|---|
 | `daily_recommendation`에 한 줄 | `user_id`는 요청한 사람, `recommended_on`은 오늘의 추천 기준 날짜. 0명이어도 만든다 |
 | `daily_recommendation_member`에 사람마다 한 줄 | `sort_order`는 뽑힌 순서(1부터), `target_user_id`는 뽑힌 사람 |
 
-고른 캠퍼스-층과 기수는 저장하지 않는다. 지금 보고 있는 들판과 관계없이 고른 캠퍼스-층의 이번 학기 들판에서 뽑는다.
+고른 캠퍼스 · 층과 기수는 저장하지 않는다. 지금 보고 있는 들판과 관계없이 고른 범위의 이번 학기 들판에서 뽑는다.
 
 아직 추천되지 않은 사람이 먼저 뽑히고, 모두 한 번씩 추천된 뒤에는 횟수가 같아져 다시 모두 같은 순위가 된다. 따로 초기화하지 않는다. 횟수를 세어야 하므로 지난 날의 추천 결과는 지우지 않는다.
 
@@ -727,6 +743,8 @@ POST /api/v1/me/daily-recommendation
 
 | 상태 | `code` | 때 |
 |---|---|---|
+| `400` | `INVALID_INPUT` | `generation`이 없거나 기수 목록에 없음, `campusIds`가 정수 목록이 아님, `campusFloorId`가 고른 캠퍼스 하나의 층이 아님 |
+| `404` | `CAMPUS_NOT_FOUND` | 없거나 지운 캠퍼스 |
 | `404` | `CAMPUS_FLOOR_NOT_FOUND` | 없거나 지운 캠퍼스-층 |
 
 ## GET /api/v1/users/{userId}/burrow
@@ -1090,5 +1108,5 @@ POST /api/v1/chat-requests
 - 정지된 계정의 땅굴은 들판 조회에서 빠지지만 정지하거나 정지를 풀 때는 `FIELD_ENTRANCES_CHANGED`를 보내지 않는다. 보고 있는 화면에는 다시 열 때 반영된다. 정지 · 해제 때도 알릴지는 정하지 않았다(KAN-159).
 - `FIELD_ENTRANCES_CHANGED`는 입구가 바뀔 때마다 붙어 있는 모든 연결에 한 건씩 나간다. 새 학기가 열린 날처럼 이사가 몰리는 때의 양이 문제가 되면 서버에서 들판마다 짧게 모아 보내는 방법을 검토한다(KAN-159).
 - 들판 상세는 입구를 한 번에 주고 주인 정보·관심사·질문과 답변을 묶어서 읽는다. 응답 크기가 문제가 되면 입구를 나눠 주는 방법을 검토한다(KAN-46).
-- 캠퍼스 · 층이나 기수를 고르지 않고 전체에서 추천받을 수 있는지(명세의 보류한 결정이다)
+- 기수를 고르지 않고 전체에서 추천받을 수 있는지. 캠퍼스 · 층의 전체는 KAN-165에서 정했다
 - 방명록과 대화 요청을 짧은 시간에 너무 많이 보내는 것을 막는 기준. 대화 요청은 KAN-55에서 제한하지 않기로 했다(살아 있는 요청은 두 사람 사이에 하나뿐이라 한 사람에게 여러 번 보낼 수는 없다)
