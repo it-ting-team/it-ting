@@ -103,6 +103,8 @@ button.noteEnter { width: 100%; height: 47px; gap: 8px; margin-top: 16px; }
 /* 추천 친구 설정 (Figma 863:133): 라벨 + 칩 줄. 칩은 고르면 갈색 + ✓, 안 고르면 흰 바탕 테두리 (캠퍼스 · 층 · 기수, 한 줄에서 하나만) */
 .recSec { margin-top: 20px; }
 .recSec h3 { font-size: 13px; font-weight: 700; color: var(--ink-900); }
+.recSec h3 small { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--ink-500); }
+.recHint { margin-top: 8px; font-size: 12px; color: var(--ink-500); }
 .chips { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .chip, .chipOn {
   height: 32px; padding: 0 14px; border-radius: 16px; font-size: 13px; font-weight: 600; white-space: nowrap;

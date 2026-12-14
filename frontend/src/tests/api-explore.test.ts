@@ -149,6 +149,21 @@ describe('오늘의 추천 (GET · POST /me/daily-recommendation)', () => {
     }
     expect(await codeOf(B.drawRecommendation({ campusFloorId: id('서울|99'), generation: 16 }))).toBe('CAMPUS_FLOOR_NOT_FOUND')
   })
+  it('지역 · 층 (KAN-165): 없는 캠퍼스 404, 고른 캠퍼스 하나의 층이 아니면 400 INVALID_INPUT(campusFloorId)', async () => {
+    expect(await codeOf(B.drawRecommendation({ campusIds: [id('서울'), id('없는곳')], generation: 16 }))).toBe('CAMPUS_NOT_FOUND')
+    try { await B.drawRecommendation({ campusIds: [id('대전')], campusFloorId: id('서울|2'), generation: 16 }); expect.unreachable() } catch (e) {
+      expect(isApiError(e) && e.code).toBe('INVALID_INPUT')
+      expect(isApiError(e) && e.fields?.[0].field).toBe('campusFloorId')
+    }
+  })
+  it('지역 · 층 (KAN-165): 전체 지역이면 모든 들판, 지역 여럿이면 그 지역들에서만', async () => {
+    expect(F.recommendPool({ campuses: [], floor: null, gen: 16 }).length).toBeGreaterThan(F.recommendPool({ campuses: ['서울'], floor: null, gen: 16 }).length)
+    const multi = F.recommendPool({ campuses: ['서울', '대전'], floor: null, gen: 16 })
+    const seoulDaejeon = F.recommendPool({ campuses: ['서울'], floor: null, gen: 16 }).length + F.recommendPool({ campuses: ['대전'], floor: null, gen: 16 }).length
+    expect(multi.length).toBe(seoulDaejeon)
+    const d = await B.drawRecommendation({ campusIds: [], generation: 16 })
+    expect(d.items.length).toBe(3)
+  })
   it('받으면 최대 3명 · 관심사 3개(겹치는 것 먼저) · 답변, 같은 날 다시 보내면 조건이 달라도 처음 결과', async () => {
     const first = await B.drawRecommendation({ campusFloorId: id('서울|2'), generation: 16 })
     expect(first.hasReceived).toBe(true)
