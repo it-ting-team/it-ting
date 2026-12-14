@@ -327,12 +327,16 @@ export function useFieldRegular() {
   return { set }
 }
 
+/** 추천 설정에서 고른 값 (앱 id). campusIds 빈 목록 = 전체 지역, campusFloorId null = 전체 층 */
+export interface RecommendSelection { campusIds: string[]; campusFloorId: string | null; generation: number }
 /** 오늘의 추천 받기 → 받은 결과를 캐시에 (탐색의 빨간 점도 꺼짐) */
 export function useDrawRecommendation() {
   const qc = useQueryClient()
   return useSessionMutation({
-    mutationFn: async (sel: { campusFloorId: string; generation: number }) =>
-      toDailyRecommendation(await exploreApi.drawRecommendation({ campusFloorId: toDtoId(sel.campusFloorId), generation: sel.generation })),
+    mutationFn: async (sel: RecommendSelection) =>
+      toDailyRecommendation(await exploreApi.drawRecommendation({
+        campusIds: sel.campusIds.map(toDtoId), campusFloorId: sel.campusFloorId == null ? null : toDtoId(sel.campusFloorId), generation: sel.generation,
+      })),
     onSuccess: (vm) => { qc.setQueryData(exploreKeys.daily, vm) },
   })
 }

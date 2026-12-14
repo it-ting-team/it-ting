@@ -373,6 +373,9 @@ export const subscribeRegulars = (f: () => void) => { regSubs.add(f); return () 
  * 나에게 추천된 횟수가 적은 사람 먼저 (같으면 무작위), 최대 3명. 지금 보고 있는 들판과 관계없음. 추천은 하루 한 번
  */
 export interface RecommendPick { campus: string; floor: number; gen: number }
+/** 추천 범위 (KAN-165): 캠퍼스 여러 개(빈 목록 = 전체) · 층 하나(null = 전체) · 기수 */
+export interface RecommendScope { campuses: string[]; floor: number | null; gen: number }
+const toScope = (sel: RecommendPick | RecommendScope): RecommendScope => 'campuses' in sel ? sel : { campuses: [sel.campus], floor: sel.floor, gen: sel.gen }
 const REC_KEY = 'digul.recommend'
 interface RecState {
   /** 오늘 받았으면 그 날짜 */
@@ -394,18 +397,22 @@ export const todaysPicks = (): string[] | null => (rec.date === today() ? rec.pi
 export function resetToday() { rec = { ...rec, date: null, picks: [] }; save(REC_KEY, rec) }
 
 /** 이 조건에 맞는 후보 (추천 순서는 정하기 전) */
-export function recommendPool(sel: RecommendPick): FieldUser[] {
-  const f: Floor = { id: floorId(CURRENT_TERM, sel.campus, sel.floor), term: CURRENT_TERM, campus: sel.campus, floor: sel.floor }
-  if (!CAMPUS_FLOORS.some((c) => c.campus === sel.campus && c.floors.includes(sel.floor))) return []
+export function recommendPool(sel: RecommendPick | RecommendScope): FieldUser[] {
+  const s = toScope(sel)
   const regular = new Set(getRegulars())
-  return fieldOf(f).residents.filter((r) => !r.mine && r.user.gen === sel.gen && !regular.has(r.user.id)).map((r) => r.user)
+  return CAMPUS_FLOORS
+    .filter((c) => !s.campuses.length || s.campuses.includes(c.campus))
+    .flatMap((c) => c.floors.filter((fl) => s.floor == null || fl === s.floor).map((fl): Floor => ({ id: floorId(CURRENT_TERM, c.campus, fl), term: CURRENT_TERM, campus: c.campus, floor: fl })))
+    .flatMap((f) => fieldOf(f).residents)
+    .filter((r) => !r.mine && r.user.gen === s.gen && !regular.has(r.user.id)).map((r) => r.user)
 }
 
 /** 추천 받기. 오늘 이미 받았으면 그 결과를 그대로 (새로 뽑지 않음, 조건을 바꿔 다시 보내도 처음 결과) */
-export function drawRecommendations(sel: RecommendPick): string[] {
+export function drawRecommendations(sel: RecommendPick | RecommendScope): string[] {
   const done = todaysPicks()
   if (done) return done
-  const r = rng(`rec#${today()}#${sel.campus}${sel.floor}#${sel.gen}`)
+  const s = toScope(sel)
+  const r = rng(`rec#${today()}#${s.campuses.join(',')}${s.floor ?? ''}#${s.gen}`)
   const picks = recommendPool(sel)
     .map((u) => ({ id: u.id, n: rec.counts[u.id] ?? 0, tie: r() }))
     .sort((a, b) => a.n - b.n || a.tie - b.tie)

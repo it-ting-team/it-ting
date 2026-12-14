@@ -94,11 +94,21 @@ public class DailyRecommendationService {
 		if (!generations.exists(request.generation())) {
 			throw BusinessException.invalidInput("generation", "고를 수 있는 기수가 아닙니다.");
 		}
-		campuses.getAvailableFloor(request.campusFloorId());
+		List<Long> campusIds = request.campusIds();
+		if (!campusIds.isEmpty()) {
+			campuses.checkAvailableCampuses(campusIds);
+		}
+		if (request.campusFloorId() != null) {
+			Long floorCampusId = campuses.getAvailableFloorCampusId(request.campusFloorId());
+			if (!campusIds.isEmpty() && !campusIds.equals(List.of(floorCampusId))) {
+				throw BusinessException.invalidInput("campusFloorId", "층은 고른 캠퍼스 하나의 층이어야 합니다.");
+			}
+		}
 		Long termId = terms.findCurrentTermId()
 				.orElseThrow(() -> new IllegalStateException("열린 학기가 없어 추천을 받을 수 없습니다."));
-		List<Long> candidates = recommendations.selectCandidates(userId, termId, request.campusFloorId(),
-				request.generation());
+		// 빈 IN 목록을 피하려고 전체 캠퍼스일 때는 쓰지 않는 값 하나를 넘긴다.
+		List<Long> candidates = recommendations.selectCandidates(userId, termId, campusIds.isEmpty(),
+				campusIds.isEmpty() ? List.of(0L) : campusIds, request.campusFloorId(), request.generation());
 		List<DailyRecommendationMember> selected = new ArrayList<>(candidates.size());
 		for (int i = 0; i < candidates.size(); i++) {
 			selected.add(new DailyRecommendationMember(recommendationId, i + 1, candidates.get(i)));

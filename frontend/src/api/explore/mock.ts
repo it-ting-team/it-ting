@@ -247,8 +247,12 @@ export const mock: ExploreApi = {
     // 오늘 이미 받았으면 본문을 보지 않고 저장된 결과 (조건을 바꿔도 처음 결과)
     if (todaysPicks()) return dailyDto()
     if (!GEN_NUMS.includes(req.generation)) throw invalidInput({ generation: '고를 수 있는 기수가 아닙니다.' })
-    const { campus, floor } = campusFloorOf(req.campusFloorId)
-    drawRecommendations({ campus, floor, gen: req.generation })
+    const campuses = [...new Set((req.campusIds ?? []).map((c) => toAppId(c)))]
+    const known = new Set(campusesInOrder().map((c) => c.campus))
+    if (campuses.some((c) => !known.has(c))) throw notFound('CAMPUS', '없는 캠퍼스입니다.')
+    const at = req.campusFloorId == null ? null : campusFloorOf(req.campusFloorId)
+    if (at && campuses.length && (campuses.length > 1 || campuses[0] !== at.campus)) throw invalidInput({ campusFloorId: '층은 고른 캠퍼스 하나의 층이어야 합니다.' })
+    drawRecommendations({ campuses: at ? [at.campus] : campuses, floor: at?.floor ?? null, gen: req.generation })
     return dailyDto()
   }),
 

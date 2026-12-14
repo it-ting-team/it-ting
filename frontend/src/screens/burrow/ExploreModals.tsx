@@ -11,8 +11,8 @@ import { toastApiError } from '../../api'
 import { useCampuses, useGenerations, type CampusOption } from '../../api/common'
 import { useMe } from '../../api/auth'
 import {
-  EXPLORE_ERRORS, samePlace, useDailyRecommendation, useDrawRecommendation, useFieldStatuses, useRegularBurrows, useRemoveRegular, useTerms,
-  type FieldPlace, type FriendCardVM, type TermVM,
+  EXPLORE_ERRORS, samePlace, useCurrentTerm, useDailyRecommendation, useDrawRecommendation, useFieldStatuses, useRegularBurrows, useRemoveRegular, useTerms,
+  type FieldPlace, type RecommendSelection, type FriendCardVM, type TermVM,
 } from '../../api/explore'
 import x from './Explore.module.css'
 
@@ -84,7 +84,7 @@ export function RecommendModal({ open, onClose }: { open: boolean; onClose: () =
   )
 }
 
-/** 선택 칩 (Figma 863:133 "같은 캠퍼스" 칩: 고르면 갈색 + ✓, 안 고르면 흰 바탕 테두리). 한 줄에서 하나만 고름 */
+/** 선택 칩 (Figma 863:133 "같은 캠퍼스" 칩: 고르면 갈색 + ✓, 안 고르면 흰 바탕 테두리) */
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return <button type="button" className={on ? x.chipOn : x.chip} aria-pressed={on} onClick={onClick}>{on && '✓ '}{children}</button>
 }
@@ -93,43 +93,61 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 const campusOfFloor = (campuses: CampusOption[], campusFloorId: string | undefined) => campuses.find((c) => c.floors.some((f) => f.id === campusFloorId))
 
 /**
- * 추천 친구 설정 (05 "추천 받기 전" 2 · 4): 캠퍼스 · 층과 기수만 고름. 캠퍼스를 고르면 그 캠퍼스의 층 목록이 나옴
- * (캠퍼스를 바꾸면 층을 다시 고름). 목록은 00 공통 GET /campuses · GET /generations, 처음 값은 내 계정(GET /me)의 캠퍼스-층 · 기수
+ * 추천 친구 설정 (05 "추천 받기 전" 2 · 4, KAN-165): 지역(캠퍼스) · 층과 기수를 고름.
+ * - 지역: "전체" 또는 여러 개. 개별 지역을 모두 풀면 "전체"로 돌아감
+ * - 층: 지역을 하나만 골랐을 때만 "전체" + 이번 학기에 땅굴이 있는 층(GET /terms/{termId}/fields 의 isEmpty false). 여러 지역 · 전체면 층은 전체
+ * 목록은 00 공통 GET /campuses · GET /generations, 처음 값은 내 계정(GET /me)의 캠퍼스 · 층(사람이 있으면) · 기수
  */
-function RecommendSettingsView({ onDraw, pending }: { onDraw: (sel: { campusFloorId: string; generation: number }) => void; pending: boolean }) {
+function RecommendSettingsView({ onDraw, pending }: { onDraw: (sel: RecommendSelection) => void; pending: boolean }) {
   const campusesQ = useCampuses()
   const gensQ = useGenerations()
   const me = useMe()
+  const { term } = useCurrentTerm()
+  const statuses = useFieldStatuses(term?.id ?? null)
   const campuses = useMemo(() => campusesQ.data ?? [], [campusesQ.data])
-  const [campusId, setCampusId] = useState<string | null>(null)
+  /** 고른 지역. 빈 목록 = 전체 */
+  const [campusIds, setCampusIds] = useState<string[]>([])
+  /** 고른 층. null = 전체 층 */
   const [floorId, setFloorId] = useState<string | null>(null)
   const [gen, setGen] = useState<number | null>(null)
-  // 처음 한 번: 내 캠퍼스 · 층 · 기수로
+  /** 이번 학기에 땅굴이 있는 층인지 (상태를 아직 못 받았으면 알 수 없어 false) */
+  const hasPeople = (id: string) => (statuses.data?.get(id) ?? 0) > 0
+  // 처음 한 번: 내 캠퍼스 · 층 · 기수로 (내 층에 땅굴이 없으면 전체 층)
   const [seeded, setSeeded] = useState(false)
   useEffect(() => {
-    if (seeded || !campuses.length || !me.data) return
-    const c = campusOfFloor(campuses, me.data.campusFloorId) ?? campuses[0]
-    setCampusId(c.id); setFloorId(c.floors.some((f) => f.id === me.data!.campusFloorId) ? me.data.campusFloorId : null); setGen(me.data.gen); setSeeded(true)
-  }, [seeded, campuses, me.data])
-  const campus = campuses.find((c) => c.id === campusId)
-  const ready = !!floorId && gen != null && !pending
+    if (seeded || !campuses.length || !me.data || !statuses.data) return
+    const c = campusOfFloor(campuses, me.data.campusFloorId)
+    setCampusIds(c ? [c.id] : []); setFloorId(c && hasPeople(me.data.campusFloorId) ? me.data.campusFloorId : null); setGen(me.data.gen); setSeeded(true)
+  }, [seeded, campuses, me.data, statuses.data]) // eslint-disable-line react-hooks/exhaustive-deps
+  const single = campusIds.length === 1 ? campuses.find((c) => c.id === campusIds[0]) : undefined
+  const floors = (single?.floors ?? []).filter((f) => hasPeople(f.id))
+  const toggleCampus = (id: string) => {
+    setCampusIds((cur) => (cur.includes(id) ? cur.filter((c) => c !== id) : [...cur, id]))
+    setFloorId(null)
+  }
+  const ready = gen != null && !pending
+  const loadErr = campusesQ.error ?? gensQ.error ?? statuses.error
   return (
     <div className={x.modal}>
       <h2 id="rec-title" className="display">오늘의 추천 친구</h2>
-      <p className={x.lead}>캠퍼스 · 층과 기수를 고르고 오늘의 추천 친구 3명을 받아 보세요.</p>
-      {campusesQ.isError || gensQ.isError ? <ErrorState error={campusesQ.error ?? gensQ.error} onRetry={() => { void campusesQ.refetch(); void gensQ.refetch() }} compact /> : (
+      <p className={x.lead}>지역 · 층과 기수를 고르고 오늘의 추천 친구 3명을 받아 보세요.</p>
+      {loadErr ? <ErrorState error={loadErr} onRetry={() => { void campusesQ.refetch(); void gensQ.refetch(); void statuses.refetch() }} compact /> : (
         <>
           <section className={x.recSec} aria-labelledby="rec-campus">
-            <h3 id="rec-campus">캠퍼스</h3>
+            <h3 id="rec-campus">지역 <small>여러 개 고를 수 있어요</small></h3>
             <div className={x.chips} role="group" aria-labelledby="rec-campus">
-              {campuses.map((c) => <Chip key={c.id} on={campusId === c.id} onClick={() => { if (c.id !== campusId) { setCampusId(c.id); setFloorId(null) } }}>{c.name}</Chip>)}
+              <Chip on={!campusIds.length} onClick={() => { setCampusIds([]); setFloorId(null) }}>전체</Chip>
+              {campuses.map((c) => <Chip key={c.id} on={campusIds.includes(c.id)} onClick={() => toggleCampus(c.id)}>{c.name}</Chip>)}
             </div>
           </section>
           <section className={x.recSec} aria-labelledby="rec-floor">
             <h3 id="rec-floor">층</h3>
             <div className={x.chips} role="group" aria-labelledby="rec-floor">
-              {(campus?.floors ?? []).map((f) => <Chip key={f.id} on={floorId === f.id} onClick={() => setFloorId(f.id)}>{f.floor}층</Chip>)}
+              <Chip on={floorId == null} onClick={() => setFloorId(null)}>전체</Chip>
+              {floors.map((f) => <Chip key={f.id} on={floorId === f.id} onClick={() => setFloorId(f.id)}>{f.floor}층</Chip>)}
             </div>
+            {!single ? <p className={x.recHint}>지역을 하나만 고르면 층을 고를 수 있어요.</p>
+              : statuses.data && !floors.length ? <p className={x.recHint}>이 지역에는 아직 땅굴이 없어요.</p> : null}
           </section>
           <section className={x.recSec} aria-labelledby="rec-gen">
             <h3 id="rec-gen">기수</h3>
@@ -140,7 +158,8 @@ function RecommendSettingsView({ onDraw, pending }: { onDraw: (sel: { campusFloo
         </>
       )}
       <p className={x.recNotice}>추천은 하루 한 번 받을 수 있어요. 오늘 받은 추천은 내일까지 바뀌지 않아요.</p>
-      <button className={`btn btn-cta btn-block ${x.recDraw}`} data-track="recommend.draw" disabled={!ready} onClick={() => ready && onDraw({ campusFloorId: floorId!, generation: gen! })}>추천 받기</button>
+      <button className={`btn btn-cta btn-block ${x.recDraw}`} data-track="recommend.draw" disabled={!ready}
+        onClick={() => ready && onDraw({ campusIds, campusFloorId: single ? floorId : null, generation: gen! })}>추천 받기</button>
     </div>
   )
 }

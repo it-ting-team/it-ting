@@ -2,6 +2,7 @@ package com.itting.burrow.repository;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,6 +26,8 @@ public interface DailyRecommendationRepository extends JpaRepository<DailyRecomm
 	@Query(value = """
 			SELECT b.user_id
 			FROM burrow_entrance e
+			JOIN campus_floor cf ON cf.id = e.campus_floor_id AND cf.deleted_at IS NULL
+			JOIN campus c ON c.id = cf.campus_id AND c.deleted_at IS NULL
 			JOIN burrow b ON b.id = e.burrow_id
 			JOIN `user` u ON u.id = b.user_id
 			JOIN user_profile p ON p.user_id = u.id
@@ -35,7 +38,9 @@ public interface DailyRecommendationRepository extends JpaRepository<DailyRecomm
 			    WHERE d.user_id = :userId
 			    GROUP BY m.target_user_id
 			) history ON history.target_user_id = u.id
-			WHERE e.term_id = :termId AND e.campus_floor_id = :campusFloorId
+			WHERE e.term_id = :termId
+			  AND (:allCampuses = TRUE OR cf.campus_id IN (:campusIds))
+			  AND (:campusFloorId IS NULL OR e.campus_floor_id = :campusFloorId)
 			  AND p.generation = :generation AND u.status = 'ACTIVE' AND u.onboarded_at IS NOT NULL
 			  AND u.id <> :userId
 			  AND NOT EXISTS (
@@ -44,6 +49,7 @@ public interface DailyRecommendationRepository extends JpaRepository<DailyRecomm
 			ORDER BY COALESCE(history.times_received, 0), RAND()
 			LIMIT 3
 			""", nativeQuery = true)
-	List<Long> selectCandidates(Long userId, Long termId, Long campusFloorId, int generation);
+	List<Long> selectCandidates(Long userId, Long termId, boolean allCampuses, Collection<Long> campusIds,
+			Long campusFloorId, int generation);
 
 }

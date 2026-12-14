@@ -20,4 +20,12 @@ public interface CampusFloorRepository extends JpaRepository<CampusFloor, Long> 
 			""")
 	Optional<CampusFloorLocation> findAvailableLocation(@Param("id") Long id);
 
+	/** 캠퍼스와 층이 모두 지워지지 않았을 때 그 층의 캠퍼스 id. */
+	@Query("""
+			SELECT f.campusId
+			FROM CampusFloor f JOIN Campus c ON c.id = f.campusId
+			WHERE f.id = :id AND f.deletedAt IS NULL AND c.deletedAt IS NULL
+			""")
+	Optional<Long> findAvailableCampusId(@Param("id") Long id);
+
 }

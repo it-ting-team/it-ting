@@ -7,6 +7,7 @@ import type { ErrorTable } from '../common/errors'
 export const EXPLORE_ERRORS: ErrorTable = {
   // 들판 · 학기
   TERM_NOT_FOUND: '아직 열리지 않았거나 없는 학기예요.',
+  CAMPUS_NOT_FOUND: '없는 캠퍼스예요. 다른 지역을 골라 주세요.',
   CAMPUS_FLOOR_NOT_FOUND: '없는 캠퍼스-층이에요. 다른 층을 골라 주세요.',
   // 땅굴 · 단골 · 방명록
   BURROW_NOT_FOUND: '없는 땅굴이에요.',
