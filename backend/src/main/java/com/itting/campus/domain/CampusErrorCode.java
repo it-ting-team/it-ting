@@ -8,6 +8,9 @@ import org.springframework.http.HttpStatus;
  */
 public enum CampusErrorCode implements ErrorCode {
 
+	/** 없거나 지운 캠퍼스. */
+	CAMPUS_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 캠퍼스입니다."),
+
 	/** 없거나 지운 캠퍼스-층. */
 	CAMPUS_FLOOR_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 캠퍼스-층입니다.");
 

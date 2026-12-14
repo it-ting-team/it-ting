@@ -1,6 +1,7 @@
 package com.itting.burrow.controller;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 import com.itting.burrow.dto.DailyRecommendationRequest;
@@ -56,7 +57,7 @@ public class DailyRecommendationController {
 	}
 
 	@Operation(summary = "오늘의 추천 친구 받기",
-			requestBody = @RequestBody(description = "오늘 처음 추천받을 때 고르는 캠퍼스-층과 기수", content = @Content(
+			requestBody = @RequestBody(description = "오늘 처음 추천받을 때 고르는 캠퍼스(여러 개 · 전체), 층(하나 · 전체)과 기수", content = @Content(
 					mediaType = MediaType.APPLICATION_JSON_VALUE,
 					schema = @Schema(implementation = DailyRecommendationRequest.class))))
 	@PostMapping
@@ -79,13 +80,14 @@ public class DailyRecommendationController {
 		if (!body.isObject()) {
 			throw new BusinessException(CommonErrorCode.INVALID_INPUT);
 		}
+		List<Long> campusIds = readNumbers(body.path("campusIds"), "campusIds");
 		Long floor = readNumber(body.path("campusFloorId"), "campusFloorId");
 		JsonNode generationNode = body.path("generation");
 		Long generation = readNumber(generationNode, "generation");
 		if (generation != null && !generationNode.canConvertToInt()) {
 			throw BusinessException.invalidInput("generation", "정수 범위를 벗어났습니다.");
 		}
-		DailyRecommendationRequest recommendation = new DailyRecommendationRequest(floor,
+		DailyRecommendationRequest recommendation = new DailyRecommendationRequest(campusIds, floor,
 				generation == null ? null : generation.intValue());
 		List<ApiError.FieldError> errors = validator.validate(recommendation).stream()
 				.map(error -> new ApiError.FieldError(error.getPropertyPath().toString(), error.getMessage()))
@@ -94,6 +96,23 @@ public class DailyRecommendationController {
 			throw BusinessException.invalidInput(errors);
 		}
 		return recommendation;
+	}
+
+	private static List<Long> readNumbers(JsonNode node, String field) {
+		if (node.isMissingNode() || node.isNull()) {
+			return null;
+		}
+		if (!node.isArray()) {
+			throw BusinessException.invalidInput(field, "정수 목록을 입력해야 합니다.");
+		}
+		List<Long> numbers = new ArrayList<>(node.size());
+		for (JsonNode item : node) {
+			if (!item.isIntegralNumber() || !item.canConvertToLong()) {
+				throw BusinessException.invalidInput(field, "정수 목록을 입력해야 합니다.");
+			}
+			numbers.add(item.longValue());
+		}
+		return numbers;
 	}
 
 	private static Long readNumber(JsonNode node, String field) {
