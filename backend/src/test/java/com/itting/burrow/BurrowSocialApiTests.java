@@ -170,11 +170,76 @@ class BurrowSocialApiTests {
 	}
 
 	@Test
-	void 처음_추천받을_때는_기수와_층이_필수다() throws Exception {
-		Member viewer = onboard("추천검증");
+	void 처음_추천받을_때는_기수가_필수이고_캠퍼스는_정수_목록이다() throws Exception {
+		// 테스트 트랜잭션 안에서는 실패한 요청의 당일 기록도 남으므로 요청마다 다른 사람이 보낸다.
 		mvc.perform(get(RECOMMENDATION)).andExpect(status().isUnauthorized());
-		recommend(viewer, "{}").andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+		recommend(onboard("추천검증"), "{}").andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.error.fields[0].field").value("generation"));
+		recommend(onboard("캠퍼스검증"), "{\"campusIds\":[\"서울\"],\"generation\":15}")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.fields[0].field").value("campusIds"));
+	}
+
+	@Test
+	void 캠퍼스를_고르지_않으면_모든_캠퍼스의_모든_층에서_고른다() throws Exception {
+		Member viewer = onboard("전체추천");
+		Member seoul = onboard("서울친구");
+		Member daejeon = onboard("대전친구");
+		useOwnGeneration(seoul, daejeon);
+		moveTo(daejeon, floorId("대전", 1));
+
+		recommend(viewer, "{\"generation\":%d}".formatted(OWN_GENERATION)).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.data.items[*].owner.id", containsInAnyOrder(
+						(int) seoul.userId(), (int) daejeon.userId())));
+	}
+
+	@Test
+	void 고른_캠퍼스들의_사람만_고르고_층을_고르지_않으면_그_캠퍼스의_모든_층이다() throws Exception {
+		Member viewer = onboard("여러지역");
+		Member seoulTwo = onboard("서울이층");
+		Member seoulThree = onboard("서울삼층");
+		Member daejeon = onboard("대전일층");
+		Member gwangju = onboard("광주일층");
+		useOwnGeneration(seoulTwo, seoulThree, daejeon, gwangju);
+		moveTo(seoulThree, users.seoulFloorId(3));
+		moveTo(daejeon, floorId("대전", 1));
+		moveTo(gwangju, floorId("광주", 1));
+
+		recommend(viewer, "{\"campusIds\":[%d,%d],\"generation\":%d}"
+				.formatted(campusId("서울"), campusId("대전"), OWN_GENERATION)).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.data.items[*].owner.id", containsInAnyOrder(
+						(int) seoulTwo.userId(), (int) seoulThree.userId(), (int) daejeon.userId())));
+	}
+
+	@Test
+	void 캠퍼스_하나와_그_층을_고르면_그_층에서만_고른다() throws Exception {
+		Member viewer = onboard("한층추천");
+		Member seoulTwo = onboard("이층친구");
+		Member seoulThree = onboard("삼층친구");
+		useOwnGeneration(seoulTwo, seoulThree);
+		moveTo(seoulThree, users.seoulFloorId(3));
+
+		recommend(viewer, "{\"campusIds\":[%d],\"campusFloorId\":%d,\"generation\":%d}"
+				.formatted(campusId("서울"), users.seoulFloorId(3), OWN_GENERATION)).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.data.items[*].owner.id", contains((int) seoulThree.userId())));
+	}
+
+	@Test
+	void 없는_캠퍼스와_고른_캠퍼스에_없는_층을_거부한다() throws Exception {
+		// 테스트 트랜잭션 안에서는 실패한 요청의 당일 기록도 남으므로 요청마다 다른 사람이 보낸다.
+		recommend(onboard("없는지역"), "{\"campusIds\":[%d,999999],\"generation\":15}".formatted(campusId("서울")))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.error.code").value("CAMPUS_NOT_FOUND"));
+		recommend(onboard("다른지역층"), "{\"campusIds\":[%d],\"campusFloorId\":%d,\"generation\":15}"
+				.formatted(campusId("대전"), users.seoulFloorId(2)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+				.andExpect(jsonPath("$.error.fields[0].field").value("campusFloorId"));
+		recommend(onboard("두지역한층"), "{\"campusIds\":[%d,%d],\"campusFloorId\":%d,\"generation\":15}"
+				.formatted(campusId("서울"), campusId("대전"), users.seoulFloorId(2)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.fields[0].field").value("campusFloorId"));
 	}
 
 	@Test
@@ -241,6 +306,34 @@ class BurrowSocialApiTests {
 	private int guestbookNotifications(Member owner) {
 		return jdbc.queryForObject("SELECT COUNT(*) FROM notification WHERE user_id = ? AND type = 'GUESTBOOK_ENTRY_CREATED'",
 				Integer.class, owner.userId());
+	}
+
+	/** 다른 테스트가 남긴 사람이 섞이지 않게, 이 테스트에서만 있는 기수로 옮긴다. */
+	private static final int OWN_GENERATION = 97;
+
+	private void useOwnGeneration(Member... targets) {
+		jdbc.update("""
+				INSERT IGNORE INTO generation (number, verification_enabled_at, created_at, updated_at)
+				VALUES (?, NULL, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))
+				""", OWN_GENERATION);
+		for (Member target : targets) {
+			jdbc.update("UPDATE user_profile SET generation = ? WHERE user_id = ?", OWN_GENERATION, target.userId());
+		}
+	}
+
+	private void moveTo(Member target, long campusFloorId) {
+		jdbc.update("UPDATE burrow_entrance SET campus_floor_id = ? WHERE burrow_id = ?", campusFloorId, target.burrowId());
+	}
+
+	private long campusId(String name) {
+		return jdbc.queryForObject("SELECT id FROM campus WHERE name = ?", Long.class, name);
+	}
+
+	private long floorId(String campus, int floor) {
+		return jdbc.queryForObject("""
+				SELECT f.id FROM campus_floor f JOIN campus c ON c.id = f.campus_id
+				WHERE c.name = ? AND f.floor = ?
+				""", Long.class, campus, floor);
 	}
 
 	private static String choice(long floor, int generation) {

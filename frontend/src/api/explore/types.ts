@@ -110,7 +110,10 @@ export interface DailyRecommendationDto {
 }
 /** POST /me/daily-recommendation 요청 (고른 값은 서버가 저장하지 않음) */
 export interface DailyRecommendationRequest {
-  campusFloorId: Id
+  /** 고른 캠퍼스. 없거나 빈 목록이면 전체 (KAN-165) */
+  campusIds?: Id[]
+  /** 고른 층. 없거나 null 이면 전체 층. 줄 때는 campusIds 가 비었거나 그 층의 캠퍼스 하나 */
+  campusFloorId?: Id | null
   generation: number
 }
 
