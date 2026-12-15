@@ -31,6 +31,7 @@ import org.springframework.stereotype.Component;
  * <li>이벤트는 알림을 만든 트랜잭션이 커밋된 뒤에 나온다. 그 갈래의 알림을 끈 사람에게는 알림이 생기지 않으므로 DM도 없다.
  * <li>알림 설정에서 그 갈래의 Mattermost를 켠 사람에게만 보낸다({@link NotificationSetting#isMattermostOn}).
  * <li>닉네임 · 모임 이름 · 링크만 담는다. 대화 요청에 적은 인사는 담지 않는다.
+ * <li>맨 밑에 Mattermost 알림을 끄는 방법을 붙인다({@link MattermostService#settingsGuide}).
  * <li>스레드 하나로 차례대로 보낸다. 실패하면 로그만 남기고 다시 보내지 않는다(앱 안 알림은 남아 있다).
  * <li>로그에는 알림의 id만 남긴다. Mattermost ID와 글은 남기지 않는다.
  * </ul>
@@ -115,7 +116,8 @@ class MattermostNotificationListener {
 			if (user == null || profile == null || !user.isActive() || user.getMattermostId() == null) {
 				return;
 			}
-			mattermost.sendDirectMessage(profile.getGeneration(), user.getMattermostId(), "[디굴디굴] " + text);
+			mattermost.sendDirectMessage(profile.getGeneration(), user.getMattermostId(),
+					"[디굴디굴] " + text + MattermostService.settingsGuide(frontend.frontendUrl()));
 		}
 		catch (RuntimeException e) {
 			log.warn("알림을 Mattermost로 보내지 못했습니다. notificationId={}, 원인={}", event.notificationId(),

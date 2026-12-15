@@ -27,6 +27,9 @@ import org.junit.jupiter.api.Test;
 
 class MeetupMattermostListenerTests {
 
+	/** 메시지 맨 밑에 붙는 끄는 방법. */
+	private static final String GUIDE = "\n\nMattermost 알림은 [디굴디굴 설정](https://front.example/settings/notifications)에서 끌 수 있어요.";
+
 	private final MattermostService mattermost = mock();
 	private final NotificationSettingRepository settings = mock();
 	private final UserRepository users = mock();
@@ -43,7 +46,8 @@ class MeetupMattermostListenerTests {
 		listener.onChanged(new MeetupScheduleChangedEvent(19L, "한강 러닝", List.of("장소: 한강 → 올림픽공원"),
 				Set.of(1L, 2L, 3L, 4L)));
 
-		String text = "[디굴디굴] '한강 러닝' 모임의 일정이 바뀌었어요.\n장소: 한강 → 올림픽공원\nhttps://front.example/meetups/19";
+		String text = "[디굴디굴] '한강 러닝' 모임의 일정이 바뀌었어요.\n장소: 한강 → 올림픽공원\nhttps://front.example/meetups/19"
+				+ GUIDE;
 		verify(mattermost).sendDirectMessage(14, "first", text);
 		verify(mattermost).sendDirectMessage(14, "second", text);
 		verifyNoMoreInteractions(mattermost);
@@ -59,7 +63,7 @@ class MeetupMattermostListenerTests {
 		verify(mattermost).sendDirectMessage(14, "first", """
 				[디굴디굴] '\\[눌러\\]\\(x\\) \\@all' 모임의 일정이 바뀌었어요.
 				장소: a b → \\<\\!channel\\>
-				https://front.example/meetups/19""");
+				https://front.example/meetups/19""" + GUIDE);
 	}
 
 	@Test
