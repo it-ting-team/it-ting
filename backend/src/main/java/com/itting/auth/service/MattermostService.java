@@ -138,6 +138,11 @@ public class MattermostService {
 
 	}
 
+	/** 알림 글의 맨 밑에 붙이는 끄는 방법. 끌 수 없는 SSAFY 인증 코드에는 붙이지 않는다. */
+	public static String settingsGuide(String frontendUrl) {
+		return "\n\nMattermost 알림은 [디굴디굴 설정](%s/settings/notifications)에서 끌 수 있어요.".formatted(frontendUrl);
+	}
+
 	/** 사용자가 적은 글이 Mattermost에서 링크 · 멘션 · 서식으로 바뀌지 않게 한다. DM에 닉네임 · 모임 이름을 넣을 때 쓴다. */
 	public static String plain(String value) {
 		return value.replaceAll("\\R", " ").replaceAll("([\\\\`*_~\\[\\]()<>#|!@])", "\\\\$1");

@@ -642,7 +642,6 @@ export function SignupSsafy() {
               {codeErr && <span className={s.err} role="alert">{codeErr}</span>}
               <span className={s.help}>Mattermost 메시지가 오지 않으면 ID를 다시 확인해 주세요.</span>
               <ContactHint className={s.help} text="그래도 오지 않으면 메일로 문의해 주세요." />
-              <span className={s.help}>모임·채팅 알림도 Mattermost로 보내 드려요. 설정에서 끌 수 있어요.</span>
             </div>
           </div>
           <div className={s.terms}>

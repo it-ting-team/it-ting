@@ -131,7 +131,7 @@ class MeetupMattermostListener {
 	private String text(MeetupScheduleChangedEvent event) {
 		return "[디굴디굴] '%s' 모임의 일정이 바뀌었어요.\n%s\n%s/meetups/%d".formatted(MattermostService.plain(event.title()),
 				event.changes().stream().map(MattermostService::plain).collect(Collectors.joining("\n")),
-				frontend.frontendUrl(), event.meetupId());
+				frontend.frontendUrl(), event.meetupId()) + MattermostService.settingsGuide(frontend.frontendUrl());
 	}
 
 	@PreDestroy
