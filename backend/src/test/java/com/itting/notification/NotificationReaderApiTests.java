@@ -5,11 +5,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Optional;
 
 import com.itting.chat.domain.ChatRoom;
@@ -20,6 +22,7 @@ import com.itting.meetup.domain.MeetupDetails;
 import com.itting.meetup.domain.MeetupMode;
 import com.itting.meetup.repository.MeetupRepository;
 import com.itting.meetup.repository.MeetupParticipationRepository;
+import com.itting.meetup.service.MeetupNotificationTargetReader;
 import com.itting.notification.service.ChatRequestReader;
 import com.itting.support.CommunitySteps;
 import com.itting.support.NotificationSteps;
@@ -70,6 +73,8 @@ class NotificationReaderApiTests {
 	MeetupParticipationRepository meetupApplications;
 	@Autowired
 	ChatRoomRepository rooms;
+	@Autowired
+	MeetupNotificationTargetReader meetupTargets;
 
 	Instant now;
 
@@ -149,6 +154,17 @@ class NotificationReaderApiTests {
 				.andExpect(jsonPath("$.data.items[0].target.id").value(roomId))
 				.andExpect(jsonPath("$.data.items[0].target.title").value("퇴근길 러닝 크루"))
 				.andExpect(jsonPath("$.data.items[0].target.startsAt").value(nullValue()));
+	}
+
+	@Test
+	void 지운_모임은_목록에는_이름이_없고_지웠다고_알릴_때만_이름을_읽는다() {
+		Long meetupId = createMeetup();
+		Meetup meetup = meetups.findById(meetupId).orElseThrow();
+		meetup.delete(now);
+		meetups.saveAndFlush(meetup);
+
+		assertThat(meetupTargets.read(List.of(meetupId))).isEmpty();
+		assertThat(meetupTargets.deletedTitle(meetupId)).contains("퇴근길 러닝 크루");
 	}
 
 	private Long createMeetup() {

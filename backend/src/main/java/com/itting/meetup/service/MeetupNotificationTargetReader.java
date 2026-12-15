@@ -2,6 +2,7 @@ package com.itting.meetup.service;
 
 import java.util.Collection;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import com.itting.meetup.domain.Meetup;
@@ -30,6 +31,11 @@ public class MeetupNotificationTargetReader implements NotificationTargetReader 
 		return meetups.findAllByIdInAndDeletedAtIsNull(targetIds).stream()
 				.collect(Collectors.toMap(Meetup::getId, meetup -> new NotificationTargetSummary(
 						meetup.getDetails().title(), meetup.getDetails().startsAt())));
+	}
+
+	@Override
+	public Optional<String> deletedTitle(Long targetId) {
+		return meetups.findById(targetId).map(meetup -> meetup.getDetails().title());
 	}
 
 }
