@@ -26,6 +26,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,6 +55,9 @@ class SsafyVerificationApiTests {
 
 	@Autowired
 	TestUsers testUsers;
+
+	@Autowired
+	JdbcTemplate jdbcTemplate;
 
 	SignupSteps steps;
 
@@ -127,13 +131,27 @@ class SsafyVerificationApiTests {
 	}
 
 	@Test
-	void 모든_웹후크가_400이면_아이디가_틀린_것으로_보고_같은_성공_응답을_준다() throws Exception {
+	void 모든_웹후크가_400이고_하나라도_살아_있으면_아이디가_틀린_것으로_보고_같은_성공_응답을_준다() throws Exception {
 		steps.sendSsafyCode(steps.verifyEmail(newEmail()), 19, newMattermostId())
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.data.expiresAt").value(now.plus(Duration.ofMinutes(5)).toString()));
 
-		assertThat(fakeMattermost.receivedBy("bad-19a")).hasSize(1);
-		assertThat(fakeMattermost.receivedBy("bad-19b")).hasSize(1);
+		// 코드는 웹후크마다 한 번만 보낸다. 살아 있는지 보는 요청에는 코드가 없다.
+		assertThat(fakeMattermost.received()).filteredOn(message -> message.body().contains("인증 코드"))
+				.extracting(FakeMattermost.Received::hook)
+				.containsExactlyInAnyOrder("bad-19", "noid-19");
+	}
+
+	@Test
+	void 모든_웹후크가_지워졌으면_503_VERIFICATION_UNAVAILABLE이고_바로_다시_보낼_수_있다() throws Exception {
+		jdbcTemplate.update("UPDATE mattermost_webhook SET url = ? WHERE url = ?", fakeMattermost.url("bad-19b"),
+				fakeMattermost.url("noid-19"));
+		Cookie signup = steps.verifyEmail(newEmail());
+
+		steps.sendSsafyCode(signup, 19, newMattermostId())
+				.andExpect(status().isServiceUnavailable())
+				.andExpect(jsonPath("$.error.code").value("VERIFICATION_UNAVAILABLE"));
+		steps.sendSsafyCode(signup, 16, newMattermostId()).andExpect(status().isCreated());
 	}
 
 	@Test
@@ -163,7 +181,7 @@ class SsafyVerificationApiTests {
 	void 기수에_웹후크가_없으면_503이다() throws Exception {
 		steps.sendSsafyCode(steps.verifyEmail(newEmail()), 21, newMattermostId())
 				.andExpect(status().isServiceUnavailable())
-				.andExpect(jsonPath("$.error.code").value("VERIFICATION_SEND_FAILED"));
+				.andExpect(jsonPath("$.error.code").value("VERIFICATION_UNAVAILABLE"));
 	}
 
 	@Test

@@ -122,6 +122,7 @@ describe('02 목 서버 (명세 code)', () => {
     await A.authApi.checkEmailCode({ email: 'mm@ssafy.com', code: '123456' })
     expect(await fail(A.authApi.sendSsafyCode({ generation: 14, mattermostId: 'sendfail' }))).toBe('503 VERIFICATION_SEND_FAILED')
     expect(await fail(A.authApi.sendSsafyCode({ generation: 14, mattermostId: '@SendFail' }))).toBe('503 VERIFICATION_SEND_FAILED')
+    expect(await fail(A.authApi.sendSsafyCode({ generation: 14, mattermostId: 'hookgone' }))).toBe('503 VERIFICATION_UNAVAILABLE')
   })
   it('Mattermost ID: 모양이 틀리면 가입 진행 기록보다 먼저 INVALID_INPUT, @ · 대문자는 정규화', async () => {
     const S2 = { generation: 14 }

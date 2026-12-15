@@ -188,6 +188,7 @@ export const mock: AuthApi = {
     checkGap(r.mattermostId === mm && r.generation === generation ? r.sentAt : undefined)
     // 6 코드를 담음 → 7 Mattermost 로 보내지 못하면 지우고 503 (재전송 간격도 세지 않음)
     if (mm === DEMO.sendFailMattermost) { r.code = undefined; throw sendFailed('Mattermost') }
+    if (mm === DEMO.webhookGoneMattermost) { r.code = undefined; throw new ApiError(503, 'VERIFICATION_UNAVAILABLE', '지금은 이 기수의 인증 코드를 보낼 수 없습니다. 문의해 주세요.') }
     const e = newCode()
     Object.assign(r, { generation, mattermostId: mm, code: e, sentAt: Date.now() })
     return codeSent(e)

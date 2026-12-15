@@ -113,7 +113,7 @@ public class TestcontainersConfiguration {
 			webhooks.put(16, List.of(fakeMattermost.url("ok-16")));
 			webhooks.put(17, List.of(fakeMattermost.url("down-17"), fakeMattermost.url("ok-17")));
 			webhooks.put(18, List.of(fakeMattermost.url("bad-18"), fakeMattermost.url("ok-18")));
-			webhooks.put(19, List.of(fakeMattermost.url("bad-19a"), fakeMattermost.url("bad-19b")));
+			webhooks.put(19, List.of(fakeMattermost.url("bad-19"), fakeMattermost.url("noid-19")));
 			webhooks.put(20, List.of(fakeMattermost.url("down-20"), FakeMattermost.refusedUrl()));
 			webhooks.put(21, List.of());
 			webhooks.forEach((number, urls) -> {

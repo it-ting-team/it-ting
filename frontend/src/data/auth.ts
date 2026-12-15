@@ -13,6 +13,7 @@
  *  - Google 로 가입한 주소(MOCK_GOOGLE.member 등) → 이메일 가입 409 EMAIL_GOOGLE_ACCOUNT, 이메일 로그인 401 LOGIN_GOOGLE_ACCOUNT
  *  - Mattermost ID taken.mole  → 409 MATTERMOST_ID_DUPLICATED
  *  - sendfail@ssafy.com · Mattermost ID sendfail → 503 VERIFICATION_SEND_FAILED (메일 · Mattermost 로 못 보냄, 바로 다시 할 수 있음)
+ *  - Mattermost ID hookgone → 503 VERIFICATION_UNAVAILABLE (그 기수의 웹후크가 모두 지워짐, 문의 안내)
  *  - 인증 코드 000000          → 400 VERIFICATION_CODE_MISMATCH (그 밖의 6자리 숫자는 통과). 5번 틀리면 코드를 지움 → VERIFICATION_CODE_EXPIRED
  * Google (목 Google 화면 /oauth/mock-google)
  *  - 가입한 계정(MOCK_GOOGLE.member) → 로그인 / 처음 쓰는 계정 → 회원가입 3 / banned.mole@gmail.com → 정지 팝업
@@ -43,6 +44,8 @@ export const DEMO = {
   /** 보내기 실패(503 VERIFICATION_SEND_FAILED) 시연: 이 이메일 · 이 Mattermost ID 로 코드를 받으면 늘 실패 */
   sendFailEmail: 'sendfail@ssafy.com',
   sendFailMattermost: 'sendfail',
+  /** 웹후크가 모두 지워짐(503 VERIFICATION_UNAVAILABLE) 시연 */
+  webhookGoneMattermost: 'hookgone',
 } as const
 
 /* ===== 00 공통 19 기수 (캠퍼스 · 층 목록은 data/campusFloors.ts 한 곳) ===== */
