@@ -138,6 +138,23 @@
 - 서비스 공지(`NOTICE_PUBLISHED`)는 관리자가 공지를 올릴 때 탈퇴하지 않은 모든 계정에 만든다([관리자 API](11-admin.md#post-apiv1adminnotices)). 위 규칙이 그대로 적용되어 올린 관리자와 공지 알림을 끈 사람은 받지 않는다.
 - 받는 사람이 브라우저 푸시를 켜 두었으면 같은 알림을 푸시로도 보낸다. 푸시를 켜고 끄는 API와 구독은 [설정 · 계정 API](10-settings.md#브라우저-푸시)에서 다룬다.
 
+### Mattermost로도 보내는 알림
+
+아래 여섯 종류는 알림이 저장된 뒤 받는 사람에게 Mattermost 개인 메시지도 보낸다. 알림이 생기지 않는 사람(갈래를 끔, 탈퇴)에게는 보내지 않는다. 보내지 못해도 다시 보내지 않고, 알림은 그대로 남는다.
+
+| `type` | 문구 | 링크 |
+|---|---|---|
+| `MEETUP_APPLICATION_RECEIVED` | {닉네임}님이 '{모임 이름}' 모임에 참여를 신청했어요. | `/meetups/me?tab=hosting&manage={id}` |
+| `MEETUP_APPLICATION_ACCEPTED` | '{모임 이름}' 모임 참여 신청이 수락됐어요. | `/meetups/{id}` |
+| `MEETUP_CANCELED` | '{모임 이름}' 모임이 취소됐어요. | `/meetups/{id}` |
+| `MEETUP_DELETED` | 신청한 '{모임 이름}' 모임이 삭제됐어요. | `/meetups` |
+| `CHAT_REQUEST_RECEIVED` | {닉네임}님이 대화를 요청했어요. | `/chat/requests` |
+| `CHAT_REQUEST_ACCEPTED` | {닉네임}님이 대화 요청을 수락했어요. | `/chat/{id}` |
+
+- 문구 앞에 "[디굴디굴]"을 붙이고 링크는 다음 줄에 적는다. 대화 요청에 적은 인사는 담지 않는다.
+- 시간 · 장소 · 접속 링크가 바뀐 모임 수정은 바뀐 내용을 담아 따로 보낸다([모임 API](07-meetup.md#알림)).
+- 보내는 방법은 SSAFY 인증 코드와 같다([Mattermost로 보내는 방법](02-auth.md#mattermost로-보내는-방법)).
+
 ### 새 메시지 알림
 
 `CHAT_MESSAGE_RECEIVED`는 메시지마다 만들지 않고 대화방마다 한 줄로 묶는다.
