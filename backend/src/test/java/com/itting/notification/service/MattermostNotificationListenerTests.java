@@ -33,6 +33,9 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 class MattermostNotificationListenerTests {
 
+	/** 메시지 맨 밑에 붙는 끄는 방법. */
+	private static final String GUIDE = "\n\nMattermost 알림은 [디굴디굴 설정](https://front.example/settings/notifications)에서 끌 수 있어요.";
+
 	private static final long ME = 1L;
 
 	private final MattermostService mattermost = mock();
@@ -72,7 +75,7 @@ class MattermostNotificationListenerTests {
 	void 종류마다_문구와_링크를_자기_기수의_Mattermost로_보낸다(NotificationType type, String sentence, String path) {
 		created(type, "새벽산책", "한강 러닝");
 
-		verify(mattermost).sendDirectMessage(15, "mole.me", "[디굴디굴] " + sentence + "\nhttps://front.example" + path);
+		verify(mattermost).sendDirectMessage(15, "mole.me", "[디굴디굴] " + sentence + "\nhttps://front.example" + path + GUIDE);
 	}
 
 	@Test
@@ -82,7 +85,7 @@ class MattermostNotificationListenerTests {
 		created(NotificationType.MEETUP_DELETED, null, null);
 
 		verify(mattermost).sendDirectMessage(15, "mole.me",
-				"[디굴디굴] 신청한 '한강 러닝' 모임이 삭제됐어요.\nhttps://front.example/meetups");
+				"[디굴디굴] 신청한 '한강 러닝' 모임이 삭제됐어요.\nhttps://front.example/meetups" + GUIDE);
 	}
 
 	@ParameterizedTest
@@ -118,7 +121,7 @@ class MattermostNotificationListenerTests {
 
 		verify(mattermost).sendDirectMessage(15, "mole.me", """
 				[디굴디굴] \\@all님이 '\\[눌러\\]\\(x\\)' 모임에 참여를 신청했어요.
-				https://front.example/meetups/me?tab=hosting&manage=23""");
+				https://front.example/meetups/me?tab=hosting&manage=23""" + GUIDE);
 	}
 
 	@Test
