@@ -104,7 +104,7 @@ const ALL_ON: Prefs = { 모임: true, 채팅: true, 게시판: true, 땅굴: tru
 /** 알림 (메모리, 목 DB) */
 export const noticeStore = createStore({ list: seed() })
 /** 알림 설정 (F10, 브라우저에 저장. 10 설정 영역이 바꿈) */
-export const noticePrefs = createStore({ kinds: ALL_ON, browserPush: false }, 'digul.noticePrefs.v2')
+export const noticePrefs = createStore({ kinds: ALL_ON, mattermost: { 모임: false, 채팅: false }, browserPush: false }, 'digul.noticePrefs.v2')
 
 export const useNotices = () => noticeStore.use().list
 
@@ -167,4 +167,6 @@ export function markChatNoticesRead(roomId: string, now = Date.now()) {
 export function setNoticeKind(kind: NoticeKind, on: boolean) {
   noticePrefs.set((s) => ({ kinds: { ...s.kinds, [kind]: on } }))
 }
+/** 모임 · 채팅 알림을 Mattermost 로도 받을지 (KAN-167). 기본 꺼짐, 새로 가입하면 켜짐 (api/auth/mock) */
+export function setNoticeMattermost(on: { 모임: boolean; 채팅: boolean }) { noticePrefs.set({ mattermost: on }) }
 export function setBrowserPush(on: boolean) { noticePrefs.set({ browserPush: on }) }

@@ -430,6 +430,7 @@ Google 가입:
 | 가입 진행 기록의 Mattermost ID | `user.mattermost_id` |
 | 없음. 서버가 넣는다 | `user.ssafy_verified_at`과 `user.terms_agreed_at`에 지금 시각. `user.role`은 `USER`, `user.status`는 `ACTIVE`. `user.onboarded_at`은 비워 둔다 |
 | 가입 진행 기록의 기수, 요청의 `campusFloorId` | `user_profile`에 새 줄. `generation`, `campus_floor_id`. 닉네임과 두더지 아이템은 비워 둔다 |
+| 없음. 서버가 넣는다 | `notification_setting`에 새 줄. 다섯 갈래와 `meetup_mattermost_on`, `chat_mattermost_on`을 모두 켠다([알림 설정](10-settings.md#알림-설정)) |
 
 땅굴과 땅굴 입구는 아직 만들지 않는다. 온보딩을 확정할 때 만든다([온보딩 API](03-onboarding.md)).
 

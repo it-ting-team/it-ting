@@ -15,9 +15,11 @@ import com.itting.auth.domain.AuthErrorCode;
 import com.itting.auth.service.MattermostService;
 import com.itting.global.config.FrontendProperties;
 import com.itting.global.error.BusinessException;
+import com.itting.notification.domain.NotificationSetting;
 import com.itting.notification.domain.NotificationTargetType;
 import com.itting.notification.domain.NotificationType;
 import com.itting.notification.dto.NotificationItemResponse;
+import com.itting.notification.repository.NotificationSettingRepository;
 import com.itting.user.domain.User;
 import com.itting.user.domain.UserProfile;
 import com.itting.user.dto.UserDisplayResponse;
@@ -37,6 +39,8 @@ class MattermostNotificationListenerTests {
 
 	private final NotificationQueryService notifications = mock();
 
+	private final NotificationSettingRepository settings = mock();
+
 	private final UserRepository users = mock();
 
 	private final UserProfileRepository profiles = mock();
@@ -44,7 +48,7 @@ class MattermostNotificationListenerTests {
 	private final User user = mock();
 
 	private final MattermostNotificationListener listener = new MattermostNotificationListener(mattermost, notifications,
-			users, profiles, new FrontendProperties("https://front.example"), Runnable::run);
+			settings, users, profiles, new FrontendProperties("https://front.example"), Runnable::run);
 
 	@BeforeEach
 	void setUp() {
@@ -54,6 +58,7 @@ class MattermostNotificationListenerTests {
 		UserProfile profile = mock();
 		when(profile.getGeneration()).thenReturn(15);
 		when(profiles.findById(ME)).thenReturn(Optional.of(profile));
+		mattermostOn(true, true);
 	}
 
 	@ParameterizedTest
@@ -91,6 +96,23 @@ class MattermostNotificationListenerTests {
 	}
 
 	@Test
+	void 그_갈래의_Mattermost를_켠_사람에게만_보낸다() {
+		mattermostOn(false, true);
+		created(NotificationType.MEETUP_CANCELED, null, "한강 러닝");
+		mattermostOn(true, false);
+		created(NotificationType.CHAT_REQUEST_RECEIVED, "새벽산책", null);
+		// 설정 줄이 없는 계정(기존 사용자)은 끈 것으로 본다.
+		when(settings.findById(ME)).thenReturn(Optional.empty());
+		created(NotificationType.MEETUP_CANCELED, null, "한강 러닝");
+		created(NotificationType.CHAT_REQUEST_RECEIVED, "새벽산책", null);
+		verifyNoInteractions(mattermost);
+
+		mattermostOn(false, true);
+		created(NotificationType.CHAT_REQUEST_RECEIVED, "새벽산책", null);
+		verify(mattermost).sendDirectMessage(anyInt(), anyString(), anyString());
+	}
+
+	@Test
 	void 닉네임과_모임_이름은_링크와_멘션이_되지_않는다() {
 		created(NotificationType.MEETUP_APPLICATION_RECEIVED, "@all", "[눌러](x)");
 
@@ -118,6 +140,12 @@ class MattermostNotificationListenerTests {
 		created(NotificationType.MEETUP_CANCELED, null, "한강 러닝");
 
 		verify(mattermost).sendDirectMessage(anyInt(), anyString(), anyString());
+	}
+
+	private void mattermostOn(boolean meetup, boolean chat) {
+		NotificationSetting setting = NotificationSetting.create(ME, true, true, true, true, true);
+		setting.updateMattermost(meetup, chat);
+		when(settings.findById(ME)).thenReturn(Optional.of(setting));
 	}
 
 	private void created(NotificationType type, String actorNickname, String title) {

@@ -110,6 +110,7 @@
 /* 알림 설정 · 공지 목록 줄 */
 .rowList > li + li { border-top: 1px solid #efe1d3; }
 .setRow { display: flex; align-items: center; gap: 16px; padding: 14px 22px; min-height: 58px; }
+.setRowOff > * { opacity: .5; }
 .letter { width: 38px; height: 38px; border-radius: 8px; background: #f6ece2; display: grid; place-items: center; flex: none; font-family: var(--font-display); font-size: 12px; color: var(--ink-700); }
 .setText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .setText strong { font-family: var(--font-display); font-weight: 400; font-size: 14px; color: var(--ink-900); }

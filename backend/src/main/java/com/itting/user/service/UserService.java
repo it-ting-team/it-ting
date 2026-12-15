@@ -5,6 +5,8 @@ import java.util.Optional;
 
 import com.itting.auth.domain.AuthErrorCode;
 import com.itting.global.error.BusinessException;
+import com.itting.notification.domain.NotificationSetting;
+import com.itting.notification.repository.NotificationSettingRepository;
 import com.itting.user.domain.User;
 import com.itting.user.domain.UserProfile;
 import com.itting.user.repository.UserProfileRepository;
@@ -14,7 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 계정과 프로필을 만든다. 회원가입({@code POST /api/v1/users})이 부른다.
+ * 계정과 프로필을 만든다. 회원가입({@code POST /api/v1/users})이 부른다. 새 계정은 Mattermost 알림을 켠 채로 시작하므로
+ * 알림 설정 줄도 함께 만든다.
  */
 @Service
 public class UserService {
@@ -23,9 +26,13 @@ public class UserService {
 
 	private final UserProfileRepository userProfileRepository;
 
-	public UserService(UserRepository userRepository, UserProfileRepository userProfileRepository) {
+	private final NotificationSettingRepository notificationSettingRepository;
+
+	public UserService(UserRepository userRepository, UserProfileRepository userProfileRepository,
+			NotificationSettingRepository notificationSettingRepository) {
 		this.userRepository = userRepository;
 		this.userProfileRepository = userProfileRepository;
+		this.notificationSettingRepository = notificationSettingRepository;
 	}
 
 	/**
@@ -45,6 +52,7 @@ public class UserService {
 		try {
 			User user = userRepository.saveAndFlush(User.createByEmail(email, passwordHash, mattermostId, now));
 			userProfileRepository.saveAndFlush(UserProfile.create(user.getId(), generation, campusFloorId));
+			notificationSettingRepository.saveAndFlush(NotificationSetting.createForNewUser(user.getId()));
 			return user.getId();
 		}
 		catch (DataIntegrityViolationException e) {
@@ -66,6 +74,7 @@ public class UserService {
 		try {
 			User user = userRepository.saveAndFlush(User.createByGoogle(googleSub, googleEmail, mattermostId, now));
 			userProfileRepository.saveAndFlush(UserProfile.create(user.getId(), generation, campusFloorId));
+			notificationSettingRepository.saveAndFlush(NotificationSetting.createForNewUser(user.getId()));
 			return user.getId();
 		}
 		catch (DataIntegrityViolationException e) {
