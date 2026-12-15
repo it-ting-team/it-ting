@@ -22,18 +22,21 @@ export interface PasswordChangeRequest { currentPassword: string; newPassword: s
 export type GoogleVerifyPurpose = 'LINK' | 'WITHDRAW'
 
 /* ===== 알림 설정 ===== */
-/** 다섯 갈래 (09 알림의 category 와 같음). 줄이 없는 계정은 모두 true */
+/** 다섯 갈래 (09 알림의 category 와 같음)와 Mattermost 두 값. 줄이 없는 계정은 다섯 갈래 true · Mattermost false, 새 계정은 가입할 때 모두 true */
 export interface NotificationSettingValuesDto {
   isMeetupOn: boolean
   isChatOn: boolean
   isCommunityOn: boolean
   isBurrowOn: boolean
   isNoticeOn: boolean
+  /** 모임 · 채팅 알림을 Mattermost 로도 받을지 (KAN-167). 그 갈래를 끄면 이 값과 상관없이 가지 않는다 */
+  isMeetupMattermostOn: boolean
+  isChatMattermostOn: boolean
 }
-/** GET /me/notification-settings: 다섯 값 + 푸시 구독에 쓰는 공개 키. "브라우저 알림 받기" 상태는 주지 않는다 */
+/** GET /me/notification-settings: 일곱 값 + 푸시 구독에 쓰는 공개 키. "브라우저 알림 받기" 상태는 주지 않는다 */
 /** pushPublicKey: 서버 설정에 키가 아직 없으면 null (명세 10 API, 브라우저 푸시 KAN-59 전까지) */
 export interface NotificationSettingsDto extends NotificationSettingValuesDto { pushPublicKey: string | null }
-/** PATCH /me/notification-settings 요청 (다섯 값을 모두) · 응답(저장한 뒤의 다섯 값) */
+/** PATCH /me/notification-settings 요청 (일곱 값을 모두) · 응답(저장한 뒤의 값) */
 export type NotificationSettingsUpdateRequest = NotificationSettingValuesDto
 
 /* ===== 브라우저 푸시 ===== */

@@ -149,7 +149,7 @@ class NotificationSettingEventTests {
 
 	private static NotificationSettingUpdateRequest request(boolean meetup, boolean chat, boolean community,
 			boolean burrow, boolean notice) {
-		return new NotificationSettingUpdateRequest(meetup, chat, community, burrow, notice);
+		return new NotificationSettingUpdateRequest(meetup, chat, community, burrow, notice, null, null);
 	}
 
 }

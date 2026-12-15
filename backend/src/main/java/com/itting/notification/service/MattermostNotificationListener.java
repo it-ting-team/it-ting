@@ -9,7 +9,9 @@ import java.util.concurrent.TimeUnit;
 
 import com.itting.auth.service.MattermostService;
 import com.itting.global.config.FrontendProperties;
+import com.itting.notification.domain.NotificationSetting;
 import com.itting.notification.dto.NotificationItemResponse;
+import com.itting.notification.repository.NotificationSettingRepository;
 import com.itting.user.domain.User;
 import com.itting.user.domain.UserProfile;
 import com.itting.user.repository.UserProfileRepository;
@@ -27,6 +29,7 @@ import org.springframework.stereotype.Component;
  *
  * <ul>
  * <li>이벤트는 알림을 만든 트랜잭션이 커밋된 뒤에 나온다. 그 갈래의 알림을 끈 사람에게는 알림이 생기지 않으므로 DM도 없다.
+ * <li>알림 설정에서 그 갈래의 Mattermost를 켠 사람에게만 보낸다({@link NotificationSetting#isMattermostOn}).
  * <li>닉네임 · 모임 이름 · 링크만 담는다. 대화 요청에 적은 인사는 담지 않는다.
  * <li>스레드 하나로 차례대로 보낸다. 실패하면 로그만 남기고 다시 보내지 않는다(앱 안 알림은 남아 있다).
  * <li>로그에는 알림의 id만 남긴다. Mattermost ID와 글은 남기지 않는다.
@@ -44,6 +47,8 @@ class MattermostNotificationListener {
 
 	private final NotificationQueryService notifications;
 
+	private final NotificationSettingRepository settings;
+
 	private final UserRepository users;
 
 	private final UserProfileRepository profiles;
@@ -57,21 +62,25 @@ class MattermostNotificationListener {
 
 	@Autowired
 	MattermostNotificationListener(MattermostService mattermost, NotificationQueryService notifications,
-			UserRepository users, UserProfileRepository profiles, FrontendProperties frontend) {
-		this(mattermost, notifications, users, profiles, frontend, newExecutor(), true);
+			NotificationSettingRepository settings, UserRepository users, UserProfileRepository profiles,
+			FrontendProperties frontend) {
+		this(mattermost, notifications, settings, users, profiles, frontend, newExecutor(), true);
 	}
 
 	/** 보내는 일을 돌릴 실행기를 정한다. 테스트가 같은 스레드에서 돌려 기다리지 않고 확인할 때 쓴다. */
 	MattermostNotificationListener(MattermostService mattermost, NotificationQueryService notifications,
-			UserRepository users, UserProfileRepository profiles, FrontendProperties frontend, Executor executor) {
-		this(mattermost, notifications, users, profiles, frontend, executor, false);
+			NotificationSettingRepository settings, UserRepository users, UserProfileRepository profiles,
+			FrontendProperties frontend, Executor executor) {
+		this(mattermost, notifications, settings, users, profiles, frontend, executor, false);
 	}
 
 	private MattermostNotificationListener(MattermostService mattermost, NotificationQueryService notifications,
-			UserRepository users, UserProfileRepository profiles, FrontendProperties frontend, Executor executor,
+			NotificationSettingRepository settings, UserRepository users, UserProfileRepository profiles,
+			FrontendProperties frontend, Executor executor,
 			boolean owned) {
 		this.mattermost = mattermost;
 		this.notifications = notifications;
+		this.settings = settings;
 		this.users = users;
 		this.profiles = profiles;
 		this.frontend = frontend;
@@ -92,7 +101,12 @@ class MattermostNotificationListener {
 	private void deliver(NotificationCreatedEvent event) {
 		try {
 			NotificationItemResponse item = notifications.findItem(event.notificationId(), event.userId()).orElse(null);
-			String text = item == null ? null : text(item);
+			if (item == null || !settings.findById(event.userId())
+					.filter(setting -> setting.isMattermostOn(item.category()))
+					.isPresent()) {
+				return;
+			}
+			String text = text(item);
 			if (text == null) {
 				return;
 			}

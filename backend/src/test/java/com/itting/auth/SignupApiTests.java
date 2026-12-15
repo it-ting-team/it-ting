@@ -105,6 +105,10 @@ class SignupApiTests {
 		assertThat(user.get("terms_agreed_at")).isNotNull();
 		assertThat(user.get("onboarded_at")).isNull();
 		assertThat(user.get("google_sub")).isNull();
+		Map<String, Object> setting = jdbcTemplate.queryForMap("SELECT * FROM notification_setting WHERE user_id = ?",
+				userId);
+		assertThat(setting).containsEntry("meetup_on", true).containsEntry("chat_on", true)
+				.containsEntry("meetup_mattermost_on", true).containsEntry("chat_mattermost_on", true);
 		Map<String, Object> profile = jdbcTemplate.queryForMap("SELECT * FROM user_profile WHERE user_id = ?", userId);
 		assertThat(((Number) profile.get("generation")).intValue()).isEqualTo(15);
 		assertThat(((Number) profile.get("campus_floor_id")).longValue()).isEqualTo(floorId);

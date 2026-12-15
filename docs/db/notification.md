@@ -103,7 +103,7 @@ erDiagram
 
 ### `notification_setting`
 
-사용자의 분류별 알림 설정을 관리한다. 줄이 없는 계정은 모두 켜진 것으로 본다. 브라우저 푸시는 브라우저마다 켜고 끄므로 이 테이블에 두지 않고 [`push_subscription`](#push_subscription)에 줄이 있는지로 안다.
+사용자의 분류별 알림 설정을 관리한다. 줄이 없는 계정은 모두 켜진 것으로 보고 Mattermost 두 값만 꺼진 것으로 본다. 새 계정은 가입할 때 모두 켠 줄을 만든다. 브라우저 푸시는 브라우저마다 켜고 끄므로 이 테이블에 두지 않고 [`push_subscription`](#push_subscription)에 줄이 있는지로 안다.
 
 | 컬럼 이름 | 타입 | 외래키·기본키 | NULL 허용 여부·UNIQUE 여부·도메인 범위 | 설명 |
 | --- | --- | --- | --- | --- |
@@ -113,6 +113,8 @@ erDiagram
 | `community_on` | `BOOLEAN` | — | NOT NULL, `DEFAULT TRUE`, 개별 UNIQUE 없음 | 커뮤니티 알림 수신 여부. 기본 켜짐 |
 | `burrow_on` | `BOOLEAN` | — | NOT NULL, `DEFAULT TRUE`, 개별 UNIQUE 없음 | 땅굴 알림 수신 여부. 기본 켜짐 |
 | `notice_on` | `BOOLEAN` | — | NOT NULL, `DEFAULT TRUE`, 개별 UNIQUE 없음 | 공지 알림 수신 여부. 기본 켜짐 |
+| `meetup_mattermost_on` | `BOOLEAN` | — | NOT NULL, `DEFAULT FALSE`, 개별 UNIQUE 없음 | 모임 알림을 Mattermost로도 받을지. 가입할 때 켠다 |
+| `chat_mattermost_on` | `BOOLEAN` | — | NOT NULL, `DEFAULT FALSE`, 개별 UNIQUE 없음 | 채팅 알림을 Mattermost로도 받을지. 가입할 때 켠다 |
 | `created_at` | `DATETIME` | — | NOT NULL, 개별 UNIQUE 없음 | 행이 만들어진 시각 |
 | `updated_at` | `DATETIME` | — | NOT NULL, 개별 UNIQUE 없음 | 행이 마지막으로 바뀐 시각 |
 

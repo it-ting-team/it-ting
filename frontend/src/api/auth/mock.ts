@@ -15,6 +15,7 @@ import {
   mockNextStep, registerAccount, requestReset, resetTokenValid, setAuthState, setMockNextStep, verifyCode,
 } from '../../data/auth'
 import { accountStore, createAccount, MY_GOOGLE_EMAIL } from '../../data/account'
+import { setNoticeMattermost } from '../../data/notifications'
 import { campusesInOrder } from '../../data/campusFloors'
 import { ME_HOME, isNewTermPending } from '../../data/field'
 import { ME_ID } from '../../data/mock'
@@ -219,6 +220,7 @@ export const mock: AuthApi = {
       googleMembers.add(r.googleEmail ?? '')
       createAccount({ method: 'google', googleEmail: r.googleEmail })
     }
+    setNoticeMattermost({ 모임: true, 채팅: true }) // 새 계정은 Mattermost 알림을 켠 채로 시작 (KAN-167)
     signupRecord = null
     return startSession('ONBOARDING')
   }),
