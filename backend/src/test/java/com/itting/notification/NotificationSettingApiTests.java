@@ -68,7 +68,7 @@ class NotificationSettingApiTests {
 	// GET /api/v1/me/notification-settings
 
 	@Test
-	void 줄이_없는_계정은_다섯_값이_모두_켜져_있고_푸시_공개_키는_null이다() throws Exception {
+	void 줄이_없는_계정은_다섯_값이_모두_켜져_있고_Mattermost는_꺼져_있으며_푸시_공개_키는_null이다() throws Exception {
 		mockMvc.perform(get("/api/v1/me/notification-settings").cookie(session))
 				.andExpect(status().isOk())
 				.andExpect(content().json("""
@@ -80,6 +80,8 @@ class NotificationSettingApiTests {
 						    "isCommunityOn": true,
 						    "isBurrowOn": true,
 						    "isNoticeOn": true,
+						    "isMeetupMattermostOn": false,
+						    "isChatMattermostOn": false,
 						    "pushPublicKey": null
 						  },
 						  "error": null
@@ -150,7 +152,9 @@ class NotificationSettingApiTests {
 						    "isChatOn": true,
 						    "isCommunityOn": false,
 						    "isBurrowOn": true,
-						    "isNoticeOn": true
+						    "isNoticeOn": true,
+						    "isMeetupMattermostOn": false,
+						    "isChatMattermostOn": false
 						  },
 						  "error": null
 						}
@@ -181,6 +185,32 @@ class NotificationSettingApiTests {
 				.andExpect(jsonPath("$.data.isCommunityOn").value(true))
 				.andExpect(jsonPath("$.data.isBurrowOn").value(true))
 				.andExpect(jsonPath("$.data.isNoticeOn").value(false));
+	}
+
+	@Test
+	void Mattermost_두_값은_보낸_대로_저장하고_모임_알림을_꺼도_고른_값을_그대로_둔다() throws Exception {
+		updateWithMattermost(true, "true", "false")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.isMeetupMattermostOn").value(true))
+				.andExpect(jsonPath("$.data.isChatMattermostOn").value(false));
+
+		updateWithMattermost(false, "true", "true").andExpect(status().isOk());
+
+		mockMvc.perform(get("/api/v1/me/notification-settings").cookie(session))
+				.andExpect(jsonPath("$.data.isMeetupOn").value(false))
+				.andExpect(jsonPath("$.data.isMeetupMattermostOn").value(true))
+				.andExpect(jsonPath("$.data.isChatMattermostOn").value(true));
+	}
+
+	@Test
+	void Mattermost_두_값이_빠지면_지금_값을_그대로_둔다() throws Exception {
+		updateWithMattermost(true, "true", "false").andExpect(status().isOk());
+
+		update(session, true, true, false, true, true)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.isCommunityOn").value(false))
+				.andExpect(jsonPath("$.data.isMeetupMattermostOn").value(true))
+				.andExpect(jsonPath("$.data.isChatMattermostOn").value(false));
 	}
 
 	@Test
@@ -267,6 +297,21 @@ class NotificationSettingApiTests {
 				  "isNoticeOn": %s
 				}
 				""".formatted(meetup, chat, community, burrow, notice));
+	}
+
+	private ResultActions updateWithMattermost(boolean meetup, String meetupMattermost, String chatMattermost)
+			throws Exception {
+		return patchBody(session, """
+				{
+				  "isMeetupOn": %s,
+				  "isChatOn": true,
+				  "isCommunityOn": true,
+				  "isBurrowOn": true,
+				  "isNoticeOn": true,
+				  "isMeetupMattermostOn": %s,
+				  "isChatMattermostOn": %s
+				}
+				""".formatted(meetup, meetupMattermost, chatMattermost));
 	}
 
 	private ResultActions patchBody(Cookie cookie, String body) throws Exception {

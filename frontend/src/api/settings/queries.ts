@@ -102,5 +102,5 @@ export function useWithdraw() {
 export function useSettingsMockSync() {
   useMockStoreSync('settings', useServiceNotices(), settingsKeys.notices)
   useMockStoreSync('settings', accountStore.use(), settingsKeys.account)
-  useMockStoreSync('settings', noticePrefs.use().kinds, settingsKeys.notificationSettings)
+  useMockStoreSync('settings', noticePrefs.use(), settingsKeys.notificationSettings)
 }

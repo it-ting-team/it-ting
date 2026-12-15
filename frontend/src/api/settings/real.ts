@@ -42,9 +42,9 @@ export const real = {
   unlinkGoogle: () => http.delete<AccountDto>('/me/google-link'),
 
   /* ----- 알림 설정 · 브라우저 푸시 ----- */
-  /** GET /me/notification-settings — 다섯 갈래 + pushPublicKey */
+  /** GET /me/notification-settings — 다섯 갈래 + Mattermost 두 값 + pushPublicKey */
   notificationSettings: (signal?: AbortSignal) => http.get<NotificationSettingsDto>('/me/notification-settings', undefined, signal),
-  /** PATCH /me/notification-settings — 스위치마다 다섯 값을 모두 보냄 (저장 버튼 없음) */
+  /** PATCH /me/notification-settings — 스위치마다 일곱 값을 모두 보냄 (저장 버튼 없음) */
   updateNotificationSettings: (req: NotificationSettingsUpdateRequest) => http.patch<NotificationSettingValuesDto>('/me/notification-settings', req),
   /** POST /me/push-subscriptions — 이 브라우저를 푸시 받을 곳으로 (같은 endpoint 면 내 것으로 바뀜) */
   registerPush: (req: PushSubscriptionRequest) => http.post<PushSubscriptionDto>('/me/push-subscriptions', req),

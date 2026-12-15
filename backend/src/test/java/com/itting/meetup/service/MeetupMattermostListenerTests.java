@@ -17,6 +17,8 @@ import com.itting.auth.domain.AuthErrorCode;
 import com.itting.auth.service.MattermostService;
 import com.itting.global.config.FrontendProperties;
 import com.itting.global.error.BusinessException;
+import com.itting.notification.domain.NotificationSetting;
+import com.itting.notification.repository.NotificationSettingRepository;
 import com.itting.user.domain.User;
 import com.itting.user.domain.UserProfile;
 import com.itting.user.repository.UserProfileRepository;
@@ -26,10 +28,11 @@ import org.junit.jupiter.api.Test;
 class MeetupMattermostListenerTests {
 
 	private final MattermostService mattermost = mock();
+	private final NotificationSettingRepository settings = mock();
 	private final UserRepository users = mock();
 	private final UserProfileRepository profiles = mock();
-	private final MeetupMattermostListener listener = new MeetupMattermostListener(mattermost, users, profiles,
-			new FrontendProperties("https://front.example"), Runnable::run);
+	private final MeetupMattermostListener listener = new MeetupMattermostListener(mattermost, settings, users,
+			profiles, new FrontendProperties("https://front.example"), Runnable::run);
 
 	@Test
 	void 자기_기수의_Mattermost로_보내고_한_사람이_실패해도_이어서_보낸다() {
@@ -59,8 +62,28 @@ class MeetupMattermostListenerTests {
 				https://front.example/meetups/19""");
 	}
 
+	@Test
+	void 모임의_Mattermost를_켠_사람에게만_보낸다() {
+		receivers(user(1L, "on", true));
+		NotificationSetting off = NotificationSetting.create(2L, true, true, true, true, true);
+		off.updateMattermost(false, true);
+		when(settings.findAllById(any())).thenReturn(List.of(NotificationSetting.createForNewUser(1L), off));
+
+		// 3은 설정 줄이 없는 기존 사용자다.
+		listener.onChanged(new MeetupScheduleChangedEvent(19L, "한강 러닝", List.of("장소: 한강 → 올림픽공원"),
+				Set.of(1L, 2L, 3L)));
+
+		verify(users).findAllById(Set.of(1L));
+		verify(mattermost).sendDirectMessage(eq(14), eq("on"), anyString());
+		verifyNoMoreInteractions(mattermost);
+	}
+
 	private void receivers(User... found) {
 		when(users.findAllById(any())).thenReturn(List.of(found));
+		List<NotificationSetting> on = List.of(found).stream()
+				.map(user -> NotificationSetting.createForNewUser(user.getId()))
+				.toList();
+		when(settings.findAllById(any())).thenReturn(on);
 		List<UserProfile> foundProfiles = List.of(found).stream().map(User::getId).map(id -> {
 			UserProfile profile = mock();
 			when(profile.getUserId()).thenReturn(id);

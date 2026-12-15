@@ -112,6 +112,7 @@ Google 확인 기록:
 - 기본은 모두 켜짐이다. `notification_setting`에 줄이 없는 계정은 모두 켜진 것으로 본다. 처음 바꿀 때 줄을 만든다.
 - 끈 갈래는 새 알림을 만들지 않고, 브라우저 푸시도 보내지 않고, 빨간 점에도 나타나지 않는다([알림 API](09-notification.md#알림을-만들-때의-규칙)). 끄기 전에 받은 알림은 알림 목록에 그대로 있다.
 - 다시 켜도 꺼 둔 동안의 알림은 생기지 않는다.
+- **Mattermost**: 모임과 채팅은 Mattermost 개인 메시지로도 받을지를 따로 둔다(`isMeetupMattermostOn`, `isChatMattermostOn`). 줄이 없는 계정은 꺼진 것으로 보고, 새 계정은 가입할 때 둘 다 켠 줄을 만든다([회원가입](02-auth.md)). 그 갈래를 끄면 알림이 생기지 않으므로 이 값과 상관없이 가지 않는다. 고른 값은 바꾸지 않는다. SSAFY 인증 코드는 이 값을 보지 않는다.
 - 알림 팝업의 요청 두 줄과 채팅의 "요청 N"은 알림 설정과 상관없이 그대로다.
 
 ### 브라우저 푸시
@@ -457,11 +458,13 @@ GET /api/v1/me/notification-settings
 | `isCommunityOn` | 참/거짓 | 커뮤니티 알림을 켰는지 | `notification_setting.community_on` |
 | `isBurrowOn` | 참/거짓 | 땅굴 알림을 켰는지 | `notification_setting.burrow_on` |
 | `isNoticeOn` | 참/거짓 | 공지 알림을 켰는지 | `notification_setting.notice_on` |
+| `isMeetupMattermostOn` | 참/거짓 | 모임 알림을 Mattermost로도 받는지 | `notification_setting.meetup_mattermost_on` |
+| `isChatMattermostOn` | 참/거짓 | 채팅 알림을 Mattermost로도 받는지 | `notification_setting.chat_mattermost_on` |
 | `pushPublicKey` | 문자열 | 브라우저가 푸시 구독을 만들 때 쓰는 공개 키. 서버 설정의 푸시 키(공개 키, 개인 키, 연락처) 가운데 하나라도 없거나 키가 틀리면 `null`이다. 이때 서버는 푸시를 보내지 않는다 | 서버 설정 `itting.push.public-key` |
 
 ### 주는 방식
 
-- 내 설정 한 줄을 준다. `notification_setting`에 줄이 없으면 다섯 값을 모두 `true`로 준다.
+- 내 설정 한 줄을 준다. `notification_setting`에 줄이 없으면 다섯 값은 모두 `true`, Mattermost 두 값은 `false`로 준다.
 - "브라우저 알림 받기" 스위치의 상태는 주지 않는다. 프론트엔드가 이 브라우저의 알림 권한과 구독으로 정한다([브라우저 푸시](#브라우저-푸시)).
 
 ### 응답 예시
@@ -475,6 +478,8 @@ GET /api/v1/me/notification-settings
     "isCommunityOn": false,
     "isBurrowOn": true,
     "isNoticeOn": true,
+    "isMeetupMattermostOn": true,
+    "isChatMattermostOn": false,
     "pushPublicKey": "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U"
   },
   "error": null
@@ -494,7 +499,7 @@ GET /api/v1/me/notification-settings
 
 ### 요청
 
-다섯 값을 모두 보낸다. 바꾸지 않은 종류도 지금 값을 담는다.
+다섯 값을 모두 보낸다. 바꾸지 않은 종류도 지금 값을 담는다. Mattermost 두 값은 빠지거나 `null`이면 지금 값을 그대로 둔다. 배포 전에 열어 둔 화면은 다섯 값만 보내기 때문이다.
 
 | 위치 | 이름 | 타입 | 필수 | 설명 |
 |---|---|---|---|---|
@@ -503,6 +508,8 @@ GET /api/v1/me/notification-settings
 | 본문 | `isCommunityOn` | 참/거짓 | ✓ | 커뮤니티 알림을 켤지 |
 | 본문 | `isBurrowOn` | 참/거짓 | ✓ | 땅굴 알림을 켤지 |
 | 본문 | `isNoticeOn` | 참/거짓 | ✓ | 공지 알림을 켤지 |
+| 본문 | `isMeetupMattermostOn` | 참/거짓 |  | 모임 알림을 Mattermost로도 받을지 |
+| 본문 | `isChatMattermostOn` | 참/거짓 |  | 채팅 알림을 Mattermost로도 받을지 |
 
 ```text
 PATCH /api/v1/me/notification-settings
@@ -514,14 +521,16 @@ PATCH /api/v1/me/notification-settings
   "isChatOn": true,
   "isCommunityOn": false,
   "isBurrowOn": true,
-  "isNoticeOn": true
+  "isNoticeOn": true,
+  "isMeetupMattermostOn": true,
+  "isChatMattermostOn": false
 }
 ```
 
 ### 서버가 하는 일
 
 1. 입력값의 모양을 본다. 다섯 값이 모두 있는지다. 어긋나면 `400`과 `INVALID_INPUT`.
-2. 내 `notification_setting` 줄의 `meetup_on`, `chat_on`, `community_on`, `burrow_on`, `notice_on`을 보낸 값으로 바꾼다. 줄이 없으면 만든다.
+2. 내 `notification_setting` 줄의 `meetup_on`, `chat_on`, `community_on`, `burrow_on`, `notice_on`을 보낸 값으로 바꾼다. `meetup_mattermost_on`, `chat_mattermost_on`은 보낸 것만 바꾼다. 줄이 없으면 만든다.
 3. 빨간 점을 켤지가 달라졌으면 나에게 실시간 소식 `NOTIFICATION_UNREAD_CHANGED`를 보낸다([알림 API](09-notification.md#실시간-소식)). 안 읽은 채팅 알림이 있는데 채팅 알림을 끄면 빨간 점이 꺼지는 경우다.
 
 이미 받은 알림은 지우지 않는다.
@@ -537,6 +546,8 @@ PATCH /api/v1/me/notification-settings
 | `isCommunityOn` | 참/거짓 | 커뮤니티 알림을 켰는지 | `notification_setting.community_on` |
 | `isBurrowOn` | 참/거짓 | 땅굴 알림을 켰는지 | `notification_setting.burrow_on` |
 | `isNoticeOn` | 참/거짓 | 공지 알림을 켰는지 | `notification_setting.notice_on` |
+| `isMeetupMattermostOn` | 참/거짓 | 모임 알림을 Mattermost로도 받는지 | `notification_setting.meetup_mattermost_on` |
+| `isChatMattermostOn` | 참/거짓 | 채팅 알림을 Mattermost로도 받는지 | `notification_setting.chat_mattermost_on` |
 
 ### 응답 예시
 
@@ -548,7 +559,9 @@ PATCH /api/v1/me/notification-settings
     "isChatOn": true,
     "isCommunityOn": false,
     "isBurrowOn": true,
-    "isNoticeOn": true
+    "isNoticeOn": true,
+    "isMeetupMattermostOn": true,
+    "isChatMattermostOn": false
   },
   "error": null
 }
@@ -912,7 +925,7 @@ POST /api/v1/me/withdraw
 - **탈퇴 전에 미리 확인하는 API**: 탈퇴를 막는 모임과 Google 확인이 끝났는지를 화면을 열 때 알려 준다(`GET /api/v1/me/withdrawal-check`). 비밀번호와 사유를 다 넣고 "탈퇴하기"를 누른 뒤에야 막히는 일을 줄인다.
 - **설정 메뉴가 쓰는 값**: `GET /api/v1/me`에 더하지 않고 `GET /api/v1/me/account`를 따로 두었다. `GET /api/v1/me`는 모든 화면이 서비스를 열 때 부르고, 연동 상태는 설정에서만 쓴다. 버전 정보는 프론트엔드가 갖는다.
 - **비밀번호를 바꾼 뒤의 로그인**: 다른 기기는 로그아웃시키고 지금 쓰는 기기는 그대로 둔다. 비밀번호 재설정은 모든 기기를 로그아웃시키지만, 변경은 로그인한 사람이 직접 하는 일이라 지금 기기를 남겼다.
-- **알림 설정은 다섯 값을 한 번에 보낸다**: 스위치를 누를 때마다 `PATCH` 하나로 다섯 값을 모두 보낸다. 종류마다 켜는 API와 끄는 API를 따로 두지 않았다. 줄이 없는 계정은 모두 켜진 것으로 본다.
+- **알림 설정은 다섯 값을 한 번에 보낸다**: 스위치를 누를 때마다 `PATCH` 하나로 다섯 값을 모두 보낸다. 종류마다 켜는 API와 끄는 API를 따로 두지 않았다. 줄이 없는 계정은 모두 켜진 것으로 본다. Mattermost 두 값만 빠져도 된다(KAN-167).
 - **알림 설정을 바꾸면 빨간 점도 바뀐다**: 빨간 점은 켜 둔 갈래만 보므로, 설정을 바꿔 빨간 점이 달라지면 실시간 소식을 보낸다.
 - **공지 목록과 본문**: 한 페이지에 10개를 준다. 본문은 줄바꿈만 있는 글이다. 삭제한 공지는 `NOTICE_NOT_FOUND`다. 공지를 읽어도 공지 알림은 읽음으로 바뀌지 않는다.
 - **탈퇴의 본인 확인**: 비밀번호는 따로 확인하는 API 없이 탈퇴 API가 함께 확인한다. Google 확인은 10분 동안 유효하다.
