@@ -562,7 +562,7 @@ export function SignupSsafy() {
     if (c === 'SIGNUP_EXPIRED') { setExpiredSignup(true); return }
     const field = AUTH_FIELD_OF[c]
     if (field === 'code') code.setServerErr(codeErrText(c, ttl.left))
-    else if (c === 'VERIFICATION_SEND_FAILED') { setSentTo(null); code.reset(); setMmErr(errorText(e, AUTH_ERRORS)) }
+    else if (c === 'VERIFICATION_SEND_FAILED' || c === 'VERIFICATION_UNAVAILABLE') { setSentTo(null); code.reset(); setMmErr(errorText(e, AUTH_ERRORS)) }
     else if (field === 'mattermostId' || c === 'TOO_MANY_REQUESTS') setMmErr(errorText(e, AUTH_ERRORS))
     else if (field === 'floor') setFloorErr(errorText(e, AUTH_ERRORS))
     else if (c === 'INVALID_INPUT') {

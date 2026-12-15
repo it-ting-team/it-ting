@@ -114,14 +114,9 @@ class MeetupMattermostListener {
 	}
 
 	private String text(MeetupScheduleChangedEvent event) {
-		return "[디굴디굴] '%s' 모임의 일정이 바뀌었어요.\n%s\n%s/meetups/%d".formatted(plain(event.title()),
-				event.changes().stream().map(MeetupMattermostListener::plain).collect(Collectors.joining("\n")),
+		return "[디굴디굴] '%s' 모임의 일정이 바뀌었어요.\n%s\n%s/meetups/%d".formatted(MattermostService.plain(event.title()),
+				event.changes().stream().map(MattermostService::plain).collect(Collectors.joining("\n")),
 				frontend.frontendUrl(), event.meetupId());
-	}
-
-	/** 사용자가 적은 글이 Mattermost에서 링크 · 멘션 · 서식으로 바뀌지 않게 한다. */
-	private static String plain(String value) {
-		return value.replaceAll("\\R", " ").replaceAll("([\\\\`*_~\\[\\]()<>#|!@])", "\\\\$1");
 	}
 
 	@PreDestroy

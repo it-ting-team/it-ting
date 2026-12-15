@@ -2,6 +2,7 @@ package com.itting.notification.service;
 
 import java.util.Collection;
 import java.util.Map;
+import java.util.Optional;
 
 import com.itting.notification.domain.NotificationTargetType;
 
@@ -19,5 +20,12 @@ public interface NotificationTargetReader {
 	 * id마다의 이름과 시작 시각. 원본이 사라졌거나 보여 줄 수 없는 id는 결과에 담지 않는다.
 	 */
 	Map<Long, NotificationTargetSummary> read(Collection<Long> targetIds);
+
+	/**
+	 * 방금 지운 것의 이름. 지웠다고 알리는 메시지에만 쓴다. 지운 줄을 남기지 않는 영역은 비어 있다.
+	 */
+	default Optional<String> deletedTitle(Long targetId) {
+		return Optional.empty();
+	}
 
 }

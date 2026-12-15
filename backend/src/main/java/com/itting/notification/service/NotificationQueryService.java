@@ -173,6 +173,11 @@ public class NotificationQueryService {
 						userDisplayService.getAll(actorIds(List.of(notification)))).getFirst());
 	}
 
+	/** 방금 지운 갈 곳의 이름. 목록의 {@code target.title}은 지운 것이면 null이므로, 지웠다고 알리는 메시지가 따로 읽는다. */
+	Optional<String> deletedTargetTitle(NotificationTargetType type, Long targetId) {
+		return Optional.ofNullable(targetReaders.get(type)).flatMap(reader -> reader.deletedTitle(targetId));
+	}
+
 	/** {@code GET /api/v1/me/notifications/unread-count}. 실시간 소식의 값도 이것으로 계산한다. */
 	public NotificationUnreadCountResponse unreadCount(Long userId) {
 		Instant from = now().minus(RETENTION);
