@@ -16,7 +16,9 @@ import com.sun.net.httpserver.HttpServer;
  * <p>주소의 마지막 부분이 답을 정한다.
  * <ul>
  * <li>{@code /hooks/ok-*}: {@code 200 ok}(보냄)</li>
- * <li>{@code /hooks/bad-*}: {@code 400}(없는 아이디나 지워진 웹후크. 실제 Mattermost와 같은 본문)</li>
+ * <li>{@code /hooks/bad-*}: 늘 {@code 400}(지워진 웹후크. 실제 Mattermost와 같은 본문)</li>
+ * <li>{@code /hooks/noid-*}: 살아 있지만 받는 아이디가 없는 웹후크. {@code @아이디}로 보내면 {@code 400},
+ * 없는 채널로 보내면 {@code 404}</li>
  * <li>{@code /hooks/down-*}: {@code 500}</li>
  * </ul>
  * 받은 요청은 모두 기록한다.
@@ -79,7 +81,11 @@ public class FakeMattermost {
 			status = 200;
 			response = "ok";
 		}
-		else if (hook.startsWith("bad-")) {
+		else if (hook.startsWith("noid-") && !body.contains("\"channel\":\"@")) {
+			status = 404;
+			response = "{\"id\":\"web.incoming_webhook.general.app_error\",\"status_code\":404}";
+		}
+		else if (hook.startsWith("bad-") || hook.startsWith("noid-")) {
 			status = 400;
 			response = "{\"id\":\"web.incoming_webhook.general.app_error\",\"status_code\":400}";
 		}

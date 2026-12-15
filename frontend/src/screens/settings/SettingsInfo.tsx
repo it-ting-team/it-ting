@@ -9,7 +9,7 @@ import pg from '../../components/Pagination.module.css'
 import { isNotFound } from '../../api/client'
 import { errorText } from '../../api/common'
 import {
-  NOTIF_KINDS, SETTINGS_ERRORS, useNotice, useNotices, useNotificationSettings, useUpdateNotificationSettings, type NotifKey,
+  MATTERMOST_KINDS, NOTIF_KINDS, SETTINGS_ERRORS, useNotice, useNotices, useNotificationSettings, useUpdateNotificationSettings, type NotifKey,
 } from '../../api/settings'
 import { disablePush, enablePush, pushIsOn, pushPermission, pushSupported } from '../../lib/browserPush'
 import { playNoticeChime, setNoticeSound, useNoticeSound } from '../../lib/noticeSound'
@@ -35,9 +35,10 @@ function usePushOn() {
 
 /**
  * 설정 – 알림 설정 (10): 알림 화면 탭과 같은 다섯 갈래, 갈래별 스위치. 기본은 모두 켜짐 (GET /me/notification-settings).
- * 누르는 즉시 저장 (PATCH 에 다섯 값을 모두). 끈 갈래는 새 알림과 GNB 빨간 점에 나타나지 않는다. 방해 금지 시간은 없다.
+ * 누르는 즉시 저장 (PATCH 에 지금 값을 모두). 끈 갈래는 새 알림과 GNB 빨간 점에 나타나지 않는다. 방해 금지 시간은 없다.
  * "브라우저 알림 받기"는 브라우저마다 따로 (서버가 상태를 주지 않음): 켜면 알림 권한 요청 → 구독 → POST /me/push-subscriptions,
  * 끄면 DELETE /me/push-subscriptions/{id} (lib/browserPush.ts)
+ * "Mattermost 알림"은 모임 · 채팅만 (KAN-167). 그 갈래를 끄면 Mattermost 로도 가지 않으므로 스위치를 끈 모양으로 잠그고, 다시 켜면 골라 둔 값으로 돌아온다
  * "알림 소리"도 브라우저마다 따로 (localStorage, API 없음): 새 알림 카드가 뜰 때의 차임을 켜고 끈다. 기본 켜짐 (lib/noticeSound.ts, KAN-130)
  */
 export function NotifSettingsPage() {
@@ -91,6 +92,22 @@ export function NotifSettingsPage() {
               </li>
             ))}
           </ul>
+          <ul className={`${s.card} ${s.cardFlush} ${s.rowList}`} style={{ marginTop: 16 }} aria-label="Mattermost 알림">
+            {MATTERMOST_KINDS.map((k) => {
+              const locked = !!q.data && !q.data.values[k.kind]
+              return (
+                <li key={k.key} className={locked ? `${s.setRow} ${s.setRowOff}` : s.setRow}>
+                  <span className={s.letter} aria-hidden>{k.letter}</span>
+                  <span className={s.setText}>
+                    <strong>Mattermost로 {k.label} 알림 받기</strong>
+                    <small>{locked ? `디굴디굴 ${k.label} 알림을 켜면 고를 수 있어요.` : k.desc}</small>
+                  </span>
+                  <Switch on={!locked && !!q.data?.values[k.key]} onChange={(v) => toggle(k.key, v)} label={`Mattermost로 ${k.label} 알림 받기`} disabled={!q.data || locked || update.isPending} />
+                </li>
+              )
+            })}
+          </ul>
+          <p className={s.note}>디굴디굴에서 모임·채팅 알림을 끄면 Mattermost로도 가지 않아요. Mattermost 알림만 꺼도 디굴디굴 알림은 그대로 와요.</p>
           <ul className={`${s.card} ${s.cardFlush} ${s.rowList}`} style={{ marginTop: 16 }}>
             <li className={s.setRow}>
               <span className={s.letter} aria-hidden>

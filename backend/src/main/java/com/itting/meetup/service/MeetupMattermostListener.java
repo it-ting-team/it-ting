@@ -1,6 +1,7 @@
 package com.itting.meetup.service;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
@@ -12,6 +13,9 @@ import java.util.stream.Collectors;
 
 import com.itting.auth.service.MattermostService;
 import com.itting.global.config.FrontendProperties;
+import com.itting.notification.domain.NotificationCategory;
+import com.itting.notification.domain.NotificationSetting;
+import com.itting.notification.repository.NotificationSettingRepository;
 import com.itting.user.domain.User;
 import com.itting.user.domain.UserProfile;
 import com.itting.user.repository.UserProfileRepository;
@@ -27,6 +31,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * 모임의 시간 · 장소가 바뀌면({@link MeetupScheduleChangedEvent}) 신청자와 참여자에게 Mattermost DM을 보낸다.
  *
  * <ul>
+ * <li>알림 설정에서 모임의 Mattermost를 켠 사람에게만 보낸다({@link NotificationSetting#isMattermostOn}).
  * <li>수정이 커밋된 뒤에, 요청을 기다리게 하지 않도록 따로 보낸다. 실패하면 로그만 남기고 다시 보내지 않는다(앱 안 알림은 남아 있다).
  * <li>SSAFY 인증 코드와 같은 웹후크를 쓴다. 한 번에 몰리지 않게 스레드 하나로 차례대로 보낸다.
  * <li>로그에는 모임과 사용자의 id만 남긴다. Mattermost ID와 글은 남기지 않는다.
@@ -41,6 +46,7 @@ class MeetupMattermostListener {
 	private static final Logger log = LoggerFactory.getLogger(MeetupMattermostListener.class);
 
 	private final MattermostService mattermost;
+	private final NotificationSettingRepository settings;
 	private final UserRepository users;
 	private final UserProfileRepository profiles;
 	private final FrontendProperties frontend;
@@ -50,20 +56,22 @@ class MeetupMattermostListener {
 	private final ExecutorService ownedExecutor;
 
 	@Autowired
-	MeetupMattermostListener(MattermostService mattermost, UserRepository users, UserProfileRepository profiles,
-			FrontendProperties frontend) {
-		this(mattermost, users, profiles, frontend, newExecutor(), true);
+	MeetupMattermostListener(MattermostService mattermost, NotificationSettingRepository settings,
+			UserRepository users, UserProfileRepository profiles, FrontendProperties frontend) {
+		this(mattermost, settings, users, profiles, frontend, newExecutor(), true);
 	}
 
 	/** 보내는 일을 돌릴 실행기를 정한다. 테스트가 같은 스레드에서 돌려 기다리지 않고 확인할 때 쓴다. */
-	MeetupMattermostListener(MattermostService mattermost, UserRepository users, UserProfileRepository profiles,
-			FrontendProperties frontend, Executor executor) {
-		this(mattermost, users, profiles, frontend, executor, false);
+	MeetupMattermostListener(MattermostService mattermost, NotificationSettingRepository settings,
+			UserRepository users, UserProfileRepository profiles, FrontendProperties frontend, Executor executor) {
+		this(mattermost, settings, users, profiles, frontend, executor, false);
 	}
 
-	private MeetupMattermostListener(MattermostService mattermost, UserRepository users,
-			UserProfileRepository profiles, FrontendProperties frontend, Executor executor, boolean owned) {
+	private MeetupMattermostListener(MattermostService mattermost, NotificationSettingRepository settings,
+			UserRepository users, UserProfileRepository profiles, FrontendProperties frontend, Executor executor,
+			boolean owned) {
 		this.mattermost = mattermost;
+		this.settings = settings;
 		this.users = users;
 		this.profiles = profiles;
 		this.frontend = frontend;
@@ -86,10 +94,17 @@ class MeetupMattermostListener {
 
 	private void deliver(MeetupScheduleChangedEvent event) {
 		try {
-			Map<Long, UserProfile> receivers = profiles.findAllById(event.receiverIds()).stream()
+			Set<Long> receiverIds = settings.findAllById(event.receiverIds()).stream()
+					.filter(setting -> setting.isMattermostOn(NotificationCategory.MEETUP))
+					.map(NotificationSetting::getUserId)
+					.collect(Collectors.toSet());
+			if (receiverIds.isEmpty()) {
+				return;
+			}
+			Map<Long, UserProfile> receivers = profiles.findAllById(receiverIds).stream()
 					.collect(Collectors.toMap(UserProfile::getUserId, Function.identity()));
 			String text = text(event);
-			for (User user : users.findAllById(event.receiverIds())) {
+			for (User user : users.findAllById(receiverIds)) {
 				UserProfile profile = receivers.get(user.getId());
 				if (user.isActive() && user.getMattermostId() != null && profile != null) {
 					send(event.meetupId(), user, profile.getGeneration(), text);
@@ -114,14 +129,9 @@ class MeetupMattermostListener {
 	}
 
 	private String text(MeetupScheduleChangedEvent event) {
-		return "[디굴디굴] '%s' 모임의 일정이 바뀌었어요.\n%s\n%s/meetups/%d".formatted(plain(event.title()),
-				event.changes().stream().map(MeetupMattermostListener::plain).collect(Collectors.joining("\n")),
-				frontend.frontendUrl(), event.meetupId());
-	}
-
-	/** 사용자가 적은 글이 Mattermost에서 링크 · 멘션 · 서식으로 바뀌지 않게 한다. */
-	private static String plain(String value) {
-		return value.replaceAll("\\R", " ").replaceAll("([\\\\`*_~\\[\\]()<>#|!@])", "\\\\$1");
+		return "[디굴디굴] '%s' 모임의 일정이 바뀌었어요.\n%s\n%s/meetups/%d".formatted(MattermostService.plain(event.title()),
+				event.changes().stream().map(MattermostService::plain).collect(Collectors.joining("\n")),
+				frontend.frontendUrl(), event.meetupId()) + MattermostService.settingsGuide(frontend.frontendUrl());
 	}
 
 	@PreDestroy

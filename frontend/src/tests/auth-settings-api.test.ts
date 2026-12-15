@@ -100,7 +100,10 @@ describe('02 목 서버 (명세 code)', () => {
     expect(await codeOf(A.authApi.signup({ ...base, password: 'short' }))).toBe('INVALID_INPUT')
     expect(await codeOf(A.authApi.signup({ ...base, password: 'mole1234!', code: '000000' }))).toBe('VERIFICATION_CODE_MISMATCH')
     expect(await codeOf(A.authApi.signup({ ...base, password: 'mole1234!', campusFloorId: 1 }))).toBe('CAMPUS_FLOOR_NOT_FOUND')
+    const { noticePrefs } = await import('../data/notifications')
+    expect(noticePrefs.get().mattermost).toEqual({ 모임: false, 채팅: false }) // 이미 가입한 사람은 꺼짐 (KAN-167)
     const r = await A.authApi.signup({ ...base, password: 'mole1234!' })
+    expect(noticePrefs.get().mattermost).toEqual({ 모임: true, 채팅: true }) // 새로 가입하면 켜짐
     expect(r.nextStep).toBe('ONBOARDING')
     // 가입 진행 기록은 계정을 만들면 지워짐
     expect(await codeOf(A.authApi.sendSsafyCode({ generation: 14, mattermostId: 'mole.kim' }))).toBe('SIGNUP_EXPIRED')
@@ -122,6 +125,7 @@ describe('02 목 서버 (명세 code)', () => {
     await A.authApi.checkEmailCode({ email: 'mm@ssafy.com', code: '123456' })
     expect(await fail(A.authApi.sendSsafyCode({ generation: 14, mattermostId: 'sendfail' }))).toBe('503 VERIFICATION_SEND_FAILED')
     expect(await fail(A.authApi.sendSsafyCode({ generation: 14, mattermostId: '@SendFail' }))).toBe('503 VERIFICATION_SEND_FAILED')
+    expect(await fail(A.authApi.sendSsafyCode({ generation: 14, mattermostId: 'hookgone' }))).toBe('503 VERIFICATION_UNAVAILABLE')
   })
   it('Mattermost ID: 모양이 틀리면 가입 진행 기록보다 먼저 INVALID_INPUT, @ · 대문자는 정규화', async () => {
     const S2 = { generation: 14 }
@@ -217,6 +221,16 @@ describe('10 목 서버 (명세 code)', () => {
     expect(await S.settingsApi.updateNotificationSettings(next)).toEqual(next)
     expect(S.pickValues(await S.settingsApi.notificationSettings())).toEqual(next)
     expect(await codeOf(S.settingsApi.updateNotificationSettings({ isMeetupOn: true } as never))).toBe('INVALID_INPUT')
+  })
+  it('Mattermost 알림: 보낸 값으로 저장, 모임 알림을 꺼도 고른 값은 그대로, 빠지면 지금 값 유지 (KAN-167)', async () => {
+    const before = { ...S.pickValues(await S.settingsApi.notificationSettings()), isMeetupMattermostOn: false, isChatMattermostOn: false }
+    expect(await S.settingsApi.updateNotificationSettings(before)).toMatchObject({ isMeetupMattermostOn: false, isChatMattermostOn: false })
+    await S.settingsApi.updateNotificationSettings({ ...before, isMeetupMattermostOn: true })
+    const off = await S.settingsApi.updateNotificationSettings({ ...before, isMeetupOn: false, isMeetupMattermostOn: true })
+    expect(off).toMatchObject({ isMeetupOn: false, isMeetupMattermostOn: true, isChatMattermostOn: false })
+    const { isMeetupMattermostOn: _m, isChatMattermostOn: _c, ...five } = before
+    expect(await S.settingsApi.updateNotificationSettings(five as never)).toMatchObject({ isMeetupOn: true, isMeetupMattermostOn: true, isChatMattermostOn: false })
+    await S.settingsApi.updateNotificationSettings(before)
   })
   it('푸시 등록: 같은 endpoint 는 같은 id, https 가 아니면 INVALID_INPUT, 지워도 성공', async () => {
     const req = { endpoint: 'https://push.example/abc', keys: { p256dh: 'p', auth: 'a' } }

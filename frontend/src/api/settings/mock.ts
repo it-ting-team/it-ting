@@ -13,7 +13,7 @@ import {
 import { LOGIN_FREE, authState, setAuthState, setMockNextStep } from '../../data/auth'
 import { ME_ID } from '../../data/mock'
 import { getMeetupState, isPast, startMs } from '../../data/meetupStore'
-import { noticePrefs, setBrowserPush, setNoticeKind, type NoticeKind } from '../../data/notifications'
+import { noticePrefs, setBrowserPush, setNoticeKind, setNoticeMattermost, type NoticeKind } from '../../data/notifications'
 import { serviceNoticeOf, serviceNoticeStore, type ServiceNotice } from '../../data/serviceNotices'
 import { checkPassword } from '../../lib/authRules'
 import { toIso, ymdMs } from '../../lib/time'
@@ -64,12 +64,15 @@ export function mockGoogleVerify(purpose: GoogleVerifyPurpose, email: string | n
 }
 
 /* ===== 알림 설정 ===== */
-const KIND_OF: [keyof NotificationSettingValuesDto, NoticeKind][] = [
+const KIND_OF: [Exclude<keyof NotificationSettingValuesDto, 'isMeetupMattermostOn' | 'isChatMattermostOn'>, NoticeKind][] = [
   ['isMeetupOn', '모임'], ['isChatOn', '채팅'], ['isCommunityOn', '게시판'], ['isBurrowOn', '땅굴'], ['isNoticeOn', '공지'],
 ]
 function settingValues(): NotificationSettingValuesDto {
-  const k = noticePrefs.get().kinds
-  return Object.fromEntries(KIND_OF.map(([f, kind]) => [f, k[kind] !== false])) as unknown as NotificationSettingValuesDto
+  const { kinds: k, mattermost: mm } = noticePrefs.get()
+  return {
+    ...Object.fromEntries(KIND_OF.map(([f, kind]) => [f, k[kind] !== false])),
+    isMeetupMattermostOn: mm.모임, isChatMattermostOn: mm.채팅,
+  } as unknown as NotificationSettingValuesDto
 }
 
 /* ===== 공지 ===== */
@@ -138,6 +141,9 @@ export const mock: SettingsApi = {
     const missing = KIND_OF.filter(([f]) => typeof req[f] !== 'boolean')
     if (missing.length) throw invalidInput(Object.fromEntries(missing.map(([f]) => [f, '값이 필요합니다.'])))
     for (const [f, kind] of KIND_OF) setNoticeKind(kind, req[f])
+    // Mattermost 두 값은 빠지면 지금 값 그대로 (서버와 같음)
+    const mm = noticePrefs.get().mattermost
+    setNoticeMattermost({ 모임: req.isMeetupMattermostOn ?? mm.모임, 채팅: req.isChatMattermostOn ?? mm.채팅 })
     return settingValues()
   }),
   registerPush: ({ endpoint, keys }) => mockWrite(() => {

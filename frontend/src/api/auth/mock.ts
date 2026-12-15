@@ -15,6 +15,7 @@ import {
   mockNextStep, registerAccount, requestReset, resetTokenValid, setAuthState, setMockNextStep, verifyCode,
 } from '../../data/auth'
 import { accountStore, createAccount, MY_GOOGLE_EMAIL } from '../../data/account'
+import { setNoticeMattermost } from '../../data/notifications'
 import { campusesInOrder } from '../../data/campusFloors'
 import { ME_HOME, isNewTermPending } from '../../data/field'
 import { ME_ID } from '../../data/mock'
@@ -188,6 +189,7 @@ export const mock: AuthApi = {
     checkGap(r.mattermostId === mm && r.generation === generation ? r.sentAt : undefined)
     // 6 코드를 담음 → 7 Mattermost 로 보내지 못하면 지우고 503 (재전송 간격도 세지 않음)
     if (mm === DEMO.sendFailMattermost) { r.code = undefined; throw sendFailed('Mattermost') }
+    if (mm === DEMO.webhookGoneMattermost) { r.code = undefined; throw new ApiError(503, 'VERIFICATION_UNAVAILABLE', '지금은 이 기수의 인증 코드를 보낼 수 없습니다. 문의해 주세요.') }
     const e = newCode()
     Object.assign(r, { generation, mattermostId: mm, code: e, sentAt: Date.now() })
     return codeSent(e)
@@ -218,6 +220,7 @@ export const mock: AuthApi = {
       googleMembers.add(r.googleEmail ?? '')
       createAccount({ method: 'google', googleEmail: r.googleEmail })
     }
+    setNoticeMattermost({ 모임: true, 채팅: true }) // 새 계정은 Mattermost 알림을 켠 채로 시작 (KAN-167)
     signupRecord = null
     return startSession('ONBOARDING')
   }),

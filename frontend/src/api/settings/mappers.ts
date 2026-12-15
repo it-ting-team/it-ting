@@ -34,9 +34,15 @@ export const NOTIF_KINDS: readonly { key: NotifKey; label: string; letter: strin
   { key: 'isChatOn', label: '채팅', letter: '채', color: '#5B8A72', desc: '새 메시지와 대화 요청을 알려드려요.' },
   { key: 'isNoticeOn', label: '공지', letter: '공', color: '#6B4533', desc: '서비스 공지를 알려드려요.' },
 ]
+/** Mattermost 로도 받을 수 있는 갈래 (KAN-167). kind 를 끄면 Mattermost 로도 가지 않으므로 스위치를 잠근다 (고른 값은 그대로 둠) */
+export const MATTERMOST_KINDS: readonly { key: NotifKey; kind: NotifKey; label: string; letter: string; desc: string }[] = [
+  { key: 'isMeetupMattermostOn', kind: 'isMeetupOn', label: '모임', letter: '모', desc: '참여 신청, 신청 수락, 일정 변경, 모임 취소 · 삭제를 Mattermost로도 보내드려요.' },
+  { key: 'isChatMattermostOn', kind: 'isChatOn', label: '채팅', letter: '채', desc: '대화 요청과 요청 수락을 Mattermost로도 보내드려요. 새 메시지는 보내지 않아요.' },
+]
 export interface NotifSettingsVM { values: NotificationSettingValuesDto; pushPublicKey: string | null }
 export const pickValues = (d: NotificationSettingValuesDto): NotificationSettingValuesDto => ({
   isMeetupOn: d.isMeetupOn, isChatOn: d.isChatOn, isCommunityOn: d.isCommunityOn, isBurrowOn: d.isBurrowOn, isNoticeOn: d.isNoticeOn,
+  isMeetupMattermostOn: d.isMeetupMattermostOn, isChatMattermostOn: d.isChatMattermostOn,
 })
 
 /* ===== 공지 ===== */

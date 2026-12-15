@@ -334,8 +334,8 @@ Mattermost ID가 틀려 메시지가 가지 않아도 같은 응답을 준다. �
 - 메시지는 "[디굴디굴] SSAFY 인증 코드는 123456입니다. 5분 안에 입력해 주세요."다.
 - 한 계정에 메시지가 몰리지 않게 웹후크를 등록한 순서로 돌아가며 쓴다.
 - 한 웹후크가 실패하면 같은 기수의 다음 웹후크로 다시 보낸다.
-- 없는 아이디와 지워진 웹후크는 Mattermost가 같은 `400`으로 답해 구별할 수 없다. 모든 웹후크가 `400`이면 아이디가 틀린 것으로 보고 성공으로 답한다. 연결 오류나 `5xx`가 섞여 모두 실패하면 `503`과 `VERIFICATION_SEND_FAILED`다.
-- 그 기수에 웹후크가 하나도 없으면 `503`과 `VERIFICATION_SEND_FAILED`다. 관리자 API는 켜진 기수의 마지막 웹후크를 지우지 못하게 막으므로, DB를 직접 고친 경우에만 생긴다.
+- 없는 아이디와 지워진 웹후크는 Mattermost가 같은 `400`으로 답한다. 모든 웹후크가 `400`이면 웹후크마다 없는 채널로 한 번 더 보내 살아 있는지 본다. 살아 있으면 `404`(채널 없음), 지워졌으면 `400`이고, 어느 쪽이든 메시지는 올라가지 않는다. 하나라도 살아 있으면 아이디가 틀린 것으로 보고 성공으로 답한다. 모두 지워졌으면 `503`과 `VERIFICATION_UNAVAILABLE`이다. 연결 오류나 `5xx`가 섞여 모두 실패하면 `503`과 `VERIFICATION_SEND_FAILED`다.
+- 그 기수에 웹후크가 하나도 없으면 `503`과 `VERIFICATION_UNAVAILABLE`이다. 관리자 API는 켜진 기수의 마지막 웹후크를 지우지 못하게 막으므로, DB를 직접 고친 경우에만 생긴다.
 
 ### 응답 `data`
 
@@ -362,6 +362,7 @@ Mattermost ID가 틀려 메시지가 가지 않아도 같은 응답을 준다. �
 | `409` | `SIGNUP_EXPIRED` | 가입 진행 기록이 없거나 시간이 지남 |
 | `409` | `MATTERMOST_ID_DUPLICATED` | 다른 계정이 가입에 쓴 Mattermost ID |
 | `503` | `VERIFICATION_SEND_FAILED` | Mattermost에 보내지 못함. 바로 다시 부를 수 있다 |
+| `503` | `VERIFICATION_UNAVAILABLE` | 그 기수의 웹후크가 하나도 없거나 모두 지워짐. 다시 불러도 같으므로 화면은 문의 메일을 안내한다 |
 | `429` | `TOO_MANY_REQUESTS` | 한 IP에서 너무 많이 요청함([요청 제한](#요청-제한)) |
 
 ## POST /api/v1/users
@@ -429,6 +430,7 @@ Google 가입:
 | 가입 진행 기록의 Mattermost ID | `user.mattermost_id` |
 | 없음. 서버가 넣는다 | `user.ssafy_verified_at`과 `user.terms_agreed_at`에 지금 시각. `user.role`은 `USER`, `user.status`는 `ACTIVE`. `user.onboarded_at`은 비워 둔다 |
 | 가입 진행 기록의 기수, 요청의 `campusFloorId` | `user_profile`에 새 줄. `generation`, `campus_floor_id`. 닉네임과 두더지 아이템은 비워 둔다 |
+| 없음. 서버가 넣는다 | `notification_setting`에 새 줄. 다섯 갈래와 `meetup_mattermost_on`, `chat_mattermost_on`을 모두 켠다([알림 설정](10-settings.md#알림-설정)) |
 
 땅굴과 땅굴 입구는 아직 만들지 않는다. 온보딩을 확정할 때 만든다([온보딩 API](03-onboarding.md)).
 
@@ -950,7 +952,7 @@ POST /api/v1/password-resets/3fa9c1d27b4e4f0a9c51/complete
 - **막는 장치**(KAN-44): 로그인한 요청마다 계정의 `nextStep`을 계산해, `ONBOARDING`이면 "온보딩 중에도", `NEW_TERM`이면 "새 학기를 고르기 전에도"인 API만 통과시킨다. 표시가 없는 새 API는 막힌다. 로그인하지 않은 요청은 로그인 검사가 먼저 `401`로 답한다.
 
 - **인증 코드**(KAN-39): 유효 5분, 재전송 간격 60초, 5번 틀리면 코드를 지운다([인증 코드](#인증-코드)).
-- **보내기 실패**(KAN-39): 메일 서버나 Mattermost에 보내지 못하면 `503`과 `VERIFICATION_SEND_FAILED`. 바로 다시 부를 수 있다.
+- **보내기 실패**(KAN-39, KAN-166): 메일 서버나 Mattermost에 보내지 못하면 `503`과 `VERIFICATION_SEND_FAILED`. 바로 다시 부를 수 있다. 기수의 웹후크가 모두 지워졌으면 `VERIFICATION_UNAVAILABLE`이다. Mattermost ID가 틀린 것은 알리지 않는다.
 - **가입 진행 기록**(KAN-39): 1시간, 가입 쿠키 `ITTING_SIGNUP`([가입 진행](#가입-진행)).
 - **Mattermost**(KAN-39): 기수마다 웹후크를 여러 개 두고 돌아가며 쓰고, 실패하면 다음 웹후크로 보낸다([Mattermost로 보내는 방법](#mattermost로-보내는-방법)).
 - **내 계정 조회의 역할**(KAN-95): `GET /api/v1/me`가 `role`을 준다. 관리자 API를 부를 수 있는지는 세션에 든 역할로 정하므로([운영 · 관리자 API](11-admin.md#관리자만-부를-수-있다)), DB에서 역할을 바꾼 직후에는 이 값과 다를 수 있다. 다시 로그인하면 같아진다.

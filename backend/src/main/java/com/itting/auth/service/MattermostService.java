@@ -30,8 +30,9 @@ import org.springframework.web.client.RestClientResponseException;
  * <li>웹후크는 관리자가 화면에서 등록하고 DB에 둔다({@code mattermost_webhook}). 보낼 때마다 읽으므로 바꾸면 바로 쓰인다.</li>
  * <li>기수마다 웹후크를 여러 개 두고 돌아가며 쓴다. 한 계정에 메시지가 몰리지 않게 한다.</li>
  * <li>한 웹후크가 실패하면 같은 기수의 다음 웹후크로 다시 보낸다.</li>
- * <li>없는 아이디와 지워진 웹후크는 같은 {@code 400}으로 답해 구별할 수 없다. 모든 웹후크가 {@code 400}이면
- * 아이디가 틀린 것으로 보고 보낸 것처럼 끝낸다(명세: 아이디가 틀려도 같은 응답).</li>
+ * <li>없는 아이디와 지워진 웹후크는 같은 {@code 400}으로 답한다. 모든 웹후크가 {@code 400}이면 웹후크가 살아 있는지
+ * 확인한다({@link #probe}). 하나라도 살아 있으면 아이디가 틀린 것으로 보고 보낸 것처럼 끝낸다(명세: 아이디가 틀려도
+ * 같은 응답). 모두 지워졌으면 {@code VERIFICATION_UNAVAILABLE}이다.</li>
  * <li>연결 오류나 {@code 5xx}가 섞여 모두 실패하면 {@code VERIFICATION_SEND_FAILED}다.</li>
  * <li>웹후크 URL과 오류 응답 본문에는 웹후크 키가 들어 있으므로 로그에 남기지 않는다. 기수와 몇 번째 웹후크인지만 남긴다.</li>
  * </ul>
@@ -40,6 +41,9 @@ import org.springframework.web.client.RestClientResponseException;
 public class MattermostService {
 
 	private static final Logger log = LoggerFactory.getLogger(MattermostService.class);
+
+	/** 웹후크가 살아 있는지 볼 때 쓰는 채널 이름. Mattermost에 없는 이름이어야 메시지가 올라가지 않는다. */
+	static final String MISSING_CHANNEL = "diguldigul-webhook-check-no-such-channel";
 
 	private final GenerationService generationService;
 
@@ -60,14 +64,14 @@ public class MattermostService {
 	}
 
 	/**
-	 * @throws BusinessException 웹후크가 없거나, 모두 실패했는데 연결 오류 · {@code 5xx}가 섞였으면
-	 *         {@code VERIFICATION_SEND_FAILED}
+	 * @throws BusinessException 웹후크가 없거나 모두 지워졌으면 {@code VERIFICATION_UNAVAILABLE}, 모두 실패했는데 연결
+	 *         오류 · {@code 5xx}가 섞였으면 {@code VERIFICATION_SEND_FAILED}
 	 */
 	public void sendDirectMessage(int generation, String mattermostId, String text) {
 		List<String> webhooks = generationService.webhookUrlsOf(generation);
 		if (webhooks.isEmpty()) {
 			log.warn("기수 {}에 Mattermost 웹후크가 없습니다.", generation);
-			throw new BusinessException(AuthErrorCode.VERIFICATION_SEND_FAILED);
+			throw new BusinessException(AuthErrorCode.VERIFICATION_UNAVAILABLE);
 		}
 
 		int start = Math.floorMod(turns.computeIfAbsent(generation, key -> new AtomicInteger()).getAndIncrement(),
@@ -93,10 +97,55 @@ public class MattermostService {
 			}
 		}
 		if (allBadRequest) {
-			log.info("기수 {}의 Mattermost 웹후크가 모두 400으로 답했습니다. 아이디가 틀렸을 수 있습니다.", generation);
-			return;
+			List<WebhookState> states = webhooks.stream().map(this::probe).toList();
+			if (states.contains(WebhookState.ALIVE)) {
+				log.info("기수 {}의 Mattermost 웹후크가 모두 400으로 답했습니다. 아이디가 틀렸을 수 있습니다.", generation);
+				return;
+			}
+			if (!states.contains(WebhookState.UNKNOWN)) {
+				log.warn("기수 {}의 Mattermost 웹후크가 모두 지워졌습니다.", generation);
+				throw new BusinessException(AuthErrorCode.VERIFICATION_UNAVAILABLE);
+			}
 		}
 		throw new BusinessException(AuthErrorCode.VERIFICATION_SEND_FAILED);
+	}
+
+	/**
+	 * 웹후크가 지워지지 않았는지 본다. 없는 채널로 보내면 Mattermost는 웹후크를 먼저 찾으므로, 지워진 웹후크는 {@code 400},
+	 * 살아 있는 웹후크는 {@code 404}(채널 없음)로 답한다. 어느 쪽이든 메시지는 올라가지 않는다.
+	 */
+	private WebhookState probe(String webhookUrl) {
+		try {
+			postToChannel(webhookUrl, MISSING_CHANNEL, "웹후크 확인");
+			return WebhookState.ALIVE;
+		}
+		catch (RestClientResponseException e) {
+			return switch (e.getStatusCode().value()) {
+				case 404 -> WebhookState.ALIVE;
+				case 400 -> WebhookState.REMOVED;
+				default -> WebhookState.UNKNOWN;
+			};
+		}
+		catch (RestClientException | IllegalArgumentException e) {
+			return WebhookState.UNKNOWN;
+		}
+	}
+
+	/** {@code UNKNOWN}은 연결 오류 · {@code 5xx}라 지워졌는지 알 수 없는 것. */
+	private enum WebhookState {
+
+		ALIVE, REMOVED, UNKNOWN
+
+	}
+
+	/** 알림 글의 맨 밑에 붙이는 끄는 방법. 끌 수 없는 SSAFY 인증 코드에는 붙이지 않는다. */
+	public static String settingsGuide(String frontendUrl) {
+		return "\n\nMattermost 알림은 [디굴디굴 설정](%s/settings/notifications)에서 끌 수 있어요.".formatted(frontendUrl);
+	}
+
+	/** 사용자가 적은 글이 Mattermost에서 링크 · 멘션 · 서식으로 바뀌지 않게 한다. DM에 닉네임 · 모임 이름을 넣을 때 쓴다. */
+	public static String plain(String value) {
+		return value.replaceAll("\\R", " ").replaceAll("([\\\\`*_~\\[\\]()<>#|!@])", "\\\\$1");
 	}
 
 	/**
@@ -125,17 +174,21 @@ public class MattermostService {
 		long start = System.nanoTime();
 		boolean success = false;
 		try {
-			restClient.post()
-					.uri(URI.create(webhookUrl))
-					.contentType(MediaType.APPLICATION_JSON)
-					.body(Map.of("channel", "@" + mattermostId, "text", text))
-					.retrieve()
-					.toBodilessEntity();
+			postToChannel(webhookUrl, "@" + mattermostId, text);
 			success = true;
 		}
 		finally {
 			sendMetrics.record(ExternalSendMetrics.MATTERMOST, success, start);
 		}
+	}
+
+	private void postToChannel(String webhookUrl, String channel, String text) {
+		restClient.post()
+				.uri(URI.create(webhookUrl))
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(Map.of("channel", channel, "text", text))
+				.retrieve()
+				.toBodilessEntity();
 	}
 
 }

@@ -10,7 +10,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 const { settingsApi } = await import('../api/settings/api')
 const { settingsKeys, useUpdateNotificationSettings } = await import('../api/settings/queries')
 
-const values = { isChatOn: true, isMeetupOn: true, isCommunityOn: true, isBurrowOn: true, isNoticeOn: true }
+const values = { isChatOn: true, isMeetupOn: true, isCommunityOn: true, isBurrowOn: true, isNoticeOn: true, isMeetupMattermostOn: false, isChatMattermostOn: false }
 
 describe('알림 설정 저장 (useUpdateNotificationSettings)', () => {
   it('실패해도 끝나면 설정을 다시 받음 (되돌린 값이 서버 값과 달라도 바로잡힘)', async () => {

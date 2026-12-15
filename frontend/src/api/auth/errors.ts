@@ -22,6 +22,7 @@ export const AUTH_ERRORS: ErrorTable = {
   LOGIN_LIMITED: '로그인을 너무 많이 시도했어요. 10분쯤 뒤에 다시 시도해 주세요',
   // 503: 메일 서버 · Mattermost 가 잠시 응답하지 않음. 서버가 코드를 지우고 간격도 세지 않아 바로 다시 받을 수 있다
   VERIFICATION_SEND_FAILED: '코드를 보내지 못했어요. 다시 받아 주세요',
+  VERIFICATION_UNAVAILABLE: '코드 받기 실패: 아래 메일로 문의해 주세요',
   SIGNUP_EXPIRED: '가입 시간이 지났어요. 처음부터 다시 진행해 주세요',
   MATTERMOST_ID_DUPLICATED: '이미 가입에 쓰인 Mattermost ID예요',
   CAMPUS_FLOOR_NOT_FOUND: '없는 캠퍼스 · 층이에요. 다시 골라 주세요',

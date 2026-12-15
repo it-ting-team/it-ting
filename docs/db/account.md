@@ -317,7 +317,7 @@ SSAFY 인증이 완료되면 기수와 캠퍼스·층을 저장한다. 프로필
 
 ### `mattermost_webhook`
 
-기수마다의 Mattermost Incoming Webhook이다. SSAFY 인증 코드를 DM으로 보내는 데 쓴다. 한 기수에 여러 개를 두면 등록한 순서(`id`)로 돌아가며 쓴다.
+기수마다의 Mattermost Incoming Webhook이다. SSAFY 인증 코드와 모임 · 대화 요청 알림([알림 API](../api/09-notification.md#mattermost로도-보내는-알림))을 DM으로 보내는 데 쓴다. 한 기수에 여러 개를 두면 등록한 순서(`id`)로 돌아가며 쓴다.
 
 | 컬럼 이름 | 타입 | 외래키·기본키 | NULL 허용 여부·UNIQUE 여부·도메인 범위 | 설명 |
 | --- | --- | --- | --- | --- |
