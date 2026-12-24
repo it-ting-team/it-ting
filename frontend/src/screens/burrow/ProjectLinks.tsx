@@ -31,7 +31,7 @@ export function ProjectLinks({ projects, onAdd }: { projects: ProjectLink[]; onA
 
   return (
     <section className={p.sec} aria-labelledby={`${id}-title`}>
-      <h3 id={`${id}-title`} className={`display ${p.title}`}>관통 프로젝트</h3>
+      <h3 id={`${id}-title`} className={`display ${p.title}`}>프로젝트</h3>
       {projects.length ? (
         <>
           <ul ref={list} id={`${id}-list`} className={p.list}>
@@ -45,7 +45,7 @@ export function ProjectLinks({ projects, onAdd }: { projects: ProjectLink[]; onA
         </>
       ) : (
         <div className={p.empty}>
-          <p>관통 프로젝트를 올려 보세요.</p>
+          <p>프로젝트를 올려 보세요.</p>
           <button type="button" className={p.add} onClick={onAdd}><PlusIcon size={12} /> 추가</button>
         </div>
       )}

@@ -226,7 +226,7 @@ export default function MyInfoEdit({ initial, focusIntro, focusProjects, onCance
           </div>
 
           <div className={m.field}>
-            <span className={m.label}>관통 프로젝트 <span>링크를 올리면 방노트에 보여요</span></span>
+            <span className={m.label}>프로젝트 <span>링크를 올리면 방노트에 보여요</span></span>
             <ProjectLinksEdit value={d.projects ?? []} onChange={(projects) => set({ projects })} initialOpenKey={newProject?.key} />
           </div>
 

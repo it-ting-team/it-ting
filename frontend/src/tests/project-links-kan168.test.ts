@@ -54,8 +54,8 @@ describe('"관통 프로젝트" 칸', () => {
   it('내 땅굴: 없으면 안내 + [추가]', () => {
     const onAdd = vi.fn()
     render(h(ProjectLinks, { projects: [], onAdd }))
-    expect(screen.getByRole('heading', { name: '관통 프로젝트' })).toBeTruthy()
-    expect(screen.getByText('관통 프로젝트를 올려 보세요.')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '프로젝트' })).toBeTruthy()
+    expect(screen.getByText('프로젝트를 올려 보세요.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /추가/ }))
     expect(onAdd).toHaveBeenCalledTimes(1)
   })
@@ -92,7 +92,7 @@ describe('"관통 프로젝트" 칸', () => {
     const owner: User = { id: 'u1', nickname: '새벽산책', affiliation: 'SSAFY 14기 · 서울 · 2층', intro: '', interests: ['러닝'], qna: [{ q: 'Q1. 질문', a: '답' }], projects: links(1) }
     const { container, rerender } = render(h(RoomNoteBody, { owner, shared: [] }))
     const heads = [...container.querySelectorAll('h3')].map((x) => x.textContent)
-    expect(heads).toEqual(['관통 프로젝트', 'Q&A'])
+    expect(heads).toEqual(['프로젝트', 'Q&A'])
     rerender(h(RoomNoteBody, { owner: { ...owner, projects: [] }, shared: [] }))
     expect([...container.querySelectorAll('h3')].map((x) => x.textContent)).toEqual(['Q&A'])
   })

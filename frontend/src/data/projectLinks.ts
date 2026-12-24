@@ -1,6 +1,6 @@
 /**
  * 관통 프로젝트 링크의 목 저장소 (KAN-168). 백엔드 대신 메모리 + sessionStorage (data/myBurrow 와 같은 방식)
- * - 내 링크: 'digul.myProjects' 에 저장. 처음에는 비어 있음 (내 땅굴의 "관통 프로젝트를 올려 보세요" 안내가 보임)
+ * - 내 링크: 'digul.myProjects' 에 저장. 처음에는 비어 있음 (내 땅굴의 "프로젝트를 올려 보세요" 안내가 보임)
  * - 남의 링크: 사람 id 로 정해지는 예시 (0 ~ 5개). 화면은 이 파일을 바로 읽지 않고 목 서버(api/burrow · api/explore mock)만 읽는다
  */
 import { ME_ID } from './mock'
