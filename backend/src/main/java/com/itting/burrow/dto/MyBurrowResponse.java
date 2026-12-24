@@ -3,6 +3,7 @@ package com.itting.burrow.dto;
 import java.util.List;
 
 import com.itting.interest.dto.InterestTagResponse;
+import com.itting.user.dto.ProjectLinkResponse;
 import com.itting.user.dto.UserDisplayResponse;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -20,6 +21,7 @@ public record MyBurrowResponse(
 		@Schema(description = "내가 고른 벽지의 코드. 고르지 않았으면 null이고 대표 관심사로 그린다", example = "WALLPAPER_02_STARS", nullable = true) String wallpaper,
 		@Schema(description = "내 관심사 태그. 고른 순서이고 첫 번째가 대표 관심사다. isShared는 모두 false") List<InterestTagResponse> interests,
 		@Schema(description = "자기소개 질문과 답변 3개. 자리 순서") List<AnswerResponse> answers,
+		@Schema(description = "내가 올린 관통 프로젝트 링크. 보이는 순서이고, 없으면 빈 목록") List<ProjectLinkResponse> projects,
 		@Schema(description = "내 땅굴을 단골로 담은 사람 수", example = "7") long regularCount,
 		@Schema(description = "방명록 글 수. 신고로 가려진 글은 뺀다. 1 이상이면 우체통의 깃발을 올린다", example = "3") long guestbookCount,
 		@Schema(description = "이번 학기 들판에 놓인 내 땅굴 입구. \"탐색\"을 누르면 이 들판으로 간다") EntranceResponse entrance) {

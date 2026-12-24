@@ -41,7 +41,7 @@ public class MyProfileController {
 	 */
 	@Operation(summary = "내 정보 저장",
 			description = "닉네임, 캠퍼스-층, 관심사, 질문과 답변, 자기소개를 한 번에 저장하고 바뀐 내 땅굴 전체를 준다. "
-					+ "다섯 값의 키를 모두 보낸다. 캠퍼스-층을 바꾸면 땅굴 입구가 이번 학기의 새 층 들판 다음 자리로 옮겨진다. "
+					+ "다섯 값의 키를 모두 보낸다. 프로필 사진과 프로젝트 링크는 키를 보내지 않으면 그대로 둔다. 캠퍼스-층을 바꾸면 땅굴 입구가 이번 학기의 새 층 들판 다음 자리로 옮겨진다. "
 					+ "로그인이 필요하다.")
 	@PatchMapping("/profile")
 	public ApiResult<MyBurrowResponse> changeProfile(@Parameter(hidden = true) @AuthenticationPrincipal Long userId,

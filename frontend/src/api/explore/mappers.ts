@@ -5,7 +5,7 @@
  * - 들판은 data/field 의 FieldData 모양(자리 · 주인 · 구역 수 · 내 자리)으로 바꿔 3D 들판 · 미니맵이 그대로 받게 함
  * - "N분 전" 같은 문구는 서버가 주지 않음 → 화면이 시각(ms)으로 만듦
  */
-import { tagName, toAppId, toAppIdOrNull, toPersonFromDisplay, type InterestTagDto, type Person } from '../common'
+import { tagName, toAppId, toAppIdOrNull, toPersonFromDisplay, toProjectLinks, type InterestTagDto, type Person, type ProjectLinkDto } from '../common'
 import type { FieldData, FieldUser, Floor, Resident } from '../../data/field'
 import type { QnA } from '../../data/types'
 import { parseIso } from '../../lib/time'
@@ -51,9 +51,9 @@ export const toFieldStatuses = (d: FieldStatusesDto): Map<string, number> => new
 export const toQna = (answers: AnswerDto[]): QnA[] => [...answers].sort((a, b) => a.slot - b.slot).map((x) => ({ q: `Q${x.slot}. ${x.question}`, a: x.answer }))
 /** 나와 겹치는 관심사 이름 (isShared) */
 export const sharedNames = (tags: InterestTagDto[]): string[] => tags.filter((t) => t.isShared).map(tagName)
-function personOf(owner: UserBurrowDto['owner'], tags: InterestTagDto[], answers: AnswerDto[], intro?: string | null): Person {
+function personOf(owner: UserBurrowDto['owner'], tags: InterestTagDto[], answers: AnswerDto[], intro?: string | null, projects?: ProjectLinkDto[] | null): Person {
   const p = toPersonFromDisplay(owner, tags)
-  return { ...p, qna: toQna(answers), ...(intro !== undefined ? { intro: intro ?? '' } : {}) }
+  return { ...p, qna: toQna(answers), ...(intro !== undefined ? { intro: intro ?? '' } : {}), ...(projects !== undefined ? { projects: toProjectLinks(projects) } : {}) }
 }
 
 /* ===== 들판 ===== */
@@ -69,7 +69,7 @@ export function toField(d: FieldDto): FieldVM {
   const place = { termId: term.id, campusFloorId: toAppId(d.campusFloorId) }
   const floor: Floor = { id: placeId(place), term: term.label, campus: d.campusName, floor: d.floor, current: term.isCurrent }
   const residents: Resident[] = [...d.items].sort((a, b) => a.slot - b.slot).map((e) => {
-    const p = personOf(e.owner, e.interests, e.answers, e.intro)
+    const p = personOf(e.owner, e.interests, e.answers, e.intro, e.projects ?? null)
     const user: FieldUser = { ...p, campus: p.campus ?? '', gen: p.gen ?? 0, floor: p.floor ?? 0 }
     return { seat: e.slot, user, mine: e.isMine || undefined, shared: e.isMine ? [] : sharedNames(e.interests), burrowId: toAppId(e.burrowId) }
   })
@@ -123,7 +123,7 @@ export interface BurrowVM {
 }
 export const toBurrow = (d: UserBurrowDto): BurrowVM => ({
   burrowId: toAppId(d.burrowId), isMine: d.isMine,
-  owner: personOf(d.owner, d.interests, d.answers, d.intro),
+  owner: personOf(d.owner, d.interests, d.answers, d.intro, d.projects ?? null),
   wallpaperId: wallpaperIdOfCode(d.wallpaper),
   shared: d.isMine ? [] : sharedNames(d.interests),
   guestbookCount: d.guestbookCount, isRegular: d.isRegular,

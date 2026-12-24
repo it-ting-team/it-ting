@@ -3,7 +3,7 @@
  * 명세 그대로: id 는 숫자(Id), 시각은 UTC(UtcInstant), 날짜만은 DateString, enum 은 대문자, 값이 없으면 null.
  * 사람은 UserDisplayDto, 관심사는 InterestTagDto (공통). 목록은 ItemsDto
  */
-import type { DateString, Id, InterestTagDto, ItemsDto, UserDisplayDto, UtcInstant } from '../common/types'
+import type { DateString, Id, InterestTagDto, ItemsDto, ProjectLinkDto, UserDisplayDto, UtcInstant } from '../common/types'
 
 /* ===== 학기 (00 공통) ===== */
 /** GET /terms 의 항목 · 들판의 term. half: 1 상반기, 2 하반기 */
@@ -49,6 +49,8 @@ export interface FieldEntranceDto {
   answers: AnswerDto[]
   /** 주인의 자기소개. 쓰지 않았으면 null (명세 05 dev 2862f69 KAN-46: 방노트에 보여 줌) */
   intro: string | null
+  /** 주인의 관통 프로젝트 링크 (순서대로, 없으면 빈 목록. KAN-168: 탐색 방노트의 Q&A 위) */
+  projects: ProjectLinkDto[]
 }
 /** GET /terms/{termId}/fields/{campusFloorId} */
 export interface FieldDto {
@@ -133,6 +135,8 @@ export interface UserBurrowDto {
   /** 고른 순서, 첫 번째가 대표 관심사 */
   interests: InterestTagDto[]
   answers: AnswerDto[]
+  /** 주인의 관통 프로젝트 링크 (순서대로, 없으면 빈 목록. KAN-168) */
+  projects: ProjectLinkDto[]
   /** 방명록 글 수 */
   guestbookCount: number
   isRegular: boolean

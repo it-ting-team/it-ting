@@ -35,7 +35,7 @@
 | 내 정보 수정 | 닉네임을 바꿨을 때 | [`POST /api/v1/nicknames/check`](03-onboarding.md#post-apiv1nicknamescheck) | 글자 수 표시 |
 | 내 정보 수정 · 질문 다시 고르기 | 질문 목록을 열 때 | [`GET /api/v1/intro-questions`](00-common.md#get-apiv1intro-questions) | 추천 · 관심사 · TMI 필터, 고른 자리의 질문을 바꾸고 답변 칸 비우기 |
 | 내 정보 수정 · 관심사 고르기 | 화면을 열 때 | [`GET /api/v1/interest-categories`](00-common.md#get-apiv1interest-categories) | 고른 관심사와 순서, 3 ~ 10개 제한, "고르기 완료"로 칩에 반영, 저장 전 취소 확인 |
-| 내 정보 수정 | "저장하기" | `PATCH /api/v1/me/profile` | 저장한 뒤 내 정보 카드로 돌아가기 |
+| 내 정보 수정 | "저장하기" | `PATCH /api/v1/me/profile` | 관통 프로젝트의 추가 · 수정 · 삭제 · 순서 바꾸기(저장하기 전까지 화면 상태), 글자 수 표시와 주소 검사, 저장한 뒤 내 정보 카드로 돌아가기 |
 
 방명록 글의 "신고"는 [`POST /api/v1/reports`](08-community.md#post-apiv1reports)에 `targetType`을 `GUESTBOOK`으로 보낸다.
 
@@ -58,12 +58,13 @@
 |---|---|---|
 | 꾸미기 모드 · 두더지 탭의 "저장하기" | `PATCH /api/v1/me/mole` | 두더지 아이템 네 부위 |
 | 꾸미기 모드 · 벽지 탭의 "저장하기" | `PATCH /api/v1/me/burrow` | `wallpaper` |
-| 내 정보 수정의 "저장하기" | `PATCH /api/v1/me/profile` | `nickname`, `campusFloorId`, `interestIds`, `answers`, `intro`, `profileImageId`(선택) |
+| 내 정보 수정의 "저장하기" | `PATCH /api/v1/me/profile` | `nickname`, `campusFloorId`, `interestIds`, `answers`, `intro`, `profileImageId`(선택), `projects`(선택) |
 
 - 방을 꾸미는 값 가운데 저장하는 것은 벽지뿐이다. 가구와 색은 관심사로 정해져 있어 사용자가 고르지 않는다([내 땅굴을 그리는 값](#내-땅굴을-그리는-값)).
 - 꾸미기 모드의 "저장하기"는 하나지만 API는 둘이다. 두더지는 프로필(`user_profile`)의 값이고 벽지는 땅굴(`burrow`)의 값이기 때문이다. 프론트엔드는 바뀐 값의 API만 부르고, 둘 다 바뀌었으면 두더지, 벽지 순서로 부른다. 하나가 실패하면 꾸미기 모드에 남고, 먼저 성공한 쪽은 저장된 채로 둔다.
-- 세 API 모두 받는 값을 전부 필수로 받는다. 바꾸지 않은 값도 지금 값을 담아 보내고, 하나라도 빠지면 `400`과 `INVALID_INPUT`이다. 보낸 것만 바꾸는 방식은 쓰지 않는다.
-- 프로필 사진(`profileImageId`)만 다르다. 키를 보내지 않으면 사진을 그대로 두고, `null`을 보내면 사진을 없앤다. 사진 파일은 [`POST /api/v1/images`](08-community.md#post-apiv1images)로 먼저 올린다(KAN-113).
+- 세 API 모두 표에 "선택"이라고 적은 것을 빼고 받는 값을 전부 필수로 받는다. 바꾸지 않은 값도 지금 값을 담아 보내고, 하나라도 빠지면 `400`과 `INVALID_INPUT`이다. 보낸 것만 바꾸는 방식은 쓰지 않는다.
+- 프로필 사진(`profileImageId`)은 다르다. 키를 보내지 않으면 사진을 그대로 두고, `null`을 보내면 사진을 없앤다. 사진 파일은 [`POST /api/v1/images`](08-community.md#post-apiv1images)로 먼저 올린다(KAN-113).
+- 관통 프로젝트 링크(`projects`)도 키를 보내지 않으면 그대로 둔다. 보내면 목록 전체로 바꾼다. 빈 목록은 모두 지우기이고, `null`은 `400`과 `INVALID_INPUT`이다(KAN-168).
 - 화면이 값을 모두 갖고 있으므로 다 받는다. 빠뜨린 값이 조용히 지나가지 않고 바로 드러난다.
 - 관심사 고르기의 "고르기 완료"와 질문 다시 고르기는 저장이 아니다. 프론트엔드의 화면 상태만 바뀌고, 내 정보 수정의 "저장하기"에서 한 번에 저장한다.
 - 내 정보를 저장하면 응답으로 바뀐 내 땅굴 전체를, 두더지를 저장하면 저장한 두더지 아이템을, 벽지를 저장하면 저장한 벽지 코드를 준다. 프론트엔드는 다시 조회하지 않고 이 값으로 화면을 바꾼다.
@@ -139,6 +140,7 @@ GET /api/v1/me/burrow
 | `answers[].introQuestionId` | 숫자 | 질문의 id | `user_answer.intro_question_id` |
 | `answers[].question` | 문자열 | 질문 문구 | `intro_question.content` |
 | `answers[].answer` | 문자열 | 답변. 1 ~ 50자 | `user_answer.answer` |
+| `projects` | 목록 | 내가 올린 관통 [프로젝트 링크](05-explore-visit.md#프로젝트-링크). 보이는 순서이고, 없으면 빈 목록이다 | |
 | `regularCount` | 숫자 | 내 땅굴을 단골로 담은 사람 수 | 계산: `regular_burrow`에서 `burrow_id`가 내 땅굴인 줄 수 |
 | `guestbookCount` | 숫자 | 방명록 글 수 | 계산: `guestbook_entry`에서 내 땅굴에 달리고 가려지지 않은 줄 수 |
 | `entrance` | 객체 | 이번 학기 들판에 놓인 내 땅굴 입구. "탐색"을 누르면 이 들판으로 간다 | |
@@ -149,7 +151,7 @@ GET /api/v1/me/burrow
 ### 주는 방식
 
 - 세션의 계정으로 `burrow`를 찾아 그 땅굴 하나의 값만 준다. 주소에 id를 받지 않는다.
-- `interests`는 `user_interest.sort_order`가 작은 것부터, `answers`는 `user_answer.slot`이 작은 것부터 준다.
+- `interests`는 `user_interest.sort_order`가 작은 것부터, `answers`는 `user_answer.slot`이 작은 것부터, `projects`는 `user_project_link.sort_order`가 작은 것부터 준다.
 - `entrance`는 내 땅굴의 입구다. 땅굴 하나에 하나이고, 이 API를 부르는 계정의 입구는 늘 이번 학기 들판에 있다. `null`이 오지 않는다([캠퍼스-층을 저장할 때](#캠퍼스-층을-저장할-때)).
 - 가구, 색, 우체통의 모습은 담지 않는다. 벽지는 주인이 직접 고른 코드만 `wallpaper`로 준다. 방명록 글의 내용도 담지 않고 글 수만 준다.
 
@@ -183,6 +185,9 @@ GET /api/v1/me/burrow
       { "slot": 1, "introQuestionId": 5, "question": "운동하고 나서 꼭 먹는 것은?", "answer": "운동하고 나면 무조건 제로 콜라를 마셔요" },
       { "slot": 2, "introQuestionId": 2, "question": "요즘 가장 많이 듣는 노래는?", "answer": "요즘은 인디 밴드 노래만 돌려 듣고 있어요" },
       { "slot": 3, "introQuestionId": 21, "question": "최근에 산 것 중 가장 잘 산 것은?", "answer": "출퇴근용으로 산 접이식 자전거가 최고예요" }
+    ],
+    "projects": [
+      { "id": 3, "title": "잇팅", "summary": "두더지로 만나는 SSAFY 친구 찾기", "url": "https://github.com/example/it-ting" }
     ],
     "regularCount": 7,
     "guestbookCount": 3,
@@ -388,7 +393,7 @@ PATCH /api/v1/me/burrow
 
 ### 요청
 
-프로필 사진을 뺀 다섯 값을 모두 보낸다. 바꾸지 않은 값도 지금 값을 담는다. 하나라도 빠지면 `400`과 `INVALID_INPUT`이다. `profileImageId`만 보내지 않아도 된다.
+프로필 사진과 프로젝트 링크를 뺀 다섯 값을 모두 보낸다. 바꾸지 않은 값도 지금 값을 담는다. 하나라도 빠지면 `400`과 `INVALID_INPUT`이다. `profileImageId`와 `projects`만 보내지 않아도 된다.
 
 | 위치 | 이름 | 타입 | 필수 | 설명 |
 |---|---|---|---|---|
@@ -400,6 +405,11 @@ PATCH /api/v1/me/burrow
 | 본문 | `answers[].answer` | 문자열 | ✓ | 답변. 앞뒤 공백을 지운 뒤 1 ~ 50자. 공백만 보내면 빈 답으로 본다 |
 | 본문 | `intro` | 문자열 | ✓ | 자기소개. 150자 이하(이모지도 한 자로 센다). 쓰지 않았으면 `null`을 보낸다. 앞뒤 공백을 지우고, `null`이거나 지운 뒤 비었으면 자기소개를 비운다. 줄바꿈은 그대로 둔다 |
 | 본문 | `profileImageId` | 숫자 | | 프로필 사진으로 쓸 사진의 id. [`POST /api/v1/images`](08-community.md#post-apiv1images)가 준 `imageId`다. 키를 보내지 않으면 사진을 그대로 두고, `null`을 보내면 사진을 없앤다. 내가 올린 사진이어야 하고, 글 · 채팅 메시지 · 다른 프로필에 이미 쓰인 사진은 쓸 수 없다 |
+| 본문 | `projects` | 목록 | | 관통 프로젝트 링크의 목록 전체. 30개 이하이고 보낸 순서가 보이는 순서다. 키를 보내지 않으면 그대로 두고, 빈 목록이면 모두 지운다. `null`은 받지 않는다 |
+| 본문 | `projects[].id` | 숫자 | | 고칠 프로젝트 링크의 id. 보내지 않거나 `null`이면 새로 만든다. 내 것이어야 하고 같은 id를 두 번 넣지 않는다 |
+| 본문 | `projects[].title` | 문자열 | ✓ | 제목. 앞뒤 공백을 지운 뒤 1 ~ 30자(이모지도 한 자로 센다) |
+| 본문 | `projects[].summary` | 문자열 | | 한 줄 소개. 앞뒤 공백을 지운 뒤 60자 이하. 보내지 않거나 `null`이거나 지운 뒤 비었으면 비운다 |
+| 본문 | `projects[].url` | 문자열 | ✓ | 주소. 앞뒤 공백을 지운 뒤 1 ~ 500자. `http://`나 `https://`로 시작하고 호스트가 있어야 하며, 가운데에 공백이 없어야 한다 |
 
 ```text
 PATCH /api/v1/me/profile
@@ -416,22 +426,27 @@ PATCH /api/v1/me/profile
     { "introQuestionId": 21, "answer": "출퇴근용으로 산 접이식 자전거가 최고예요" }
   ],
   "intro": "달리기와 음악을 좋아하는 14기입니다.",
-  "profileImageId": 12
+  "profileImageId": 12,
+  "projects": [
+    { "title": "알고리즘 스터디 도우미", "summary": null, "url": "https://example.com/study" },
+    { "id": 3, "title": "잇팅", "summary": "두더지로 만나는 SSAFY 친구 찾기", "url": "https://github.com/example/it-ting" }
+  ]
 }
 ```
 
 ### 서버가 하는 일
 
-1. 입력값의 모양을 본다. 다섯 값이 모두 있는지, 닉네임 길이, 관심사 개수와 겹침, 답변 개수와 질문 겹침, 답변 길이, 자기소개 길이다. 어긋나면 `400`과 `INVALID_INPUT`이고 `fields`에 어긋난 것을 모두 담는다.
+1. 입력값의 모양을 본다. 다섯 값이 모두 있는지, 닉네임 길이, 관심사 개수와 겹침, 답변 개수와 질문 겹침, 답변 길이, 자기소개 길이, 프로젝트 링크의 개수 · 길이 · 주소다. 어긋나면 `400`과 `INVALID_INPUT`이고 `fields`에 어긋난 것을 모두 담는다.
 2. `campusFloorId`가 지우지 않은 캠퍼스-층인지 본다. 아니면 `404`와 `CAMPUS_FLOOR_NOT_FOUND`.
 3. `interestIds`가 모두 지우지 않은 세부 관심사인지 본다. 아니면 `404`와 `INTEREST_NOT_FOUND`.
 4. `answers[].introQuestionId`가 모두 있는 질문인지 본다. 아니면 `404`와 `INTRO_QUESTION_NOT_FOUND`.
-5. `nickname`이 지금 닉네임과 다르면, 다른 계정이 그 닉네임을 맡아 두었거나 쓰고 있는지 본다([닉네임 맡아 두기](03-onboarding.md#닉네임-맡아-두기)). 맡아 둔 시간이 남아 있거나 쓰고 있으면 `409`와 `NICKNAME_DUPLICATED`. 온보딩 확정처럼 이 계정 몫으로 맡은 뒤에 본다.
-6. 아래 표의 값을 한 트랜잭션으로 저장한다. 같은 사람의 저장이 동시에 오면 프로필 행을 잠가 차례로 처리한다.
-7. 저장하다 닉네임이 겹치면 모두 되돌리고 `409`와 `NICKNAME_DUPLICATED`.
-8. 땅굴 입구의 자리 번호는 온보딩 확정과 같이 새 캠퍼스-층 행을 잠근 뒤 정한다. 같은 순간에 같은 층으로 옮겨 와도 번호가 겹치지 않는다([DB 설계](../db/burrow.md#burrow_entrance)). 입구는 프로필의 캠퍼스-층을 바꾸기 전에 옮긴다. 프로필을 먼저 바꾸면 외래 키 검사가 그 캠퍼스-층 행에 공유 잠금을 걸어, 같은 층으로 옮기는 다른 요청과 교착이 생긴다.
-9. 닉네임을 바꿨으면 커밋한 뒤 이 계정이 맡아 둔 닉네임을 임시 저장소에서 지운다.
-10. 캠퍼스-층을 옮겼으면 커밋한 뒤 떠난 들판과 옮겨 간 들판의 실시간 소식 `FIELD_ENTRANCES_CHANGED`를 한 건씩 보낸다([탐색 · 방문 API](05-explore-visit.md#실시간-소식)). 캠퍼스-층이 그대로면 보내지 않는다. 닉네임이나 관심사만 바꾼 것은 이 소식으로 알리지 않는다.
+5. `projects[].id`가 모두 내 프로젝트 링크이고 겹치지 않는지 본다. 아니면 `400`과 `INVALID_INPUT`이고 `fields`에 `projects[n].id`를 담는다. 남의 것인지 없는 것인지는 가르지 않는다. 내 것도 남의 것도 바뀌지 않는다.
+6. `nickname`이 지금 닉네임과 다르면, 다른 계정이 그 닉네임을 맡아 두었거나 쓰고 있는지 본다([닉네임 맡아 두기](03-onboarding.md#닉네임-맡아-두기)). 맡아 둔 시간이 남아 있거나 쓰고 있으면 `409`와 `NICKNAME_DUPLICATED`. 온보딩 확정처럼 이 계정 몫으로 맡은 뒤에 본다.
+7. 아래 표의 값을 한 트랜잭션으로 저장한다. 같은 사람의 저장이 동시에 오면 프로필 행을 잠가 차례로 처리한다.
+8. 저장하다 닉네임이 겹치면 모두 되돌리고 `409`와 `NICKNAME_DUPLICATED`.
+9. 땅굴 입구의 자리 번호는 온보딩 확정과 같이 새 캠퍼스-층 행을 잠근 뒤 정한다. 같은 순간에 같은 층으로 옮겨 와도 번호가 겹치지 않는다([DB 설계](../db/burrow.md#burrow_entrance)). 입구는 프로필의 캠퍼스-층을 바꾸기 전에 옮긴다. 프로필을 먼저 바꾸면 외래 키 검사가 그 캠퍼스-층 행에 공유 잠금을 걸어, 같은 층으로 옮기는 다른 요청과 교착이 생긴다.
+10. 닉네임을 바꿨으면 커밋한 뒤 이 계정이 맡아 둔 닉네임을 임시 저장소에서 지운다.
+11. 캠퍼스-층을 옮겼으면 커밋한 뒤 떠난 들판과 옮겨 간 들판의 실시간 소식 `FIELD_ENTRANCES_CHANGED`를 한 건씩 보낸다([탐색 · 방문 API](05-explore-visit.md#실시간-소식)). 캠퍼스-층이 그대로면 보내지 않는다. 닉네임이나 관심사만 바꾼 것은 이 소식으로 알리지 않는다.
 
 | 요청의 값 | 저장하는 곳 |
 |---|---|
@@ -441,6 +456,7 @@ PATCH /api/v1/me/profile
 | `answers`의 n번째 | `user_answer`에서 `slot`이 n인 줄의 `intro_question_id`와 `answer` |
 | `intro` | `user_profile.intro`. `null`이나 빈 문자열이면 비운다 |
 | `profileImageId` | `user_profile.profile_image_id`와 `profile_image_url`(그 사진의 주소). 사진을 바꾸거나 없애면 옛 사진의 `uploaded_image` 줄을 바로 지우고, 커밋한 뒤 파일을 지운다. 옛 사진이 글이나 채팅 메시지에도 붙어 있으면(같은 사진을 동시에 두 곳에 붙인 경우) 프로필에서만 떼고 줄과 파일은 남긴다. 지금 사진의 id를 그대로 보내면 아무것도 바꾸지 않는다 |
+| `projects` | `user_project_link`. `id`가 있는 항목은 그 줄을 고치고(`id`와 `created_at`은 그대로), 없는 항목은 줄을 만들고, 목록에서 빠진 줄은 지운다. `sort_order`를 보낸 순서(1부터)로 맞춘다 |
 
 관심사를 빼도 그 관심사의 분야에 딸린 질문과 답변은 그대로 둔다. 서버는 질문의 분야가 내 관심사의 분야인지 검사하지 않는다([온보딩 API](03-onboarding.md#명세에-없어-이-문서에서-정한-것)).
 
@@ -458,6 +474,7 @@ PATCH /api/v1/me/profile
 | `wallpaper` | 문자열 | 내가 고른 [벽지 코드](#벽지-코드). 내 정보 저장으로는 바뀌지 않는다. 고르지 않았으면 `null` | `burrow.wallpaper` |
 | `interests` | 목록 | 저장한 뒤의 내 [관심사 태그](00-common.md#관심사-태그) | |
 | `answers` | 목록 | 저장한 뒤의 질문과 답변 3개. 안의 값은 내 땅굴 조회와 같다 | |
+| `projects` | 목록 | 저장한 뒤의 관통 [프로젝트 링크](05-explore-visit.md#프로젝트-링크). 새로 만든 것의 `id`도 들어 있다. `projects`를 보내지 않았으면 지금 값 그대로다 | |
 | `regularCount` | 숫자 | 단골 수 | 계산: 내 땅굴 조회와 같다 |
 | `guestbookCount` | 숫자 | 방명록 글 수 | 계산: 내 땅굴 조회와 같다 |
 | `entrance` | 객체 | 저장한 뒤의 내 땅굴 입구. 캠퍼스-층을 옮겼으면 새 들판과 새 자리 번호다. 안의 값은 내 땅굴 조회와 같다 | |
@@ -496,6 +513,10 @@ PATCH /api/v1/me/profile
       { "slot": 2, "introQuestionId": 8, "question": "가장 좋아하는 운동 코스는?", "answer": "주말마다 한강에서 십 킬로미터씩 달려요" },
       { "slot": 3, "introQuestionId": 21, "question": "최근에 산 것 중 가장 잘 산 것은?", "answer": "출퇴근용으로 산 접이식 자전거가 최고예요" }
     ],
+    "projects": [
+      { "id": 8, "title": "알고리즘 스터디 도우미", "summary": null, "url": "https://example.com/study" },
+      { "id": 3, "title": "잇팅", "summary": "두더지로 만나는 SSAFY 친구 찾기", "url": "https://github.com/example/it-ting" }
+    ],
     "regularCount": 7,
     "guestbookCount": 3,
     "entrance": { "termId": 4, "campusFloorId": 15, "slot": 9 }
@@ -505,6 +526,21 @@ PATCH /api/v1/me/profile
 ```
 
 대표 관심사가 "러닝"에서 "인디 음악"으로 바뀌었으므로 프론트엔드는 땅굴 무드를 음악 분야의 것으로 바꾸고, "등산"의 가구를 새로 놓는다. `wallpaper`가 `null`이라 벽지도 음악 분야의 것으로 바뀐다. 벽지를 직접 골라 둔 계정이면 `wallpaper`가 그대로 오고 벽지는 바뀌지 않는다. 캠퍼스-층을 2층에서 5층으로 옮겨서 입구의 들판과 자리 번호도 바뀌었다.
+
+프로젝트 주소의 모양이 틀렸을 때:
+
+```json
+{
+  "success": false,
+  "data": null,
+  "error": {
+    "code": "INVALID_INPUT",
+    "message": "입력값이 올바르지 않습니다.",
+    "fields": [{ "field": "projects[0].url", "message": "http:// 또는 https://로 시작하는 주소를 적어 주세요." }],
+    "detail": null
+  }
+}
+```
 
 닉네임이 겹칠 때:
 
@@ -684,7 +720,7 @@ DELETE /api/v1/guestbook-entries/204
 
 - **내 땅굴을 한 번에 주기**: 방, 내 정보 카드, 단골 수, 방명록 글 수를 `GET /api/v1/me/burrow` 하나로 준다. 내 땅굴은 계정마다 하나라 주소에 id를 받지 않는다.
 - **저장 API를 화면마다 나누기**: 두더지는 `PATCH /api/v1/me/mole`, 내 정보는 `PATCH /api/v1/me/profile`로 따로 저장한다. 한 API는 한 화면의 값만 받는다. 내 정보 수정은 두더지를 받지 않는다. 명세의 내 정보 수정 화면에 두더지 항목이 없기 때문이다.
-- **받는 값을 모두 필수로 받기**: 두더지는 네 부위를, 내 정보는 다섯 값을 모두 받고 하나라도 빠지면 `400`으로 답한다. 바꾸지 않은 값도 함께 보낸다. 화면이 값을 모두 갖고 있고, 빠뜨린 값이 바로 드러나게 하려는 것이다.
+- **받는 값을 모두 필수로 받기**: 두더지는 네 부위를, 내 정보는 다섯 값(프로필 사진과 프로젝트 링크는 선택)을 모두 받고 하나라도 빠지면 `400`으로 답한다. 바꾸지 않은 값도 함께 보낸다. 화면이 값을 모두 갖고 있고, 빠뜨린 값이 바로 드러나게 하려는 것이다.
 - **저장한 뒤의 응답**: 내 정보를 저장하면 바뀐 내 땅굴 전체를, 두더지를 저장하면 저장한 두더지 아이템을 준다. 프론트엔드가 다시 조회하지 않는다.
 - **관심사의 순서**: 서버는 프론트엔드가 보낸 순서를 그대로 저장한다. 관심사를 넣고 뺄 때 순서를 어떻게 정할지는 화면이 정한다.
 - **관심사를 뺐을 때의 질문**: 뺀 관심사의 분야에 딸린 질문과 답변은 그대로 둔다. 온보딩에서 질문을 내 관심사의 분야로 제한하지 않기로 한 것과 같다.
@@ -706,6 +742,11 @@ DELETE /api/v1/guestbook-entries/204
 - **자기소개의 공백**(KAN-45): 앞뒤 공백을 지우고, 지운 뒤 비었으면 비운다. 공백뿐인 자기소개가 "아직 작성한 자기소개가 없어요" 대신 빈 칸으로 보이지 않게 한다. 150자는 답변처럼 문자 단위로 센다.
 - **빠진 키와 `null`**(KAN-45): 두더지의 네 부위와 `intro`는 키가 빠지면 `400`, `null`이면 "없음" · "비움"이다. 서버는 둘을 구분해 읽는다. 벽지의 `wallpaper`도 같다(KAN-161).
 - **벽지를 바꾼 시각**(KAN-161): `burrow`에 `updated_at`을 더했다. 벽지를 저장하면 바뀐다. 응답으로는 주지 않는다([DB 설계](../db/burrow.md#burrow)).
-- **프로필 사진**(KAN-113): 사진 파일은 `POST /api/v1/images`로 올리고 내 정보 저장에 `profileImageId`로 붙인다. 따로 올리는 API를 두지 않았다. `profileImageId`만 키가 빠져도 `400`이 아니다(그대로 둠). 먼저 만든 화면이 사진을 지우지 않게 하려는 것이다. 쓸 수 없는 사진이면 `400 INVALID_INPUT`이고 `fields`에 `profileImageId`가 온다. 옛 사진은 24시간 정리를 기다리지 않고 바로 지운다. 고르기만 하고 저장하지 않은 사진은 24시간 정리가 지운다.
+- **프로필 사진**(KAN-113): 사진 파일은 `POST /api/v1/images`로 올리고 내 정보 저장에 `profileImageId`로 붙인다. 따로 올리는 API를 두지 않았다. `profileImageId`는 키가 빠져도 `400`이 아니다(그대로 둠). 먼저 만든 화면이 사진을 지우지 않게 하려는 것이다. 쓸 수 없는 사진이면 `400 INVALID_INPUT`이고 `fields`에 `profileImageId`가 온다. 옛 사진은 24시간 정리를 기다리지 않고 바로 지운다. 고르기만 하고 저장하지 않은 사진은 24시간 정리가 지운다.
 - **비게 된 입구 자리 번호**(KAN-44, KAN-45): 다음 번호는 그 들판의 가장 큰 번호 + 1이다. 가운데 빈 번호는 다시 쓰지 않는다([DB 설계](../db/burrow.md#burrow_entrance)).
 - **답변을 저장하는 방법**(KAN-45): 지금 답변 3줄을 지우고 보낸 순서대로 다시 넣는다. 두 자리의 질문을 서로 바꿔도 `UNIQUE(user_id, intro_question_id)`에 걸리지 않는다.
+- **프로젝트 링크를 저장하는 방법**(사용자 결정 2026-12-24, KAN-168): 추가 · 수정 · 삭제 · 순서의 API를 따로 두지 않고 내 정보 저장의 `projects`로 목록 전체를 받는다. 내 정보 수정의 "저장하기"에서 한 번에 저장하기 때문이다. `profileImageId`처럼 선택 키라 보내지 않으면 그대로 둔다. 먼저 만든 화면이 프로젝트를 지우지 않게 하려는 것이다. 모두 지우는 것은 빈 목록이고, 뜻이 헷갈리는 `null`은 `400`이다.
+- **프로젝트 링크의 개수**(사용자 결정 2026-12-24, KAN-168): 서버의 안전 상한은 30개다. 넘으면 `400 INVALID_INPUT`이고 `fields`에 `projects`가 온다.
+- **프로젝트 주소의 검사**(사용자 결정 2026-12-24, KAN-168): `http://`나 `https://`로 시작하고(대소문자는 가리지 않는다) 호스트가 있어야 하며, 공백과 제어 문자가 없어야 한다. `github.com/...`처럼 앞이 빠진 주소를 저절로 고치지 않는다. 같은 주소를 두 번 올리는 것은 막지 않는다. 주소가 실제로 열리는지는 보지 않는다.
+- **프로젝트 주소의 호스트와 포트**(구현하며 정함, KAN-168): 브라우저가 읽지 못하는 호스트와 포트(`https://a<b`, `https://a:port`)도 `400`으로 막는다. 화면이 주소에서 도메인을 뽑을 수 있게 하려는 것이다.
+- **조회 응답의 프로젝트 링크**(KAN-168): 내 땅굴, 남의 땅굴, 들판의 입구에 같은 이름(`projects`)과 모양으로 준다. 들판에 함께 주는 까닭은 [탐색 · 방문 API](05-explore-visit.md#명세에-없어-이-문서에서-정한-것)에 있다.

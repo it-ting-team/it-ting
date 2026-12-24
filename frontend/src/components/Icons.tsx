@@ -8,6 +8,16 @@ const base = (size = 20): SVGProps<SVGSVGElement> => ({
   'aria-hidden': true,
 })
 
+/** 바깥 링크 (새 탭에서 열림): 관통 프로젝트 카드의 도메인 옆 (KAN-168) */
+export const ExternalLinkIcon = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
+)
+export const ArrowUpIcon = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}><path d="M12 19V5M6 11l6-6 6 6" /></svg>
+)
+export const ArrowDownIcon = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}><path d="M12 5v14M6 13l6 6 6-6" /></svg>
+)
 export const FlagIcon = ({ size, ...p }: P) => (
   <svg {...base(size)} {...p}><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg>
 )

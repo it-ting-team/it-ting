@@ -21,6 +21,15 @@ export interface QnA {
   a: string
 }
 
+/** 관통 프로젝트 링크 (KAN-168). id 는 앱 id 글자 */
+export interface ProjectLink {
+  id: string
+  title: string
+  /** 한 줄 소개. 안 썼으면 '' */
+  summary: string
+  url: string
+}
+
 export interface User {
   id: string
   nickname: string
@@ -29,6 +38,8 @@ export interface User {
   intro: string
   interests: string[]
   qna?: QnA[]
+  /** 관통 프로젝트 링크 (순서대로). 방노트의 Q&A 위에 보임 (KAN-168) */
+  projects?: ProjectLink[]
   online?: boolean
   /** 지금 땅굴에 와 있는 방문자 수 */
   visitorsNow?: number

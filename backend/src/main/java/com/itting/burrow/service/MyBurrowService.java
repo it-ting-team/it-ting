@@ -15,6 +15,7 @@ import com.itting.question.repository.UserAnswerRepository;
 import com.itting.user.domain.UserProfile;
 import com.itting.user.repository.UserProfileRepository;
 import com.itting.user.service.UserDisplayService;
+import com.itting.user.service.UserProjectLinkService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,10 +42,13 @@ public class MyBurrowService {
 
 	private final InterestTagService interestTagService;
 
+	private final UserProjectLinkService projectLinkService;
+
 	public MyBurrowService(BurrowRepository burrowRepository, BurrowEntranceRepository burrowEntranceRepository,
 			UserProfileRepository userProfileRepository, UserAnswerRepository userAnswerRepository,
 			GuestbookEntryRepository guestbookEntryRepository, UserDisplayService userDisplayService,
-			InterestTagService interestTagService, RegularBurrowRepository regularBurrowRepository) {
+			InterestTagService interestTagService, RegularBurrowRepository regularBurrowRepository,
+			UserProjectLinkService projectLinkService) {
 		this.burrowRepository = burrowRepository;
 		this.burrowEntranceRepository = burrowEntranceRepository;
 		this.userProfileRepository = userProfileRepository;
@@ -53,6 +57,7 @@ public class MyBurrowService {
 		this.userDisplayService = userDisplayService;
 		this.interestTagService = interestTagService;
 		this.regularBurrowRepository = regularBurrowRepository;
+		this.projectLinkService = projectLinkService;
 	}
 
 	/**
@@ -78,7 +83,7 @@ public class MyBurrowService {
 
 		return new MyBurrowResponse(burrow.getId(), userDisplayService.get(userId),
 				profile.getCampusFloorId(), profile.getIntro(), profile.getProfileImageId(), burrow.getWallpaper(),
-				interestTagService.getMyTags(userId), answers,
+				interestTagService.getMyTags(userId), answers, projectLinkService.getAll(userId),
 				regularBurrowRepository.countByBurrowId(burrow.getId()), guestbookCount,
 				new MyBurrowResponse.EntranceResponse(entrance.getTermId(), entrance.getCampusFloorId(),
 						entrance.getSlot()));

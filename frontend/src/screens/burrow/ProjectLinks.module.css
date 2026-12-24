@@ -1,0 +1,60 @@
+/*
+ * "관통 프로젝트" 칸 (KAN-168). 방노트의 자기소개 · Q&A 박스와 같은 톤:
+ * 박스 = var(--surface-sunken) · 모서리 4, 제목 글자 = Q&A 제목(.qnaTitle 20px), 카드 글자 = .qna dt · dd (13px)
+ */
+.sec { margin-top: 18px; }
+.title { font-size: 20px; color: var(--ink-900); }
+.list { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+
+.card {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 12px 16px;
+  background: var(--surface-sunken); border-radius: 4px;
+  color: inherit; text-decoration: none;
+  min-width: 0;
+}
+.cardLink { transition: background-color .15s var(--ease-out); }
+.cardLink:hover { background: var(--surface-item); }
+.cardLink:hover .cardDomain { color: var(--accent); }
+.cardTitle { font-size: 13px; font-weight: 700; line-height: 1.45; color: var(--ink-900); overflow-wrap: anywhere; }
+.cardSummary { font-size: 13px; line-height: 1.5; color: var(--ink-800); overflow-wrap: anywhere; }
+.cardDomain { display: flex; align-items: center; gap: 4px; margin-top: 2px; min-width: 0; font-size: 12px; color: var(--ink-400); }
+.cardDomain span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cardDomain svg { flex: none; }
+
+.more {
+  margin-top: 8px; width: 100%; height: 34px; border-radius: 4px;
+  font-family: var(--font-display); font-size: 13px; color: var(--ink-700);
+  background: transparent; border: 1px solid var(--line);
+}
+.more:hover { background: var(--surface-item); }
+
+/* 내 땅굴의 빈 상태: 자기소개 빈 칸(.introEmpty · .introWrite)과 같은 글자 · 버튼 */
+.empty { margin-top: 12px; padding: 16px; background: var(--surface-sunken); border-radius: 4px; }
+.empty p { font-size: 13px; color: #745951; }
+.add {
+  margin-top: 10px; height: 30px; padding: 0 12px; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px;
+  background: var(--cta); color: #fff8f0; font-family: var(--font-display); font-size: 13px;
+}
+.add:hover { background: var(--cta-hover); }
+
+/* ===== 내 정보 수정의 "관통 프로젝트" 영역 ===== */
+.editList { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.item { border-radius: 8px; background: var(--surface-sunken); }
+.itemOpen { background: #fffaf5; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.itemHead { display: flex; align-items: center; gap: 2px; min-height: 44px; padding: 4px 4px 4px 12px; }
+.itemName { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.itemName strong { font-size: 13px; font-weight: 700; color: var(--ink-900); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.itemName span { font-size: 11px; color: var(--ink-400); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.itemNew strong { font-weight: 600; color: var(--ink-500); }
+.tool { flex: none; width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; color: var(--ink-700); }
+.tool:hover:not(:disabled) { background: var(--surface-item); }
+.tool:disabled { color: var(--line-strong); cursor: default; }
+.toolDanger:hover:not(:disabled) { color: var(--danger); }
+.itemBody { display: flex; flex-direction: column; gap: 10px; padding: 4px 12px 12px; }
+.sub { display: flex; flex-direction: column; gap: 5px; }
+.sub > label { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; font-weight: 600; color: var(--ink-700); }
+.sub > label span { font-size: 11px; font-weight: 400; color: var(--ink-400); }
+.itemBody .sub input { height: 38px; font-size: 13px; background: var(--surface-sunken); }
+.done { align-self: flex-end; height: 30px; padding: 0 14px; border-radius: 6px; font-family: var(--font-display); font-size: 13px; color: var(--ink-800); background: #fffaf5; border: 1px solid var(--line-strong); }
+.done:hover { background: var(--surface-item); }

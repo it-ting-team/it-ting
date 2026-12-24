@@ -78,6 +78,17 @@ export interface UserDisplayDto {
   isWithdrawn: boolean
 }
 
+/** 관통 프로젝트 링크 (내 땅굴 · 남의 땅굴 · 들판 입구가 같은 모양, KAN-168). 주인이 정한 순서대로 온다 */
+export interface ProjectLinkDto {
+  id: Id
+  /** 1 ~ 30자 */
+  title: string
+  /** 한 줄 소개. 60자 이하, 쓰지 않았으면 null */
+  summary: string | null
+  /** http(s):// 로 시작, 500자 이하 */
+  url: string
+}
+
 /** 관심사 태그. 목록의 첫 번째가 대표 관심사 */
 export interface InterestTagDto {
   id: Id
