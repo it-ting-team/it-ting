@@ -5,6 +5,7 @@ import SceneButton from '../../components/SceneButton'
 import { FlagIcon } from '../../components/Icons'
 import { affOf } from '../../data/field'
 import type { User } from '../../data/types'
+import { ProjectLinks } from './ProjectLinks'
 import s from './Burrow.module.css'
 
 /*
@@ -60,7 +61,7 @@ export function NoteReopenButton({ ref, children = '방노트', ...rest }: Omit<
 }
 
 /**
- * 방노트 내용: 프로필(64px 원) · 자기소개 · 관심사(칩 + 나와 같은 관심사 범례) · [children] · Q&A 3개
+ * 방노트 내용: 프로필(64px 원) · 자기소개 · 관심사(칩 + 나와 같은 관심사 범례) · [children] · 관통 프로젝트(있을 때만, KAN-168) · Q&A 3개
  * children 은 관심사 바로 아래·Q&A 위 (탐색은 "땅굴 놀러가기" 버튼, 방문자 뷰는 없음)
  * mine 이면 겹침이 없어 범례를 뺌. "접속 중" 표시는 없음 (명세 README "이번 범위에 없는 것")
  * onReport 를 주면(방문자 뷰) 프로필 오른쪽 위에 신고 깃발 버튼 (Figma 510:13152)
@@ -101,6 +102,8 @@ export function RoomNoteBody({ owner, shared, mine = false, onReport, intro = tr
         </div>
       </section>
       {children}
+      {/* 관통 프로젝트 (KAN-168): Q&A 바로 위. 없으면 칸을 그리지 않음. 주인이 바뀌면 "더 보기"를 접은 채로 다시 */}
+      <ProjectLinks key={owner.id} projects={owner.projects ?? []} />
       {owner.qna?.length ? (
         <>
           <h3 className={`display ${s.qnaTitle}`}>Q&amp;A</h3>

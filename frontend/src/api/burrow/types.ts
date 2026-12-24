@@ -3,7 +3,7 @@
  * 공통 모양(Id · UtcInstant · UserDisplayDto · InterestTagDto · MoleDto · PageDto)은 '../common'
  * (남의 땅굴 방문 · 방명록 쓰기는 05 탐색 · 방문 = api/explore. 방명록 목록 · 삭제 API 는 주인 · 방문자가 같이 쓰며 이 영역에 있음)
  */
-import type { Id, InterestTagDto, MoleDto, UserDisplayDto, UtcInstant } from '../common/types'
+import type { Id, InterestTagDto, MoleDto, ProjectLinkDto, UserDisplayDto, UtcInstant } from '../common/types'
 
 /* ===== GET /me/burrow (PATCH /me/profile 의 응답도 같은 모양) ===== */
 export interface MyBurrowAnswerDto {
@@ -38,6 +38,8 @@ export interface MyBurrowDto {
   interests: InterestTagDto[]
   /** 자기소개 질문과 답변 3개 (자리 순서) */
   answers: MyBurrowAnswerDto[]
+  /** 내 관통 프로젝트 링크 (순서대로, 없으면 빈 목록. KAN-168) */
+  projects: ProjectLinkDto[]
   /** 내 땅굴을 단골로 담은 사람 수 (누구인지는 주지 않음) */
   regularCount: number
   /** 방명록 글 수 (가려진 글 뺌). 우체통은 이 값이 아니라 안 읽은 방명록 알림으로 켬 (KAN-122) */
@@ -74,6 +76,20 @@ export interface ProfileUpdateRequest {
   intro: string | null
   /** 프로필 사진으로 쓸 사진의 id (POST /images 의 imageId). 키를 빼면 그대로 두고, null 이면 사진을 없앤다 */
   profileImageId?: Id | null
+  /**
+   * 관통 프로젝트 링크 전체 (KAN-168). 키를 빼면 그대로 두고, 빈 목록이면 모두 지운다. 30개 이하.
+   * id 가 있으면 그 줄을 고치고, 없으면 새로 만들고, 빠진 줄은 지운다. 보낸 순서가 보이는 순서
+   */
+  projects?: ProjectLinkInput[]
+}
+export interface ProjectLinkInput {
+  id?: Id
+  /** 1 ~ 30자 */
+  title: string
+  /** 60자 이하. 안 썼으면 null */
+  summary: string | null
+  /** http(s):// 로 시작, 500자 이하 */
+  url: string
 }
 
 /* ===== GET /burrows/{burrowId}/guestbook-entries ===== */

@@ -26,6 +26,7 @@ import { lengthOf } from '../../lib/validation'
 import DecorPanel from './DecorPanel'
 import BurrowTour from './BurrowTour'
 import { NoteReopenButton } from './RoomNote'
+import { ProjectLinks } from './ProjectLinks'
 import { useMailboxLight } from './useMailboxLight'
 import { DECOR_HINT_MS, markTourSeen, shouldShowTour } from '../../lib/burrowTour'
 import { useGpuPopupOpen } from '../../lib/gpuNotice'
@@ -74,6 +75,7 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
   const [wallDraft, setWallDraft] = useState<string | null>(b.wallpaperId)
   const [hintOn, setHintOn] = useState(params.get('hint') === '1')
   const [focusIntro, setFocusIntro] = useState(false)
+  const [focusProjects, setFocusProjects] = useState(false)
   const [allOpen, setAllOpen] = useState(params.get('modal') === 'guestbook')
   const [gbPage, setGbPage] = useState(1)
   const [toast, setToast] = useState<ToastSpec | null>(null)
@@ -167,7 +169,7 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
     } finally { setSavingDecor(false) }
   }
   const onSaved = (next: MyBurrowVM, moved: boolean) => {
-    setMode('info'); setFocusIntro(false)
+    setMode('info'); setFocusIntro(false); setFocusProjects(false)
     setToast(moved ? { title: TOAST.edited.title, desc: `이번 학기 들판의 내 땅굴 입구가 ${next.campus}-${next.floor}층으로 옮겨졌어요` } : TOAST.edited)
   }
   const deleteEntry = (id: string) => new Promise<boolean>((resolve) => delGb.mutate(id, {
@@ -220,7 +222,7 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
       </RoomView>
 
       {mode === 'edit' && (
-        <MyInfoEdit initial={{ ...b, intro }} focusIntro={focusIntro} onCancel={() => { setMode('info'); setFocusIntro(false) }} onSaved={onSaved} onDirtyChange={setEditDirty} />
+        <MyInfoEdit initial={{ ...b, intro }} focusIntro={focusIntro} focusProjects={focusProjects} onCancel={() => { setMode('info'); setFocusIntro(false); setFocusProjects(false) }} onSaved={onSaved} onDirtyChange={setEditDirty} />
       )}
 
       {mode === 'decor' && (
@@ -260,6 +262,8 @@ function MyBurrowView({ b }: { b: MyBurrowVM }) {
             <p className={s.sectionLabel}>관심사 <span>{b.interests.length}</span></p>
             <ChipList items={b.interests} />
           </section>
+
+          <ProjectLinks projects={b.projects} onAdd={() => { setFocusProjects(true); setMode('edit') }} />
 
           <section className={m.qnaSec} aria-labelledby="my-qna">
             <h3 id="my-qna" className="display">Q&amp;A</h3>

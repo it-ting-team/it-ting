@@ -166,7 +166,7 @@ Google 확인 기록:
 
 | 대상 | 지우는 줄 |
 |---|---|
-| 프로필, 관심사, 자기소개 답변 | `user_profile`, `user_interest`, `user_answer` |
+| 프로필, 관심사, 자기소개 답변, 관통 프로젝트 링크 | `user_profile`, `user_interest`, `user_answer`, `user_project_link` |
 | 내 땅굴과 입구, 내 땅굴이 받은 방명록 글 | `burrow`, `burrow_entrance`, `guestbook_entry`(`burrow_id`가 내 땅굴인 것) |
 | 단골(내가 담은 것, 나를 담은 것) | `regular_burrow` |
 | 땅굴 방문 기록(내가 다녀간 것, 내 땅굴에 다녀간 것) | `burrow_visit` |
@@ -887,7 +887,7 @@ POST /api/v1/me/withdraw
 4. 예정 모임의 내 신청을 정리한다. 기다리는 신청은 `WITHDRAWN`으로, 확정된 참여는 `CANCELED`로 바꾼다. 확정된 참여마다 주최자에게 참여 취소 알림을 만들고, 정원이 차 있던 모임이면 빈자리 알림을 만든다.
 5. 내가 들어 있는 대화방마다 `type`이 `WITHDRAWN`인 안내 메시지를 넣고 `chat_room_member.left_at`을 채운다. 대화방에 남은 사람들에게 채팅의 실시간 소식으로 간다.
 6. 내가 보내거나 받은 대화 요청을 지운다. 내가 보낸 요청을 받아 둔 사람에게는 "요청 N"이 줄었다는 실시간 소식이 간다.
-7. 찜, 좋아요, 저장, 단골, 내 땅굴과 받은 방명록 글, 프로필, 알림 설정, 푸시 등록, 받은 알림을 지운다. 프로필 사진이 있으면 그 사진의 `uploaded_image` 줄도 지우고, 커밋한 뒤 파일을 지운다(KAN-113).
+7. 찜, 좋아요, 저장, 단골, 내 땅굴과 받은 방명록 글, 프로필, 관통 프로젝트 링크, 알림 설정, 푸시 등록, 받은 알림을 지운다. 프로필 사진이 있으면 그 사진의 `uploaded_image` 줄도 지우고, 커밋한 뒤 파일을 지운다(KAN-113).
 8. `user_withdrawal`에 `reason`, `reason_detail`(`ETC`일 때만, 앞뒤 공백을 뺀 글), 탈퇴한 시각을 한 줄 넣는다. `user.status`를 `WITHDRAWN`으로 바꾸고 `email`, `password_hash`, `google_sub`, `google_email`, `mattermost_id`를 비운다.
 9. 이 계정의 로그인 세션을 모두 지우고, 세션 쿠키를 지우는 응답 헤더를 준다. 실시간 소식의 연결을 끊는다.
 

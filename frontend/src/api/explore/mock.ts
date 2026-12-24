@@ -13,10 +13,11 @@ import { openedTermCount, shiftTerm } from '../../data/adminTerms'
 import { conflict, forbidden, invalidInput, items, mockRead, mockWrite, notFound } from '../mock/server'
 import { interestTags, rawPerson, userDisplay } from '../common/mockPeople'
 import { toAppId, toDtoId } from '../common/ids'
-import type { Id, InterestTagDto } from '../common/types'
+import type { Id, InterestTagDto, ProjectLinkDto } from '../common/types'
 import { ME_ID } from '../../data/mock'
 import { GENERATIONS } from '../../data/auth'
 import { getMyRoomPick } from '../../data/myBurrow'
+import { projectsOfUser } from '../../data/projectLinks'
 import { campusesInOrder } from '../../data/campusFloors'
 import {
   CAMPUS_FLOORS, CURRENT_TERM, TERMS, addMockNeighbor, drawRecommendations, fieldOf, floorId, getRegulars, isNewTermPending, isRegular, locateUser,
@@ -96,6 +97,10 @@ function ownerOfBurrow(burrowId: Id): string {
   return userId
 }
 
+/** 그 사람의 관통 프로젝트 링크 (KAN-168) */
+export const projectLinkDtos = (userId: string): ProjectLinkDto[] =>
+  projectsOfUser(userId).map((p) => ({ id: toDtoId(p.id), title: p.title, summary: p.summary || null, url: p.url }))
+
 /** "Q1. 질문" → "질문" (목 데이터의 질문에는 번호가 붙어 있음. 명세는 질문 문구만) */
 const stripQ = (q: string) => q.replace(/^Q\d+\.\s*/, '')
 export function answersOf(userId: string): AnswerDto[] {
@@ -107,7 +112,7 @@ export const cardInterests = (tags: InterestTagDto[]): InterestTagDto[] => [...t
 
 function entranceItem(r: { seat: number; user: { id: string }; mine?: boolean }): FieldEntranceDto {
   const id = r.mine ? ME_ID : r.user.id
-  return { slot: r.seat, burrowId: burrowIdOf(id), isMine: !!r.mine, owner: userDisplay(id), interests: interestTags(id), answers: answersOf(id), intro: rawPerson(id)?.intro || null }
+  return { slot: r.seat, burrowId: burrowIdOf(id), isMine: !!r.mine, owner: userDisplay(id), interests: interestTags(id), answers: answersOf(id), intro: rawPerson(id)?.intro || null, projects: projectLinkDtos(id) }
 }
 const friendDto = (id: string): RecommendedFriendDto => ({ burrowId: burrowIdOf(id), owner: userDisplay(id), interests: cardInterests(interestTags(id)), answers: answersOf(id) })
 function dailyDto(): DailyRecommendationDto {
@@ -132,7 +137,7 @@ export function userBurrowDto(userId: string): UserBurrowDto {
     burrowId: burrowIdOf(userId), isMine: mine, owner: userDisplay(userId), intro: u.intro || null,
     // 벽지를 직접 고른 사람은 목 데이터에서 나뿐 (꾸미기 모드에서 저장한 값, api/burrow/mock updateBurrow)
     wallpaper: mine ? getMyRoomPick().wallpaper : null,
-    interests: interestTags(userId), answers: answersOf(userId), guestbookCount: guestbookCountOf(userId),
+    interests: interestTags(userId), answers: answersOf(userId), projects: projectLinkDtos(userId), guestbookCount: guestbookCountOf(userId),
     isRegular: !mine && isRegular(userId), chat: chatStatusOf(userId), entrance: entranceDto(spot),
   }
 }

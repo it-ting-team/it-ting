@@ -2,6 +2,7 @@ package com.itting.burrow;
 
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -109,6 +110,32 @@ class MyBurrowApiTests {
 		mockMvc.perform(get("/api/v1/me/burrow").cookie(mole.session()))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.data.guestbookCount").value(0));
+	}
+
+	@Test
+	void 올린_프로젝트_링크를_순서대로_준다() throws Exception {
+		Member mole = members.onboard("mole@example.com", "두더지왕");
+		long second = members.addProject(mole.userId(), 2, "둘째", null, "https://example.com/second");
+		long first = members.addProject(mole.userId(), 1, "첫째", "한 줄 소개", "https://example.com/first");
+
+		mockMvc.perform(get("/api/v1/me/burrow").cookie(mole.session()))
+				.andExpect(status().isOk())
+				.andExpect(content().json("""
+						{ "data": { "projects": [
+						  { "id": %d, "title": "첫째", "summary": "한 줄 소개", "url": "https://example.com/first" },
+						  { "id": %d, "title": "둘째", "summary": null, "url": "https://example.com/second" }
+						] } }
+						""".formatted(first, second)));
+	}
+
+	@Test
+	void 올린_프로젝트_링크가_없으면_빈_목록이다() throws Exception {
+		Member mole = members.onboard("mole@example.com", "두더지왕");
+
+		mockMvc.perform(get("/api/v1/me/burrow").cookie(mole.session()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.projects").isArray())
+				.andExpect(jsonPath("$.data.projects").isEmpty());
 	}
 
 	@Test

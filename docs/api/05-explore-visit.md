@@ -135,6 +135,19 @@ data: {"termId":4,"campusFloorId":12}
 
 항상 3개이고 `slot`이 작은 것부터 준다.
 
+### 프로젝트 링크
+
+들판의 입구, 남의 땅굴, [내 땅굴 조회](04-my-burrow.md#get-apiv1meburrow)가 주는 `projects`의 항목은 모두 이 모양이다. 땅굴 주인이 올린 SSAFY 관통 프로젝트다(KAN-168).
+
+| 이름 | 타입 | 설명 | 값이 오는 곳 |
+|---|---|---|---|
+| `id` | 숫자 | 프로젝트 링크의 id. [내 정보 저장](04-my-burrow.md#patch-apiv1meprofile)에서 고칠 줄을 가리킬 때 쓴다 | `user_project_link.id` |
+| `title` | 문자열 | 제목. 1 ~ 30자 | `user_project_link.title` |
+| `summary` | 문자열 | 한 줄 소개. 60자 이하. 쓰지 않았으면 `null` | `user_project_link.summary` |
+| `url` | 문자열 | 주소. `http://`나 `https://`로 시작한다. 500자 이하 | `user_project_link.url` |
+
+주인이 정한 순서(`user_project_link.sort_order`가 작은 것부터)로 모두 준다. 없으면 빈 목록이다. 카드에 보이는 도메인은 프론트엔드가 `url`에서 뽑는다. 추천 카드에는 주지 않는다.
+
 ### 대화 버튼의 상태
 
 방문자 뷰의 주인 두더지 위 버튼은 [남의 땅굴 조회](#get-apiv1usersuseridburrow)의 `chat.status`로 정한다. enum이고 값은 넷이다.
@@ -250,6 +263,7 @@ GET /api/v1/terms/4/fields/12
 | `items[].intro` | 문자열 | 주인의 자기소개. 쓰지 않았으면 `null` | `user_profile.intro` |
 | `items[].interests` | 목록 | 주인의 [관심사 태그](00-common.md#관심사-태그). 고른 순서이고, 나와 겹치는 것은 `isShared`가 `true`다 | |
 | `items[].answers` | 목록 | 주인의 [질문과 답변](#질문과-답변) 3개 | |
+| `items[].projects` | 목록 | 주인의 [프로젝트 링크](#프로젝트-링크). 없으면 빈 목록이다 | |
 
 ### 주는 방식
 
@@ -297,6 +311,9 @@ GET /api/v1/terms/4/fields/12
           { "slot": 1, "introQuestionId": 8, "question": "가장 좋아하는 운동 코스는?", "answer": "새벽에 한강을 따라 달리는 코스가 좋아요" },
           { "slot": 2, "introQuestionId": 14, "question": "주말에 주로 하는 일은?", "answer": "날씨가 좋으면 근교로 캠핑을 떠나요" },
           { "slot": 3, "introQuestionId": 21, "question": "최근에 산 것 중 가장 잘 산 것은?", "answer": "가볍게 접히는 캠핑 의자를 잘 샀어요" }
+        ],
+        "projects": [
+          { "id": 11, "title": "캠핑장 한눈에", "summary": "전국 캠핑장을 지도로 모아 봐요", "url": "https://github.com/example/camping" }
         ]
       },
       {
@@ -323,7 +340,8 @@ GET /api/v1/terms/4/fields/12
           { "slot": 1, "introQuestionId": 5, "question": "운동하고 나서 꼭 먹는 것은?", "answer": "운동하고 나면 무조건 제로 콜라를 마셔요" },
           { "slot": 2, "introQuestionId": 2, "question": "요즘 가장 많이 듣는 노래는?", "answer": "요즘은 인디 밴드 노래만 돌려 듣고 있어요" },
           { "slot": 3, "introQuestionId": 21, "question": "최근에 산 것 중 가장 잘 산 것은?", "answer": "출퇴근용으로 산 접이식 자전거가 최고예요" }
-        ]
+        ],
+        "projects": []
       }
     ]
   },
@@ -775,6 +793,7 @@ GET /api/v1/users/52/burrow
 | `wallpaper` | 문자열 | 주인이 고른 [벽지 코드](04-my-burrow.md#벽지-코드). 고르지 않았으면 `null`이고 주인의 대표 관심사로 그린다 | `burrow.wallpaper` |
 | `interests` | 목록 | 주인의 [관심사 태그](00-common.md#관심사-태그). 고른 순서이고 첫 번째가 대표 관심사다 | |
 | `answers` | 목록 | 주인의 [질문과 답변](#질문과-답변) 3개 | |
+| `projects` | 목록 | 주인의 [프로젝트 링크](#프로젝트-링크). 없으면 빈 목록이다 | |
 | `guestbookCount` | 숫자 | 방명록 글 수. 방문자 뷰의 우체통은 이 값과 상관없이 켜지 않는다(명세 05 방문자 뷰 6) | 계산: `guestbook_entry`에서 이 땅굴에 달리고 가려지지 않은 줄 수 |
 | `isRegular` | 참/거짓 | 내가 단골로 담은 땅굴인지 | 계산: `regular_burrow`에 요청한 사람과 이 땅굴의 줄이 있는지 |
 | `chat` | 객체 | 주인과 나 사이의 대화 상태 | |
@@ -788,7 +807,7 @@ GET /api/v1/users/52/burrow
 ### 주는 방식
 
 - 계정 id로 `burrow`를 찾아 그 땅굴 하나의 값을 준다. 땅굴은 한 사람에 하나다.
-- 겹치는 값(`owner`, `intro`, `wallpaper`, `interests`, `answers`, `guestbookCount`, `entrance`)은 [내 땅굴 조회](04-my-burrow.md#get-apiv1meburrow)와 이름과 모양이 같다.
+- 겹치는 값(`owner`, `intro`, `wallpaper`, `interests`, `answers`, `projects`, `guestbookCount`, `entrance`)은 [내 땅굴 조회](04-my-burrow.md#get-apiv1meburrow)와 이름과 모양이 같다.
 - "겹치는 관심사" 수는 주지 않는다. 프론트엔드가 `interests`에서 `isShared`가 `true`인 것을 센다. 가구의 체크 표시도 `isShared`로 그린다.
 - 단골 수는 주지 않는다. 단골이 몇 명인지는 주인만 본다.
 - 땅굴 하나에 입구는 하나다. 주인이 이번 학기에 아직 접속하지 않았으면 `entrance`는 지난 학기 들판을 가리킨다.
@@ -827,6 +846,9 @@ GET /api/v1/users/52/burrow
       { "slot": 1, "introQuestionId": 8, "question": "가장 좋아하는 운동 코스는?", "answer": "새벽에 한강을 따라 달리는 코스가 좋아요" },
       { "slot": 2, "introQuestionId": 14, "question": "주말에 주로 하는 일은?", "answer": "날씨가 좋으면 근교로 캠핑을 떠나요" },
       { "slot": 3, "introQuestionId": 21, "question": "최근에 산 것 중 가장 잘 산 것은?", "answer": "가볍게 접히는 캠핑 의자를 잘 샀어요" }
+    ],
+    "projects": [
+      { "id": 11, "title": "캠핑장 한눈에", "summary": "전국 캠핑장을 지도로 모아 봐요", "url": "https://github.com/example/camping" }
     ],
     "guestbookCount": 4,
     "isRegular": false,
@@ -1079,7 +1101,7 @@ POST /api/v1/chat-requests
 ## 명세에 없어 이 문서에서 정한 것
 
 - **들판을 가리키는 법**: 들판을 학기 아래의 자원으로 두고 `termId`와 `campusFloorId`로 가리킨다. DB에 들판 테이블이 없어 들판만의 id가 없다.
-- **들판의 입구를 한 번에 모두 주기**: 입구마다 방노트의 자기소개, 관심사, 질문과 답변을 함께 담는다. 프론트엔드는 이 값으로 가장 가까운 주인의 방노트를 갱신한다.
+- **들판의 입구를 한 번에 모두 주기**: 입구마다 방노트의 자기소개, 관심사, 질문과 답변, 프로젝트 링크를 함께 담는다. 프론트엔드는 이 값으로 가장 가까운 주인의 방노트를 갱신한다.
 - **새 학기를 서버가 지키기**: 고르지 않은 계정은 `nextStep`이 `NEW_TERM`이고 다른 API를 부르면 `NEW_TERM_INCOMPLETE`다. 온보딩을 마치지 않은 계정과 같은 방식이다. 새 학기 안내가 쓰도록 내 계정 조회가 `campusFloorId`도 준다.
 - **이사의 주소**: 새 자원을 만들지 않고 땅굴의 위치를 옮기는 행동이라 `POST /api/v1/me/burrow/move`로 둔다.
 - **이사를 두 번 불러도 한 번만 옮기기**: 이미 이사한 계정이 다시 부르면 바꾸지 않고 지금 값을 준다. 온보딩 확정과 같은 방식이다.
@@ -1102,11 +1124,12 @@ POST /api/v1/chat-requests
 - **소식의 값**(KAN-159): 들판의 id(`termId`, `campusFloorId`)뿐이다. 새 입구의 내용을 싣지 않는다. `isShared`가 보는 사람마다 달라 받는 사람 수만큼 계산해야 하고, 값에 개인 정보를 싣지 않기 위해서다. 어느 층에 땅굴이 있는지는 로그인한 누구나 들판 조회로 이미 본다.
 - **입구가 빠질 때도 알리기**(KAN-159): 이사와 탈퇴로 입구가 빠진 들판도 알린다. 3D 들판, 미니맵, 마을지도, 이웃 목록이 같은 값을 보이게 하려는 것이다.
 - **보는 동안의 화면**(KAN-159): 소식을 2초 동안 모아 한 번만 다시 받는다. 가려진 탭은 다시 보일 때 받는다. 새 이웃은 토스트 한 줄로만 알린다. 내 두더지가 서 있는 땅굴이 사라지면 떠날 때까지 입구를 남긴다. 구역 수는 보는 동안 줄이지 않는다.
+- **들판 조회에 프로젝트 링크를 함께 주기**(사용자 결정 2026-12-24, KAN-168): 따로 조회하는 API를 두지 않고 `items[].projects`로 준다. 두더지가 움직일 때마다 가까운 주인의 방노트가 바뀌므로, 자기소개 · 질문과 답변처럼 미리 받아 둔다. 서버는 들판에 있는 주인들의 것을 한 번에 읽는다.
 
 ## 구현 단계로 넘기는 것
 
 - 정지된 계정의 땅굴은 들판 조회에서 빠지지만 정지하거나 정지를 풀 때는 `FIELD_ENTRANCES_CHANGED`를 보내지 않는다. 보고 있는 화면에는 다시 열 때 반영된다. 정지 · 해제 때도 알릴지는 정하지 않았다(KAN-159).
 - `FIELD_ENTRANCES_CHANGED`는 입구가 바뀔 때마다 붙어 있는 모든 연결에 한 건씩 나간다. 새 학기가 열린 날처럼 이사가 몰리는 때의 양이 문제가 되면 서버에서 들판마다 짧게 모아 보내는 방법을 검토한다(KAN-159).
-- 들판 상세는 입구를 한 번에 주고 주인 정보·관심사·질문과 답변을 묶어서 읽는다. 응답 크기가 문제가 되면 입구를 나눠 주는 방법을 검토한다(KAN-46).
+- 들판 상세는 입구를 한 번에 주고 주인 정보·관심사·질문과 답변·프로젝트 링크를 묶어서 읽는다. 응답 크기가 문제가 되면 입구를 나눠 주는 방법을 검토한다(KAN-46).
 - 기수를 고르지 않고 전체에서 추천받을 수 있는지. 캠퍼스 · 층의 전체는 KAN-165에서 정했다
 - 방명록과 대화 요청을 짧은 시간에 너무 많이 보내는 것을 막는 기준. 대화 요청은 KAN-55에서 제한하지 않기로 했다(살아 있는 요청은 두 사람 사이에 하나뿐이라 한 사람에게 여러 번 보낼 수는 없다)

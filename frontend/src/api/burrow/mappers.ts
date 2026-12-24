@@ -3,12 +3,12 @@
  * 관심사 id ↔ 앱 이름은 api/onboarding interestMap (이름으로 잇기), 두더지 코드는 api/common/moleCodes (대문자)
  */
 import { toAppId, toDtoId } from '../common/ids'
-import { toPersonFromDisplay, type CampusOption, type Person } from '../common/mappers'
+import { toPersonFromDisplay, toProjectLinks, type CampusOption, type Person } from '../common/mappers'
 import type { Id, PageDto } from '../common/types'
 import { interestIdsOf, wornOfMole, type InterestCatalog } from '../onboarding'
 import { tagName } from '../common'
 import { wallpaperIdOfCode } from '../common/wallpaperCodes'
-import type { GuestbookEntry } from '../../data/types'
+import type { GuestbookEntry, ProjectLink } from '../../data/types'
 import type { GuestbookEntryDto, MyBurrowDto, ProfileUpdateRequest } from './types'
 
 /** 내 땅굴 (앱 모양). id 는 앱 id 글자 */
@@ -32,6 +32,8 @@ export interface MyBurrowVM {
   interestIds: Record<string, Id>
   /** 질문 3개와 답변 (자리 순서). questionId 는 앱 id 글자 */
   answers: { slot: number; questionId: string; question: string; answer: string }[]
+  /** 관통 프로젝트 링크 (순서대로, KAN-168) */
+  projects: ProjectLink[]
   /** 입은 아이템 id (두더지) */
   worn: string[]
   regularCount: number
@@ -42,14 +44,15 @@ export interface MyBurrowVM {
 export function toMyBurrow(d: MyBurrowDto): MyBurrowVM {
   const interests = d.interests.map(tagName)
   const worn = wornOfMole(d.owner.mole)
-  const owner = { ...toPersonFromDisplay(d.owner, d.interests), interests, worn, intro: d.intro ?? '' }
+  const projects = toProjectLinks(d.projects)
+  const owner = { ...toPersonFromDisplay(d.owner, d.interests), interests, worn, intro: d.intro ?? '', projects }
   return {
     burrowId: toAppId(d.burrowId), owner,
     nickname: d.owner.nickname ?? '', campus: d.owner.campusName ?? '', gen: d.owner.generation, floor: d.owner.floor ?? 0,
     campusFloorId: toAppId(d.campusFloorId), intro: d.intro ?? '', profileImageId: d.profileImageId == null ? null : toAppId(d.profileImageId),
     wallpaperId: wallpaperIdOfCode(d.wallpaper), interests, interestIds: Object.fromEntries(d.interests.map((i) => [i.name, i.id])),
     answers: [...d.answers].sort((a, b) => a.slot - b.slot).map((a) => ({ slot: a.slot, questionId: toAppId(a.introQuestionId), question: a.question, answer: a.answer })),
-    worn, regularCount: d.regularCount, guestbookCount: d.guestbookCount,
+    projects, worn, regularCount: d.regularCount, guestbookCount: d.guestbookCount,
     entrance: { termId: toAppId(d.entrance.termId), campusFloorId: toAppId(d.entrance.campusFloorId), slot: d.entrance.slot },
   }
 }
@@ -70,7 +73,22 @@ export interface ProfileDraft {
   /** 프로필 사진: 올린 사진의 앱 id 와 주소. 없으면 둘 다 null. 빼면(undefined) 저장할 때 사진을 건드리지 않는다 */
   photoId?: string | null
   photoUrl?: string | null
+  /** 관통 프로젝트 링크 (KAN-168). 빼면(undefined) 저장할 때 프로젝트를 건드리지 않는다 */
+  projects?: ProjectDraft[]
 }
+/** 수정 화면의 프로젝트 한 줄. key 는 화면에서만 쓰는 이름표(저장된 줄은 id, 새 줄은 'new-n'), id 가 null 이면 새 줄 */
+export interface ProjectDraft {
+  key: string
+  id: string | null
+  title: string
+  summary: string
+  url: string
+}
+export const projectDraftsOf = (list: ProjectLink[]): ProjectDraft[] => list.map((p) => ({ key: p.id, id: p.id, title: p.title, summary: p.summary, url: p.url }))
+/** 아무것도 적지 않은 새 줄 ("추가"만 누르고 둔 것). 저장 · 바뀐 것 확인 · 검사에서 뺀다 */
+export const isBlankProject = (p: ProjectDraft) => !p.id && !p.title.trim() && !p.summary.trim() && !p.url.trim()
+/** 저장할 줄 (빈 새 줄은 뺌) */
+export const filledProjects = (list: ProjectDraft[] | undefined): ProjectDraft[] => (list ?? []).filter((p) => !isBlankProject(p))
 
 /** 캠퍼스 이름 + 층 → 캠퍼스-층 id (GET /campuses 목록에서). 없으면 null */
 export function campusFloorIdOf(campuses: CampusOption[] | undefined, campus: string, floor: number): string | null {
@@ -86,6 +104,9 @@ export function toProfileUpdate(d: ProfileDraft, catalog: InterestCatalog, campu
     answers: d.qna.map((x) => ({ introQuestionId: toDtoId(x.qid), answer: x.a.trim() })),
     intro: d.intro.trim() || null, // 앞뒤 공백을 지우고, 비었으면 null (명세 04, 서버도 같은 규칙)
     ...(d.photoId !== undefined ? { profileImageId: d.photoId ? toDtoId(d.photoId) : null } : {}),
+    ...(d.projects !== undefined ? {
+      projects: filledProjects(d.projects).map((p) => ({ ...(p.id ? { id: toDtoId(p.id) } : {}), title: p.title.trim(), summary: p.summary.trim() || null, url: p.url.trim() })),
+    } : {}),
   }
 }
 
