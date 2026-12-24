@@ -8,12 +8,16 @@
  */
 import { learnInterest } from '../../data/interests'
 import { USERS } from '../../data/mock'
-import type { User } from '../../data/types'
+import type { ProjectLink, User } from '../../data/types'
 import { toAppId } from './ids'
 import { wornOfMole } from './moleCodes'
-import type { CampusDto, GenerationDto, InterestTagDto, ItemsDto, MoleDto, UserDisplayDto } from './types'
+import type { CampusDto, GenerationDto, InterestTagDto, ItemsDto, MoleDto, ProjectLinkDto, UserDisplayDto } from './types'
 
 export const GONE_ID = 'gone'
+
+/** 프로젝트 링크 → 앱 모양 (KAN-168). 먼저 배포된 서버처럼 값이 없으면 빈 목록 */
+export const toProjectLinks = (list: ProjectLinkDto[] | null | undefined): ProjectLink[] =>
+  (list ?? []).map((p) => ({ id: toAppId(p.id), title: p.title, summary: p.summary ?? '', url: p.url }))
 
 /* ===== 사람 ===== */
 export type Person = User & { campus?: string; gen?: number; floor?: number }

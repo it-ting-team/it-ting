@@ -18,7 +18,7 @@ import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * 온보딩을 마친 회원을 API로 만들고, 방명록 글을 DB에 바로 넣는다. 방명록을 쓰는 API(05 탐색)가 생기기 전까지 글은 SQL로 넣는다.
+ * 온보딩을 마친 회원을 API로 만들고, 방명록 글과 프로젝트 링크를 DB에 바로 넣는다. 방명록을 쓰는 API(05 탐색)가 생기기 전까지 글은 SQL로 넣는다.
  * MockMvc가 있는 테스트에서 {@code new Members(...)}로 만들어 쓴다.
  */
 public class Members {
@@ -93,6 +93,29 @@ public class Members {
 			statement.setString(4, status);
 			statement.setObject(5, at);
 			statement.setObject(6, at);
+			return statement;
+		}, keyHolder);
+		return keyHolder.getKey().longValue();
+	}
+
+	/**
+	 * 관통 프로젝트 링크를 넣는다.
+	 *
+	 * @param summary 한 줄 소개. 없으면 null
+	 * @return 넣은 줄의 id
+	 */
+	public long addProject(long userId, int sortOrder, String title, String summary, String url) {
+		KeyHolder keyHolder = new GeneratedKeyHolder();
+		jdbcTemplate.update(connection -> {
+			var statement = connection.prepareStatement("""
+					INSERT INTO user_project_link (user_id, title, summary, url, sort_order, created_at, updated_at)
+					VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))
+					""", new String[] { "id" });
+			statement.setLong(1, userId);
+			statement.setString(2, title);
+			statement.setString(3, summary);
+			statement.setString(4, url);
+			statement.setInt(5, sortOrder);
 			return statement;
 		}, keyHolder);
 		return keyHolder.getKey().longValue();

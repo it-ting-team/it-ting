@@ -10,11 +10,12 @@ import { setMyInterests } from '../../data/interests'
 import { setMyWorn } from '../../data/moleItems'
 import { MY_REGULARS_COUNT, getMyPhoto, getMyProfile, getMyRoomPick, nickTaken, qnaOf, setMyPhoto, setMyProfile, setMyRoomPick } from '../../data/myBurrow'
 import { uploadedImage } from '../../data/boardStore'
+import { getMyProjects, newProjectId, setMyProjects } from '../../data/projectLinks'
 import { findGuestbookEntry, guestbookCountOf, ownerOfBurrow, removeGuestbookEntry, reportGuestbookEntry, visibleGuestbookOf } from '../../data/guestbookStore'
 import { isGuestbookHidden } from '../../lib/format'
 import { registerMockReportTarget } from '../community/mock'
 import { parseIso, toIso } from '../../lib/time'
-import { RULES, lengthOf } from '../../lib/validation'
+import { PROJECT_LINKS_MAX, RULES, isHttpUrl, lengthOf } from '../../lib/validation'
 import { forbidden, invalidInput, mockRead, mockWrite, notFound } from '../mock/server'
 import { toAppId, toDtoId } from '../common/ids'
 import { interestTags, rawPerson } from '../common/mockPeople'
@@ -25,7 +26,8 @@ import {
   answersErrors, interestIdsError, interestNamesOf, moleErrors, nicknameError, questionsOf, throwIfInvalid, throwIfNicknameTaken, wornFromMole,
 } from '../onboarding/mockRules'
 import { GUESTBOOK_PAGE_SIZE, type BurrowApi } from './real'
-import type { GuestbookEntryDto, MyBurrowDto } from './types'
+import type { GuestbookEntryDto, MyBurrowDto, ProjectLinkInput } from './types'
+import type { ProjectLink } from '../../data/types'
 
 
 /** 지금 내 땅굴 (목 저장소 → 명세 모양) */
@@ -42,11 +44,42 @@ export function myBurrowDto(): MyBurrowDto {
     wallpaper: getMyRoomPick().wallpaper,
     interests: interestTags(ME_ID, ME_ID),
     answers: qnaOf(p.qna).map((x, i) => ({ slot: i + 1, introQuestionId: toDtoId(x.q.id), question: x.q.text, answer: x.a })),
+    projects: getMyProjects().map((x) => ({ id: toDtoId(x.id), title: x.title, summary: x.summary || null, url: x.url })),
     regularCount: MY_REGULARS_COUNT,
     guestbookCount: guestbookCountOf(ME_ID),
     entrance: { termId: toDtoId(spot?.floor.term ?? '2026 하반기'), campusFloorId, slot: spot?.seat ?? 1 },
   }
 }
+
+/**
+ * 프로젝트 링크 검사 (KAN-168, 서버와 같은 규칙): 30개 이하, 제목 1 ~ 30자, 소개 60자 이하, 주소는 http(s) 500자 이하,
+ * id 는 내 줄이어야 하고 두 번 올 수 없음. 어긋난 것을 모두 모아 준다 (field 는 'projects[0].url' 모양)
+ */
+function projectErrors(list: unknown): FieldError[] {
+  if (!Array.isArray(list)) return [{ field: 'projects', message: '목록이어야 합니다.' }]
+  if (list.length > PROJECT_LINKS_MAX) return [{ field: 'projects', message: `${PROJECT_LINKS_MAX}개 이하로 올려야 합니다.` }]
+  const mine = new Set(getMyProjects().map((x) => x.id))
+  const seen = new Set<string>()
+  const out: FieldError[] = []
+  ;(list as Partial<ProjectLinkInput>[]).forEach((x, i) => {
+    const at = (k: string) => `projects[${i}].${k}`
+    const title = typeof x?.title === 'string' ? x.title.trim() : ''
+    const url = typeof x?.url === 'string' ? x.url.trim() : ''
+    if (!title || lengthOf(title) > RULES.projectTitle.max) out.push({ field: at('title'), message: `1자 이상 ${RULES.projectTitle.max}자 이하로 써야 합니다.` })
+    if (x?.summary != null && (typeof x.summary !== 'string' || lengthOf(x.summary.trim()) > RULES.projectSummary.max)) out.push({ field: at('summary'), message: `${RULES.projectSummary.max}자 이하로 써야 합니다.` })
+    if (!url || lengthOf(url) > RULES.projectUrl.max) out.push({ field: at('url'), message: `1자 이상 ${RULES.projectUrl.max}자 이하로 써야 합니다.` })
+    else if (!isHttpUrl(url)) out.push({ field: at('url'), message: 'http:// 또는 https://로 시작하는 주소여야 합니다.' })
+    if (x?.id != null) {
+      const id = toAppId(x.id)
+      if (!mine.has(id) || seen.has(id)) out.push({ field: at('id'), message: '내 프로젝트 링크가 아닙니다.' })
+      seen.add(id)
+    }
+  })
+  return out
+}
+/** 보낸 목록대로 저장 (id 가 있으면 그 줄, 없으면 새 줄. 빠진 줄은 사라짐) */
+const savedProjects = (list: ProjectLinkInput[]): ProjectLink[] =>
+  list.map((x) => ({ id: x.id != null ? toAppId(x.id) : newProjectId(), title: x.title.trim(), summary: x.summary?.trim() ?? '', url: x.url.trim() }))
 
 /** 방명록 글 → DTO (보는 사람 = 나) */
 function entryDto(g: { id: string; authorId: string; text: string; createdAt: string }, ownerId: string): GuestbookEntryDto {
@@ -101,6 +134,8 @@ export const mock: BurrowApi = {
     if (ints) fields.push({ field: 'interestIds', message: ints })
     fields.push(...answersErrors(body.answers))
     if (body.intro != null && (typeof body.intro !== 'string' || lengthOf(body.intro.trim()) > RULES.intro.max)) fields.push({ field: 'intro', message: `${RULES.intro.max}자 이하로 써야 합니다.` })
+    // 프로젝트 링크: 키가 없으면 그대로 둠 (KAN-168)
+    if (body.projects !== undefined) fields.push(...projectErrors(body.projects))
     throwIfInvalid(fields)
     // 2 ~ 4 있는 값인지 (404)
     const cf = campusFloorOf(toAppId(body.campusFloorId))
@@ -126,6 +161,7 @@ export const mock: BurrowApi = {
     })
     setMyInterests(names)
     setMyPhoto(photo)
+    if (body.projects !== undefined) setMyProjects(savedProjects(body.projects))
     return myBurrowDto()
   }),
 

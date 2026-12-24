@@ -13,9 +13,10 @@ import { errorText, isApiError, toastApiError } from '../../api'
 import { useCampuses } from '../../api/common'
 import { useCheckNickname, useInterestCatalog, useIntroQuestions, withCurrentNames } from '../../api/onboarding'
 import { useUploadImage } from '../../api/community'
-import { BURROW_ERRORS, campusFloorIdOf, toProfileUpdate, useUpdateProfile, type MyBurrowVM, type ProfileDraft } from '../../api/burrow'
+import { BURROW_ERRORS, campusFloorIdOf, filledProjects, projectDraftsOf, toProfileUpdate, useUpdateProfile, type MyBurrowVM, type ProfileDraft } from '../../api/burrow'
 import QuestionList from '../onboarding/QuestionList'
 import InterestPickPage from './InterestPickPage'
+import ProjectLinksEdit, { blankProject, projectsValid } from './ProjectLinksEdit'
 import UnsavedDialog from './UnsavedDialog'
 import s from './Burrow.module.css'
 import m from './MyBurrow.module.css'
@@ -29,7 +30,10 @@ const draftOf = (b: MyBurrowVM): ProfileDraft => ({
   nickname: b.nickname, intro: b.intro, campus: b.campus, floor: b.floor, interests: [...b.interests], savedInterestIds: { ...b.interestIds },
   qna: b.answers.map((a) => ({ qid: a.questionId, a: a.answer })),
   photoId: b.profileImageId, photoUrl: b.owner.photo ?? null,
+  projects: projectDraftsOf(b.projects),
 })
+/** 바뀐 것이 있는지 볼 때의 모양: "추가"만 누르고 아무것도 적지 않은 새 프로젝트 줄은 없는 것으로 본다 */
+const comparable = (x: ProfileDraft) => JSON.stringify({ ...x, projects: filledProjects(x.projects) })
 
 /** 닉네임 칸 상태: 확인 안 함 · 확인 중 · 쓸 수 있음 · 오류 문구 */
 type NickState = { kind: 'idle' } | { kind: 'checking' } | { kind: 'ok' } | { kind: 'bad'; text: string }
@@ -42,21 +46,25 @@ type NickState = { kind: 'idle' } | { kind: 'checking' } | { kind: 'ok' } | { ki
  * 5 자기소개: 최대 150자, 선택. 화면 순서는 Figma 1230:13568 에 맞춰 기수 · 캠퍼스 · 층 바로 아래, 관심사 위
  * 3 관심사: 3개 이상 최대 10개. ×로 빼고, "관심사 고르기"(GET /interest-categories)로 전체 분야에서 다시 고름
  * 4 질문 · 답변: 질문 옆 ↻ → 온보딩 3과 같은 질문 목록(GET /intro-questions)에서 다시 고름(그 자리 답변은 비워짐). 답변 1~50자
+ * 4-1 관통 프로젝트 (KAN-168): 링크(제목 · 한 줄 소개 · 주소)를 추가 · 수정 · 삭제하고 ↑ ↓ 로 순서를 바꿈. 자리는 관심사와 질문 · 답변 사이 → ProjectLinksEdit
  * 6 취소 / 저장하기: PATCH /me/profile 에 다섯 값 모두 → 응답(바뀐 내 땅굴)으로 카드를 바로 바꿈. 바꾼 게 있는데 취소 · 뒤로 → 00 공통 18
  * 7 패널 · 스크롤: 가운데만 스크롤, 제목줄과 취소/저장하기는 고정
  * (두더지는 꾸미기 모드 · 두더지 탭에서 바꿈 — 명세 04 "서로 맞지 않아 보인 곳" 첫째 줄)
  */
-export default function MyInfoEdit({ initial, focusIntro, onCancel, onSaved, onDirtyChange }: {
+export default function MyInfoEdit({ initial, focusIntro, focusProjects, onCancel, onSaved, onDirtyChange }: {
   initial: MyBurrowVM
   /** 바꾼 것이 있는지 (내 땅굴이 꾸미기로 넘어가기 전에 저장 전 확인을 띄우려고, 00 공통 18) */
   onDirtyChange?: (dirty: boolean) => void
   focusIntro?: boolean
+  /** 내 땅굴의 빈 "관통 프로젝트" 칸에서 [추가]로 들어옴: 새 프로젝트 줄을 펼쳐 제목 칸에 초점 */
+  focusProjects?: boolean
   onCancel: () => void
   /** 저장 끝 (moved = 캠퍼스-층이 바뀌어 입구가 옮겨짐) */
   onSaved: (b: MyBurrowVM, moved: boolean) => void
 }) {
   const [start] = useState(() => draftOf(initial))
-  const [d, setD] = useState<ProfileDraft>(start)
+  const [newProject] = useState(() => (focusProjects ? blankProject() : null))
+  const [d, setD] = useState<ProfileDraft>(() => (newProject ? { ...start, projects: [...(start.projects ?? []), newProject] } : start))
   const [picking, setPicking] = useState(false)
   const [qSlot, setQSlot] = useState<number | null>(null)
   const [focusQ, setFocusQ] = useState<number | null>(null)
@@ -106,9 +114,9 @@ export default function MyInfoEdit({ initial, focusIntro, onCancel, onSaved, onD
   const moved = d.campus !== start.campus || d.floor !== start.floor
   const qOk = d.qna.length === 3 && d.qna.every((x) => answerOk(x.a))
   const valid = !!nick && !charMsg && nickState.kind !== 'bad' && nickState.kind !== 'checking' && floors.includes(d.floor)
-    && d.interests.length >= MIN_PICK && d.interests.length <= MAX_PICK && qOk && lengthOf(d.intro) <= INTRO_MAX && !upload.isPending
+    && d.interests.length >= MIN_PICK && d.interests.length <= MAX_PICK && qOk && lengthOf(d.intro) <= INTRO_MAX && !upload.isPending && projectsValid(d.projects)
   const ready = !!catalog.data && !!campuses.data
-  const dirty = JSON.stringify(d) !== JSON.stringify(start)
+  const dirty = comparable(d) !== comparable(start)
   const leave = () => (dirty ? setAsk(true) : onCancel())
   useEffect(() => { onDirtyChange?.(dirty) }, [dirty, onDirtyChange])
   // 바꾼 것이 있는데 다른 화면으로 가면(상단 메뉴 · 뒤로 가기 등) 저장 전 확인 (00 공통 18, 모임 · 글쓰기 양식과 같은 방식)
@@ -215,6 +223,11 @@ export default function MyInfoEdit({ initial, focusIntro, onCancel, onSaved, onD
             }} disabled={!catalog.data}><PlusIcon size={14} /> 관심사 고르기</button>
             {d.interests.length < MIN_PICK && <small className={m.msgBad}>관심사는 {MIN_PICK}개 이상 골라 주세요</small>}
             <small className={m.note}>관심사를 바꾸면 땅굴 가구도 함께 바뀌어요. 별(☆)을 눌러 대표 관심사를 고르면 저장할 때 땅굴 무드가 바뀌어요.</small>
+          </div>
+
+          <div className={m.field}>
+            <span className={m.label}>프로젝트 <span>링크를 올리면 방노트에 보여요</span></span>
+            <ProjectLinksEdit value={d.projects ?? []} onChange={(projects) => set({ projects })} initialOpenKey={newProject?.key} />
           </div>
 
           <div className={m.field}>

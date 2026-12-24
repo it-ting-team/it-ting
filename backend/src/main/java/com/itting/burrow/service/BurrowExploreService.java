@@ -33,10 +33,12 @@ import com.itting.question.repository.UserAnswerRow;
 import com.itting.term.dto.TermListResponse.TermResponse;
 import com.itting.term.service.TermService;
 import com.itting.user.domain.UserProfile;
+import com.itting.user.dto.ProjectLinkResponse;
 import com.itting.user.dto.UserDisplayResponse;
 import com.itting.user.repository.UserProfileRepository;
 import com.itting.user.repository.UserRepository;
 import com.itting.user.service.UserDisplayService;
+import com.itting.user.service.UserProjectLinkService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -56,13 +58,14 @@ public class BurrowExploreService {
 	private final GuestbookEntryRepository guestbookRepository;
 	private final RegularBurrowRepository regularBurrowRepository;
 	private final ChatRelationReader chatRelationReader;
+	private final UserProjectLinkService projectLinkService;
 
 	public BurrowExploreService(TermService termService, CampusService campusService,
 			BurrowEntranceRepository entranceRepository, BurrowRepository burrowRepository, UserRepository userRepository,
 			UserProfileRepository profileRepository, UserDisplayService userDisplayService,
 			InterestTagService interestTagService, UserAnswerRepository answerRepository,
 			GuestbookEntryRepository guestbookRepository, RegularBurrowRepository regularBurrowRepository,
-			ChatRelationReader chatRelationReader) {
+			ChatRelationReader chatRelationReader, UserProjectLinkService projectLinkService) {
 		this.termService = termService;
 		this.campusService = campusService;
 		this.entranceRepository = entranceRepository;
@@ -75,6 +78,7 @@ public class BurrowExploreService {
 		this.guestbookRepository = guestbookRepository;
 		this.regularBurrowRepository = regularBurrowRepository;
 		this.chatRelationReader = chatRelationReader;
+		this.projectLinkService = projectLinkService;
 	}
 
 	public FieldListResponse getFields(Long termId) {
@@ -103,11 +107,13 @@ public class BurrowExploreService {
 		Map<Long, List<AnswerResponse>> answers = answerRepository.findRowsByUserIds(ownerIds).stream()
 				.collect(Collectors.groupingBy(UserAnswerRow::userId,
 						Collectors.mapping(BurrowExploreService::toAnswerResponse, Collectors.toList())));
+		Map<Long, List<ProjectLinkResponse>> projects = projectLinkService.getAllByUserIds(ownerIds);
 		List<FieldEntranceResponse> items = entrances.stream()
 				.map(entrance -> new FieldEntranceResponse(entrance.slot(), entrance.burrowId(),
 						viewerId.equals(entrance.ownerId()), owners.get(entrance.ownerId()), entrance.intro(),
 						interests.getOrDefault(entrance.ownerId(), List.of()),
-						answers.getOrDefault(entrance.ownerId(), List.of())))
+						answers.getOrDefault(entrance.ownerId(), List.of()),
+						projects.getOrDefault(entrance.ownerId(), List.of())))
 				.toList();
 		return new FieldDetailResponse(term, campusFloorId, location.campusName(), location.floor(), items);
 	}
@@ -131,8 +137,7 @@ public class BurrowExploreService {
 		ChatResponse chat = isMine ? new ChatResponse(ChatStatus.NONE, null) : chatRelationReader.read(viewerId, ownerId);
 		return new BurrowVisitResponse(burrow.getId(), isMine, userDisplayService.get(ownerId),
 				profile.getIntro(), burrow.getWallpaper(), interestTagService.getTags(ownerId, viewerId), answers,
-				guestbookCount,
-				isRegular, chat,
+				projectLinkService.getAll(ownerId), guestbookCount, isRegular, chat,
 				new EntranceResponse(entrance.getTermId(), entrance.getCampusFloorId(), entrance.getSlot()));
 	}
 

@@ -1,6 +1,6 @@
 # 계정 · 프로필 · 관심사 · 질문
 
-계정, 프로필, 관심사, 자기소개 질문과 답변, 가입할 수 있는 기수와 SSAFY 인증 웹후크를 저장한다. 계정(`user`)과 프로필(`user_profile`)은 테이블을 나눈다. 명세는 [02 로그인 · 회원가입](../spec/02-auth.md), [03 온보딩](../spec/03-onboarding.md), [04 내 땅굴](../spec/04-my-burrow.md), [10 설정 · 계정](../spec/10-settings.md), [11 운영 · 관리자](../spec/11-admin.md)다. 이름 규칙과 공통 칼럼은 [README](README.md)를 따른다.
+계정, 프로필, 관심사, 자기소개 질문과 답변, 관통 프로젝트 링크, 가입할 수 있는 기수와 SSAFY 인증 웹후크를 저장한다. 계정(`user`)과 프로필(`user_profile`)은 테이블을 나눈다. 명세는 [02 로그인 · 회원가입](../spec/02-auth.md), [03 온보딩](../spec/03-onboarding.md), [04 내 땅굴](../spec/04-my-burrow.md), [10 설정 · 계정](../spec/10-settings.md), [11 운영 · 관리자](../spec/11-admin.md)다. 이름 규칙과 공통 칼럼은 [README](README.md)를 따른다.
 
 ```mermaid
 erDiagram
@@ -16,6 +16,7 @@ erDiagram
     interest_category |o--o{ intro_question : "관심사 질문의 대분류"
     user ||--o{ user_answer : "질문 3개의 답변"
     intro_question ||--o{ user_answer : ""
+    user ||--o{ user_project_link : "관통 프로젝트 링크, 순서 있음"
     generation ||--o{ mattermost_webhook : "SSAFY 인증 코드를 보내는 웹후크"
 ```
 
@@ -298,6 +299,26 @@ SSAFY 인증이 완료되면 기수와 캠퍼스·층을 저장한다. 프로필
 복합 기본키 `PK(user_id, slot)`는 같은 사용자의 자리 중복을 막는다. 복합 UNIQUE `UNIQUE(user_id, intro_question_id)`는 같은 사용자가 한 질문을 여러 자리에 고르는 것을 막는다. `slot`의 1 ~ 3과 답변의 1 ~ 50자는 CHECK 제약으로 지킨다(KAN-44). 답변의 최소 길이는 처음에 10자였고 KAN-132에서 1자로 낮췄다(`V20261211_1128__relax_user_answer_length.sql`).
 
 온보딩 최종 확정 시 서로 다른 질문 3개와 각 답변을 저장한다. 질문을 다시 고르면 같은 자리의 질문 ID와 답변을 갱신한다.
+
+### `user_project_link`
+
+땅굴에 올린 SSAFY 관통 프로젝트 링크다. 한 줄이 링크 하나다. 내 땅굴, 남의 땅굴, 탐색의 방노트에 보인다(KAN-168).
+
+| 컬럼 이름 | 타입 | 외래키·기본키 | NULL 허용 여부·UNIQUE 여부·도메인 범위 | 설명 |
+| --- | --- | --- | --- | --- |
+| `id` | `BIGINT` | PK | `NOT NULL`, 자동 증가 | 프로젝트 링크 ID |
+| `user_id` | `BIGINT` | FK → `user.id` | `NOT NULL`, 개별 UNIQUE 없음 | 링크를 올린 사용자 |
+| `title` | `VARCHAR(30)` | — | `NOT NULL`, 개별 UNIQUE 없음, 1 ~ 30자 | 제목 |
+| `summary` | `VARCHAR(60)` | — | `NULL` 허용, 개별 UNIQUE 없음, 최대 60자 | 한 줄 소개. 쓰지 않았으면 NULL |
+| `url` | `VARCHAR(500)` | — | `NOT NULL`, 개별 UNIQUE 없음, `http://`나 `https://`로 시작 | 주소. 같은 주소를 두 번 올릴 수 있다 |
+| `sort_order` | `SMALLINT` | — | `NOT NULL`, 개별 UNIQUE 없음, 1부터 | 보이는 순서 |
+| `created_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 행이 만들어진 시각 |
+| `updated_at` | `DATETIME` | — | `NOT NULL`, 개별 UNIQUE 없음 | 행이 마지막으로 바뀐 시각 |
+
+- 내 정보 수정의 "저장하기"가 목록 전체를 저장한다. 남은 줄은 고치고, 빠진 줄은 지우고, 새 줄을 만든 뒤 `sort_order`를 보낸 순서로 맞춘다([내 땅굴 API](../api/04-my-burrow.md#patch-apiv1meprofile)).
+- 한 사람의 목록을 순서대로 읽으므로 `(user_id, sort_order)`에 인덱스를 둔다. 순서를 바꾸는 도중에 번호가 잠깐 겹치므로 UNIQUE는 걸지 않는다. 같은 사람의 저장은 프로필 행을 잠가 차례로 처리한다.
+- 한 사람에 30개까지다. 개수, 최소 길이, 주소의 모양은 DB 제약이 아니라 API가 지킨다.
+- 지울 때는 줄을 지운다. 탈퇴하면 그 사람의 줄을 모두 지운다.
 
 ### `generation`
 

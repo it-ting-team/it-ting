@@ -775,6 +775,9 @@ class WithdrawalApiTests {
 				other.userId(), me.burrowId());
 		members.writeGuestbook(me.burrowId(), other.userId(), "내 땅굴에 남긴 글", earlier);
 		members.writeGuestbook(other.burrowId(), me.userId(), "남의 땅굴에 남긴 글", earlier);
+		// 프로젝트 링크: 내 것(지운다), 남의 것(남긴다)
+		members.addProject(me.userId(), 1, "내 프로젝트", null, "https://example.com/me");
+		members.addProject(other.userId(), 1, "남의 프로젝트", null, "https://example.com/other");
 		// 알림: 내가 받은 것(지운다), 내가 일으킨 남의 것(남긴다), 설정, 푸시 등록
 		notifications.insertPostCommented(me.userId(), other.userId(), otherPost, earlier, null);
 		notifications.insertPostCommented(other.userId(), me.userId(), myPost, earlier, null);
@@ -824,6 +827,7 @@ class WithdrawalApiTests {
 				new Probe("user_profile", "SELECT COUNT(*) FROM user_profile WHERE user_id = ?", user),
 				new Probe("user_interest", "SELECT COUNT(*) FROM user_interest WHERE user_id = ?", user),
 				new Probe("user_answer", "SELECT COUNT(*) FROM user_answer WHERE user_id = ?", user),
+				new Probe("user_project_link", "SELECT COUNT(*) FROM user_project_link WHERE user_id = ?", user),
 				new Probe("burrow", "SELECT COUNT(*) FROM burrow WHERE user_id = ?", user),
 				new Probe("burrow_entrance", "SELECT COUNT(*) FROM burrow_entrance WHERE burrow_id = ?", burrow),
 				new Probe("guestbook_entry(받은 것)", "SELECT COUNT(*) FROM guestbook_entry WHERE burrow_id = ?", burrow),
@@ -852,6 +856,7 @@ class WithdrawalApiTests {
 				new Probe("report(낸 신고)", "SELECT COUNT(*) FROM report WHERE reporter_id = ?", user),
 				new Probe("daily_recommendation_member(뽑힌 기록)",
 						"SELECT COUNT(*) FROM daily_recommendation_member WHERE target_user_id = ?", user),
+				new Probe("남의 프로젝트 링크", "SELECT COUNT(*) FROM user_project_link WHERE user_id = ?", other.userId()),
 				new Probe("남의 땅굴", "SELECT COUNT(*) FROM burrow WHERE user_id = ?", other.userId()),
 				new Probe("남의 받은 방명록", "SELECT COUNT(*) FROM guestbook_entry WHERE burrow_id = ?", other.burrowId()));
 	}

@@ -145,6 +145,7 @@ class WithdrawalWriteRaceTests {
 				+ in + ")");
 		jdbcTemplate.update("DELETE FROM burrow WHERE user_id IN (" + in + ")");
 		jdbcTemplate.update("DELETE FROM user_answer WHERE user_id IN (" + in + ")");
+		jdbcTemplate.update("DELETE FROM user_project_link WHERE user_id IN (" + in + ")");
 		jdbcTemplate.update("DELETE FROM user_withdrawal WHERE user_id IN (" + in + ")");
 		chat.deleteAllOf(ids);
 		created.clear();
@@ -253,7 +254,8 @@ class WithdrawalWriteRaceTests {
 		for (int round = 0; round < ROUNDS; round++) {
 			long leaver = onboarded("race-profile-" + round + "@example.com", "프로필" + round);
 			ProfileUpdateRequest request = new ProfileUpdateRequest("프로필새" + round, testUsers.seoulFloorId(2),
-					onboarding.interestIds(4), answers("탈퇴하는 사이 저장하는 답변"), Optional.of("자기소개"), null);
+					onboarding.interestIds(4), answers("탈퇴하는 사이 저장하는 답변"), Optional.of("자기소개"), null,
+					List.of(new ProfileUpdateRequest.Project(null, "탈퇴 중 저장", null, "https://example.com")));
 
 			List<Outcome> outcomes = race(() -> withdraw(leaver), () -> myProfileService.changeProfile(leaver, request));
 
@@ -266,6 +268,8 @@ class WithdrawalWriteRaceTests {
 			assertThat(status(leaver)).isEqualTo("WITHDRAWN");
 			assertThat(count("SELECT COUNT(*) FROM user_interest WHERE user_id = ?", leaver)).as("%d번째 관심사", round)
 					.isZero();
+			assertThat(count("SELECT COUNT(*) FROM user_project_link WHERE user_id = ?", leaver))
+					.as("%d번째 프로젝트 링크", round).isZero();
 			assertThat(count("SELECT COUNT(*) FROM user_answer WHERE user_id = ?", leaver)).as("%d번째 답변", round)
 					.isZero();
 		}
@@ -281,7 +285,7 @@ class WithdrawalWriteRaceTests {
 		long leaver = onboarded("withdrawn-call@example.com", "남은세션");
 		withdraw(leaver);
 		ProfileUpdateRequest profile = new ProfileUpdateRequest("남은세션새", testUsers.seoulFloorId(2),
-				onboarding.interestIds(3), answers("탈퇴한 뒤에 저장하려는 답변"), Optional.empty(), null);
+				onboarding.interestIds(3), answers("탈퇴한 뒤에 저장하려는 답변"), Optional.empty(), null, null);
 		MoleUpdateRequest mole = new MoleUpdateRequest(Optional.of("HAT_BLUE"), Optional.empty(), Optional.empty(),
 				Optional.empty());
 

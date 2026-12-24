@@ -30,6 +30,7 @@ import com.itting.user.dto.WithdrawalCheckResponse;
 import com.itting.user.dto.WithdrawalCheckResponse.HostingMeetupResponse;
 import com.itting.user.repository.NicknameHoldRepository;
 import com.itting.user.repository.UserProfileRepository;
+import com.itting.user.repository.UserProjectLinkRepository;
 import com.itting.user.repository.UserRepository;
 import com.itting.user.repository.UserWithdrawalRepository;
 import jakarta.servlet.http.HttpServletRequest;
@@ -57,6 +58,8 @@ public class WithdrawalService {
 	private final UserRepository userRepository;
 
 	private final UserProfileRepository userProfileRepository;
+
+	private final UserProjectLinkRepository projectLinkRepository;
 
 	private final UserWithdrawalRepository withdrawalRepository;
 
@@ -89,7 +92,7 @@ public class WithdrawalService {
 	private final ImageService imageService;
 
 	public WithdrawalService(UserRepository userRepository, UserProfileRepository userProfileRepository,
-			UserWithdrawalRepository withdrawalRepository, NicknameHoldRepository nicknameHolds,
+			UserProjectLinkRepository projectLinkRepository, UserWithdrawalRepository withdrawalRepository, NicknameHoldRepository nicknameHolds,
 			SessionService sessionService, GoogleVerificationService googleVerificationService,
 			PasswordEncoder passwordEncoder, MeetupWithdrawalCleaner meetups, ChatWithdrawalCleaner chat,
 			CommunityWithdrawalCleaner community, BurrowWithdrawalCleaner burrow, InterestWithdrawalCleaner interests,
@@ -98,6 +101,7 @@ public class WithdrawalService {
 		this.imageService = imageService;
 		this.userRepository = userRepository;
 		this.userProfileRepository = userProfileRepository;
+		this.projectLinkRepository = projectLinkRepository;
 		this.withdrawalRepository = withdrawalRepository;
 		this.nicknameHolds = nicknameHolds;
 		this.sessionService = sessionService;
@@ -193,6 +197,7 @@ public class WithdrawalService {
 		interests.clean(userId);
 		questions.clean(userId);
 		Long profileImageId = userProfileRepository.findById(userId).map(UserProfile::getProfileImageId).orElse(null);
+		projectLinkRepository.deleteAllByUserIdNow(userId);
 		userProfileRepository.deleteByUserIdNow(userId);
 		// 프로필 사진은 줄을 바로 지우고 파일은 커밋한 뒤에 지운다. 프로필 줄을 지운 뒤라 가리키는 곳이 없다.
 		if (profileImageId != null) {

@@ -165,6 +165,45 @@ class BurrowExploreApiTests {
 	}
 
 	@Test
+	void 들판의_입구마다_그_주인의_프로젝트_링크만_순서대로_준다() throws Exception {
+		Member viewer = members.onboard("field-project-a@example.com", "프로젝트하나");
+		Member owner = members.onboard("field-project-b@example.com", "프로젝트둘");
+		Member none = members.onboard("field-project-c@example.com", "프로젝트없음");
+		members.addProject(owner.userId(), 2, "주인 둘째", null, "https://example.com/owner-2");
+		members.addProject(viewer.userId(), 1, "내 프로젝트", null, "https://example.com/mine");
+		members.addProject(owner.userId(), 1, "주인 첫째", "한 줄 소개", "https://example.com/owner-1");
+
+		mockMvc.perform(get(FIELD, steps.currentTermId(), testUsers.seoulFloorId(2)).cookie(viewer.session()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.items.length()").value(3))
+				.andExpect(jsonPath("$.data.items[0].owner.id").value(viewer.userId()))
+				.andExpect(jsonPath("$.data.items[0].projects[*].title", contains("내 프로젝트")))
+				.andExpect(jsonPath("$.data.items[1].owner.id").value(owner.userId()))
+				.andExpect(jsonPath("$.data.items[1].projects[*].title", contains("주인 첫째", "주인 둘째")))
+				.andExpect(jsonPath("$.data.items[1].projects[0].summary").value("한 줄 소개"))
+				.andExpect(jsonPath("$.data.items[1].projects[1].summary").value(nullValue()))
+				.andExpect(jsonPath("$.data.items[1].projects[0].url").value("https://example.com/owner-1"))
+				.andExpect(jsonPath("$.data.items[2].owner.id").value(none.userId()))
+				.andExpect(jsonPath("$.data.items[2].projects.length()").value(0));
+	}
+
+	@Test
+	void 남의_땅굴은_주인의_프로젝트_링크를_순서대로_준다() throws Exception {
+		Member viewer = members.onboard("visit-project-a@example.com", "프로젝트손님");
+		Member owner = members.onboard("visit-project-b@example.com", "프로젝트주인");
+		members.addProject(viewer.userId(), 1, "손님 것", null, "https://example.com/viewer");
+		members.addProject(owner.userId(), 2, "둘째", null, "https://example.com/2");
+		members.addProject(owner.userId(), 1, "첫째", "한 줄 소개", "https://example.com/1");
+
+		mockMvc.perform(get(VISIT, owner.userId()).cookie(viewer.session()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.projects[*].title", contains("첫째", "둘째")))
+				.andExpect(jsonPath("$.data.projects[*].url",
+						contains("https://example.com/1", "https://example.com/2")))
+				.andExpect(jsonPath("$.data.projects[0].summary").value("한 줄 소개"));
+	}
+
+	@Test
 	void 빈_들판은_빈_입구_배열을_준다() throws Exception {
 		Member viewer = members.onboard("field-empty@example.com", "빈들판");
 		mockMvc.perform(get(FIELD, steps.currentTermId(), testUsers.seoulFloorId(5)).cookie(viewer.session()))

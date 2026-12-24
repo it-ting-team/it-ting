@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -433,6 +435,142 @@ class MyProfileApiTests {
 	}
 
 	@Test
+	void 프로젝트_링크를_보낸_순서대로_저장하고_앞뒤_공백은_지운다() throws Exception {
+		Member mole = members.onboard("mole@example.com", "두더지왕");
+
+		changeProfile(mole.session(), projectsBody("""
+				[
+				  { "title": "  둘째로 만든 것 ", "summary": "  한 줄 소개 ", "url": " https://github.com/example/b " },
+				  { "id": null, "title": "%s", "summary": "   ", "url": "HTTP://example.com" }
+				]
+				""".formatted("🐹".repeat(30))))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.projects.length()").value(2))
+				.andExpect(jsonPath("$.data.projects[0].id").isNumber())
+				.andExpect(jsonPath("$.data.projects[0].title").value("둘째로 만든 것"))
+				.andExpect(jsonPath("$.data.projects[0].summary").value("한 줄 소개"))
+				.andExpect(jsonPath("$.data.projects[0].url").value("https://github.com/example/b"))
+				.andExpect(jsonPath("$.data.projects[1].title").value("🐹".repeat(30)))
+				.andExpect(jsonPath("$.data.projects[1].summary").isEmpty())
+				.andExpect(jsonPath("$.data.projects[1].url").value("HTTP://example.com"));
+		entityManager.flush();
+
+		assertThat(jdbcTemplate.queryForList(
+				"SELECT sort_order FROM user_project_link WHERE user_id = ? ORDER BY sort_order", Integer.class,
+				mole.userId())).containsExactly(1, 2);
+	}
+
+	@Test
+	void 프로젝트_링크를_고치고_빼고_순서를_바꾸면_그대로_반영하고_남은_줄의_id는_그대로다() throws Exception {
+		Member mole = members.onboard("mole@example.com", "두더지왕");
+		long a = members.addProject(mole.userId(), 1, "가", "가 소개", "https://example.com/a");
+		long b = members.addProject(mole.userId(), 2, "나", null, "https://example.com/b");
+		long c = members.addProject(mole.userId(), 3, "다", null, "https://example.com/c");
+		Object createdAt = projectRows(mole.userId()).getLast().get("created_at");
+
+		changeProfile(mole.session(), projectsBody("""
+				[
+				  { "id": %d, "title": "다 고침", "summary": "새 소개", "url": "https://example.com/c2" },
+				  { "title": "새것", "url": "https://example.com/new" },
+				  { "id": %d, "title": "가", "summary": null, "url": "https://example.com/a" }
+				]
+				""".formatted(c, a)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.projects[*].title").value(contains("다 고침", "새것", "가")))
+				.andExpect(jsonPath("$.data.projects[0].id").value(c))
+				.andExpect(jsonPath("$.data.projects[0].summary").value("새 소개"))
+				.andExpect(jsonPath("$.data.projects[0].url").value("https://example.com/c2"))
+				.andExpect(jsonPath("$.data.projects[2].id").value(a))
+				.andExpect(jsonPath("$.data.projects[2].summary").isEmpty());
+		entityManager.flush();
+
+		List<Map<String, Object>> rows = projectRows(mole.userId());
+		assertThat(rows).extracting(row -> row.get("title")).containsExactly("다 고침", "새것", "가");
+		assertThat(rows).extracting(row -> ((Number) row.get("sort_order")).intValue()).containsExactly(1, 2, 3);
+		assertThat(rows).extracting(row -> ((Number) row.get("id")).longValue()).doesNotContain(b);
+		assertThat(rows.getFirst()).containsEntry("created_at", createdAt);
+	}
+
+	@Test
+	void 프로젝트_키를_보내지_않으면_그대로_두고_빈_목록이면_모두_지운다() throws Exception {
+		Member mole = members.onboard("mole@example.com", "두더지왕");
+		Member other = members.onboard("other@example.com", "남의두더지");
+		long mine = members.addProject(mole.userId(), 1, "내 것", null, "https://example.com/mine");
+		members.addProject(other.userId(), 1, "남의 것", null, "https://example.com/other");
+
+		changeProfile(mole.session(), defaultBody("두더지왕", testUsers.seoulFloorId(2)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.projects.length()").value(1))
+				.andExpect(jsonPath("$.data.projects[0].id").value(mine));
+
+		changeProfile(mole.session(), projectsBody("[]"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.projects").isArray())
+				.andExpect(jsonPath("$.data.projects").isEmpty());
+		entityManager.flush();
+		assertThat(projectRows(mole.userId())).isEmpty();
+		assertThat(projectRows(other.userId())).hasSize(1);
+	}
+
+	@Test
+	void 프로젝트_링크의_값이_규칙에_어긋나면_400과_fields를_주고_바꾸지_않는다() throws Exception {
+		Member mole = members.onboard("mole@example.com", "두더지왕");
+		members.addProject(mole.userId(), 1, "내 것", null, "https://example.com/mine");
+		String url = "https://example.com";
+		String item = projectJson("제목", null, url);
+
+		Map<String, String> wrongs = new LinkedHashMap<>();
+		wrongs.put("[" + projectJson("제목", null, "ftp://example.com") + "]", "projects[0].url");
+		wrongs.put("[" + projectJson("제목", null, "javascript:alert(1)") + "]", "projects[0].url");
+		wrongs.put("[" + item + ", " + projectJson("제목", null, "github.com/x") + "]", "projects[1].url");
+		wrongs.put("[" + projectJson("제목", null, url + "/" + "a".repeat(501 - url.length() - 1)) + "]",
+				"projects[0].url");
+		wrongs.put("[" + projectJson("가".repeat(31), null, url) + "]", "projects[0].title");
+		wrongs.put("[" + projectJson("  ", null, url) + "]", "projects[0].title");
+		wrongs.put("[" + projectJson("제목", "가".repeat(61), url) + "]", "projects[0].summary");
+		wrongs.put("[" + String.join(", ", Collections.nCopies(31, item)) + "]", "projects");
+		wrongs.put("null", "projects");
+		for (Map.Entry<String, String> wrong : wrongs.entrySet()) {
+			changeProfile(mole.session(), projectsBody(wrong.getKey()))
+					.andExpect(status().isBadRequest())
+					.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+					.andExpect(jsonPath("$.error.fields[*].field").value(contains(wrong.getValue())));
+		}
+		entityManager.flush();
+		assertThat(projectRows(mole.userId())).extracting(row -> row.get("title")).containsExactly("내 것");
+	}
+
+	@Test
+	void 프로젝트_링크는_30개까지_저장한다() throws Exception {
+		Member mole = members.onboard("mole@example.com", "두더지왕");
+
+		changeProfile(mole.session(), projectsBody("["
+				+ String.join(", ", Collections.nCopies(30, projectJson("제목", null, "https://example.com"))) + "]"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.projects.length()").value(30));
+	}
+
+	@Test
+	void 남의_것이거나_없거나_두_번_보낸_프로젝트_id면_400이고_아무것도_바꾸지_않는다() throws Exception {
+		Member mole = members.onboard("mole@example.com", "두더지왕");
+		Member other = members.onboard("other@example.com", "남의두더지");
+		long mine = members.addProject(mole.userId(), 1, "내 것", null, "https://example.com/mine");
+		long others = members.addProject(other.userId(), 1, "남의 것", null, "https://example.com/other");
+		String project = "{ \"id\": %d, \"title\": \"바꿈\", \"url\": \"https://example.com/changed\" }";
+
+		for (long wrong : List.of(others, Long.MAX_VALUE, mine)) {
+			changeProfile(mole.session(), projectsBody("[" + project.formatted(mine) + ", "
+					+ project.formatted(wrong) + "]"))
+					.andExpect(status().isBadRequest())
+					.andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
+					.andExpect(jsonPath("$.error.fields[*].field").value(contains("projects[1].id")));
+		}
+		entityManager.flush();
+		assertThat(projectRows(mole.userId())).extracting(row -> row.get("title")).containsExactly("내 것");
+		assertThat(projectRows(other.userId())).extracting(row -> row.get("title")).containsExactly("남의 것");
+	}
+
+	@Test
 	void 내_정보_저장은_로그인하지_않으면_401이다() throws Exception {
 		changeProfile(null, defaultBody("두더지왕", testUsers.seoulFloorId(2)))
 				.andExpect(status().isUnauthorized())
@@ -461,6 +599,25 @@ class MyProfileApiTests {
 				  "intro": %s
 				}
 				""".formatted(nickname, campusFloorId, interests, answers, intro);
+	}
+
+	/**
+	 * @param projects JSON 값 그대로({@code "[]"}, {@code "null"})
+	 */
+	private String projectsBody(String projects) {
+		String body = defaultBody("두더지왕", testUsers.seoulFloorId(2)).strip();
+		return body.substring(0, body.length() - 1) + ", \"projects\": " + projects + " }";
+	}
+
+	private static String projectJson(String title, String summary, String url) {
+		return "{ \"title\": \"%s\", \"summary\": %s, \"url\": \"%s\" }".formatted(title,
+				summary == null ? "null" : "\"" + summary + "\"", url);
+	}
+
+	private List<Map<String, Object>> projectRows(long userId) {
+		return jdbcTemplate.queryForList(
+				"SELECT id, title, sort_order, created_at FROM user_project_link WHERE user_id = ? ORDER BY sort_order",
+				userId);
 	}
 
 	/** 닉네임 "두더지왕", 서울 2층, 관심사 3개는 그대로 두고 답변만 정한 본문. */

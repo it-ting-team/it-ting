@@ -50,7 +50,7 @@ import org.springframework.validation.beanvalidation.SpringValidatorAdapter;
 /**
  * 내 두더지와 내 정보를 저장한다({@code PATCH /api/v1/me/mole}, {@code PATCH /api/v1/me/profile}).
  *
- * <p>내 정보 저장은 프로필 · 관심사 · 답변 · 땅굴 입구를 한 트랜잭션으로 쓴다. 명세(04 내 정보 수정 2)가 캠퍼스-층을 바꾸면
+ * <p>내 정보 저장은 프로필 · 관심사 · 답변 · 프로젝트 링크 · 땅굴 입구를 한 트랜잭션으로 쓴다. 명세(04 내 정보 수정 2)가 캠퍼스-층을 바꾸면
  * 땅굴이 새 들판으로 옮겨진다고 정했고, API 명세의 "캠퍼스-층을 저장할 때"가 이를 한 API로 정했다.
  */
 @Service
@@ -84,6 +84,8 @@ public class MyProfileService {
 
 	private final ImageService imageService;
 
+	private final UserProjectLinkService projectLinkService;
+
 	private final SpringValidatorAdapter validator;
 
 	private final TransactionTemplate transaction;
@@ -93,8 +95,8 @@ public class MyProfileService {
 			UserInterestRepository userInterestRepository, IntroQuestionRepository introQuestionRepository,
 			UserAnswerRepository userAnswerRepository, BurrowRepository burrowRepository, BurrowService burrowService, MyBurrowService myBurrowService,
 			TermService termService, NicknameService nicknameService,
-			ImageUsageService imageUsageService, ImageService imageService, Validator validator,
-			PlatformTransactionManager transactionManager) {
+			ImageUsageService imageUsageService, ImageService imageService,
+			UserProjectLinkService projectLinkService, Validator validator, PlatformTransactionManager transactionManager) {
 		this.userRepository = userRepository;
 		this.userProfileRepository = userProfileRepository;
 		this.campusFloorRepository = campusFloorRepository;
@@ -109,6 +111,7 @@ public class MyProfileService {
 		this.nicknameService = nicknameService;
 		this.imageUsageService = imageUsageService;
 		this.imageService = imageService;
+		this.projectLinkService = projectLinkService;
 		this.validator = new SpringValidatorAdapter(validator);
 		this.transaction = new TransactionTemplate(transactionManager);
 	}
@@ -161,6 +164,11 @@ public class MyProfileService {
 		assertCampusFloorExists(request.campusFloorId());
 		assertInterestsExist(request.interestIds());
 		assertQuestionsExist(request.answers());
+
+		// 고칠 수 없는 프로젝트 id면 여기서 끝난다. 닉네임을 맡거나 사진을 바꾸기 전에 본다.
+		if (request.projects() != null) {
+			projectLinkService.replaceAll(userId, request.projects());
+		}
 
 		changeProfileImage(userId, profile, request);
 

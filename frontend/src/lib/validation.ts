@@ -26,6 +26,9 @@ export const RULES = {
   /* 계정 · 프로필 (F3 · F4) */
   nickname: { label: '닉네임', max: 12, required: true, db: 'member_profile.nickname VARCHAR(12)', spec: 'F3 온보딩 1 · F4 내 정보 수정: 필수, 최대 12자, "n / 12", 12자를 넘으면 입력을 막음' },
   intro: { label: '자기소개', max: 150, db: 'member_profile.intro VARCHAR(150) NULL', spec: 'F4: 최대 150자, 선택. 온보딩에서는 받지 않음' },
+  projectTitle: { label: '제목', max: 30, required: true, db: 'user_project_link.title VARCHAR(30)', spec: 'api 04 PATCH /me/profile projects[].title: 필수, 1 ~ 30자 (KAN-168)' },
+  projectSummary: { label: '한 줄 소개', max: 60, db: 'user_project_link.summary VARCHAR(60) NULL', spec: 'api 04 projects[].summary: 선택, 60자 이하 (KAN-168)' },
+  projectUrl: { label: '주소', max: 500, required: true, db: 'user_project_link.url VARCHAR(500)', spec: 'api 04 projects[].url: 필수, http(s):// 로 시작, 500자 이하 (KAN-168)' },
   answer: { label: '답변', min: 1, max: 50, required: true, db: 'member_answer.answer VARCHAR(50)', spec: 'F3 온보딩 3: 질문 3개 필수, 답변 1~50자(단답도 됨, KAN-132), "n / 50", 50자를 넘으면 막음' },
   /* 땅굴 (F5) */
   guestbook: { label: '방명록', max: 50, required: true, db: 'guestbook_entry.content VARCHAR(50)', spec: 'F5 방문자 뷰: 50자 안에서 쓰고 "남기기" (옛 프레임은 100자)' },
@@ -113,6 +116,32 @@ export function counter(value: string, max: number) {
   const n = lengthOf(value)
   return { text: `${n} / ${max}`, full: n >= max, n }
 }
+
+/* ---------- 관통 프로젝트 링크 (KAN-168) ---------- */
+/** 한 사람이 올릴 수 있는 프로젝트 링크 수 (서버 안전 상한. 화면은 닿았을 때만 알림) */
+export const PROJECT_LINKS_MAX = 30
+/** http · https 주소만 (호스트가 있어야 하고 공백 · 제어 문자가 없어야 함). 서버도 같은 규칙으로 본다 */
+function parseHttpUrl(value: string): URL | null {
+  const v = value.trim()
+  // 제어 문자(0x00 ~ 0x1F, 0x7F)와 공백이 든 주소는 받지 않음 (URL 파서는 탭 · 줄바꿈을 조용히 지움)
+  if (!/^https?:\/\//i.test(v) || [...v].some((c) => c.charCodeAt(0) <= 0x20 || c.charCodeAt(0) === 0x7f)) return null
+  try {
+    const u = new URL(v)
+    return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname ? u : null
+  } catch { return null }
+}
+export const isHttpUrl = (value: string) => parseHttpUrl(value) !== null
+/** 주소 칸 안내 (괜찮으면 null). 빈 값은 여기서 보지 않는다 (필수 안내는 칸을 떠난 뒤에) */
+export function projectUrlMessage(value: string): string | null {
+  const v = value.trim()
+  if (!v) return null
+  if (!/^https?:\/\//i.test(v)) return 'http:// 또는 https://로 시작하는 주소를 적어 주세요'
+  if (!isHttpUrl(v)) return '주소 형식을 확인해 주세요'
+  if (lengthOf(v) > RULES.projectUrl.max) return MSG.tooLong(RULES.projectUrl.label, RULES.projectUrl.max)
+  return null
+}
+/** 카드에 보이는 도메인 (앞의 www. 는 뗌). 주소가 아니면 '' */
+export const domainOf = (url: string) => parseHttpUrl(url)?.hostname.replace(/^www\./i, '') ?? ''
 
 /* ---------- 서버 에러 자리 ---------- */
 /**
